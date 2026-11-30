@@ -246,15 +246,17 @@ const PauseControl pause_controls[PAUSE_CONTROLS] = {
 #define BTN_COLS 3                      /* the most a row takes */
 
 static const char *const k_name[PAUSE_ITEMS - PAUSE_CONTROLS] = {
-    "RESUME", "DEFAULTS", "QUIT RACE", "FULL SCREEN", "FPS COUNTER", "CONTROLS",
+    "RESUME", "DEFAULTS", "QUIT RACE", "FULL SCREEN", "FPS COUNTER", "CONTROLS", "CAMERA",
 };
 /* the rows, left to right (-1: none) */
-static const int k_row[2][BTN_COLS] = {
+static const int k_row[PAUSE_ROWS][BTN_COLS] = {
     { PAUSE_RESUME, PAUSE_DEFAULTS, PAUSE_QUIT },
     { PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE },
+    { PAUSE_CAMERA, -1, -1 },
 };
 static int full_screen_offered = 1;
 static int quit_offered;
+static int camera_offered;
 static int modern;
 void pause_art_modern(int on) { modern = on != 0; }
 
@@ -274,17 +276,20 @@ static const char *control_name(int i)
 
 void pause_art_full_screen(int offered) { full_screen_offered = offered != 0; }
 void pause_art_quit(int offered) { quit_offered = offered != 0; }
+void pause_art_camera(int offered) { camera_offered = offered != 0; }
 
 int pause_item_offered(int item)
 {
-    return item == PAUSE_FULL_SCREEN ? full_screen_offered : item == PAUSE_QUIT ? quit_offered : 1;
+    return item == PAUSE_FULL_SCREEN ? full_screen_offered : item == PAUSE_QUIT ? quit_offered
+           : item == PAUSE_CAMERA    ? camera_offered
+                                     : 1;
 }
 
 int pause_item_row(int item)
 {
     int r, c;
 
-    for (r = 0; r < 2; r++)
+    for (r = 0; r < PAUSE_ROWS; r++)
         for (c = 0; c < BTN_COLS; c++)
             if (k_row[r][c] == item)
                 return r;
@@ -416,13 +421,13 @@ static void panel_button_text(PauseImg *m, int b, const char *text, int lit)
 
 void pause_options_box(float *x, float *y, float *w, float *h)
 {
-    /* every place of both rows, offered or not, so the box never changes */
+    /* every place of every row, offered or not, so the box never changes */
     float total = (float)BTN_COLS * BTN_W + (float)(BTN_COLS - 1) * BTN_GAP;
 
     *x = (PAUSE_PW - total) / 2 - MARGIN;
     *y = BTN_Y0 - MARGIN;
     *w = total + 2 * MARGIN;
-    *h = BTN_ROW + BTN_H + 2 * MARGIN;
+    *h = (PAUSE_ROWS - 1) * BTN_ROW + BTN_H + 2 * MARGIN;
 }
 
 void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit)
@@ -436,6 +441,8 @@ void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit)
             continue;
         if (i == PAUSE_MODE)
             snprintf(text, sizeof text, "%s %s", k_name[i - PAUSE_CONTROLS], on[i - PAUSE_OPTION] ? "MODERN" : "ORIGINAL");
+        else if (i == PAUSE_CAMERA)
+            snprintf(text, sizeof text, "%s %s", k_name[i - PAUSE_CONTROLS], on[i - PAUSE_OPTION] ? "ISOMETRIC" : "NORMAL");
         else if (i >= PAUSE_VALUED)
             snprintf(text, sizeof text, "%s %s", k_name[i - PAUSE_CONTROLS], on[i - PAUSE_OPTION] ? "ON" : "OFF");
         else
@@ -553,7 +560,7 @@ void pause_draw_panel(PauseImg *m)
 
 /* ---- the options menu ---- */
 
-static const char *const k_menu_name[PAUSE_MENU_ITEMS] = { "RESUME", "AUTO-ACCELERATE", "FPS COUNTER", "CONTROLS", "QUIT RACE" };
+static const char *const k_menu_name[PAUSE_MENU_ITEMS] = { "RESUME", "AUTO-ACCELERATE", "FPS COUNTER", "CONTROLS", "CAMERA", "QUIT RACE" };
 
 /* an item's own rectangle, without the image's margin */
 static void menu_at(int item, float *x, float *y, float *w, float *h)
@@ -594,6 +601,9 @@ void pause_draw_menu_item(PauseImg *m, int item, int on, int lit)
         name = text;
     } else if (item == PAUSE_MENU_CONTROLS) {
         snprintf(text, sizeof text, "%s %s", name, on ? "MODERN" : "ORIGINAL");
+        name = text;
+    } else if (item == PAUSE_MENU_CAMERA) {
+        snprintf(text, sizeof text, "%s %s", name, on ? "ISOMETRIC" : "NORMAL");
         name = text;
     }
     /* as the panel buttons: lit, over the button unlit, whole */

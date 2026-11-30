@@ -73,6 +73,18 @@
  * (smoothstep). Each end is the view itself. While it is from above,
  * Select's step through the game's own camera points (CameraPointFromTable)
  * is not taken (object/gsu_record.c): it would change nothing seen.
+ *
+ * Select switches the view too (Jeff, 2026-11-29: "make Select ... map to
+ * toggling between isometric and normal camera angles"): wherever the view
+ * can switch (race_view_selects: a one-player race filling the window),
+ * Select pressed, Start not held with it, is the view's switch in place of
+ * the step through the camera points; elsewhere (two players, the
+ * original's screen) it steps them as the original did. The pause screen's
+ * CAMERA button switches it as well; chosen again before the switch has
+ * held an update (the pause screen holds the game), the switch is undone.
+ * On a computer the corner's view button is gone (Jeff, 2026-11-29: "Remove
+ * the Pause and Camera buttons from the upper left on every platform except
+ * mobile, and make the camera angle one of the buttons in the pause menu").
  */
 #include <math.h>
 #include <stdlib.h>
@@ -142,10 +154,15 @@ int race_overhead_on(void)
     return (view_switch.overhead || view_switch.moving) && race_full_window() && !g.split_screen;
 }
 
+int race_view_selects(void)
+{
+    return race_full_window() && !g.split_screen && race_one_player();
+}
+
 int race_view_switchable(void)
 {
     switch_load();
-    return race_full_window() && !g.split_screen && race_one_player() && !view_switch.moving;
+    return race_view_selects() && !view_switch.moving;
 }
 
 int race_view_overhead(void)
@@ -156,6 +173,15 @@ int race_view_overhead(void)
 
 void race_view_toggle(void)
 {
+    switch_load();
+    if (view_switch.moving && view_switch.count == 0 && race_view_selects()) {
+        /* chosen again before the switch has held an update (the pause screen holds the game until it
+           shuts): the switch undone, the view as it was */
+        view_switch.overhead = !view_switch.overhead;
+        view_switch.moving = 0;
+        option_overhead_set(view_switch.overhead);
+        return;
+    }
     if (!race_view_switchable())
         return;
     view_switch.overhead = !view_switch.overhead;

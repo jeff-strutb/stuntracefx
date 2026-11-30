@@ -67,6 +67,7 @@ int race_one_player(void);
 int race_overhead_on(void);
 void race_overhead_reset(void);
 void race_overhead_view(void);
+int race_view_selects(void);            /* Select and the pause screen's CAMERA switch the view: a one-player race filling the window */
 int race_view_switchable(void);
 int race_view_overhead(void);
 void race_view_toggle(void);

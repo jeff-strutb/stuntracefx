@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 #define PAUSE_PW 640                    /* the panel, in its own points */
-#define PAUSE_PH 440
+#define PAUSE_PH 480                    /* 440 before the third row of buttons (CAMERA) */
 
 /* An image being drawn: 0xAARRGGBB, straight alpha, as the engine takes
    them. Its pixel (x, y) shows the panel's point (x0 + (x + 0.5) / density,
@@ -41,15 +41,18 @@ extern const PauseControl pause_controls[PAUSE_CONTROLS];
 /* the panel's own buttons, in two rows of centred buttons under the controls:
    RESUME, DEFAULTS and QUIT RACE (offered while a race is being driven); FULL
    SCREEN (offered where the window can be), FPS COUNTER and the controls
-   switch, CONTROLS ORIGINAL or CONTROLS MODERN (input/controls.c). They show
+   switch, CONTROLS ORIGINAL or CONTROLS MODERN (input/controls.c); in a row of
+   its own, the view's switch, CAMERA NORMAL or CAMERA ISOMETRIC (offered where
+   the race's view can switch, race/overhead.c). They show
    their values with their names, so all are drawn into a picture of their own
    (pause_draw_options), not the panel's. A row takes up to three (k_row of
    pause_art.c). (Auto-accelerate, a touch screen's, is the iPhone and iPad
    menu's only, Jeff 2026-11-17.) */
-enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE, PAUSE_ITEMS };
+enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE, PAUSE_CAMERA, PAUSE_ITEMS };
 #define PAUSE_OPTION PAUSE_RESUME                       /* the first of the buttons in the picture of their own */
 #define PAUSE_OPTIONS (PAUSE_ITEMS - PAUSE_OPTION)
-#define PAUSE_VALUED PAUSE_FULL_SCREEN                  /* from this item on, a button shows a value: ON or OFF, or for PAUSE_MODE ORIGINAL or MODERN */
+#define PAUSE_VALUED PAUSE_FULL_SCREEN                  /* from this item on, a button shows a value: ON or OFF, for PAUSE_MODE ORIGINAL or MODERN, for PAUSE_CAMERA NORMAL or ISOMETRIC */
+#define PAUSE_ROWS 3                                    /* the rows of panel buttons */
 /* the player buttons above the controller, PLAYER 1 and PLAYER 2 side by
    side: pressing one shows and changes that player's controls, and it is
    shown in use. Items after the rest, drawn into a picture of their own
@@ -64,6 +67,8 @@ void pause_art_modern(int on);
 /* whether FULL SCREEN is offered (a window that can be full screen) and
    whether QUIT RACE is (a race is being driven); the rows centre what is */
 void pause_art_full_screen(int offered);
+/* whether CAMERA is offered (the race's view can switch, race/overhead.c) */
+void pause_art_camera(int offered);
 void pause_art_quit(int offered);
 /* whether a panel button is offered now */
 int pause_item_offered(int item);
@@ -102,10 +107,10 @@ int pause_item_at(float x, float y);
 
 /* the panel of the options menu: the title and the items one under the
    other, no controller; its items by their own pictures, over it */
-enum { PAUSE_MENU_RESUME, PAUSE_MENU_AUTO, PAUSE_MENU_FPS, PAUSE_MENU_CONTROLS, PAUSE_MENU_QUIT, PAUSE_MENU_ITEMS };
+enum { PAUSE_MENU_RESUME, PAUSE_MENU_AUTO, PAUSE_MENU_FPS, PAUSE_MENU_CONTROLS, PAUSE_MENU_CAMERA, PAUSE_MENU_QUIT, PAUSE_MENU_ITEMS };
 void pause_menu_box(int item, float *x, float *y, float *w, float *h);
 void pause_draw_menu_panel(PauseImg *m);
-/* an item, lit while chosen; `on` is an option item's value (CONTROLS: 1 Modern) */
+/* an item, lit while chosen; `on` is an option item's value (CONTROLS: 1 Modern; CAMERA: 1 isometric) */
 void pause_draw_menu_item(PauseImg *m, int item, int on, int lit);
 
 /* the pause button in the window's corner, PAUSE_BUTTON points square in its

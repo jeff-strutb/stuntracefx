@@ -47,10 +47,16 @@
  * the hint), redrawn only when it changes, or one of the items' lit pictures
  * shown in its place.
  *
- * A button in the window's top left corner, two bars (a play triangle while
- * paused), opens and shuts the screen as Escape does, by the pointer or a
- * touch; not on iOS, whose touch controls have their own pause button
- * (input/controls.c).
+ * On Android a button in the window's top left corner, two bars (a play
+ * triangle while paused), opens and shuts the screen as Escape does, by the
+ * pointer, and the view button beside it switches the race's view; not on a
+ * computer (Jeff, 2026-11-29: "Remove the Pause and Camera buttons from the
+ * upper left on every platform except mobile, and make the camera angle one
+ * of the buttons in the pause menu"), where CAMERA BEHIND or CAMERA
+ * ISOMETRIC, a button of its own row (offered in a one-player race filling
+ * the window), switches the view (race/overhead.c), and not on iOS, whose
+ * touch controls have their own pause and view buttons (input/controls.c);
+ * there CAMERA is an item of the options menu.
  *
  * The bindings are the game's own (input/controls.c, which reads every
  * device as the engine reports it); a controller's left stick always steers.
@@ -93,6 +99,16 @@
 #define CORNER_BUTTON 1
 #else
 #define CORNER_BUTTON 0
+#endif
+/* The corner's pause and view buttons are shown only on Android, a phone or
+   tablet with a controller or a mouse (Jeff, 2026-11-29: "Remove the Pause
+   and Camera buttons from the upper left on every platform except mobile");
+   on a computer the pause is Escape or Start and the view is Select or the
+   screen's CAMERA button. The pointer still chooses on the open screen. */
+#if CORNER_BUTTON && defined(__ANDROID__)
+#define CORNER_SHOWN 1
+#else
+#define CORNER_SHOWN 0
 #endif
 #define BUTTON_MARGIN 10                /* points from the safe area's corner */
 #define WINDOW_POINTS 800.0f            /* a point: the window's height over this (the earlier screen's
@@ -524,6 +540,7 @@ static void options_now(int on[PAUSE_OPTIONS])
     on[PAUSE_FULL_SCREEN - PAUSE_OPTION] = display_full_screen() != 0;
     on[PAUSE_FPS - PAUSE_OPTION] = option_fps() != 0;
     on[PAUSE_MODE - PAUSE_OPTION] = option_modern() != 0;
+    on[PAUSE_CAMERA - PAUSE_OPTION] = race_view_overhead() != 0;
 }
 
 /* The options' buttons as they stand: their values, the one chosen lit. */
@@ -537,7 +554,7 @@ static void option_refresh(void)
     want = lit + 1;                     /* what the picture shows: the item lit, each value a bit, what is offered */
     for (i = 0; i < PAUSE_OPTIONS; i++)
         want |= on[i] << (8 + i);
-    want |= pause_item_offered(PAUSE_QUIT) << 16 | pause_item_offered(PAUSE_FULL_SCREEN) << 17;
+    want |= pause_item_offered(PAUSE_QUIT) << 16 | pause_item_offered(PAUSE_FULL_SCREEN) << 17 | pause_item_offered(PAUSE_CAMERA) << 18;
     if (!p.option.id || want == p.option_shown)
         return;
     pause_options_box(&x, &y, &w, &h);
@@ -578,7 +595,8 @@ static void menu_refresh(void)
     for (i = 0; i < PAUSE_MENU_ITEMS; i++) {
         int on = i == PAUSE_MENU_AUTO ? option_auto_accelerate() != 0
                  : i == PAUSE_MENU_FPS ? option_fps() != 0
-                                       : i == PAUSE_MENU_CONTROLS && option_modern() != 0;
+                 : i == PAUSE_MENU_CONTROLS ? option_modern() != 0
+                                            : i == PAUSE_MENU_CAMERA && race_view_overhead() != 0;
         int lit = p.chosen == i, want = on * 2 + lit;
         float x, y, w, h;
         PauseImg m;
@@ -691,13 +709,14 @@ static void overlays_off(void)
 /* ---- the corner button ---- */
 
 #if CORNER_BUTTON
-/* its box in window pixels: left, top, right, bottom; 0 with no window */
+/* its box in window pixels: left, top, right, bottom; 0 with no window, or
+   where the corner's buttons are not shown (CORNER_SHOWN) */
 static int corner_box(float box[4])
 {
     nshvc_display d = nshvc_display_info();
     float u;
 
-    if (d.width <= 0 || d.height <= 0)
+    if (!CORNER_SHOWN || d.width <= 0 || d.height <= 0)
         return 0;
     u = (float)d.height / WINDOW_POINTS;
     u = u < 1 ? 1 : u;
@@ -951,9 +970,10 @@ static int button_along(int i, int right)
    other column's tag in the row; Up from the top row to the player button on
    their side; Down from the bottom row to the first button of the first row
    (left column) or its last (right).
-   Panel buttons, two rows each centred: Left and Right along the row, round;
-   Down from the first row to the second row's button nearest across; Up from
-   the second row likewise to the first's; Up from the first row to the bottom
+   Panel buttons, three rows each centred: Left and Right along the row, round;
+   Down from a row to the next row's button nearest across (staying put when
+   that row offers none: CAMERA's outside a race); Up from a lower row likewise
+   to the one above's; Up from the first row to the bottom
    tag of the column the button's middle lies in (the left half's, else the
    right's). Every item reaches every other by these. */
 static int move(int i, uint16_t dir)
@@ -974,9 +994,12 @@ static int move(int i, uint16_t dir)
         if (dir & (PAD_LEFT | PAD_RIGHT))
             return button_along(i, (dir & PAD_RIGHT) != 0);
         if (dir & PAD_UP)
-            return row ? button_near(0, x + w / 2) : control_at(x + w / 2 >= PAUSE_PW / 2.0f, 5);
-        if (dir & PAD_DOWN)
-            return row ? i : button_near(1, x + w / 2);
+            return row ? button_near(row - 1, x + w / 2) : control_at(x + w / 2 >= PAUSE_PW / 2.0f, 5);
+        if (dir & PAD_DOWN) {
+            int below = row + 1 < PAUSE_ROWS ? button_near(row + 1, x + w / 2) : -1;
+
+            return below >= 0 ? below : i;  /* a row with none offered (CAMERA outside a race) is not gone to */
+        }
         return i;
     }
     right = pause_controls[i].right;
@@ -1149,6 +1172,7 @@ static void screen_open(void)
     p.chosen = MENU_MODE ? PAUSE_MENU_RESUME : PAUSE_RESUME;
     p.quit_ok = MENU_MODE || race_pausable();
     pause_art_quit(p.quit_ok);
+    pause_art_camera(race_view_selects());
     p.player = 0;
     p.asking = -1;
     p.wait_release = 0;
@@ -1348,6 +1372,8 @@ static int pause_step(const nshvc_input *in, uint16_t pad[2])
                 option_fps_set(!option_fps());
             } else if (p.chosen == PAUSE_MENU_CONTROLS) {
                 option_modern_set(!option_modern());
+            } else if (p.chosen == PAUSE_MENU_CAMERA) {
+                race_view_toggle();     /* the race's view, behind the car or from above; it moves once the screen shuts */
             } else {
                 if (p.chosen == PAUSE_MENU_QUIT)
                     race_pause_quit();  /* the game's own pause, taking its quit (race/pause.c) */
@@ -1387,6 +1413,8 @@ static int pause_step(const nshvc_input *in, uint16_t pad[2])
             option_fps_set(!option_fps());
         else if (p.chosen == PAUSE_MODE)
             option_modern_set(!option_modern());
+        else if (p.chosen == PAUSE_CAMERA)
+            race_view_toggle();         /* the race's view, behind the car or from above; it moves once the screen shuts */
         else if (can_ask())
             p.asking = p.chosen;
     }
