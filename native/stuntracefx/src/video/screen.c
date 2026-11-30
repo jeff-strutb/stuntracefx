@@ -139,6 +139,14 @@ int screen_view_anchor_x(int x0, int x1)
     return shape.origin_x;
 }
 
+/* The view's left edge (side < 0) to the HUD box's left edge, or its right
+   edge to the box's right edge: a corner piece of the view that reaches
+   further in than the edge zone (the course map, the race time). */
+int screen_view_edge_x(int side)
+{
+    return side < 0 ? box_left() - VIEW_LEFT : shape.width - box_right() - VIEW_RIGHT;
+}
+
 /* The start lamps' pieces (the lights and their housings at the view's top
    corners, which the original's bezel cut) go to the screen's own edges, not
    the HUD box's: the box stops at 340 across, so on a very wide window the

@@ -41,6 +41,7 @@ void screen_window(float *width, float *height);   /* the window in pixels the s
 void screen_window_set(const float *values, int count); /* a check's window: width, height, safe area */
 int screen_anchor_x(int x0, int x1);           /* columns to add to a piece of the original's screen */
 int screen_view_anchor_x(int x0, int x1);      /* the same for a piece inside the original's view */
+int screen_view_edge_x(int side);              /* the columns that put the view's left (side < 0) or right edge at the HUD box's */
 int screen_lamp_anchor_x(int x0, int x1);      /* the same for the start lamps: to the screen's edges, not the HUD box's */
 /* When two shapes of the HUD (boxes x0..x1, y0..y1 in picture pixels) are one piece to move onto the larger
    screen. They touch (as the original drew them); or they are words of one line, boxes of the same height on

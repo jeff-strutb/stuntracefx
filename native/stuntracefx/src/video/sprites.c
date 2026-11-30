@@ -987,7 +987,9 @@ static void place_full(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count
     enum { VIEW_X = 24, VIEW_W = 208, VIEW_Y = 32, VIEW_H = 128, PANEL_TOP = 161, PANEL_END = 208, ROW0 = 16 };
     const ScreenShape *sh = screen_shape();
     const PanelBoxes *boxes = race_panel_boxes();
-    int up[128], shown[128], hud[128], lamp[128] = {0}, x0[128], x1[128], y0[128], y1[128];
+    enum { MAP_FRAME = 0x70, MAP_FRAME_END = 0x74, MAP_ROW = 0x4B, MAP_ROW_END = 0x57, MIDDLE_LEFT = 128 - 8, TIME_SPRITES = 10 };
+    int up[128], shown[128], hud[128], lamp[128] = {0}, edge[128] = {0}, row[128] = {0}, x0[128], x1[128], y0[128], y1[128];
+    int time_first = g.time_sprite_base / 4;
     int i, b, n = count > 128 ? 128 : (int)count, lamps_gone = g.player_phase[0] >= 6;
     int ending = race_ending_running();     /* the ending shows no panels, so none of their sprites */
 
@@ -1020,11 +1022,25 @@ static void place_full(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count
             int p = piece_root(up, i);
 
             lamp[p] |= (sprite_name(&in[i]) & 0x1F0) == 0xA0 && in[i].palette == 3;
+            /* the course map (its frame, $70-$73, with the markers on it) at the view's lower left and the race
+               time (its digits from time_sprite_base) at its lower right reach further in than the edge zone,
+               so they go to their side's edge by what they are, as the rest of the HUD does by where it is. The
+               map's bottom row ($4B-$56) builds in at the start before it meets the frame: it is the map's while
+               it lies left of the middle (after the race the same sprites are gauge B, at the right) */
+            if (hud[i] && i >= MAP_FRAME && i < MAP_FRAME_END)
+                edge[p] = -1;
+            if (hud[i] && i >= MAP_ROW && i < MAP_ROW_END)
+                row[p] = 1;
+            if (hud[i] && i >= time_first && i < time_first + TIME_SPRITES)
+                edge[p] = 1;
             x0[p] = in[i].x < x0[p] ? in[i].x : x0[p];
             x1[p] = in[i].x + in[i].width * 8 - 1 > x1[p] ? in[i].x + in[i].width * 8 - 1 : x1[p];
             y0[p] = in[i].y < y0[p] ? in[i].y : y0[p];
             y1[p] = in[i].y + in[i].height * 8 - 1 > y1[p] ? in[i].y + in[i].height * 8 - 1 : y1[p];
         }
+    for (i = 0; i < n; i++)
+        if (row[i] && !edge[i] && x1[i] < MIDDLE_LEFT)
+            edge[i] = -1;
     for (i = 0; i < n; i++) {
         int p = piece_root(up, i), dx = sh->origin_x, dy = sh->origin_y;
 
@@ -1044,7 +1060,7 @@ static void place_full(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count
         } else if (results) {
             /* the page's own: at the picture's place */
         } else if (hud[i]) {
-            dx = lamp[p] ? screen_lamp_anchor_x(x0[p], x1[p]) : screen_view_anchor_x(x0[p], x1[p]);
+            dx = lamp[p] ? screen_lamp_anchor_x(x0[p], x1[p]) : edge[p] ? screen_view_edge_x(edge[p]) : screen_view_anchor_x(x0[p], x1[p]);
             dy = screen_anchor_y(y0[p], y1[p]);
         } else if (lamp[p]) {                /* a lamp below priority 3 is on the view's edge too */
             dx = screen_lamp_anchor_x(x0[p], x1[p]);
