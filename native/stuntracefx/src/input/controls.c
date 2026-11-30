@@ -5,7 +5,8 @@
  * The keyboard and the controllers give the SNES pad's buttons through
  * each player's bindings (the pause screen changes them): by default arrows
  * to steer, Z the gas (B), X the brake (A), A boost (Y), S X, Q and W the
- * hard turns (L, R), Return Start, Shift Select; a controller by each
+ * hard turns (L, R), Return Start, Tab Select (the camera; Shift before
+ * 2026-11-29, Jeff: "Tab should be the default"); a controller by each
  * button's place, the SNES's own layout, its d-pad and left stick steering.
  * Every connected controller plays player 1 wherever one player is
  * playing, so a controller can never be dead because of which one it is
@@ -96,7 +97,7 @@
 #define BUTTONS 12
 static const uint16_t k_button[BUTTONS] = { PAD_B, PAD_Y, PAD_SELECT, PAD_START, PAD_UP, PAD_DOWN,
                                             PAD_LEFT, PAD_RIGHT, PAD_A, PAD_X, PAD_L, PAD_R };
-static int key_of[BUTTONS] = { 'Z', 'A', 0x10, 0x0D, 0x26, 0x28, 0x25, 0x27, 'X', 'S', 'Q', 'W' };
+static int key_of[BUTTONS] = { 'Z', 'A', 0x09, 0x0D, 0x26, 0x28, 0x25, 0x27, 'X', 'S', 'Q', 'W' };
 /* each player's controller buttons */
 static uint16_t ctl_of[2][BUTTONS] = {
     { NSHVC_CTL_SOUTH, NSHVC_CTL_WEST, NSHVC_CTL_BACK, NSHVC_CTL_MENU, NSHVC_CTL_UP, NSHVC_CTL_DOWN, NSHVC_CTL_LEFT,

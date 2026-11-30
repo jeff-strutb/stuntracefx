@@ -114,7 +114,6 @@
 #define WINDOW_POINTS 800.0f            /* a point: the window's height over this (the earlier screen's
                                            40-point button on an 800-point window) */
 
-#define VK_TAB 0x09
 #define VK_ESCAPE 0x1B
 #define VK_F11 0x7A                     /* the engine's own: the whole screen (Windows) */
 #define VK_F12 0x7B                     /* the engine's own: what the game feeds it (--inspect) */
@@ -147,7 +146,7 @@ _Static_assert(O_END <= NSHVC_OVERLAYS, "the pause screen's overlays fit the eng
 #define BUTTONS 12
 static const uint16_t k_buttons[BUTTONS] = { PAD_B, PAD_Y, PAD_SELECT, PAD_START, PAD_UP, PAD_DOWN,
                                              PAD_LEFT, PAD_RIGHT, PAD_A, PAD_X, PAD_L, PAD_R };
-static const uint8_t k_default_keys[BUTTONS] = { 'Z', 'A', 0x10, 0x0D, 0x26, 0x28, 0x25, 0x27, 'X', 'S', 'Q', 'W' };
+static const uint8_t k_default_keys[BUTTONS] = { 'Z', 'A', 0x09, 0x0D, 0x26, 0x28, 0x25, 0x27, 'X', 'S', 'Q', 'W' };
 /* the controller's buttons for them, by place: the SNES's own layout */
 static const uint16_t k_default_ctl[BUTTONS] = { NSHVC_CTL_SOUTH, NSHVC_CTL_WEST, NSHVC_CTL_BACK, NSHVC_CTL_MENU,
                                                  NSHVC_CTL_UP, NSHVC_CTL_DOWN, NSHVC_CTL_LEFT, NSHVC_CTL_RIGHT,
@@ -216,9 +215,12 @@ static struct {
 
 /* ---- the keys ---- */
 
+/* the keys no button takes: Escape (the screen's own), F11 and F12 (the
+   engine's). Tab was one until 2026-11-29, when it became Select's own key,
+   the camera (Jeff: "Tab should be the default") */
 static int key_reserved(int vk)
 {
-    return vk < 0x08 || vk > 0xFE || vk == VK_ESCAPE || vk == VK_TAB || vk == VK_F11 || vk == VK_F12;
+    return vk < 0x08 || vk > 0xFE || vk == VK_ESCAPE || vk == VK_F11 || vk == VK_F12;
 }
 
 static int keys_valid(const uint8_t *keys)
