@@ -2,7 +2,7 @@
 # builder/release.sh: build Stunt Race FX Builder for macOS, Windows and Linux
 # and publish them on the repository's GitHub Releases page as vVERSION.
 #
-# VERSION: 0.993 unless set. The release is tagged at HEAD as it is when this
+# VERSION: 0.995 unless set. The release is tagged at HEAD as it is when this
 # starts, which must already be on GitHub. Running it again at the same
 # version replaces the files of that release.
 #
@@ -19,7 +19,7 @@ for a in "$@"; do
     [ "$a" = --no-build ] && BUILD=0
 done
 
-VERSION=${VERSION:-0.993}
+VERSION=${VERSION:-0.995}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=$DIST/StuntRaceFXBuilder-$VERSION-macOS.zip
@@ -51,6 +51,13 @@ Stunt Race FX Builder makes a native build of **Stunt Race FX** (Super Nintendo,
 
 The game's data is copyrighted, so the builder does not include it: you provide your ROM, the builder checks it by MD5, takes the data the game reads from it (the ROM's code is not used: the C stands for it), and produces a game that runs on its own. The ROM is not needed once the build is done.
 
+### New in 0.995
+- **Select switches the camera**: in a one-player race, Select (Tab on the keyboard by default, and it can be remapped like any button) switches between the view behind the car and the isometric view; the pause screen has a CAMERA button that does the same.
+- **No corner buttons on a computer**: the pause and view buttons in the window's corner are only on the iPhone and iPad; on a computer the pause screen opens with Start or Escape.
+- **The HUD's map and race time** go to the HUD's left and right edges with the rest of it, instead of sitting in the middle of a wide window.
+- **DualSense on Windows**: a DualSense (and any other controller) that Windows presents as a standard gamepad but that is not an Xbox controller is now read; before, it could be missed altogether.
+- **The mouse pointer** hides over the game's window after 2 seconds without moving, and comes back when you move it.
+
 ### New in 0.993
 - **Modern controls are the default**: a new game steers with the whole range of the stick or the touch wheel; ORIGINAL is one switch away on the pause screen. A game that already has a choice saved keeps it.
 - **Aqua Tunnel**: the grey slabs 0.992 left over the road are gone; only the tube's open ramps are closed in, in their own shape, so you cannot see inside them from outside.
@@ -74,8 +81,8 @@ The game's data is copyrighted, so the builder does not include it: you provide 
 - **Any window, any shape**: the race and the menus fill the window, wide or tall, and the 3D is drawn at the window's own resolution, sharp at any size.
 - **60 frames a second**: the race runs the cartridge's own physics step for step, and the 3D is drawn on every frame between its steps.
 - **The courses' ground as polygon scenery**: green polygon mountains, oceans of waves, snowfields, to the horizon; solid 3D tyres and trees, and no distance where the scenery is cut off.
-- **Its own pause screen** (Start in a race, Escape, Select + Start, or the corner button): remap the keyboard and each player's controller, choose Original or Modern controls, switch full screen, show or hide the FPS counter, and quit the race; on the iPhone and iPad, a menu with the same choices for touch.
-- **A view from above**: the view button beside the pause button switches the race between the view behind the car and an angled view from above.
+- **Its own pause screen** (Start in a race, Escape, Select + Start, or the corner button on the iPhone and iPad): remap the keyboard and each player's controller, choose Original or Modern controls, switch the camera, switch full screen, show or hide the FPS counter, and quit the race; on the iPhone and iPad, a menu with the same choices for touch.
+- **A view from above**: Select (Tab on the keyboard), the pause screen's CAMERA button or, on the iPhone and iPad, the view button beside the pause button switches the race between the view behind the car and an angled view from above.
 - **Depth-tested 3D**: the courses, cars and scenery drawn at their true depths, the cars riding on the track itself.
 - **Touch controls** on the iPhone and iPad: a steering wheel under your right thumb, brake and boost pedals under your left, the gas held for you while you drive, a pause button; swipes and taps in the menus.
 - **Game controllers** and the keyboard, on every system.
