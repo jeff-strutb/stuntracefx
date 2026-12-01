@@ -139,12 +139,18 @@
    drawn into images (engine 6.16), not shown: made smaller by BLUR_STEP
    times or so each way (each pixel the mean of its square), blurred across,
    then down (a Gaussian across then down is the Gaussian both ways), and
-   drawn over the window from that picture on, each window pixel mixed from
-   the four small ones around it, the panel over it. The blur at that size
-   less the spread of the squares and the mixing is the same Gaussian at the
-   window's (Jeff, 2026-11-30: "Improve the pause screen blur. It's very
-   sttuttery right now": it took four pictures, three reads and their
-   copies, the half-made blur shown). */
+   made the window's size again, each window pixel mixed from the four small
+   ones around it, into an image drawn behind the panel from that picture
+   on. The blur at that size less the spread of the
+   squares and the mixing is the same Gaussian at the window's (Jeff,
+   2026-11-30: "Improve the pause screen blur. It's very sttuttery right
+   now": it took four pictures, three reads and their copies, the half-made
+   blur shown). Its shaders load at the first update, and the game's first
+   picture draws each pass once into a pixel nobody sees (WARM): the engine
+   compiles a shader in the picture after it is loaded, and builds a pass's
+   pipeline the first time it is drawn, 1.26 s and 80 ms the first time on
+   a Mac (Jeff: "game freezes for a second the first time loading the pause
+   screen"), so the first pause does neither. */
 #define BLUR_SIGMA 3.0f
 #define BLUR_STEP 4.0f                  /* the small blur's Gaussian, in its own pixels, about */
 #define BLUR_STEP_MAX 32
@@ -223,17 +229,21 @@ static struct {
     int32_t touch_id[10];
     int touches;
 
-    /* the blur: the picture read back as an image and its size (0: none
-       read); the two small images (the picture made smaller, then blurred
-       down; blurred across between), their size and the step between a
-       small pixel and the window's; whether the blur is made, the stage
-       making it (BLUR_*), the shaders (tried once), the lists that make it
-       (smaller, across, down) and the list it is shown in */
-    nshvc_image shot, small[2];
+    /* the blur: the picture read back as an image, the finished blur at
+       its size, and that size (0: none read); the two small images (the
+       picture made smaller, then blurred down; blurred across between),
+       their size and the step between a small pixel and the window's;
+       whether the blur is made, the stage making it (BLUR_*), the shaders
+       (tried once), whether the passes are still to be drawn once (WARM)
+       and the two pixels they are drawn in, the lists that make it
+       (smaller, across, down, the window's size) and the list it is shown
+       in */
+    nshvc_image shot, full, small[2];
     int shot_w, shot_h, small_w, small_h, step, shot_ok, stage;
     nshvc_shader blur, shrink, grow;
-    int blur_tried;
-    nshvc_draw_list make[3], list;
+    int blur_tried, warm;
+    nshvc_image tiny[2];
+    nshvc_draw_list make[4], list;
 } p = { .asking = -1 };
 
 /* ---- the keys ---- */
@@ -1103,13 +1113,16 @@ static int blur_ready(void)
         }
         if (p.blur.id && p.shrink.id && p.grow.id) {
             p.list = nshvc_draw_list_create();
-            for (i = 0; i < 3; i++) {
+            for (i = 0; i < 4; i++) {
                 p.make[i] = nshvc_draw_list_create();
                 nshvc_draw_samples(p.make[i], 1);   /* each pixel wholly covered: one sample */
             }
+            p.tiny[0] = nshvc_image_create(1, 1, NSHVC_IMAGE_RGBA);
+            p.tiny[1] = nshvc_image_create(1, 1, NSHVC_IMAGE_RGBA);
+            p.warm = 1;
         }
     }
-    return p.list.id && p.make[0].id && p.make[1].id && p.make[2].id;
+    return p.list.id && p.make[0].id && p.make[1].id && p.make[2].id && p.make[3].id;
 }
 
 /* The last finished picture, read back from the renderer into the image (the
@@ -1122,12 +1135,13 @@ static int shot_take(void)
 
     if (!(px = nshvc_picture_read(&w, &h)) || w <= 0 || h <= 0)
         return 0;
-    if (!p.shot.id || w != p.shot_w || h != p.shot_h) {
+    if (!p.shot.id || !p.full.id || w != p.shot_w || h != p.shot_h) {
         p.shot = nshvc_image_create((uint32_t)w, (uint32_t)h, NSHVC_IMAGE_RGBA);
+        p.full = nshvc_image_create((uint32_t)w, (uint32_t)h, NSHVC_IMAGE_RGBA);
         p.shot_w = w;
         p.shot_h = h;
     }
-    if (!p.shot.id)
+    if (!p.shot.id || !p.full.id)
         return 0;
     nshvc_image_write(p.shot, px);      /* 0xFFRRGGBB: the image's 0xAARRGGBB, whole */
     step = (int)lroundf(blur_sigma(1) / BLUR_STEP);
@@ -1144,22 +1158,22 @@ static int shot_take(void)
     return p.small[0].id && p.small[1].id;
 }
 
-/* List i: image `from` over the small size through shader `sh` with inputs
-   a and b, drawn into image `to`, not shown. */
-static void blur_pass(int i, nshvc_image from, nshvc_image to, nshvc_shader sh, float a, float b)
+/* List i, w x h: image `from` over it through shader `sh` with inputs a and
+   b, drawn into image `to`, not shown. */
+static void blur_pass(int i, nshvc_image from, nshvc_image to, int w, int h, nshvc_shader sh, float a, float b)
 {
     nshvc_material m;
     nshvc_rect r;
 
-    nshvc_draw_list_clear(p.make[i], (uint32_t)p.small_w, (uint32_t)p.small_h);
+    nshvc_draw_list_clear(p.make[i], (uint32_t)w, (uint32_t)h);
     memset(&m, 0, sizeof m);
     m.shader = sh;
     m.inputs[0] = a;
     m.inputs[1] = b;
     r.x0 = 0;
     r.y0 = 0;
-    r.x1 = (float)p.small_w;
-    r.y1 = (float)p.small_h;
+    r.x1 = (float)w;
+    r.y1 = (float)h;
     nshvc_draw_image(p.make[i], from, &r, &m);
 #if BLUR_INTO_IMAGES
     nshvc_draw_list_to_image(p.make[i], to);
@@ -1170,18 +1184,31 @@ static void blur_pass(int i, nshvc_image from, nshvc_image to, nshvc_shader sh, 
 
 /* The blur, made on the GPU before this picture is drawn, in the order
    asked: the picture made smaller into small[0], that blurred across into
-   small[1], that blurred down into small[0], which keeps it. */
+   small[1], that blurred down into small[0], that the window's size again
+   into full, which keeps it. */
 static void blur_make(void)
 {
-    blur_pass(0, p.shot, p.small[0], p.shrink, (float)p.step, 0.0f);
-    blur_pass(1, p.small[0], p.small[1], p.blur, blur_sigma_small(0), 0.0f);
-    blur_pass(2, p.small[1], p.small[0], p.blur, blur_sigma_small(1), 1.0f);
+    blur_pass(0, p.shot, p.small[0], p.small_w, p.small_h, p.shrink, (float)p.step, 0.0f);
+    blur_pass(1, p.small[0], p.small[1], p.small_w, p.small_h, p.blur, blur_sigma_small(0), 0.0f);
+    blur_pass(2, p.small[1], p.small[0], p.small_w, p.small_h, p.blur, blur_sigma_small(1), 1.0f);
+    blur_pass(3, p.small[0], p.full, p.shot_w, p.shot_h, p.grow, (float)p.step, 0.0f);
 }
 
-/* The blur over the whole window, each pixel mixed from the four small
-   pixels around it. The picture was read at the window's pixels (engine
-   6.0), borders and all, so the screen is the window's size filling it, the
-   picture's own brightness already in it. */
+/* Each pass once, a pixel into a pixel nobody sees, in the game's first
+   picture (WARM): the pipelines the engine builds for them the first time
+   they are drawn are built then, not at the first pause. */
+static void blur_warm(void)
+{
+    if (!p.tiny[0].id || !p.tiny[1].id)
+        return;
+    blur_pass(0, p.tiny[0], p.tiny[1], 1, 1, p.shrink, 1.0f, 0.0f);
+    blur_pass(1, p.tiny[1], p.tiny[0], 1, 1, p.blur, 1.0f, 0.0f);
+    blur_pass(2, p.tiny[0], p.tiny[1], 1, 1, p.grow, 1.0f, 0.0f);
+}
+
+/* The blur over the whole window, a pixel a pixel. The picture was read at
+   the window's pixels (engine 6.0), borders and all, so the screen is the
+   window's size filling it, the picture's own brightness already in it. */
 static void blur_draw(void)
 {
     nshvc_screen s;
@@ -1198,13 +1225,11 @@ static void blur_draw(void)
     nshvc_mode_set(1, 0, 0);
     nshvc_draw_list_clear(p.list, (uint32_t)p.shot_w, (uint32_t)p.shot_h);
     memset(&m, 0, sizeof m);
-    m.shader = p.grow;
-    m.inputs[0] = (float)p.step;
     r.x0 = 0;
     r.y0 = 0;
     r.x1 = (float)p.shot_w;
     r.y1 = (float)p.shot_h;
-    nshvc_draw_image(p.list, p.small[0], &r, &m);
+    nshvc_draw_image(p.list, p.full, &r, &m);
     memset(&l, 0, sizeof l);
     l.enabled_main = 1;
     l.draw_list = p.list;
@@ -1221,11 +1246,15 @@ static void blur_give_up(void)
 
 int pause_draw(void)
 {
+    if (p.warm) {
+        p.warm = 0;
+        blur_warm();
+    }
     if (!p.open)
         return 0;
     switch (p.stage) {
     case BLUR_CLEAN:                    /* the game's own picture, nothing over it */
-        if (!blur_ready()) {            /* the shaders loaded here, the first time, under a held picture */
+        if (!blur_ready()) {            /* loaded at the first update (pause_update) */
             blur_give_up();
             return 0;
         }
@@ -1369,8 +1398,15 @@ static int pause_step(const nshvc_input *in, uint16_t pad[2])
     uint16_t press[2], nav, ctl_press[2] = { 0, 0 }, ctl;
     int i, toggle = 0, vk, item, clicked, confirm, request;
 
-    if (!p.ready)
+    if (!p.ready) {
         keys_load();
+        /* The blur's shaders, loaded with the game's first picture, before
+           anything is shown: on Metal the engine compiles a shader from its
+           source in the picture after it is loaded, and loaded at the first
+           pause the three held that picture 1.24 s (measured at 3840 x 2160;
+           the second pause 8 ms at most a picture). */
+        blur_ready();
+    }
 #if CONTROLLER_BIND
     for (i = 0; i < 2; i++) {
         int c = controls_controller(i);
