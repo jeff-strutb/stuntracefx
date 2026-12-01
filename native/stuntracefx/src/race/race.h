@@ -71,6 +71,10 @@ int race_view_selects(void);            /* Select and the pause screen's CAMERA 
 int race_view_switchable(void);
 int race_view_overhead(void);
 void race_view_toggle(void);
+/* Select pressed where race_view_selects: the game's camera to its next
+   point, from its last to the view from above, from above back to behind
+   the car on the first point (overhead.c) */
+void race_view_select(Object *car);
 int race_view_hold(void);
 int race_view_moving(void);
 float race_overhead_between(float between);

@@ -85,6 +85,23 @@
  * On a computer the corner's view button is gone (Jeff, 2026-11-29: "Remove
  * the Pause and Camera buttons from the upper left on every platform except
  * mobile, and make the camera angle one of the buttons in the pause menu").
+ *
+ * Select steps through every view there (Jeff, 2026-11-30: "Tab should
+ * toggle through all possible camera modes, not just original or
+ * isometric. There are 3 native to the original game"): the game's own
+ * camera points, then from above, then the first point again
+ * (race_view_select). The points are the player's car's camera list's
+ * (ObjectAttachLinked): in a speed race 3, behind the car near, behind it
+ * far and in the car; in Stunt Trax 2. On a point before the last, Select
+ * cues the step to the next as the original does (CameraPointFromTable,
+ * with its click); on the last it switches the view to from above, and
+ * once that switch has ended the game's camera, unseen, is put on its first
+ * point as a cue past the last puts it, without the click
+ * (camera_to_first), so Select there switches back to behind the car on
+ * the first point. The original's further point, which Select with L and R
+ * held takes, is not among them. The pause screen's CAMERA button and the
+ * view buttons switch between the view from above and the game's camera on
+ * the point it is on.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -121,6 +138,8 @@ static struct {
     unsigned count;                     /* the updates the switch has held */
     float between;                      /* the draw's place between the updates */
     float stood;                        /* the game's picture's, as it stood when the switch began */
+    int to_first;                       /* once the switch has ended, the camera of `director` to its first point */
+    uint16_t director;
 } view_switch;
 
 static void switch_load(void)
@@ -174,6 +193,7 @@ int race_view_overhead(void)
 void race_view_toggle(void)
 {
     switch_load();
+    view_switch.to_first = 0;
     if (view_switch.moving && view_switch.count == 0 && race_view_selects()) {
         /* chosen again before the switch has held an update (the pause screen holds the game until it
            shuts): the switch undone, the view as it was */
@@ -191,12 +211,50 @@ void race_view_toggle(void)
     option_overhead_set(view_switch.overhead);
 }
 
+void race_view_select(Object *car)
+{
+    Object *director = obj_at(car->link);
+    const Camera *c = camera_of(director->link);
+    uint8_t count = object_list_byte(c->word32);
+
+    switch_load();
+    if (view_switch.overhead) {
+        race_view_toggle();             /* from above: behind the car, its camera on its first point */
+    } else if ((uint8_t)(c->byte34 + 1) >= count) {
+        if (!race_view_switchable())
+            return;
+        race_view_toggle();             /* the last point: from above */
+        view_switch.to_first = 1;
+        view_switch.director = obj_ref(director);
+    } else {
+        director->director.state |= DIRECTOR_CUE;      /* the next point (CameraPointFromTable) */
+    }
+}
+
+/* the game's camera to its list's first point, as CameraPointFromTable's
+   cue past the last point takes it (a cue held while the camera's mode has
+   bit 5 is not taken), without the cue's click: the view is from above */
+static void camera_to_first(void)
+{
+    Object *director = obj_at(view_switch.director);
+    Camera *c = camera_of(director->link);
+
+    view_switch.to_first = 0;
+    if (c->mode & 0x0020)
+        return;
+    c->byte34 = 0;
+    director->director.steps = 0x0007;
+}
+
 int race_view_hold(void)
 {
     if (!view_switch.moving)
         return 0;
-    if (++view_switch.count >= SWITCH_UPDATES)
+    if (++view_switch.count >= SWITCH_UPDATES) {
         view_switch.moving = 0;         /* this update the last held */
+        if (view_switch.to_first && view_switch.overhead)
+            camera_to_first();
+    }
     return 1;
 }
 

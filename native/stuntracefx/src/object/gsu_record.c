@@ -558,17 +558,18 @@ void CarControlsToRecord(Object *o, uint16_t held, uint16_t prev, int player)
     if (held & 0x2000) {
         RecordButtonSequence(rec, held);
         /* Select pressed: where the race's view can switch (a one-player
-           race filling the window), the view switched between behind the car
-           and from above, unless Start is held with it (Jeff, 2026-11-29:
-           "make Select ... map to toggling between isometric and normal camera
-           angles"; race/overhead.c); elsewhere the camera to its next point,
-           as the original; not while the race is seen from above, where the
+           race filling the window), the next view of the camera's points
+           and the view from above, in turn, unless Start is held with it
+           (Jeff, 2026-11-30: "Tab should toggle through all possible camera
+           modes, not just original or isometric"; race/overhead.c
+           race_view_select); elsewhere the camera to its next point, as the
+           original; not while the race is seen from above, where the
            game's camera is not what is shown (Jeff, 2026-11-13: "disable
            traditional cam switch buttonw hile in isometric mode since it
            does nothing") */
         if (!(prev & 0x2000) && race_view_selects()) {
             if (!(held & 0x1000))
-                race_view_toggle();
+                race_view_select(o);
         } else if (!(prev & 0x2000) && !race_overhead_on()) {
             Object *linked = obj_at(o->link);
 
