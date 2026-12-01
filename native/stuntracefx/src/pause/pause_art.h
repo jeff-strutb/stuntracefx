@@ -26,19 +26,21 @@ PauseImg pause_img_new(float x, float y, float w, float h, float density);
 
 /* ---- what pause.c lays out (pause_art.c) ---- */
 
-/* the controls on the panel, in their tags' order: the left column top to
-   bottom, then the right */
+/* the controls on the panel, a list in two columns of six rows (Jeff,
+   2026-11-30: "Remove the controller from the pause screen and instead just
+   have a simple modern list of controls configuration with what they do and
+   what button is mapped to them"), each row what the control does and, at
+   its right, the key or controller button bound to it; in the list's order:
+   the left column top to bottom (the driving), then the right */
 #define PAUSE_CONTROLS 12
 typedef struct {
     uint16_t button;                    /* PAD_B... (system/game.h) */
     const char *name;                   /* what it does in the race (object/gsu_record.c CarControlsToRecord, race/pause.c) */
-    uint32_t colour;                    /* its name's on the tag */
-    float bx, by, br;                   /* the button's spot on the controller, its reach */
-    int right, row;                     /* the tag's column (0 left) and row */
+    int right, row;                     /* its row's column (0 left) and row */
 } PauseControl;
 extern const PauseControl pause_controls[PAUSE_CONTROLS];
 
-/* the panel's own buttons, in two rows of centred buttons under the controls:
+/* the panel's own buttons, in rows of centred buttons under the controls:
    RESUME, DEFAULTS and QUIT RACE (offered while a race is being driven); FULL
    SCREEN (offered where the window can be), FPS COUNTER and the controls
    switch, CONTROLS ORIGINAL or CONTROLS MODERN (input/controls.c); in a row of
@@ -53,16 +55,16 @@ enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_FULL_SCR
 #define PAUSE_OPTIONS (PAUSE_ITEMS - PAUSE_OPTION)
 #define PAUSE_VALUED PAUSE_FULL_SCREEN                  /* from this item on, a button shows a value: ON or OFF, for PAUSE_MODE ORIGINAL or MODERN, for PAUSE_CAMERA NORMAL or ISOMETRIC */
 #define PAUSE_ROWS 3                                    /* the rows of panel buttons */
-/* the player buttons above the controller, PLAYER 1 and PLAYER 2 side by
+/* the player buttons above the list, PLAYER 1 and PLAYER 2 side by
    side: pressing one shows and changes that player's controls, and it is
    shown in use. Items after the rest, drawn into a picture of their own
    with which is in use and which is chosen (pause_draw_player), not the
    panel's, with no lit pictures of their own. */
 #define PAUSE_PLAYER1 PAUSE_ITEMS
 #define PAUSE_PLAYER2 (PAUSE_ITEMS + 1)
-/* the controls the tags describe: Modern (1) or Original (0). In Modern L and R
-   no longer steer harder by themselves: they put the wheel at full lock at
-   once, so their tags say so. */
+/* the controls the list describes: Modern (1) or Original (0). In Modern L
+   and R no longer steer harder by themselves: they put the wheel at full lock
+   at once, so their rows say so. */
 void pause_art_modern(int on);
 /* whether FULL SCREEN is offered (a window that can be full screen) and
    whether QUIT RACE is (a race is being driven); the rows centre what is */
@@ -77,16 +79,19 @@ void pause_button_rect(int item, float *x, float *y, float *w, float *h);
 /* the row of a panel button (0 RESUME's, 1 FULL SCREEN's) */
 int pause_item_row(int item);
 
-/* the boxes the overlays cover, in points: a control's tag, an item lit
-   (a control's tag, line and ring; a panel button), the hint's two lines */
-void pause_tag_box(int control, float *x, float *y, float *w, float *h);
+/* the boxes the overlays cover, in points: a control's row, an item lit
+   (a control's row; a panel button), the hint's two lines */
+void pause_row_box(int control, float *x, float *y, float *w, float *h);
 void pause_lit_box(int item, float *x, float *y, float *w, float *h);
 void pause_hint_box(float *x, float *y, float *w, float *h);
 
 /* the pictures; each fills an image made for its box */
-void pause_draw_panel(PauseImg *m);     /* everything that never changes, every item unlit */
-/* a tag: what the button does, then (smaller) the key or controller button bound to it */
-void pause_draw_tag(PauseImg *m, int control, const char *key, int asking);
+/* everything that never changes: the plate and the title (the options menu's
+   panel too) */
+void pause_draw_panel(PauseImg *m);
+/* a control's row: what the control does, and at the row's right the key or
+   controller button bound to it ("..." while one is asked for) */
+void pause_draw_row(PauseImg *m, int control, const char *key, int asking);
 void pause_draw_lit(PauseImg *m, int item);
 void pause_draw_hint(PauseImg *m, const char *line1, uint32_t colour1, const char *line2);
 /* the panel's buttons with their values (on[k] for PAUSE_OPTION + k), the
@@ -99,17 +104,15 @@ void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit);
 void pause_player_box(float *x, float *y, float *w, float *h);
 void pause_draw_player(PauseImg *m, int player, int lit);
 /* the item at the panel's point (x, y), for the pointer: a control (its
-   tag, or its button on the controller), a panel button shown, or a
-   player button; -1 none */
+   row), a panel button shown, or a player button; -1 none */
 int pause_item_at(float x, float y);
 
 /* ---- the options menu (iOS, whose controls cannot be changed) ---- */
 
-/* the panel of the options menu: the title and the items one under the
-   other, no controller; its items by their own pictures, over it */
+/* the options menu: the items one under the other, no list of the controls,
+   each by its own picture over the panel (pause_draw_panel) */
 enum { PAUSE_MENU_RESUME, PAUSE_MENU_AUTO, PAUSE_MENU_FPS, PAUSE_MENU_CONTROLS, PAUSE_MENU_CAMERA, PAUSE_MENU_QUIT, PAUSE_MENU_ITEMS };
 void pause_menu_box(int item, float *x, float *y, float *w, float *h);
-void pause_draw_menu_panel(PauseImg *m);
 /* an item, lit while chosen; `on` is an option item's value (CONTROLS: 1 Modern; CAMERA: 1 isometric) */
 void pause_draw_menu_item(PauseImg *m, int item, int on, int lit);
 
@@ -131,13 +134,8 @@ extern const float pause_view_dash[3][5];
 /* the distance from (px, py) to the convex polygon xy of n corners, inside < 0 */
 float pause_poly_distance(float px, float py, const float *xy, int n);
 
-/* ---- the letters and the controller ---- */
+/* ---- the letters ---- */
 
 const uint8_t *pause_glyph(char c);     /* a 5 x 7 capital's rows, bit 4 leftmost; NULL: none */
-
-/* The controller (pad_art.c) blended over px (w x h, 0xAARRGGBB straight
-   alpha): its drawing's pixels at k points each, its (500, 300) at the point
-   (cx, cy), `density` pixels a point. */
-void pad_draw(uint32_t *px, int w, int h, float density, float k, float cx, float cy);
 
 #endif

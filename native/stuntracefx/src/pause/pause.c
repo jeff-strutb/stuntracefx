@@ -6,18 +6,21 @@
  * should be replaced by Start to load the pause menu we have now"), stops
  * the game's logic where it stands; the engine's updates go on, and so does the drawing of the picture
  * as it stood. The sound goes silent and its driver holds where it is
- * (music_pause). Over the picture lie a navy tint and a panel: Jeff's
- * controller with a tag beside each button saying what it does in the game and,
- * smaller, the key or button bound to it, and a line from the tag to the button.
+ * (music_pause). Over the picture lie a navy tint and a panel: a list of the
+ * controls, two columns of six rows, each row what the control does in the
+ * game and, at its right, the key or button bound to it (Jeff, 2026-11-30:
+ * "Remove the controller from the pause screen and instead just have a
+ * simple modern list of controls configuration with what they do and what
+ * button is mapped to them").
  *
- * The pad moves among the tags and the panel's buttons (move, which lists
+ * The pad moves among the rows and the panel's buttons (move, which lists
  * the graph); B, A or Start chooses. The left stick and each controller's own
  * d-pad, south, east and menu buttons always move and choose here, whatever
- * the player has bound (raw_nav), so no remapping strands the player. A click of the pointer chooses what it is on (a tag, its button
- * on the controller, a panel button) and presses it. The PLAYER 1 and
- * PLAYER 2 buttons above the controller show and change that player's
- * controls, the one in use filled gold (it opens on player 1's). A tag
- * chosen asks for its button's new key or controller button: for player 1
+ * the player has bound (raw_nav), so no remapping strands the player. A click
+ * of the pointer chooses what it is on (a row, a panel button) and presses
+ * it. The PLAYER 1 and PLAYER 2 buttons above the list show and change that
+ * player's controls, the one in use filled gold (it opens on player 1's). A
+ * row chosen asks for its control's new key or controller button: for player 1
  * the next key pressed, or button pressed on player 1's controller, takes
  * it; for player 2, who has no keys, the next button pressed on player 2's
  * controller (Escape, Select + Start or a click cancels, so the controller buttons
@@ -34,16 +37,16 @@
  * window can) and FPS COUNTER shows or hides the counter (system/fps.c),
  * both kept in the options, and CONTROLS switches between ORIGINAL (Left and
  * Right steer, L and R the sharp turn) and MODERN (one analogue steer value
- * covers the whole range, input/controls.c; in it L and R are tagged FULL
+ * covers the whole range, input/controls.c; in it L and R are listed as FULL
  * TURN, what they do there), kept in the options too (Jeff, 2026-11-23:
  * "Implement a original/modern Controls toggle in the pause menu"); on
  * the iPhone and iPad it is an item of the options menu. Buttons held as the
- * screen closes reach the game only once let go. Each tag names what is
+ * screen closes reach the game only once let go. Each row names what is
  * bound for the player shown: player 1's on the device player 1 last used,
  * player 2's on their controller (controls_name).
  *
  * Every picture is drawn once into an image (pause_art.c) and laid over the
- * window as an overlay the GPU blends. What changes is its own image (a tag,
+ * window as an overlay the GPU blends. What changes is its own image (a row,
  * the hint), redrawn only when it changes, or one of the items' lit pictures
  * shown in its place.
  *
@@ -76,7 +79,7 @@
 #include "system/game.h"
 
 /* iOS: the touch controls cannot be changed, so the screen is an options menu
-   (resume, auto-accelerate, quit the race) in place of the controller's map */
+   (resume, auto-accelerate, quit the race) in place of the list of controls */
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
@@ -135,10 +138,12 @@
 #define BLUR_SIGMA 3.0f
 enum { BLUR_DONE, BLUR_CLEAN, BLUR_ACROSS, BLUR_DOWN, BLUR_KEEP };
 
-/* The overlays, the game's only ones: the tint, the panel, the tags, the
-   item chosen, the option with its value, the player buttons, the hint, the
-   corner button, in that order upward. */
-enum { O_TINT = 12, O_PANEL, O_TAGS, O_LIT = O_TAGS + PAUSE_CONTROLS, O_OPTION, O_PLAYER, O_HINT, O_BUTTON, O_VIEW, O_END };
+/* The overlays, the game's only ones: the tint, the panel, the controls'
+   rows (the options menu's items), the item chosen, the option with its
+   value, the player buttons, the hint, the corner button, in that order
+   upward. */
+enum { O_TINT = 12, O_PANEL, O_ROWS, O_LIT = O_ROWS + PAUSE_CONTROLS, O_OPTION, O_PLAYER, O_HINT, O_BUTTON, O_VIEW, O_END };
+_Static_assert(PAUSE_MENU_ITEMS <= PAUSE_CONTROLS, "the options menu's items fit the rows' overlays");
 _Static_assert(O_END <= NSHVC_OVERLAYS, "the pause screen's overlays fit the engine's");
 
 /* the buttons in the order the save keeps, and the game's own keys for
@@ -180,10 +185,10 @@ static struct {
 
     /* the pictures: made at `density` pixels a point; 0 none yet */
     float density;
-    nshvc_image tint, panel, tags[PAUSE_CONTROLS], lit[PAUSE_ITEMS], hint;
-    int tag_w[PAUSE_CONTROLS], tag_h[PAUSE_CONTROLS], lit_w[PAUSE_ITEMS], lit_h[PAUSE_ITEMS], panel_w, panel_h, hint_w, hint_h;
-    char tag_shown[PAUSE_CONTROLS][32]; /* what each tag's image shows, and whether asking */
-    int tag_asking[PAUSE_CONTROLS];
+    nshvc_image tint, panel, rows[PAUSE_CONTROLS], lit[PAUSE_ITEMS], hint;
+    int row_w[PAUSE_CONTROLS], row_h[PAUSE_CONTROLS], lit_w[PAUSE_ITEMS], lit_h[PAUSE_ITEMS], panel_w, panel_h, hint_w, hint_h;
+    char row_shown[PAUSE_CONTROLS][32]; /* what each row's image shows, and whether asking */
+    int row_asking[PAUSE_CONTROLS];
     char hint_shown[2][48];
     nshvc_image option;                 /* the options' buttons, with their values (pause_draw_options) */
     int option_w, option_h, option_shown; /* what it shows (options_want); -1 not yet */
@@ -489,9 +494,9 @@ static void pictures_make(float density)
     p.density = density;
     pause_art_full_screen(display_can_full_screen());
     m = pause_img_new(0, 0, PAUSE_PW, PAUSE_PH, density);
+    pause_draw_panel(&m);
+    p.panel = image_of(&m, &p.panel_w, &p.panel_h);
     if (MENU_MODE) {
-        pause_draw_menu_panel(&m);
-        p.panel = image_of(&m, &p.panel_w, &p.panel_h);
         for (i = 0; i < PAUSE_MENU_ITEMS; i++) {
             pause_menu_box(i, &x, &y, &w, &h);
             p.mi_w[i] = (int)ceilf(w * density);
@@ -501,8 +506,6 @@ static void pictures_make(float density)
         }
         return;
     }
-    pause_draw_panel(&m);
-    p.panel = image_of(&m, &p.panel_w, &p.panel_h);
     for (i = 0; i < PAUSE_OPTION; i++) {            /* the buttons are lit in their own picture */
         pause_lit_box(i, &x, &y, &w, &h);
         m = pause_img_new(x, y, w, h, density);
@@ -510,12 +513,12 @@ static void pictures_make(float density)
         p.lit[i] = image_of(&m, &p.lit_w[i], &p.lit_h[i]);
     }
     for (i = 0; i < PAUSE_CONTROLS; i++) {
-        pause_tag_box(i, &x, &y, &w, &h);
-        p.tag_w[i] = (int)ceilf(w * density);
-        p.tag_h[i] = (int)ceilf(h * density);
-        p.tags[i] = nshvc_image_create((uint32_t)p.tag_w[i], (uint32_t)p.tag_h[i], NSHVC_IMAGE_RGBA);
-        p.tag_shown[i][0] = 0;
-        p.tag_asking[i] = -1;           /* drawn at the first look */
+        pause_row_box(i, &x, &y, &w, &h);
+        p.row_w[i] = (int)ceilf(w * density);
+        p.row_h[i] = (int)ceilf(h * density);
+        p.rows[i] = nshvc_image_create((uint32_t)p.row_w[i], (uint32_t)p.row_h[i], NSHVC_IMAGE_RGBA);
+        p.row_shown[i][0] = 0;
+        p.row_asking[i] = -1;           /* drawn at the first look */
     }
     pause_hint_box(&x, &y, &w, &h);
     p.hint_w = (int)ceilf(w * density);
@@ -616,8 +619,8 @@ static void menu_refresh(void)
     }
 }
 
-/* A tag's key as the player shown's device names it, in capitals. */
-static void tag_text(int c, char *out, size_t n)
+/* A row's key or button as the player shown's device names it, in capitals. */
+static void row_text(int c, char *out, size_t n)
 {
     const char *s = controls_name(p.player, pause_controls[c].button);
     size_t i;
@@ -629,16 +632,16 @@ static void tag_text(int c, char *out, size_t n)
     out[i] = 0;
 }
 
-static void tags_refresh(void)
+static void rows_refresh(void)
 {
     static int modern_shown = -1;
     int c;
 
-    if (option_modern() != modern_shown) {  /* L and R's tags say what they do in the controls shown */
+    if (option_modern() != modern_shown) {  /* L and R's rows say what they do in the controls shown */
         modern_shown = option_modern() != 0;
         pause_art_modern(modern_shown);
         for (c = 0; c < PAUSE_CONTROLS; c++)
-            p.tag_asking[c] = -1;
+            p.row_asking[c] = -1;
     }
     for (c = 0; c < PAUSE_CONTROLS; c++) {
         char key[32];
@@ -646,18 +649,18 @@ static void tags_refresh(void)
         float x, y, w, h;
         PauseImg m;
 
-        tag_text(c, key, sizeof key);
-        if (!p.tags[c].id || (asking == p.tag_asking[c] && !strcmp(key, p.tag_shown[c])))
+        row_text(c, key, sizeof key);
+        if (!p.rows[c].id || (asking == p.row_asking[c] && !strcmp(key, p.row_shown[c])))
             continue;
-        pause_tag_box(c, &x, &y, &w, &h);
+        pause_row_box(c, &x, &y, &w, &h);
         m = pause_img_new(x, y, w, h, p.density);
         if (!m.px)
             continue;
-        pause_draw_tag(&m, c, key, asking);
-        nshvc_image_write(p.tags[c], m.px);
+        pause_draw_row(&m, c, key, asking);
+        nshvc_image_write(p.rows[c], m.px);
         free(m.px);
-        snprintf(p.tag_shown[c], sizeof p.tag_shown[c], "%s", key);
-        p.tag_asking[c] = asking;
+        snprintf(p.row_shown[c], sizeof p.row_shown[c], "%s", key);
+        p.row_asking[c] = asking;
     }
 }
 
@@ -883,7 +886,7 @@ static void show(void)
     if (MENU_MODE)
         menu_refresh();
     else {
-        tags_refresh();
+        rows_refresh();
         hint_refresh();
         option_refresh();
         player_refresh();
@@ -894,13 +897,13 @@ static void show(void)
     if (MENU_MODE) {
         for (i = 0; i < PAUSE_MENU_ITEMS; i++) {
             pause_menu_box(i, &x, &y, &bw, &bh);
-            place(O_TAGS + (uint32_t)i, p.mi[i], x, y, p.mi_w[i], p.mi_h[i], ox, oy, scale);
+            place(O_ROWS + (uint32_t)i, p.mi[i], x, y, p.mi_w[i], p.mi_h[i], ox, oy, scale);
         }
         return;
     }
     for (i = 0; i < PAUSE_CONTROLS; i++) {
-        pause_tag_box(i, &x, &y, &bw, &bh);
-        place(O_TAGS + (uint32_t)i, p.tags[i], x, y, p.tag_w[i], p.tag_h[i], ox, oy, scale);
+        pause_row_box(i, &x, &y, &bw, &bh);
+        place(O_ROWS + (uint32_t)i, p.rows[i], x, y, p.row_w[i], p.row_h[i], ox, oy, scale);
     }
     if (p.chosen >= PAUSE_OPTION) {
         nshvc_image none = { 0 };
@@ -966,18 +969,18 @@ static int button_along(int i, int right)
 }
 
 /* The item a direction leads to from item i.
-   Player buttons: Down to the top tag on their side (PLAYER 1 the left column,
-   PLAYER 2 the right); Left and Right between them.
-   Tags, two columns of six: Up and Down along a column; Left and Right to the
-   other column's tag in the row; Up from the top row to the player button on
-   their side; Down from the bottom row to the first button of the first row
-   (left column) or its last (right).
+   Player buttons: Down to the list's top row on their side (PLAYER 1 the left
+   column, PLAYER 2 the right); Left and Right between them.
+   The list's rows, two columns of six: Up and Down along a column; Left and
+   Right to the other column's row beside; Up from the top to the player
+   button on their side; Down from the bottom to the first button of the
+   panel's first row (left column) or its last (right).
    Panel buttons, three rows each centred: Left and Right along the row, round;
    Down from a row to the next row's button nearest across (staying put when
    that row offers none: CAMERA's outside a race); Up from a lower row likewise
-   to the one above's; Up from the first row to the bottom
-   tag of the column the button's middle lies in (the left half's, else the
-   right's). Every item reaches every other by these. */
+   to the one above's; Up from the first row to the bottom row of the list's
+   column the button's middle lies in (the left half's, else the right's).
+   Every item reaches every other by these. */
 static int move(int i, uint16_t dir)
 {
     int right, row;

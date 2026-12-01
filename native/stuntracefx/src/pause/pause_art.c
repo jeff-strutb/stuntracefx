@@ -1,14 +1,14 @@
 /*
  * pause_art.c: the pause screen's pictures (pause_art.h): a dark plate edged
- * in gold, the title between a racing flag's checks, Jeff's controller
- * (pad_art.c) with a tag beside it for each of its buttons, saying what the
- * button does in the game and, smaller, the key or button bound to it, and a
- * line from the tag to the button, the player buttons above it (whose controls are
- * shown), the hint below, RESUME, DEFAULTS and the options. Each is
- * drawn once into an image; pause.c lays the images over the window and the
- * GPU shows them. What changes (a key's name on its tag, the item chosen,
- * the hint) is its own image over the panel's, redrawn only when it changes
- * or, for the item chosen, one of the items' lit pictures shown in its place.
+ * in gold, the title between a racing flag's checks, the list of the
+ * controls in two columns, each row saying what the control does and, at
+ * its right in a key's cap, the key or button bound to it, the player
+ * buttons above it (whose controls are shown), the hint below, RESUME,
+ * DEFAULTS and the options. Each is drawn once into an image; pause.c lays
+ * the images over the window and the GPU shows them. What changes (a key's
+ * name in its row, the item chosen, the hint) is its own image over the
+ * panel's, redrawn only when it changes or, for the item chosen, one of the
+ * items' lit pictures shown in its place.
  *
  * Every shape is drawn by each pixel's distance from it, an edge blended
  * across one pixel, over the shape's own bounds only.
@@ -25,16 +25,23 @@
 #define GOLD 0xF5D34A
 #define PLATE 0x141414
 #define WHITE 0xF2F2F2
-#define LIT_FILL 0x3A2E08               /* a tag asked for, a panel button chosen */
-#define LINE_GREY 0xA4A4B0
-#define BIND_GREY 0xB4B4C0              /* the key or button on a tag, under what it does */
+#define LIT_FILL 0x3A2E08               /* a row asked for, a panel button chosen */
+#define ROW_EDGE 0x7A7A84
+#define CAP_FILL 0x2A2A34               /* the key's cap at a row's right, holding the key or button bound */
+#define CAP_EDGE 0x8A8A96
 
-#define PADK 0.3645f                    /* the controller: points a drawing pixel */
-#define PAD_CX 320.0f                   /* where its (500, 300) goes */
-#define PAD_CY 190.0f
-
-#define TAG_W 150.0f
-#define TAG_H 30.0f
+/* the list: two columns of six rows, the left's from ROW_X, the right's as
+   far in from the panel's right, under the player buttons and over the
+   hint (from 306) */
+#define ROW_W 292.0f
+#define ROW_H 30.0f
+#define ROW_X 22.0f
+#define ROW_Y 100.0f
+#define ROW_PITCH 34.0f
+#define NAME_DOT 1.5f                   /* what a control does: a font pixel's points */
+#define CAP_DOT 1.25f                   /* the key or button bound, at most */
+#define CAP_PAD 7.0f                    /* the cap's room each side of its letters */
+#define CAP_MIN 26.0f                   /* the cap's least width */
 #define MARGIN 2.0f                     /* round an image's box, for its edges' blending */
 
 PauseImg pause_img_new(float x, float y, float w, float h, float density)
@@ -72,8 +79,6 @@ static void blend(PauseImg *m, int x, int y, uint32_t c, float a)
 }
 
 static float cover(float d) { return d < -0.5f ? 1 : d > 0.5f ? 0 : 0.5f - d; }
-
-static float d_circle(float px, float py, float cx, float cy, float r) { return hypotf(px - cx, py - cy) - r; }
 
 static float d_segment(float px, float py, float ax, float ay, float bx, float by)
 {
@@ -119,22 +124,6 @@ static void rrect(PauseImg *m, float x, float y, float w, float h, float r, uint
 static void rrect_edge(PauseImg *m, float x, float y, float w, float h, float r, float t, uint32_t c, float a)
 {
     SHAPE(m, x - t, y - t, x + w + t, y + h + t, c, a, fabsf(d_roundrect(px, py, x, y, w, h, r)) - t / 2);
-}
-
-static void disc(PauseImg *m, float cx, float cy, float r, uint32_t c, float a)
-{
-    SHAPE(m, cx - r, cy - r, cx + r, cy + r, c, a, d_circle(px, py, cx, cy, r));
-}
-
-static void ring(PauseImg *m, float cx, float cy, float r, float t, uint32_t c, float a)
-{
-    SHAPE(m, cx - r - t, cy - r - t, cx + r + t, cy + r + t, c, a, fabsf(d_circle(px, py, cx, cy, r)) - t / 2);
-}
-
-static void line(PauseImg *m, float ax, float ay, float bx, float by, float t, uint32_t c, float a)
-{
-    SHAPE(m, fminf(ax, bx) - t, fminf(ay, by) - t, fmaxf(ax, bx) + t, fmaxf(ay, by) + t, c, a,
-          d_segment(px, py, ax, ay, bx, by) - t / 2);
 }
 
 /* ---- the letters: 5 x 7 capitals, digits and the keys' marks ---- */
@@ -219,23 +208,22 @@ static void text_centre(PauseImg *m, const char *s, float cx, float top, float d
 /* ---- the layout ---- */
 
 const PauseControl pause_controls[PAUSE_CONTROLS] = {
-    /* the spots: the drawing's (pad_art.c) at PADK, its (500, 300) at (PAD_CX, PAD_CY) */
     /* what each does in the race: CarControlsToRecord's reading of the pad (object/gsu_record.c): B the gas,
        A the brake, and reverse below a crawl, Y the boost, X the jump, Left and Right steer, L and R steer
        sharply, Up and Down tilt the car while it is in the air, Select the camera, Start the pause (the
-       game's pause screen, race/pause.c) */
-    { PAD_L, "SHARP TURN LEFT", WHITE, 228.9f, 124.8f, 10, 0, 0 },
-    { PAD_UP, "AIR TILT UP", WHITE, 227.9f, 173.1f, 7, 0, 1 },
-    { PAD_LEFT, "STEER LEFT", WHITE, 211.1f, 189.8f, 7, 0, 2 },
-    { PAD_RIGHT, "STEER RIGHT", WHITE, 244.4f, 189.8f, 7, 0, 3 },
-    { PAD_DOWN, "AIR TILT DOWN", WHITE, 227.9f, 206.4f, 7, 0, 4 },
-    { PAD_SELECT, "CHANGE CAMERA", WHITE, 297.6f, 201.0f, 8, 0, 5 },
-    { PAD_R, "SHARP TURN RIGHT", WHITE, 411.3f, 124.8f, 10, 1, 0 },
-    { PAD_X, "JUMP", 0x5A8CF5, 407.7f, 163.6f, 10.5f, 1, 1 },
-    { PAD_Y, "BOOST", 0x3CC070, 383.3f, 188.2f, 10.5f, 1, 2 },
-    { PAD_A, "BRAKE / REVERSE", 0xF0504A, 437.2f, 191.1f, 10.5f, 1, 3 },
-    { PAD_B, "ACCELERATE", 0xF5D34A, 412.6f, 215.9f, 10.5f, 1, 4 },
-    { PAD_START, "PAUSE", WHITE, 332.3f, 201.0f, 8, 1, 5 },
+       game's pause screen, race/pause.c). The driving down the left column, the rest down the right. */
+    { PAD_B, "ACCELERATE", 0, 0 },
+    { PAD_A, "BRAKE / REVERSE", 0, 1 },
+    { PAD_LEFT, "STEER LEFT", 0, 2 },
+    { PAD_RIGHT, "STEER RIGHT", 0, 3 },
+    { PAD_L, "SHARP TURN LEFT", 0, 4 },
+    { PAD_R, "SHARP TURN RIGHT", 0, 5 },
+    { PAD_Y, "BOOST", 1, 0 },
+    { PAD_X, "JUMP", 1, 1 },
+    { PAD_UP, "AIR TILT UP", 1, 2 },
+    { PAD_DOWN, "AIR TILT DOWN", 1, 3 },
+    { PAD_SELECT, "CHANGE CAMERA", 1, 4 },
+    { PAD_START, "PAUSE", 1, 5 },
 };
 
 #define BTN_W 190.0f
@@ -260,7 +248,7 @@ static int camera_offered;
 static int modern;
 void pause_art_modern(int on) { modern = on != 0; }
 
-/* what a control's tag says: in Modern, L and R put the wheel at full lock at
+/* what a control's row says: in Modern, L and R put the wheel at full lock at
    once (input/controls.c), the sharp turn the stick or the wheel reaches at
    full deflection, not a turn of their own */
 static const char *control_name(int i)
@@ -319,67 +307,33 @@ static void button_at(int b, float *x, float *y, float *w, float *h)
 
 void pause_button_rect(int item, float *x, float *y, float *w, float *h) { button_at(item - PAUSE_CONTROLS, x, y, w, h); }
 
-/* the tag itself, without the image's margin */
-static void tag_at(int i, float *x, float *y)
+/* a control's row itself, without the image's margin */
+static void row_at(int i, float *x, float *y)
 {
-    *x = pause_controls[i].right ? PAUSE_PW - 12 - TAG_W : 12;
-    *y = 96 + (float)pause_controls[i].row * 36;
+    *x = pause_controls[i].right ? PAUSE_PW - ROW_X - ROW_W : ROW_X;
+    *y = ROW_Y + (float)pause_controls[i].row * ROW_PITCH;
 }
 
-void pause_tag_box(int control, float *x, float *y, float *w, float *h)
+void pause_row_box(int control, float *x, float *y, float *w, float *h)
 {
-    tag_at(control, x, y);
+    row_at(control, x, y);
     *x -= MARGIN;
     *y -= MARGIN;
-    *w = TAG_W + 2 * MARGIN;
-    *h = TAG_H + 2 * MARGIN;
+    *w = ROW_W + 2 * MARGIN;
+    *h = ROW_H + 2 * MARGIN;
 }
-
-/* a control's line: from the tag's inner edge to the button's edge (a face
-   button) or its spot (the rest, with a dot there) */
-static void control_line(int i, float *ex, float *ey, float *fx, float *fy, int *dot)
-{
-    const PauseControl *k = &pause_controls[i];
-    float tx, ty, dx, dy, l, end;
-
-    tag_at(i, &tx, &ty);
-    *ex = k->right ? tx : tx + TAG_W;
-    *ey = ty + TAG_H / 2;
-    dx = k->bx - *ex;
-    dy = k->by - *ey;
-    l = hypotf(dx, dy);
-    end = k->button & (PAD_A | PAD_B | PAD_X | PAD_Y) ? k->br : 0;
-    *fx = k->bx - dx / l * end;
-    *fy = k->by - dy / l * end;
-    *dot = 1;
-}
-
-#define RING_GAP 2.5f                   /* the chosen button's ring, out from its reach */
 
 void pause_lit_box(int item, float *x, float *y, float *w, float *h)
 {
-    float x0, y0, x1, y1;
-
-    if (item >= PAUSE_CONTROLS) {
-        float bw, bh;
-
-        button_at(item - PAUSE_CONTROLS, &x0, &y0, &bw, &bh);
-        x1 = x0 + bw;
-        y1 = y0 + bh;
-    } else {
-        const PauseControl *k = &pause_controls[item];
-        float tx, ty, reach = k->br + RING_GAP + 1;
-
-        tag_at(item, &tx, &ty);
-        x0 = fminf(tx, k->bx - reach);
-        y0 = fminf(ty, k->by - reach);
-        x1 = fmaxf(tx + TAG_W, k->bx + reach);
-        y1 = fmaxf(ty + TAG_H, k->by + reach);
+    if (item < PAUSE_CONTROLS) {
+        pause_row_box(item, x, y, w, h);
+        return;
     }
-    *x = x0 - MARGIN;
-    *y = y0 - MARGIN;
-    *w = x1 - x0 + 2 * MARGIN;
-    *h = y1 - y0 + 2 * MARGIN;
+    button_at(item - PAUSE_CONTROLS, x, y, w, h);
+    *x -= MARGIN;
+    *y -= MARGIN;
+    *w += 2 * MARGIN;
+    *h += 2 * MARGIN;
 }
 
 void pause_hint_box(float *x, float *y, float *w, float *h)
@@ -451,10 +405,9 @@ void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit)
     }
 }
 
-/* the player buttons, side by side: between the title and the controller,
-   clear of the controller's top (its drawing reaches 120.7 points down), of
-   the lines from the top tags (109 points down and lower) and of the tags'
-   columns (to 162 and from 478 points across) */
+/* the player buttons, side by side between the title and the list: PLAYER
+   1 ending where the left column does, PLAYER 2 starting where the right one
+   does */
 #define PLAYER_W 140.0f
 #define PLAYER_H 30.0f
 #define PLAYER_GAP 12.0f
@@ -511,32 +464,15 @@ int pause_item_at(float px, float py)
             return i;
     }
     for (i = 0; i < PAUSE_CONTROLS; i++) {
-        tag_at(i, &x, &y);
-        if (in_rect(px, py, x, y, TAG_W, TAG_H))
+        row_at(i, &x, &y);
+        if (in_rect(px, py, x, y, ROW_W, ROW_H))
             return i;
     }
-    /* a button on the controller: the nearest within its ring */
-    {
-        int best = -1;
-        float bd = 0;
-
-        for (i = 0; i < PAUSE_CONTROLS; i++) {
-            const PauseControl *k = &pause_controls[i];
-            float d = hypotf(px - k->bx, py - k->by);
-
-            if (d <= k->br + RING_GAP && (best < 0 || d < bd)) {
-                best = i;
-                bd = d;
-            }
-        }
-        return best;
-    }
+    return -1;
 }
 
 void pause_draw_panel(PauseImg *m)
 {
-    int i;
-
     /* the plate, edged in gold */
     rrect(m, 2, 2, PAUSE_PW - 4, PAUSE_PH - 4, 18, 0x0E1220, 0.62f);
     rrect_edge(m, 3, 3, PAUSE_PW - 6, PAUSE_PH - 6, 17, 1.5f, GOLD, 1);
@@ -544,18 +480,6 @@ void pause_draw_panel(PauseImg *m)
     text_centre(m, "PAUSED", PAUSE_PW / 2.0f, 22, 3.5f, GOLD);
     checks(m, 136, 26, 10, 9);
     checks(m, PAUSE_PW - 136 - 90, 26, 10, 9);
-    /* the controller, and the lines from each tag to its button */
-    if (m->px)
-        pad_draw(m->px, m->w, m->h, m->density, PADK, PAD_CX - m->x0, PAD_CY - m->y0);
-    for (i = 0; i < PAUSE_CONTROLS; i++) {
-        float ex, ey, fx, fy;
-        int dot;
-
-        control_line(i, &ex, &ey, &fx, &fy, &dot);
-        line(m, ex, ey, fx, fy, 1.25f, LINE_GREY, 1);
-        if (dot)
-            disc(m, fx, fy, 1.9f, LINE_GREY, 1);
-    }
 }
 
 /* ---- the options menu ---- */
@@ -578,15 +502,6 @@ void pause_menu_box(int item, float *x, float *y, float *w, float *h)
     *y -= MARGIN;
     *w += 2 * MARGIN;
     *h += 2 * MARGIN;
-}
-
-void pause_draw_menu_panel(PauseImg *m)
-{
-    rrect(m, 2, 2, PAUSE_PW - 4, PAUSE_PH - 4, 18, 0x0E1220, 0.62f);
-    rrect_edge(m, 3, 3, PAUSE_PW - 6, PAUSE_PH - 6, 17, 1.5f, GOLD, 1);
-    text_centre(m, "PAUSED", PAUSE_PW / 2.0f, 22, 3.5f, GOLD);
-    checks(m, 136, 26, 10, 9);
-    checks(m, PAUSE_PW - 136 - 90, 26, 10, 9);
 }
 
 void pause_draw_menu_item(PauseImg *m, int item, int on, int lit)
@@ -612,42 +527,40 @@ void pause_draw_menu_item(PauseImg *m, int item, int on, int lit)
     text_centre(m, name, x + w / 2, y + (h - 7 * 2.25f) / 2, 2.25f, lit ? GOLD : WHITE);
 }
 
-/* A tag: what the button does, in the button's colour, and under it,
-   smaller, the key or controller button bound to it ("..." while it is asked
-   for). */
-void pause_draw_tag(PauseImg *m, int control, const char *key, int asking)
+/* A control's row: what the control does at its left, and at its right,
+   in a key's cap, the key or controller button bound to it ("..." in gold
+   while one is asked for, the row then filled as a chosen button is). The
+   cap's letters shrink only where they would reach the name. */
+void pause_draw_row(PauseImg *m, int control, const char *key, int asking)
 {
-    const PauseControl *k = &pause_controls[control];
-    float tx, ty, dot, room = TAG_W - 18;
-    const char *shown = asking ? "..." : key;
+    const char *name = control_name(control), *shown = asking ? "..." : key;
+    float x, y, cx, cw, dot, room;
 
-    tag_at(control, &tx, &ty);
-    rrect(m, tx, ty, TAG_W, TAG_H, 6, asking ? LIT_FILL : PLATE, 0.85f);
-    rrect_edge(m, tx + 0.75f, ty + 0.75f, TAG_W - 1.5f, TAG_H - 1.5f, 5.5f, 0.9f, k->colour == WHITE ? 0x7A7A84 : k->colour, 1);
-    dot = fminf(1.3f, room / ((float)strlen(control_name(control)) * 6 - 1));
-    text_at(m, control_name(control), tx + 9, ty + 5, dot, k->colour);
+    row_at(control, &x, &y);
+    rrect(m, x, y, ROW_W, ROW_H, 6, asking ? LIT_FILL : PLATE, 0.85f);
+    rrect_edge(m, x + 0.75f, y + 0.75f, ROW_W - 1.5f, ROW_H - 1.5f, 5.5f, 0.9f, ROW_EDGE, 1);
+    text_at(m, name, x + 12, y + (ROW_H - 7 * NAME_DOT) / 2, NAME_DOT, WHITE);
     if (!*shown)
         return;
-    dot = fminf(1.0f, room / ((float)strlen(shown) * 6 - 1));
-    text_at(m, shown, tx + 9, ty + 17.5f, dot, asking ? GOLD : BIND_GREY);
+    /* the cap's letters: from 12 past the name's end to 6 in from the row's right, less the cap's own room */
+    room = ROW_W - 12 - text_width(name, NAME_DOT) - 12 - 6 - 2 * CAP_PAD;
+    dot = fminf(CAP_DOT, room / ((float)strlen(shown) * 6 - 1));
+    cw = fmaxf(text_width(shown, dot) + 2 * CAP_PAD, CAP_MIN);
+    cx = x + ROW_W - 6 - cw;
+    rrect(m, cx, y + 5, cw, ROW_H - 10, 4, asking ? LIT_FILL : CAP_FILL, 1);
+    rrect_edge(m, cx + 0.5f, y + 5.5f, cw - 1, ROW_H - 11, 3.5f, 1, asking ? GOLD : CAP_EDGE, 1);
+    text_centre(m, shown, cx + cw / 2, y + (ROW_H - 7 * dot) / 2, dot, asking ? GOLD : WHITE);
 }
 
+/* a control's row chosen: edged in gold, over its own picture */
 void pause_draw_lit(PauseImg *m, int item)
 {
-    const PauseControl *k;
-    float tx, ty, ex, ey, fx, fy;
-    int dot;
+    float x, y;
 
     if (item >= PAUSE_OPTION)
         return;                         /* a panel button: pause.c draws the buttons' own picture with it lit */
-    k = &pause_controls[item];
-    control_line(item, &ex, &ey, &fx, &fy, &dot);
-    line(m, ex, ey, fx, fy, 1.75f, GOLD, 1);
-    if (dot)
-        disc(m, fx, fy, 2.2f, GOLD, 1);
-    ring(m, k->bx, k->by, k->br + RING_GAP, 2, GOLD, 1);
-    tag_at(item, &tx, &ty);
-    rrect_edge(m, tx + 0.75f, ty + 0.75f, TAG_W - 1.5f, TAG_H - 1.5f, 5.5f, 1.75f, GOLD, 1);
+    row_at(item, &x, &y);
+    rrect_edge(m, x + 0.75f, y + 0.75f, ROW_W - 1.5f, ROW_H - 1.5f, 5.5f, 1.75f, GOLD, 1);
 }
 
 void pause_draw_button(PauseImg *m, int play)
