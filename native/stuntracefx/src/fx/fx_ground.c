@@ -1782,8 +1782,6 @@ static void land_draw(int kind, const double eye[3], const double m[9], int p)
     slot = fx_draw_tweening() * 2 + (p & 1);
     if (!land_image[slot].id)
         land_image[slot] = nshvc_image_create(T_W, T_H, NSHVC_IMAGE_RGBA);
-    if (!land_shader.id)
-        land_shader = nshvc_shader_load("terrain");
     nshvc_image_write(land_image[slot], land_words);
     /* the triangles in view space (world axis k turns to row k, as the
        water's plane does), farthest first */
@@ -3761,8 +3759,6 @@ static void ocean_draw(int cls, int under, int first, const double eye[3], const
     slot = fx_draw_tweening() * 2 + (p & 1);
     if (!ocean_image[slot].id)
         ocean_image[slot] = nshvc_image_create(OCEAN_IMAGE_W, 1, NSHVC_IMAGE_RGBA);
-    if (!ocean_shader.id)
-        ocean_shader = nshvc_shader_load("ocean");
     nshvc_image_write(ocean_image[slot], words);
     fx_draw_depth_class(FX_DEPTH_WATER);        /* with the depth test: drawn after the solid 3D (fx_draw.c) */
     fx_draw_surface(c, nc, ocean_image[slot], ocean_shader, in, (float)ox, (float)oy);
@@ -3959,8 +3955,6 @@ static void ground_draw(void)
     slot = fx_draw_tweening() * 2 + (p & 1);
     if (!image[slot].id)
         image[slot] = nshvc_image_create(IMAGE_W, IMAGE_H, NSHVC_IMAGE_RGBA);
-    if (!shader.id)
-        shader = nshvc_shader_load("ground");
     nshvc_image_write(image[slot], words);
     fx_draw_depth_class(FX_DEPTH_GROUND);       /* a course's floor (the stunt arenas'): the ground */
     fx_draw_surface(corners, n, image[slot], shader, in, (float)ox, (float)oy);
@@ -3970,4 +3964,15 @@ static void ground_draw(void)
 
         fx_face_cut(1, plane, dh);
     }
+}
+
+/* The ground's three shaders, loaded as the game starts: the engine compiles
+   a shader in the picture after it is loaded (on Metal from its source, a
+   good part of a second for these until the system has kept the result),
+   and loaded at their first use they held a course's first pictures. */
+void fx_ground_init(void)
+{
+    shader = nshvc_shader_load("ground");
+    land_shader = nshvc_shader_load("terrain");
+    ocean_shader = nshvc_shader_load("ocean");
 }

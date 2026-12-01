@@ -8,6 +8,7 @@
 #include "audio/sound.h"
 #include "data/cart.h"
 #include "fx/fx_draw.h"
+#include "fx/fx_ground.h"
 #include "input/controls.h"
 #include "nshvc/nshvc.h"
 #include "pause/pause.h"
@@ -33,6 +34,7 @@ static void init(void)
     sound_init();
     video_init();
     fx_draw_init();
+    fx_ground_init();                   /* the ground's shaders, compiled before anything is shown */
     session_start();
     display_start();                    /* full screen, or the window the player chose */
 }

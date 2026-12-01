@@ -283,6 +283,10 @@ void fx_draw_set_target(nshvc_draw_list list, uint32_t width, uint32_t height)
 void fx_draw_init(void)
 {
     screen_list = nshvc_draw_list_create();
+    /* the see-through's shader, loaded as the game starts: the engine compiles
+       a shader in the picture after it is loaded (on Metal from its source),
+       which loaded at the first view from above held that view's first picture */
+    fade_shader = nshvc_shader_load("fade");
     race_two_full_window_ready(1);      /* each player's 3D drawn in its rectangle (video's interim switch) */
 }
 
@@ -2129,7 +2133,6 @@ static void see_picture(void)
 
 static int see_on(void)
 {
-    static int loaded;
     double f[3], fg[3], len, m[9];
     Recording *r = recording;
     int i, k;
@@ -2140,10 +2143,6 @@ static int see_on(void)
     see.on = 0;
     if (!r || !drawing_3d || !fx_view_focus(f) || f[2] <= SEE_RADIUS)
         return 0;
-    if (!loaded) {
-        fade_shader = nshvc_shader_load("fade");
-        loaded = 1;
-    }
     if (!fade_shader.id)
         return 0;
     /* the view's turn (FX $00E4: row k world axis k in view space): world

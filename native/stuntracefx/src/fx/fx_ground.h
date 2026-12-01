@@ -4,6 +4,8 @@
 #ifndef STUNTRACEFX_FX_GROUND_H
 #define STUNTRACEFX_FX_GROUND_H
 
+/* Once, as the game starts (system/main.c): the surface's shaders loaded. */
+void fx_ground_init(void);
 /* The surface of the course into the picture being drawn: the frame
    program's first drawing after the screen clear (render/frame.c). */
 void fx_ground_draw(void);
