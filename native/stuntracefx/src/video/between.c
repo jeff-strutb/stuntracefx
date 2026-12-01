@@ -339,12 +339,25 @@ static int same_screen(const Picture *a, const Picture *b)
            a->mode == b->mode;
 }
 
+/* With one player, a sprite in the lines the original blanked: parked above
+   the top (Y $F0 on), wholly above line 16, or from line 208, as the full
+   window leaves them out (sprites_place_full). Moved from there it is
+   placed anew, not eased: the original showed it at once where it went
+   (the start's lights, set from line 0 to 40 in one step, dropped into
+   their housing over the step; Jeff, 2026-11-30: "the colors seem to drop
+   into the box, when they should always just appear in it"). Off the
+   sides it still eases: the HUD's panels slide in from there. */
+static int unseen(const Picture *p, const nshvc_sprite *s)
+{
+    return !p->race.split && (s->y < 0 || s->y + s->height * 8 <= 16 || s->y >= 208);
+}
+
 /* The race's screens: the update before's picture `p`, its moving parts
    towards the newest `now`: the sprites by slot (the race's code writes
-   its HUD's into fixed slots), each that kept its look; the layers'
-   scrolls; the windows' edges; the two halves' scrolls (a finished
-   player's sliding panel; the hills between steps take the 3D's angles
-   instead, race_two_player_list). */
+   its HUD's into fixed slots), each that kept its look and was in sight;
+   the layers' scrolls; the windows' edges; the two halves' scrolls (a
+   finished player's sliding panel; the hills between steps take the 3D's
+   angles instead, race_two_player_list). */
 static void race_ease(Picture *p, const Picture *now, float t)
 {
     uint32_t i, n = p->sprite_count < now->sprite_count ? p->sprite_count : now->sprite_count;
@@ -352,7 +365,7 @@ static void race_ease(Picture *p, const Picture *now, float t)
     if (n > 128)
         n = 128;
     for (i = 0; i < n; i++)
-        if (same_look(&p->sprites[i], &now->sprites[i])) {
+        if (same_look(&p->sprites[i], &now->sprites[i]) && !unseen(p, &p->sprites[i])) {
             p->sprites[i].x = tween_position(p->sprites[i].x, now->sprites[i].x, t, SPRITE_FAR);
             p->sprites[i].y = tween_position(p->sprites[i].y, now->sprites[i].y, t, SPRITE_FAR);
         }
@@ -366,7 +379,7 @@ static void race_ease(Picture *p, const Picture *now, float t)
         for (i = 0; i < m; i++) {
             const nshvc_sprite *a = &steps_sprites.s[0][i], *b = &steps_sprites.s[1][i];
 
-            if ((a->x != b->x || a->y != b->y) && same_look(a, b) && same_look(&p->sprites[i], b)) {
+            if ((a->x != b->x || a->y != b->y) && same_look(a, b) && same_look(&p->sprites[i], b) && !unseen(p, a)) {
                 p->sprites[i].x = tween_position(a->x, b->x, st, STEP_SPRITE_FAR);
                 p->sprites[i].y = tween_position(a->y, b->y, st, STEP_SPRITE_FAR);
             }

@@ -140,21 +140,51 @@ int screen_view_anchor_x(int x0, int x1)
 }
 
 /* The view's left edge (side < 0) to the HUD box's left edge, or its right
-   edge to the box's right edge: a corner piece of the view that reaches
-   further in than the edge zone (the course map, the race time). */
+   edge to the box's right edge. */
 int screen_view_edge_x(int side)
 {
     return side < 0 ? box_left() - VIEW_LEFT : shape.width - box_right() - VIEW_RIGHT;
 }
 
-/* The start lamps' pieces (the lights and their housings at the view's top
-   corners, which the original's bezel cut) go to the screen's own edges, not
-   the HUD box's: the box stops at 340 across, so on a very wide window the
-   lamps would hang well inside it. Only the safe area keeps them in. */
-int screen_lamp_anchor_x(int x0, int x1)
+/* The columns to add to a piece of the original's screen whose outermost
+   column on its side is `column` (its leftmost, side < 0; its rightmost,
+   side > 0), so that column lands on the outermost pixel of the panel
+   row's outermost box on that side (SPEED's left, REST's right in a speed
+   race), as the boxes are placed (screen_anchor_x): the course map and its
+   gauge, the race time and the time left line up with the boxes below them
+   at any width (Jeff, 2026-11-30: "always perfectly aligned with the bottom
+   boxes respective to their side of the screen, never further in or
+   further out"). With no box on that side (the ending shows none), the
+   view's edge at the HUD box's (screen_view_edge_x). */
+int screen_hud_edge_x(int side, int column)
+{
+    const PanelBoxes *b = race_panel_boxes();
+    int k, edge = -1;
+
+    for (k = 0; k < b->count; k++) {
+        if (side < 0 && b->x1[k] < MIDDLE_LEFT && (edge < 0 || b->x0[k] < edge))
+            edge = b->x0[k];
+        if (side > 0 && b->x0[k] > MIDDLE_RIGHT && b->x1[k] > edge)
+            edge = b->x1[k];
+    }
+    if (edge < 0)
+        return screen_view_edge_x(side);
+    return edge + screen_anchor_x(edge, edge) - column;
+}
+
+/* The start lamps' pieces (the lights and their housing at the view's top
+   left corner, which the original's bezel cut) go to the screen's own edges,
+   not the HUD box's: the box stops at 340 across, so on a very wide window
+   the lamps would hang well inside it. Only the safe area keeps them in.
+   On the left, `left` is the lamp's leftmost column once in place: it goes
+   on the screen's left edge (Jeff, 2026-11-30: "always aligned to the far
+   left of the screen/window, no matter the proportions"); the view's edge
+   there had left the housing's first 8 columns, which the bezel hid, off
+   the screen. */
+int screen_lamp_anchor_x(int x0, int x1, int left)
 {
     if (x1 < MIDDLE_LEFT)
-        return shape.safe[0] - VIEW_LEFT;
+        return shape.safe[0] - left;
     if (x0 > MIDDLE_RIGHT)
         return shape.width - shape.safe[2] - VIEW_RIGHT;
     return shape.origin_x;

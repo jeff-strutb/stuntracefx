@@ -8,11 +8,18 @@
  */
 #include "audio/sound.h"
 #include "data/race_tables.h"
+#include "fx/fx_draw.h"
 #include "hud/hud.h"
 #include "race/race.h"
 #include "system/chip.h"
 #include "system/state.h"
 
+
+/* The time left's last column in the view: its ones digit's cell, 16 wide from $AC + 16, which every big digit's
+   glyph reaches (the ten at $07:8E3E, bank $15: their last column of the 16 inked in all of them). Its shapes go to
+   the HUD's right edge by it, a piece of their own (fx_draw_hud_right_edge): the big single digit under 10 too,
+   which grows and shrinks about the ones digit's cell. */
+enum { TIME_LEFT_RIGHT = 0x00AC + 2 * 16 - 1 };
 
 /* The digit sizes for the animation steps, $07:918F. */
 static uint16_t size_grow(void) { return hud_digit_grow_size(g.hud_point_index); }
@@ -28,6 +35,7 @@ void GsuTimeDigits(void)
 {
     uint16_t v = g.time_left;
 
+    fx_draw_hud_right_edge(TIME_LEFT_RIGHT);
     hud_piece.x = 0x00AC;
     hud_piece.y = 0x0008;
     hud_piece.w = 0x0010;
@@ -39,6 +47,7 @@ void GsuTimeDigits(void)
     }
     digit((v >> 4) & 0x000F);
     digit(v & 0x000F);
+    fx_draw_hud_right_edge(0);
 }
 
 /* @routine 07:919D GsuTimeDigitsGrow */
@@ -370,13 +379,23 @@ void TimeBonusTransfer(void)
     }
 }
 
+static void time_left_digits(void);
+
 /*
  * @routine 07:8C82 TimeLeftDigits
  * WHAT IT DOES: Draws the time left: two digits, three from $100, or below
  * 10 one large digit whose size and place come from the table at $07:8DDA
- * by the countdown, with sound $42 each time it changes.
+ * by the countdown, with sound $42 each time it changes. Its shapes are
+ * marked for the HUD's right edge (TIME_LEFT_RIGHT).
  */
 void TimeLeftDigits(void)
+{
+    fx_draw_hud_right_edge(TIME_LEFT_RIGHT);
+    time_left_digits();
+    fx_draw_hud_right_edge(0);
+}
+
+static void time_left_digits(void)
 {
     uint16_t v;
 

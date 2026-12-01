@@ -45,6 +45,8 @@ typedef struct {
     uint8_t fade;               /* drawn seen through about the player's car, at this fade (of 255); 0 not */
     float fade_z;               /* then its depth, for the order (the farthest first) */
     uint8_t ground;             /* and the ground's (piece_ground): wholly seen through at the middle */
+    uint16_t right_edge;        /* a HUD piece of its own on the right edge, this its last column in the view
+                                   (fx_draw_hud_right_edge); 0 none */
 } Shape;
 
 /* A piece of the world that may hide the player's car (seen through, below) */
@@ -184,6 +186,7 @@ static int held_by_view;        /* the object drawn now is placed in the view's 
 static int pinned;              /* a fixed-size sprite's quad, emitted where a zoomed view puts it (quad) */
 static int origin_x, origin_y;  /* where a screen other than the race's puts the picture; 0, 0: none */
 static int palette_row;         /* the 16 colours a 4-bit picture's tiles show it in */
+static uint16_t right_edge_now; /* what is emitted now sits on the HUD's right edge (fx_draw_hud_right_edge) */
 /* The list's pixels per screen pixel (target: the checks' list; screen: the
    layer's, which the frame art drawn into it scales by too). */
 static float target_sx = 1, target_sy = 1, screen_sx = 1, screen_sy = 1;
@@ -648,6 +651,7 @@ static void emit_with(const nshvc_vertex *v, uint32_t count, uint32_t image, int
     r->s[r->ns].fade = 0;
     r->s[r->ns].fade_z = 0;
     r->s[r->ns].ground = 0;
+    r->s[r->ns].right_edge = right_edge_now;
     if (shader)
         memcpy(r->s[r->ns].in, in, sizeof r->s[r->ns].in);
     r->ns++;
@@ -674,7 +678,13 @@ static void emit(const nshvc_vertex *v, uint32_t count, uint32_t image, int line
    the screen's anchors (video/screen.c): the original's view offset (24,
    32), then sideways by where the piece lay against the view's middle and
    down by its middle. A piece larger than the original's view (a screen
-   of static) stays where it was drawn. */
+   of static) stays where it was drawn. With one player, the shapes marked
+   for the right edge (the time left: fx_draw_hud_right_edge) are a piece
+   of their own, whatever they touch, with their marked column on the HUD's
+   right edge (screen_hud_edge_x): before the start the time touched the
+   "3 LAPS TO GO" below it, and the two, across the middle, kept the
+   original's place, until the message went and the time jumped right
+   (Jeff, 2026-11-30). */
 enum { PIECES = 1024 };
 
 static void hud_pieces(const Recording *r, uint32_t from, uint32_t to, int player, float *dx, float *dy)
@@ -702,7 +712,8 @@ static void hud_pieces(const Recording *r, uint32_t from, uint32_t to, int playe
     }
     for (i = 0; i < n; i++)
         for (j = i + 1; j < n; j++)
-            if (hud_text_near((int)box[i][0], (int)box[i][1], (int)box[i][2], (int)box[i][3], (int)box[j][0], (int)box[j][1],
+            if ((player >= 0 || r->s[from + i].right_edge == r->s[from + j].right_edge) &&
+                hud_text_near((int)box[i][0], (int)box[i][1], (int)box[i][2], (int)box[i][3], (int)box[j][0], (int)box[j][1],
                               (int)box[j][2], (int)box[j][3])) {
                 int a = group[i], b = group[j];
 
@@ -754,7 +765,9 @@ static void hud_pieces(const Recording *r, uint32_t from, uint32_t to, int playe
         } else if (x1 - x0 > 208 || y1 - y0 > 128) {
             dx[i] = dy[i] = 0;
         } else {
-            dx[i] = 24.0f + (float)screen_view_anchor_x((int)x0 + 24, (int)x1 + 24 - 1);
+            uint16_t right = r->s[from + i].right_edge;
+
+            dx[i] = 24.0f + (float)(right ? screen_hud_edge_x(1, right + 24) : screen_view_anchor_x((int)x0 + 24, (int)x1 + 24 - 1));
             dy[i] = 32.0f + (float)screen_anchor_y((int)y0 + 32, (int)y1 + 32 - 1);
         }
     }
@@ -1626,6 +1639,12 @@ static void blocks_flush(void)
 }
 
 void fx_draw_flush(void) { blocks_flush(); }
+
+void fx_draw_hud_right_edge(uint16_t column)
+{
+    blocks_flush();                     /* rows gathered before are emitted as they were marked */
+    right_edge_now = column;
+}
 
 /* A glyph row of n pixels at (x, y) from the 2-bit row at `base` in ROM
    bank `bank`, through its four colours: gathered into blocks of rows. */

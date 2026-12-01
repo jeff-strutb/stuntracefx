@@ -147,6 +147,22 @@ void race_art_write(unsigned character, const uint8_t *data, uint32_t bytes)
     video_fill(sprite_atlas_made, 0, sizeof sprite_atlas_made);
 }
 
+/* The columns of the race art's character `character` that hold a pixel, as
+   bits (bit 7 its column 0, as the planes' bytes hold them), from the copy
+   the picture is drawn from; 0 past the art. */
+unsigned race_art_columns(unsigned character)
+{
+    const uint8_t *d = race_art_bytes + character * 32u;
+    unsigned mask = 0;
+    int i;
+
+    if (character >= sizeof race_art_bytes / 32u)
+        return 0;
+    for (i = 0; i < 32; i++)
+        mask |= d[i];
+    return mask;
+}
+
 static uint8_t frame_art_8[1024 * 64];       /* the one-player frame and HUD art, 8bpp, as loaded */
 static uint16_t frame_words_1p[32 * 32];     /* the one-player BG1 map, first buffer's */
 static int frame_image_stale = 1;

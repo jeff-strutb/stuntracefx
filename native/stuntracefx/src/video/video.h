@@ -42,7 +42,8 @@ void screen_window_set(const float *values, int count); /* a check's window: wid
 int screen_anchor_x(int x0, int x1);           /* columns to add to a piece of the original's screen */
 int screen_view_anchor_x(int x0, int x1);      /* the same for a piece inside the original's view */
 int screen_view_edge_x(int side);              /* the columns that put the view's left (side < 0) or right edge at the HUD box's */
-int screen_lamp_anchor_x(int x0, int x1);      /* the same for the start lamps: to the screen's edges, not the HUD box's */
+int screen_hud_edge_x(int side, int column);   /* those that put a piece's outermost column on the outermost panel box's edge */
+int screen_lamp_anchor_x(int x0, int x1, int left); /* the start lamps': `left` (once in place) on the screen's left edge */
 /* When two shapes of the HUD (boxes x0..x1, y0..y1 in picture pixels) are one piece to move onto the larger
    screen. They touch (as the original drew them); or they are words of one line, boxes of the same height on
    the same rows with no more than a space between (a space is 8, a double space 16: HUD_TEXT_GAP); or they are
@@ -120,6 +121,7 @@ void race_video_init(void);
    one from RACE_ART_SPRITES, where the sprites' characters begin. */
 enum { RACE_ART_TWO_BACKDROP = 0x000, RACE_ART_SPRITES = 0x200, RACE_FRAME_TWO_FRAME = 0x168 };
 void race_art_write(unsigned character, const uint8_t *data, uint32_t bytes);           /* the race art */
+unsigned race_art_columns(unsigned character);  /* a race art character's columns holding a pixel (bit 7 column 0) */
 void race_frame_art_write(unsigned character, const uint8_t *data, uint32_t bytes);     /* one player: the frame's 8bpp art */
 void race_frame_two_art_write(unsigned character, const uint8_t *data, uint32_t bytes); /* two players: BG1's art (the halves' 3D, then the frame's) */
 void race_course_screen_art_write(unsigned character, const uint8_t *data, uint32_t bytes);

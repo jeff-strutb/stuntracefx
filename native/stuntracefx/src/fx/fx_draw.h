@@ -146,6 +146,12 @@ void fx_draw_water(void);
    now on is a piece known by `key` (0: none, as the cars): what of it hides
    the car is seen through about it once the world is drawn. */
 void fx_draw_piece(uint32_t key);
+/* The HUD's shapes drawn from now on, until called with 0, are a piece of
+   their own on the HUD's right edge with one player: `column` (in the
+   view's pixels, as the shapes are drawn) its rightmost, put on the right
+   edge of the panel row's rightmost box (hud_pieces). The race's time left
+   (race/time_bonus.c). */
+void fx_draw_hud_right_edge(uint16_t column);
 /* A mesh's instances (fx_draw_mesh), each a piece of its own, known by its
    place and `kind`: its sphere `lift` of its size over its place, `radius`
    of its size round; one that hides the player's car drawn on its own,
