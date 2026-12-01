@@ -141,6 +141,19 @@ Asked, for every game:
 - A game can switch its window between full screen and a window, and read which it is in, on every host (for an
   in-game options menu).
 
+## 9. A draw list drawn into an image (Jeff, 2026-11-30)
+
+Jeff, on the pause screen: "Improve the pause screen blur. It's very sttuttery right now"; asked whether to request this:
+"Yes, ask nativeshvc".
+
+Today a game's drawing comes back to it as an image only through `nshvc_picture_read`: the picture is shown, the GPU
+waits, the last frame is drawn again into a texture, the window's pixels are copied to the CPU, and the game writes them
+back with `nshvc_image_write`. An effect of several passes (a blur across, then down) shows every pass on screen and pays
+all of that for each: the pause screen's blur takes four pictures to open, the half-made ones seen.
+
+Asked, for every game: a draw list drawn into one of the game's RGBA images on the GPU instead of the picture, not shown,
+the result read as a material's image by lists drawn after it; the same on Metal, Vulkan, Direct3D 12 and headless.
+
 ## Later engine features the game uses
 
 Asked through the engine's own sessions with Jeff's approval, each general, for every game; listed here so this file shows
