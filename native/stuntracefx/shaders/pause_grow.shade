@@ -1,0 +1,14 @@
+/* pause_grow.shade: the blur behind the pause screen (pause.c), made at
+   1 / nshvc_input(0) of the window's size each way, drawn over the window:
+   each pixel mixed from the four small pixels around it by its distance
+   from their centres, a small pixel's centre at the centre of the square
+   of the window's pixels it stands for. */
+vec4 shade(vec2 uv) {
+    float f = max(nshvc_input(0), 1.0);
+    vec2 t = nshvc_pixel() / f - 0.5;
+    ivec2 i = ivec2(floor(t));
+    vec2 a = t - vec2(i);
+    vec3 top = mix(nshvc_image(i).rgb, nshvc_image(i + ivec2(1, 0)).rgb, a.x);
+    vec3 bottom = mix(nshvc_image(i + ivec2(0, 1)).rgb, nshvc_image(i + ivec2(1, 1)).rgb, a.x);
+    return vec4(mix(top, bottom, a.y), 1.0);
+}

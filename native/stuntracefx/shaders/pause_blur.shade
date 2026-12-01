@@ -1,5 +1,6 @@
 /* pause_blur.shade: one axis of the blur behind the pause screen (pause.c):
-   the material's image (a picture read back) blurred by a Gaussian of
+   the material's image (the picture read back, made smaller, drawn a pixel
+   to a pixel) blurred by a Gaussian of
    nshvc_input(0) of its pixels along the axis nshvc_input(1) (0 across, 1
    down), taken over 2.5 of them either way, at most 128 pixels. uv is a
    point in the image's pixels; each pixel weighs by its centre's distance

@@ -133,14 +133,25 @@
 /* The blur behind the panel: a Gaussian of 3 of the screen's pixels, the
    earlier pause screen's (three box blurs of 10 points come to a Gaussian of
    11.25 points, about 3 of the original's 224 lines in an 800-point window).
-   The picture read back is the window's pixels (engine 6.0), so it is made
-   once as the screen opens, on the GPU, in three pictures with no overlays:
-   the game's own picture as it stood (CLEAN), that read back and blurred
-   across (ACROSS), that read back and blurred down (DOWN); that read back is
-   kept (KEEP) and drawn as it is behind the panel from then on. A Gaussian
-   across then down is the Gaussian both ways. */
+   It is made once as the screen opens, on the GPU, in two pictures: the
+   game's own picture as it stood with no overlays (CLEAN), then (MAKE) that
+   read back, the window's pixels (engine 6.0), and blurred in draw lists
+   drawn into images (engine 6.16), not shown: made smaller by BLUR_STEP
+   times or so each way (each pixel the mean of its square), blurred across,
+   then down (a Gaussian across then down is the Gaussian both ways), and
+   drawn over the window from that picture on, each window pixel mixed from
+   the four small ones around it, the panel over it. The blur at that size
+   less the spread of the squares and the mixing is the same Gaussian at the
+   window's (Jeff, 2026-11-30: "Improve the pause screen blur. It's very
+   sttuttery right now": it took four pictures, three reads and their
+   copies, the half-made blur shown). */
 #define BLUR_SIGMA 3.0f
-enum { BLUR_DONE, BLUR_CLEAN, BLUR_ACROSS, BLUR_DOWN, BLUR_KEEP };
+#define BLUR_STEP 4.0f                  /* the small blur's Gaussian, in its own pixels, about */
+#define BLUR_STEP_MAX 32
+enum { BLUR_DONE, BLUR_CLEAN, BLUR_MAKE };
+/* drawing a list into an image: engine 6.16; before it, no blur (the tint
+   over the game's own picture) */
+#define BLUR_INTO_IMAGES (NSHVC_VERSION_MAJOR > 6 || (NSHVC_VERSION_MAJOR == 6 && NSHVC_VERSION_MINOR >= 16))
 
 /* The overlays, the game's only ones: the tint, the panel, the controls'
    rows (the options menu's items), the item chosen, the option with its
@@ -212,14 +223,17 @@ static struct {
     int32_t touch_id[10];
     int touches;
 
-    /* the blur: the picture read back as an image, its size (0: none read),
-       whether it is the finished blur, the stage making it (BLUR_*), the
-       shader (tried once) and the list it is drawn in */
-    nshvc_image shot;
-    int shot_w, shot_h, shot_ok, stage;
-    nshvc_shader blur;
+    /* the blur: the picture read back as an image and its size (0: none
+       read); the two small images (the picture made smaller, then blurred
+       down; blurred across between), their size and the step between a
+       small pixel and the window's; whether the blur is made, the stage
+       making it (BLUR_*), the shaders (tried once), the lists that make it
+       (smaller, across, down) and the list it is shown in */
+    nshvc_image shot, small[2];
+    int shot_w, shot_h, small_w, small_h, step, shot_ok, stage;
+    nshvc_shader blur, shrink, grow;
     int blur_tried;
-    nshvc_draw_list list;
+    nshvc_draw_list make[3], list;
 } p = { .asking = -1 };
 
 /* ---- the keys ---- */
@@ -1029,10 +1043,11 @@ static int move(int i, uint16_t dir)
 
 /* ---- the screen ---- */
 
-/* Whether the game's build packed the blur: the engine's shader tool writes
-   NAME.spv, NAME.metal and NAME.dxil into the package's shaders folder, and
-   loading a shader the package lacks is an error the engine reports. */
-static int blur_packed(void)
+/* Whether the game's build packed shader NAME: the engine's shader tool
+   writes NAME.spv, NAME.metal and NAME.dxil into the package's shaders
+   folder, and loading a shader the package lacks is an error the engine
+   reports. */
+static int blur_packed(const char *name)
 {
     static const char *const ext[3] = { "spv", "metal", "dxil" };
     int i;
@@ -1041,7 +1056,7 @@ static int blur_packed(void)
         char path[64];
         nshvc_asset a;
 
-        snprintf(path, sizeof path, "shaders/pause_blur.%s", ext[i]);
+        snprintf(path, sizeof path, "shaders/%s.%s", name, ext[i]);
         a = nshvc_asset_open(path);
         if (a.id) {
             nshvc_asset_close(a);
@@ -1062,26 +1077,48 @@ static float blur_sigma(int axis)
     return BLUR_SIGMA * line * (axis == 0 ? 7.0f / 6.0f : 1.0f);
 }
 
-/* The shader and its list, tried once; 0 where the shader is not in the
-   game's package (the tint alone then, over the game's own). */
+/* The Gaussian along an axis in the small pixels: the window's, less what
+   the squares' means (a variance of step^2 / 12) and the mixing of four
+   (step^2 / 6) spread it, so that the three together are the window's. */
+static float blur_sigma_small(int axis)
+{
+    float s = blur_sigma(axis), f = (float)p.step;
+
+    return sqrtf(fmaxf(s * s - f * f * 0.25f, 0.0f)) / f;
+}
+
+/* The shaders and the lists, tried once; 0 where a shader is not in the
+   game's package or the engine draws no list into an image (the tint alone
+   then, over the game's own). */
 static int blur_ready(void)
 {
-    if (!p.blur_tried) {
+    if (!p.blur_tried && BLUR_INTO_IMAGES) {
+        int i;
+
         p.blur_tried = 1;
-        if (blur_packed())
+        if (blur_packed("pause_blur") && blur_packed("pause_shrink") && blur_packed("pause_grow")) {
             p.blur = nshvc_shader_load("pause_blur");
-        if (p.blur.id)
+            p.shrink = nshvc_shader_load("pause_shrink");
+            p.grow = nshvc_shader_load("pause_grow");
+        }
+        if (p.blur.id && p.shrink.id && p.grow.id) {
             p.list = nshvc_draw_list_create();
+            for (i = 0; i < 3; i++) {
+                p.make[i] = nshvc_draw_list_create();
+                nshvc_draw_samples(p.make[i], 1);   /* each pixel wholly covered: one sample */
+            }
+        }
     }
-    return p.blur.id && p.list.id;
+    return p.list.id && p.make[0].id && p.make[1].id && p.make[2].id;
 }
 
 /* The last finished picture, read back from the renderer into the image (the
-   read waits for the GPU); 0 where the renderer keeps no picture. */
+   read waits for the GPU), and the small images for its size; 0 where the
+   renderer keeps no picture. */
 static int shot_take(void)
 {
     const uint32_t *px;
-    int w = 0, h = 0;
+    int w = 0, h = 0, step, sw, sh;
 
     if (!(px = nshvc_picture_read(&w, &h)) || w <= 0 || h <= 0)
         return 0;
@@ -1093,14 +1130,59 @@ static int shot_take(void)
     if (!p.shot.id)
         return 0;
     nshvc_image_write(p.shot, px);      /* 0xFFRRGGBB: the image's 0xAARRGGBB, whole */
-    return 1;
+    step = (int)lroundf(blur_sigma(1) / BLUR_STEP);
+    step = step < 1 ? 1 : step > BLUR_STEP_MAX ? BLUR_STEP_MAX : step;
+    sw = (w + step - 1) / step;
+    sh = (h + step - 1) / step;
+    if (!p.small[0].id || !p.small[1].id || sw != p.small_w || sh != p.small_h) {
+        p.small[0] = nshvc_image_create((uint32_t)sw, (uint32_t)sh, NSHVC_IMAGE_RGBA);
+        p.small[1] = nshvc_image_create((uint32_t)sw, (uint32_t)sh, NSHVC_IMAGE_RGBA);
+        p.small_w = sw;
+        p.small_h = sh;
+    }
+    p.step = step;
+    return p.small[0].id && p.small[1].id;
 }
 
-/* The image over the whole window, a pixel a pixel: blurred along axis 0
-   (across) or 1 (down), or as it is (-1). The picture was read at the
-   window's pixels (engine 6.0), borders and all, so the screen is the
-   window's size filling it, the picture's own brightness already in it. */
-static void shot_draw(int axis)
+/* List i: image `from` over the small size through shader `sh` with inputs
+   a and b, drawn into image `to`, not shown. */
+static void blur_pass(int i, nshvc_image from, nshvc_image to, nshvc_shader sh, float a, float b)
+{
+    nshvc_material m;
+    nshvc_rect r;
+
+    nshvc_draw_list_clear(p.make[i], (uint32_t)p.small_w, (uint32_t)p.small_h);
+    memset(&m, 0, sizeof m);
+    m.shader = sh;
+    m.inputs[0] = a;
+    m.inputs[1] = b;
+    r.x0 = 0;
+    r.y0 = 0;
+    r.x1 = (float)p.small_w;
+    r.y1 = (float)p.small_h;
+    nshvc_draw_image(p.make[i], from, &r, &m);
+#if BLUR_INTO_IMAGES
+    nshvc_draw_list_to_image(p.make[i], to);
+#else
+    (void)to;
+#endif
+}
+
+/* The blur, made on the GPU before this picture is drawn, in the order
+   asked: the picture made smaller into small[0], that blurred across into
+   small[1], that blurred down into small[0], which keeps it. */
+static void blur_make(void)
+{
+    blur_pass(0, p.shot, p.small[0], p.shrink, (float)p.step, 0.0f);
+    blur_pass(1, p.small[0], p.small[1], p.blur, blur_sigma_small(0), 0.0f);
+    blur_pass(2, p.small[1], p.small[0], p.blur, blur_sigma_small(1), 1.0f);
+}
+
+/* The blur over the whole window, each pixel mixed from the four small
+   pixels around it. The picture was read at the window's pixels (engine
+   6.0), borders and all, so the screen is the window's size filling it, the
+   picture's own brightness already in it. */
+static void blur_draw(void)
 {
     nshvc_screen s;
     nshvc_layer l;
@@ -1116,16 +1198,13 @@ static void shot_draw(int axis)
     nshvc_mode_set(1, 0, 0);
     nshvc_draw_list_clear(p.list, (uint32_t)p.shot_w, (uint32_t)p.shot_h);
     memset(&m, 0, sizeof m);
-    if (axis >= 0) {
-        m.shader = p.blur;
-        m.inputs[0] = blur_sigma(axis);
-        m.inputs[1] = (float)axis;
-    }
+    m.shader = p.grow;
+    m.inputs[0] = (float)p.step;
     r.x0 = 0;
     r.y0 = 0;
     r.x1 = (float)p.shot_w;
     r.y1 = (float)p.shot_h;
-    nshvc_draw_image(p.list, p.shot, &r, &m);
+    nshvc_draw_image(p.list, p.small[0], &r, &m);
     memset(&l, 0, sizeof l);
     l.enabled_main = 1;
     l.draw_list = p.list;
@@ -1146,22 +1225,18 @@ int pause_draw(void)
         return 0;
     switch (p.stage) {
     case BLUR_CLEAN:                    /* the game's own picture, nothing over it */
-        p.stage = BLUR_ACROSS;
-        return 0;
-    case BLUR_ACROSS:                   /* that, blurred across */
-    case BLUR_DOWN:                     /* that, blurred down */
-        if (!blur_ready() || !shot_take()) {
+        if (!blur_ready()) {            /* the shaders loaded here, the first time, under a held picture */
             blur_give_up();
             return 0;
         }
-        shot_draw(p.stage == BLUR_ACROSS ? 0 : 1);
-        p.stage++;
-        return 1;
-    case BLUR_KEEP:                     /* that, kept: the picture behind the panel */
+        p.stage = BLUR_MAKE;
+        return 0;
+    case BLUR_MAKE:                     /* that, read back and blurred, the panel over it */
         if (!shot_take()) {
             blur_give_up();
             return 0;
         }
+        blur_make();
         p.stage = BLUR_DONE;
         p.shot_ok = 1;
         show();                         /* the panel, from this picture on */
@@ -1169,7 +1244,7 @@ int pause_draw(void)
     }
     if (!p.shot_ok)
         return 0;
-    shot_draw(-1);
+    blur_draw();
     return 1;
 }
 
