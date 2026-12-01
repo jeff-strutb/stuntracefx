@@ -2,7 +2,7 @@
 # builder/release.sh: build Stunt Race FX Builder for macOS, Windows and Linux
 # and publish them on the repository's GitHub Releases page as vVERSION.
 #
-# VERSION: 0.995 unless set. The release is tagged at HEAD as it is when this
+# VERSION: 1.0 unless set. The release is tagged at HEAD as it is when this
 # starts, which must already be on GitHub. Running it again at the same
 # version replaces the files of that release.
 #
@@ -19,7 +19,7 @@ for a in "$@"; do
     [ "$a" = --no-build ] && BUILD=0
 done
 
-VERSION=${VERSION:-0.995}
+VERSION=${VERSION:-1.0}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=$DIST/StuntRaceFXBuilder-$VERSION-macOS.zip
@@ -51,6 +51,15 @@ Stunt Race FX Builder makes a native build of **Stunt Race FX** (Super Nintendo,
 
 The game's data is copyrighted, so the builder does not include it: you provide your ROM, the builder checks it by MD5, takes the data the game reads from it (the ROM's code is not used: the C stands for it), and produces a game that runs on its own. The ROM is not needed once the build is done.
 
+### New in 1.0
+- **Every camera view**: Select (Tab by default) steps through the cartridge's own camera points (near, far, in the car, and the high view behind the car that L + R + Select gave on the cartridge), then the view from above, then back to the first. The pause screen's CAMERA button names the view in use (NEAR, FAR, IN-CAR, HIGH or ISOMETRIC) and steps the same cycle.
+- **A list of the controls** on the pause screen in place of the controller drawing: each control's job on the left, its key or button on the right, for player 1 or 2; choose a row to remap it.
+- **The window's edges**: trees and other objects stay drawn up to the edge of a wide window instead of popping out, and textures are laid on in perspective, so they no longer wobble near the edges.
+- **The HUD lines up**: the map and boost gauge, the race time and the time left sit on the outer edges of the panel boxes at any window shape; the race time no longer jumps at the start, and the start lamp sits at the window's left with its lights appearing in place.
+- **The view from above** no longer shows the green arrows for cars behind you.
+- **A smooth pause screen**: its blur is made in one picture on the GPU, and the first opening no longer freezes; the game's shaders are made ready as it starts, so no race or view stalls the first time it is shown.
+- **iPhone and iPad up to 120 frames a second** on ProMotion displays (60 on others), where it was held at 30.
+
 ### New in 0.995
 - **Select switches the camera**: in a one-player race, Select (Tab on the keyboard by default, and it can be remapped like any button) switches between the view behind the car and the isometric view; the pause screen has a CAMERA button that does the same.
 - **No corner buttons on a computer**: the pause and view buttons in the window's corner are only on the iPhone and iPad; on a computer the pause screen opens with Start or Escape.
@@ -79,10 +88,10 @@ The game's data is copyrighted, so the builder does not include it: you provide 
 ### Features
 - **Native**: the game's own C for your machine, no emulator; its 3D is drawn by the GPU (Metal on the Mac, iPhone and iPad, Direct3D 12 on Windows, Vulkan on Linux).
 - **Any window, any shape**: the race and the menus fill the window, wide or tall, and the 3D is drawn at the window's own resolution, sharp at any size.
-- **60 frames a second**: the race runs the cartridge's own physics step for step, and the 3D is drawn on every frame between its steps.
+- **60 frames a second, and more**: the race runs the cartridge's own physics step for step, and the 3D is drawn on every frame between its steps (up to 120 a second on ProMotion iPhones and iPads).
 - **The courses' ground as polygon scenery**: green polygon mountains, oceans of waves, snowfields, to the horizon; solid 3D tyres and trees, and no distance where the scenery is cut off.
 - **Its own pause screen** (Start in a race, Escape, Select + Start, or the corner button on the iPhone and iPad): remap the keyboard and each player's controller, choose Original or Modern controls, switch the camera, switch full screen, show or hide the FPS counter, and quit the race; on the iPhone and iPad, a menu with the same choices for touch.
-- **A view from above**: Select (Tab on the keyboard), the pause screen's CAMERA button or, on the iPhone and iPad, the view button beside the pause button switches the race between the view behind the car and an angled view from above.
+- **Every camera view, and one from above**: Select (Tab on the keyboard) or the pause screen's CAMERA button steps the race through the cartridge's camera views and an angled view from above; on the iPhone and iPad the view button beside the pause button switches between the view behind the car and the view from above.
 - **Depth-tested 3D**: the courses, cars and scenery drawn at their true depths, the cars riding on the track itself.
 - **Touch controls** on the iPhone and iPad: a steering wheel under your right thumb, brake and boost pedals under your left, the gas held for you while you drive, a pause button; swipes and taps in the menus.
 - **Game controllers** and the keyboard, on every system.
