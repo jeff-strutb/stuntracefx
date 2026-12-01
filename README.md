@@ -29,7 +29,7 @@ If you have a game you would like to see again, write to me at
 
 ## Stunt Race FX
 
-https://github.com/user-attachments/assets/2be4aa56-dd7f-43b9-b41a-6fada61afd53
+https://github.com/user-attachments/assets/093d0ceb-20e2-4491-95c1-e602c540a7ca
 
 <p>
 <img src="docs/stuntracefx/img/original-race.png" width="25%" alt="Stunt Race FX as the cartridge drew it: the coupe chasing two rivals through the trees, in the original's 4:3 screen with its bezel and panels">
