@@ -55,11 +55,15 @@
  * pointer, and the view button beside it switches the race's view; not on a
  * computer (Jeff, 2026-11-29: "Remove the Pause and Camera buttons from the
  * upper left on every platform except mobile, and make the camera angle one
- * of the buttons in the pause menu"), where CAMERA BEHIND or CAMERA
- * ISOMETRIC, a button of its own row (offered in a one-player race filling
- * the window), switches the view (race/overhead.c), and not on iOS, whose
- * touch controls have their own pause and view buttons (input/controls.c);
- * there CAMERA is an item of the options menu.
+ * of the buttons in the pause menu"), where CAMERA, a button of its own row
+ * (offered in a one-player race filling the window), switches the view
+ * (race/overhead.c), and not on iOS, whose touch controls have their own
+ * pause and view buttons (input/controls.c); there CAMERA is an item of the
+ * options menu. CAMERA shows the view in use (Jeff, 2026-11-30: "make sure
+ * the control in the pause menu actively represents the camera mode you're
+ * currently in"): CAMERA NEAR, FAR, IN-CAR, HIGH or ISOMETRIC, named from
+ * the camera's list (race_view_now); each press goes on to the next view
+ * as Select does (race_view_step_held), the name following it.
  *
  * The bindings are the game's own (input/controls.c, which reads every
  * device as the engine reports it); a controller's left stick always steers.
@@ -545,7 +549,7 @@ static void options_now(int on[PAUSE_OPTIONS])
     on[PAUSE_FULL_SCREEN - PAUSE_OPTION] = display_full_screen() != 0;
     on[PAUSE_FPS - PAUSE_OPTION] = option_fps() != 0;
     on[PAUSE_MODE - PAUSE_OPTION] = option_modern() != 0;
-    on[PAUSE_CAMERA - PAUSE_OPTION] = race_view_overhead() != 0;
+    on[PAUSE_CAMERA - PAUSE_OPTION] = (int)race_view_now();         /* the view in use (race/overhead.c) */
 }
 
 /* The options' buttons as they stand: their values, the one chosen lit. */
@@ -558,15 +562,16 @@ static void option_refresh(void)
     options_now(on);
     want = lit + 1;                     /* what the picture shows: the item lit, each value a bit, what is offered */
     for (i = 0; i < PAUSE_OPTIONS; i++)
-        want |= on[i] << (8 + i);
+        want |= (on[i] != 0) << (8 + i);
     want |= pause_item_offered(PAUSE_QUIT) << 16 | pause_item_offered(PAUSE_FULL_SCREEN) << 17 | pause_item_offered(PAUSE_CAMERA) << 18;
+    want |= on[PAUSE_CAMERA - PAUSE_OPTION] << 19;  /* the view, of five */
     if (!p.option.id || want == p.option_shown)
         return;
     pause_options_box(&x, &y, &w, &h);
     m = pause_img_new(x, y, w, h, p.density);
     if (!m.px)
         return;
-    pause_draw_options(&m, on, lit);
+    pause_draw_options(&m, on, lit, race_view_name((RaceView)on[PAUSE_CAMERA - PAUSE_OPTION]));
     nshvc_image_write(p.option, m.px);
     free(m.px);
     p.option_shown = want;
@@ -601,7 +606,8 @@ static void menu_refresh(void)
         int on = i == PAUSE_MENU_AUTO ? option_auto_accelerate() != 0
                  : i == PAUSE_MENU_FPS ? option_fps() != 0
                  : i == PAUSE_MENU_CONTROLS ? option_modern() != 0
-                                            : i == PAUSE_MENU_CAMERA && race_view_overhead() != 0;
+                 : i == PAUSE_MENU_CAMERA ? (int)race_view_now()
+                                          : 0;
         int lit = p.chosen == i, want = on * 2 + lit;
         float x, y, w, h;
         PauseImg m;
@@ -612,7 +618,7 @@ static void menu_refresh(void)
         m = pause_img_new(x, y, w, h, p.density);
         if (!m.px)
             continue;
-        pause_draw_menu_item(&m, i, on, lit);
+        pause_draw_menu_item(&m, i, on, lit, race_view_name(race_view_now()));
         nshvc_image_write(p.mi[i], m.px);
         free(m.px);
         p.mi_shown[i] = want;
@@ -1378,7 +1384,7 @@ static int pause_step(const nshvc_input *in, uint16_t pad[2])
             } else if (p.chosen == PAUSE_MENU_CONTROLS) {
                 option_modern_set(!option_modern());
             } else if (p.chosen == PAUSE_MENU_CAMERA) {
-                race_view_toggle();     /* the race's view, behind the car or from above; it moves once the screen shuts */
+                race_view_step_held();  /* the race's next view, as Select's; it moves once the screen shuts */
             } else {
                 if (p.chosen == PAUSE_MENU_QUIT)
                     race_pause_quit();  /* the game's own pause, taking its quit (race/pause.c) */
@@ -1419,7 +1425,7 @@ static int pause_step(const nshvc_input *in, uint16_t pad[2])
         else if (p.chosen == PAUSE_MODE)
             option_modern_set(!option_modern());
         else if (p.chosen == PAUSE_CAMERA)
-            race_view_toggle();         /* the race's view, behind the car or from above; it moves once the screen shuts */
+            race_view_step_held();      /* the race's next view, as Select's; it moves once the screen shuts */
         else if (can_ask())
             p.asking = p.chosen;
     }

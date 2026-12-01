@@ -76,6 +76,16 @@ void race_view_toggle(void);
    original), from that to the view from above, from above back to behind
    the car on the first point (overhead.c) */
 void race_view_select(Object *car);
+/* the pause screen's CAMERA pressed (the game held): the same cycle's next
+   view, the camera's point set at once (the camera moves to it as the game
+   goes on), the switch to or from above beginning once the screen shuts */
+void race_view_step_held(void);
+/* the view in use, or switched to, for the CAMERA button to show: the
+   camera's points named from its list (in a speed race NEAR, FAR, IN-CAR;
+   in Stunt Trax FAR, NEAR), HIGH its further point, ISOMETRIC from above */
+typedef enum { RACE_VIEW_NEAR, RACE_VIEW_FAR, RACE_VIEW_IN_CAR, RACE_VIEW_HIGH, RACE_VIEW_ISOMETRIC } RaceView;
+RaceView race_view_now(void);
+const char *race_view_name(RaceView view);
 int race_view_hold(void);
 int race_view_moving(void);
 float race_overhead_between(float between);

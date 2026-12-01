@@ -101,7 +101,13 @@
  * has ended the game's camera, unseen, is put on its first point as a cue
  * past the last puts it, without the click (camera_to_first), so Select
  * there switches back to behind the car on the first point. The pause
- * screen's CAMERA button and the view buttons switch between the view from
+ * screen's CAMERA button shows the view in use (race_view_now, Jeff,
+ * 2026-11-30: "make sure the control in the pause menu actively represents
+ * the camera mode you're currently in") and steps the same cycle
+ * (race_view_step_held): the game held, the camera's point is set at once,
+ * without the click, the camera moving to it as the game goes on, and the
+ * switch to or from above begins once the screen shuts. The view buttons
+ * (Android's corner, the touch controls') switch between the view from
  * above and the game's camera on the point it is on.
  */
 #include <math.h>
@@ -212,43 +218,162 @@ void race_view_toggle(void)
     option_overhead_set(view_switch.overhead);
 }
 
+/* a camera point's entry in its list: its mode word, then its place from
+   the car (x, y, z), as CameraPointFromTable reads it */
+static uint16_t point_entry(const Camera *c, uint8_t point)
+{
+    return (uint16_t)(c->word32 + 2 + 8 * point);
+}
+
+/* Select's cycle after the camera's point: VIEW_NEXT the list's next point,
+   VIEW_FURTHER its further one (after the last; the original's Select with L
+   and R held), VIEW_ABOVE from above (after the further one, or after the
+   last where the list has none); *point the point gone to */
+enum { VIEW_NEXT, VIEW_FURTHER, VIEW_ABOVE };
+static int view_after(const Camera *c, uint8_t *point)
+{
+    uint8_t count = object_list_byte(c->word32);
+    uint8_t back = object_list_byte((uint16_t)(c->word32 + 1));
+
+    if ((uint8_t)(c->byte34 + 1) < count) {
+        *point = (uint8_t)(c->byte34 + 1);
+        return VIEW_NEXT;
+    }
+    if (back && c->byte34 != (uint8_t)(back + count - 1)) {
+        *point = (uint8_t)(back + count - 1);
+        return VIEW_FURTHER;
+    }
+    return VIEW_ABOVE;
+}
+
+/* the camera on `point` at once, as CameraPointFromTable's cue puts it (a
+   cue held while the camera's mode has bit 5 is not taken), without the
+   cue's click: it moves there as the game goes on */
+static void camera_point_set(Object *director, uint8_t point)
+{
+    Camera *c = camera_of(director->link);
+
+    if (c->mode & 0x0020)
+        return;
+    c->byte34 = point;
+    director->director.steps = 0x0007;
+}
+
+/* how far a camera point lies from the car, squared (its place's y and z;
+   x is 0 in every list) */
+static long point_reach(uint16_t entry)
+{
+    long y = (int16_t)object_list_word((uint16_t)(entry + 4)), z = (int16_t)object_list_word((uint16_t)(entry + 6));
+
+    return y * y + z * z;
+}
+
+static Object *player_director(void) { return obj_at(obj_at(g.player_car)->link); }
+
 void race_view_select(Object *car)
 {
     Object *director = obj_at(car->link);
-    const Camera *c = camera_of(director->link);
-    uint8_t count = object_list_byte(c->word32);
-    uint8_t back = object_list_byte((uint16_t)(c->word32 + 1));
+    uint8_t point;
 
     switch_load();
     if (view_switch.overhead) {
         race_view_toggle();             /* from above: behind the car, its camera on its first point */
-    } else if ((uint8_t)(c->byte34 + 1) < count) {
+        return;
+    }
+    switch (view_after(camera_of(director->link), &point)) {
+    case VIEW_NEXT:
         director->director.state |= DIRECTOR_CUE;      /* the next point (CameraPointFromTable) */
-    } else if (back && c->byte34 != (uint8_t)(back + count - 1)) {
-        /* the last point: the further one, as Select with L and R held takes it */
+        break;
+    case VIEW_FURTHER:
         director->director.state |= DIRECTOR_CUE | DIRECTOR_BACK;
-    } else {
+        break;
+    default:
         if (!race_view_switchable())
             return;
-        race_view_toggle();             /* the further point (or the last, with none): from above */
+        race_view_toggle();             /* from above */
         view_switch.to_first = 1;
         view_switch.director = obj_ref(director);
+        break;
     }
 }
 
-/* the game's camera to its list's first point, as CameraPointFromTable's
-   cue past the last point takes it (a cue held while the camera's mode has
-   bit 5 is not taken), without the cue's click: the view is from above */
+void race_view_step_held(void)
+{
+    Object *director;
+    uint8_t point;
+
+    switch_load();
+    if (!race_view_selects() || (view_switch.moving && view_switch.count))
+        return;                         /* part way through a switch: nothing, as the switch's own buttons */
+    director = player_director();
+    if (view_switch.overhead) {
+        int undone = view_switch.moving;        /* switched to while held, not yet begun: undone */
+
+        race_view_toggle();             /* from above: behind the car */
+        if (undone)
+            camera_point_set(director, 0);      /* the cycle's next after from above: the first point */
+        return;
+    }
+    if (view_after(camera_of(director->link), &point) != VIEW_ABOVE) {
+        camera_point_set(director, point);
+        return;
+    }
+    race_view_toggle();                 /* from above */
+    if (view_switch.moving) {
+        view_switch.to_first = 1;
+        view_switch.director = obj_ref(director);
+    } else {
+        camera_point_set(director, 0);  /* a switch back undone: from above as before, the camera to its first point unseen */
+    }
+}
+
+RaceView race_view_now(void)
+{
+    const Camera *c;
+    uint8_t count, back, i;
+    uint16_t entry;
+    long d;
+
+    switch_load();
+    if (view_switch.overhead)
+        return RACE_VIEW_ISOMETRIC;
+    if (!race_view_selects())
+        return RACE_VIEW_NEAR;
+    c = camera_of(player_director()->link);
+    count = object_list_byte(c->word32);
+    back = object_list_byte((uint16_t)(c->word32 + 1));
+    if (back && c->byte34 == (uint8_t)(back + count - 1))
+        return RACE_VIEW_HIGH;
+    entry = point_entry(c, c->byte34);
+    if (object_list_word(entry) & 0x0080)
+        return RACE_VIEW_IN_CAR;        /* the camera in the car, turned with it (mode bit 7) */
+    /* near or far: the nearest of the list's points behind the car is near */
+    d = point_reach(entry);
+    for (i = 0; i < count && c->byte34 < count; i++) {
+        uint16_t e = point_entry(c, i);
+
+        if (i != c->byte34 && !(object_list_word(e) & 0x0080) && point_reach(e) < d)
+            return RACE_VIEW_FAR;
+    }
+    return RACE_VIEW_NEAR;
+}
+
+const char *race_view_name(RaceView view)
+{
+    static const char *const name[] = {
+        [RACE_VIEW_NEAR] = "NEAR", [RACE_VIEW_FAR] = "FAR", [RACE_VIEW_IN_CAR] = "IN-CAR",
+        [RACE_VIEW_HIGH] = "HIGH", [RACE_VIEW_ISOMETRIC] = "ISOMETRIC",
+    };
+
+    return name[view];
+}
+
+/* the game's camera to its list's first point, once the switch to from
+   above has ended: unseen */
 static void camera_to_first(void)
 {
-    Object *director = obj_at(view_switch.director);
-    Camera *c = camera_of(director->link);
-
     view_switch.to_first = 0;
-    if (c->mode & 0x0020)
-        return;
-    c->byte34 = 0;
-    director->director.steps = 0x0007;
+    camera_point_set(obj_at(view_switch.director), 0);
 }
 
 int race_view_hold(void)

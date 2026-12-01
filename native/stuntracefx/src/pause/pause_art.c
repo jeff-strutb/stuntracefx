@@ -384,7 +384,7 @@ void pause_options_box(float *x, float *y, float *w, float *h)
     *h = (PAUSE_ROWS - 1) * BTN_ROW + BTN_H + 2 * MARGIN;
 }
 
-void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit)
+void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit, const char *camera)
 {
     int i;
 
@@ -396,7 +396,7 @@ void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit)
         if (i == PAUSE_MODE)
             snprintf(text, sizeof text, "%s %s", k_name[i - PAUSE_CONTROLS], on[i - PAUSE_OPTION] ? "MODERN" : "ORIGINAL");
         else if (i == PAUSE_CAMERA)
-            snprintf(text, sizeof text, "%s %s", k_name[i - PAUSE_CONTROLS], on[i - PAUSE_OPTION] ? "ISOMETRIC" : "NORMAL");
+            snprintf(text, sizeof text, "%s %s", k_name[i - PAUSE_CONTROLS], camera);
         else if (i >= PAUSE_VALUED)
             snprintf(text, sizeof text, "%s %s", k_name[i - PAUSE_CONTROLS], on[i - PAUSE_OPTION] ? "ON" : "OFF");
         else
@@ -504,7 +504,7 @@ void pause_menu_box(int item, float *x, float *y, float *w, float *h)
     *h += 2 * MARGIN;
 }
 
-void pause_draw_menu_item(PauseImg *m, int item, int on, int lit)
+void pause_draw_menu_item(PauseImg *m, int item, int on, int lit, const char *camera)
 {
     float x, y, w, h;
     char text[32];
@@ -518,7 +518,7 @@ void pause_draw_menu_item(PauseImg *m, int item, int on, int lit)
         snprintf(text, sizeof text, "%s %s", name, on ? "MODERN" : "ORIGINAL");
         name = text;
     } else if (item == PAUSE_MENU_CAMERA) {
-        snprintf(text, sizeof text, "%s %s", name, on ? "ISOMETRIC" : "NORMAL");
+        snprintf(text, sizeof text, "%s %s", name, camera);
         name = text;
     }
     /* as the panel buttons: lit, over the button unlit, whole */

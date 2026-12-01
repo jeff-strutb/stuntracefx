@@ -44,8 +44,9 @@ extern const PauseControl pause_controls[PAUSE_CONTROLS];
    RESUME, DEFAULTS and QUIT RACE (offered while a race is being driven); FULL
    SCREEN (offered where the window can be), FPS COUNTER and the controls
    switch, CONTROLS ORIGINAL or CONTROLS MODERN (input/controls.c); in a row of
-   its own, the view's switch, CAMERA NORMAL or CAMERA ISOMETRIC (offered where
-   the race's view can switch, race/overhead.c). They show
+   its own, the view's switch, CAMERA and the view in use (NEAR, FAR, IN-CAR,
+   HIGH or ISOMETRIC: race_view_name), each press the next as Select's
+   (offered where the race's view can switch, race/overhead.c). They show
    their values with their names, so all are drawn into a picture of their own
    (pause_draw_options), not the panel's. A row takes up to three (k_row of
    pause_art.c). (Auto-accelerate, a touch screen's, is the iPhone and iPad
@@ -53,7 +54,7 @@ extern const PauseControl pause_controls[PAUSE_CONTROLS];
 enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE, PAUSE_CAMERA, PAUSE_ITEMS };
 #define PAUSE_OPTION PAUSE_RESUME                       /* the first of the buttons in the picture of their own */
 #define PAUSE_OPTIONS (PAUSE_ITEMS - PAUSE_OPTION)
-#define PAUSE_VALUED PAUSE_FULL_SCREEN                  /* from this item on, a button shows a value: ON or OFF, for PAUSE_MODE ORIGINAL or MODERN, for PAUSE_CAMERA NORMAL or ISOMETRIC */
+#define PAUSE_VALUED PAUSE_FULL_SCREEN                  /* from this item on, a button shows a value: ON or OFF, for PAUSE_MODE ORIGINAL or MODERN, for PAUSE_CAMERA the view's name */
 #define PAUSE_ROWS 3                                    /* the rows of panel buttons */
 /* the player buttons above the list, PLAYER 1 and PLAYER 2 side by
    side: pressing one shows and changes that player's controls, and it is
@@ -98,7 +99,7 @@ void pause_draw_hint(PauseImg *m, const char *line1, uint32_t colour1, const cha
    one that is `lit` (an item, or -1) lit; their box, pause_options_box, holds
    every place of both rows */
 void pause_options_box(float *x, float *y, float *w, float *h);
-void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit);
+void pause_draw_options(PauseImg *m, const int on[PAUSE_OPTIONS], int lit, const char *camera);   /* camera: the view's name */
 /* the player buttons: their box (both), and their picture: player (0 or 1)
    the one in use, lit (0 or 1) the one chosen, -1 neither */
 void pause_player_box(float *x, float *y, float *w, float *h);
@@ -113,8 +114,8 @@ int pause_item_at(float x, float y);
    each by its own picture over the panel (pause_draw_panel) */
 enum { PAUSE_MENU_RESUME, PAUSE_MENU_AUTO, PAUSE_MENU_FPS, PAUSE_MENU_CONTROLS, PAUSE_MENU_CAMERA, PAUSE_MENU_QUIT, PAUSE_MENU_ITEMS };
 void pause_menu_box(int item, float *x, float *y, float *w, float *h);
-/* an item, lit while chosen; `on` is an option item's value (CONTROLS: 1 Modern; CAMERA: 1 isometric) */
-void pause_draw_menu_item(PauseImg *m, int item, int on, int lit);
+/* an item, lit while chosen; `on` is an option item's value (CONTROLS: 1 Modern); CAMERA shows `camera`, the view's name */
+void pause_draw_menu_item(PauseImg *m, int item, int on, int lit, const char *camera);
 
 /* the pause button in the window's corner, PAUSE_BUTTON points square in its
    own points: two bars, or a play triangle while the game is paused */
