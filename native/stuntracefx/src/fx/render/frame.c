@@ -105,8 +105,16 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
     last_plot_result = FxEffectsRun(weather_record_ptr, stack);
     fx_draw_world_end();                /* the text is on the screen, not in the world (fx_draw.c) */
     fx_stw(FX_EFFECT_MAX, 0);
-    { FxTextNoticeResult r_ = FxTextNotice(last_plot_result, stack); text_draw_result = r_.text_draw_result; notice_car = r_.notice_car; };
-    fx_rpix((uint8_t)text_draw_result, (uint8_t)notice_car);
+    /* The nearest car's label (its arrow, when it is behind the player's) is
+       placed for the game's camera: under the view's centre, toward the
+       car's side. A picture drawn from another view (from above, or between
+       while the view switches: race/overhead.c) shows none (Jeff,
+       2026-11-30: "Hide the green arrows indicating cars behind you when
+       you're in isometric mode, since those don't make sense to show then"). */
+    if (!fx_view_on()) {
+        { FxTextNoticeResult r_ = FxTextNotice(last_plot_result, stack); text_draw_result = r_.text_draw_result; notice_car = r_.notice_car; };
+        fx_rpix((uint8_t)text_draw_result, (uint8_t)notice_car);
+    }
     return (FxFrameProgramResult){0};
 }
 

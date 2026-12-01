@@ -15,7 +15,8 @@ What is not done, first:
   Mac byte for byte), Linux not run. iOS and Android were run from logs only by this plan's runs; the iPhone build has since
   been played by hand.
 - **The view from above** is one player only (two players and the course screen keep the game's camera); sprites' facing
-  frames and the rival arrows are still the chase camera's.
+  frames are still the chase camera's. The rival arrows (FxTextNotice) are not drawn from above or while the view switches
+  (2026-11-30).
 - The 2D between updates has not been run on a display faster than 60 Hz (row "Race picture").
 
 Landed since the rows below were last written (each in the history by its commit):
