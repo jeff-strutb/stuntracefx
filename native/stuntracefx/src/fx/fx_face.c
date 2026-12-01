@@ -19,10 +19,8 @@
  *
  * A shape is the face clipped against a near plane in view space,
  * projected x = cx + 128 X / Z, y = cy + 128 Y / Z, clipped against the
- * view's rectangle, and fanned. A textured face is cut by planes of equal
- * depth until each piece's far over near depth is at most 1.25, so each
- * piece's texture, laid on by the GPU across the screen, stays near its
- * place in space. Nothing here makes a pixel.
+ * view's rectangle, and fanned. Each corner keeps 1 / Z, which the GPU's
+ * fill lays a texture on in perspective with. Nothing here makes a pixel.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -45,7 +43,6 @@ enum {
 
 #define FOCAL 128.0             /* FxRatioClamp: (R1 / 2) * 256 / R3; the far table the same */
 #define NEAR_Z 1.0              /* the near plane: the chip's clip is at 0, its depth 0 taken as 1 */
-#define CUT 1.25                /* a textured piece's far over near depth */
 #define CHIP_FAR 17406.0        /* $43FE: the depth FxModelProject's far table stops at */
 #define HOLE_LEAST 4096.0       /* a hole in the water: at least this much of the plane (64 x 64) */
 
@@ -1125,7 +1122,9 @@ typedef struct {
 } Corner2;
 
 /* The part of the projected polygon on one side of a line x = at (axis 0)
-   or y = at (axis 1): keep_high keeps the side above. */
+   or y = at (axis 1): keep_high keeps the side above. A crossing's texel
+   is the one in space there (the corners' 1 / Z, positive in front of the
+   near plane, weighting them), for the GPU's perspective fill. */
 static int clip_side(const Corner2 *in, int n, Corner2 *out, int axis, double at, int keep_high)
 {
     int i, m = 0;
@@ -1142,9 +1141,11 @@ static int clip_side(const Corner2 *in, int n, Corner2 *out, int axis, double at
 
             out[m].x = a->x + (b->x - a->x) * t;
             out[m].y = a->y + (b->y - a->y) * t;
-            out[m].u = a->u + (b->u - a->u) * t;
-            out[m].v = a->v + (b->v - a->v) * t;
             out[m].iz = a->iz + (b->iz - a->iz) * t;
+            /* u / Z and v / Z are linear across the screen, as 1 / Z is:
+               the texel at the crossing is theirs over its 1 / Z */
+            out[m].u = (a->u * a->iz + (b->u * b->iz - a->u * a->iz) * t) / out[m].iz;
+            out[m].v = (a->v * a->iz + (b->v * b->iz - a->v * a->iz) * t) / out[m].iz;
             if (axis)
                 out[m].y = at;
             else
@@ -1517,48 +1518,20 @@ const FxHole *fx_face_holes(int *n)
     return holes;
 }
 
-/* A polygon in view space made into the shape's corners (near-clipped, cut
-   by depth when textured, fanned). Returns 0 when the corners are full. */
-static int polygon_corners(const Corner3 *in, int n0, int textured)
+/* A polygon in view space made into the shape's corners (near-clipped,
+   fanned). A textured one is laid on by the GPU in perspective, each
+   corner with its depth (fx_draw.c, shape_draw_body), so it is drawn
+   whole: the pieces of equal depth it was cut into while its texture was
+   laid on straight across the screen bent its straight lines where they
+   met, most where a near face spans the window's edge. Returns 0 when the
+   corners are full. */
+static int polygon_corners(const Corner3 *in, int n0)
 {
     Corner3 a[WORK];
-    int n, ok = 1;
+    int n;
 
     n = clip_depth(in, n0, a, NEAR_Z, 1);
-    if (n >= 3 && textured) {
-        double zmin = a[0].z, zmax = a[0].z, r;
-        int i, m = 1;
-
-        for (i = 1; i < n; i++) {
-            if (a[i].z < zmin)
-                zmin = a[i].z;
-            if (a[i].z > zmax)
-                zmax = a[i].z;
-        }
-        if (zmax > zmin * CUT) {
-            m = (int)ceil(log(zmax / zmin) / log(CUT));
-            if (m > 16)
-                m = 16;
-        }
-        r = pow(zmax / zmin, 1.0 / m);
-        for (i = 0; i < m && ok; i++) {
-            Corner3 b[WORK], c[WORK];
-            int k = n;
-
-            memcpy(b, a, sizeof(Corner3) * (size_t)n);
-            if (i > 0)
-                k = clip_depth(a, k, b, zmin * pow(r, i), 1);
-            if (i < m - 1) {
-                k = clip_depth(b, k, c, zmin * pow(r, i + 1), 0);
-                memcpy(b, c, sizeof(Corner3) * (size_t)k);
-            }
-            if (k >= 3)
-                ok = fan(b, k, &face.view);
-        }
-    } else if (n >= 3) {
-        ok = fan(a, n, &face.view);
-    }
-    return ok;
+    return n >= 3 ? fan(a, n, &face.view) : 1;
 }
 
 /* The face noted made into a shape with its material. A face not wholly
@@ -1652,9 +1625,9 @@ static void commit(const FxMaterial *m)
             hole_model = projection;
         }
         hole_points_of(face.c, face.n);
-        ok = polygon_corners(face.c, face.n, face.textured);
+        ok = polygon_corners(face.c, face.n);
     } else {
-        ok = polygon_corners(face.c, face.n, face.textured);
+        ok = polygon_corners(face.c, face.n);
     }
     if (!ok) {
         ncorners = first;

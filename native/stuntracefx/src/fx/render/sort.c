@@ -86,18 +86,24 @@ static uint16_t size_of(uint16_t v) { return (int16_t)v < 0 ? (uint16_t)-v : v; 
    behind the view (z + radius not negative), and not outside its sides
    (|x| - radius below |z|, the chip's 45 degrees, all in 16 bits as the
    chip's). The chip's sides are wider than the original's view (104 pixels
-   each side). A view wider than them (the full window, plan stage 10) takes
-   its own: |x| - radius below |z| times its half-width / 128. */
+   each side), a margin past its edges that its long objects need, their
+   radius not reaching their ends (a stand, a fence), and a sprite's own
+   size not within it (a tree's: twice the radius plus its own). A view
+   wider than the chip's sides (the full window, plan stage 10) keeps every
+   object in front of it, its faces clipped to the screen one by one (the
+   full window's rule since e6bfcaf4: a cut to the view's own edges, and
+   the radius subtracted across rather than from the slanted side, dropped
+   objects still on the screen at its edges). */
 static int in_view(uint16_t x, uint16_t z, uint16_t radius, int32_t half_width)
 {
     uint16_t x_size, z_size;
 
     if ((int16_t)(uint16_t)(z + radius) < 0)
         return 0;
+    if (half_width > CHIP_SIDE)
+        return 1;
     x_size = size_of(x);
     z_size = size_of(z);
-    if (half_width > CHIP_SIDE)
-        return (int16_t)(uint16_t)(x_size - radius) < (int32_t)z_size * half_width / CHIP_SIDE;
     return (int16_t)(uint16_t)(x_size - radius - z_size) < 0;
 }
 

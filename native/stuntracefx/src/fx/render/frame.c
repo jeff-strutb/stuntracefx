@@ -576,10 +576,17 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
 
     fx_spill(stack);
     depth_positive = fx_ldw(0x002A);
-    if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x0080) & 0x8000)) {
+    if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x0080) & 0x8000) && !fx_solid_tree_now()) {
         fx_unspill(stack);
         return (FxObjectSpriteResult){draw_list_end, 0};
     } else {
+        /* A tree drawn in 3D (fx_solid.c) is drawn whatever its middle's
+           depth: its faces are clipped at the near plane one by one, and
+           its canopy reaches past the window's edge from a middle within
+           $80 of the eye or behind it. The sprite's own code, whose quads
+           the tree leaves out, takes it at $81, the nearest it draws. */
+        if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x0080) & 0x8000))
+            depth_positive = 0x0081;
         fx_solid_begin();
         ce = fx_ldw(FX_MODEL_CE);
         sprite_size_field = ce;

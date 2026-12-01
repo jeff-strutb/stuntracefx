@@ -153,6 +153,9 @@ uint8_t fx_angle_fraction(int axis);
    and plot mode; and its return. */
 void fx_solid_object(uint16_t shape, uint16_t record);
 void fx_solid_begin(void);
+/* Whether the object FxObjectsDraw took (fx_solid_object) is a tree drawn
+   in 3D in this picture: its sprite's depth test does not leave it out. */
+int fx_solid_tree_now(void);
 void fx_solid_colour(uint8_t colr, uint8_t por);
 void fx_solid_end(void);
 /* The land's forest (fx_ground.c): copies of the course's own tree, once

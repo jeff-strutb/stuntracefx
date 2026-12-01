@@ -119,7 +119,7 @@ void fx_far_pass(void)
             continue;
         x = magnitude(v[0]);
         z = magnitude(v[2]);
-        if (!(half > 128 ? x - radius < z * half / 128 : x - radius < z))
+        if (half <= 128 && !(x - radius < z))   /* a wider view keeps all in front (render/sort.c, in_view) */
             continue;
         for (k = 0; k < 3; k++)
             if (magnitude(v[k]) > big)

@@ -2882,6 +2882,11 @@ static void shape_draw_body(const FxShape *sh)
             v[i].u = (float)(c[done + i].u + u_off);
             v[i].v = (float)(c[done + i].v + v_off);
             v[i].z = fx_draw_z(c[done + i].iz * lift);
+            /* a texture laid on in perspective: the corner's depth, what
+               its place was divided by (fx_face.c, which no longer cuts a
+               face into pieces laid on straight across the screen) */
+            if (m->textured && c[done + i].iz > 0)
+                v[i].w = 1.0f / c[done + i].iz;
             if (v[i].z > 1.0f)
                 v[i].z = 1.0f;          /* a corner within two units of the eye: the nearest */
             v[i].colour = tinted;

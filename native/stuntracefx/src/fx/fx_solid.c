@@ -325,6 +325,11 @@ void fx_solid_begin(void)
     armed = object;
 }
 
+int fx_solid_tree_now(void)
+{
+    return object && object->tree && fx_draw_full_colour();     /* two players' trees stay sprites (fx_solid_begin) */
+}
+
 int fx_solid_hiding(void)
 {
     return armed != NULL;
