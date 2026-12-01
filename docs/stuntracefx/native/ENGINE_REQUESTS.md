@@ -154,6 +154,18 @@ all of that for each: the pause screen's blur takes four pictures to open, the h
 Asked, for every game: a draw list drawn into one of the game's RGBA images on the GPU instead of the picture, not shown,
 the result read as a material's image by lists drawn after it; the same on Metal, Vulkan, Direct3D 12 and headless.
 
+## 10. A game's shaders compiled for Metal when the game is built (Jeff, 2026-11-30)
+
+Jeff, asked whether to request this: "Yes, ask nativeshvc".
+
+Today the shader tool packs a game's shader for Metal as source (NAME.metal), and the Metal renderer compiles it in the
+picture after `nshvc_shader_load`. On a machine that has not compiled it before (a new build, a player's first launch) that
+picture waits for the compile. The game loads its seven shaders as it starts so that no picture in play waits (95a99d1f,
+6e761d5b); measured without a window at 3840 x 2160, its first picture then takes about 4.4 s with nothing compiled.
+
+Asked, for every game: a game's shaders compiled for Metal when the game is built, so that no picture waits to compile one
+at run time.
+
 ## Later engine features the game uses
 
 Asked through the engine's own sessions with Jeff's approval, each general, for every game; listed here so this file shows
