@@ -72,7 +72,8 @@ int race_view_switchable(void);
 int race_view_overhead(void);
 void race_view_toggle(void);
 /* Select pressed where race_view_selects: the game's camera to its next
-   point, from its last to the view from above, from above back to behind
+   point, from its last to its further one (Select with L and R in the
+   original), from that to the view from above, from above back to behind
    the car on the first point (overhead.c) */
 void race_view_select(Object *car);
 int race_view_hold(void);

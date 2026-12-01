@@ -94,14 +94,15 @@
  * (ObjectAttachLinked): in a speed race 3, behind the car near, behind it
  * far and in the car; in Stunt Trax 2. On a point before the last, Select
  * cues the step to the next as the original does (CameraPointFromTable,
- * with its click); on the last it switches the view to from above, and
- * once that switch has ended the game's camera, unseen, is put on its first
- * point as a cue past the last puts it, without the click
- * (camera_to_first), so Select there switches back to behind the car on
- * the first point. The original's further point, which Select with L and R
- * held takes, is not among them. The pause screen's CAMERA button and the
- * view buttons switch between the view from above and the game's camera on
- * the point it is on.
+ * with its click); on the last it cues the list's further point, high
+ * behind the car, which the original's Select with L and R held takes
+ * (Jeff, 2026-11-30: "Enable this as well in the rotation so i can try
+ * it"); on that it switches the view to from above, and once that switch
+ * has ended the game's camera, unseen, is put on its first point as a cue
+ * past the last puts it, without the click (camera_to_first), so Select
+ * there switches back to behind the car on the first point. The pause
+ * screen's CAMERA button and the view buttons switch between the view from
+ * above and the game's camera on the point it is on.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -216,18 +217,22 @@ void race_view_select(Object *car)
     Object *director = obj_at(car->link);
     const Camera *c = camera_of(director->link);
     uint8_t count = object_list_byte(c->word32);
+    uint8_t back = object_list_byte((uint16_t)(c->word32 + 1));
 
     switch_load();
     if (view_switch.overhead) {
         race_view_toggle();             /* from above: behind the car, its camera on its first point */
-    } else if ((uint8_t)(c->byte34 + 1) >= count) {
+    } else if ((uint8_t)(c->byte34 + 1) < count) {
+        director->director.state |= DIRECTOR_CUE;      /* the next point (CameraPointFromTable) */
+    } else if (back && c->byte34 != (uint8_t)(back + count - 1)) {
+        /* the last point: the further one, as Select with L and R held takes it */
+        director->director.state |= DIRECTOR_CUE | DIRECTOR_BACK;
+    } else {
         if (!race_view_switchable())
             return;
-        race_view_toggle();             /* the last point: from above */
+        race_view_toggle();             /* the further point (or the last, with none): from above */
         view_switch.to_first = 1;
         view_switch.director = obj_ref(director);
-    } else {
-        director->director.state |= DIRECTOR_CUE;      /* the next point (CameraPointFromTable) */
     }
 }
 
