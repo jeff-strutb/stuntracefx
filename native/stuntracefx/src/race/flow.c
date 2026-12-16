@@ -192,7 +192,7 @@ static void split_picture(int half)
 /*
  * @routine 7E:AA4B (the split screen's stages, NmiFrameUpload with $0D22 set)
  * WHAT IT DOES: The results', championship's and pause's uploads by the stage
- * $0D23: the map rows, sprites, BG2's scroll and the palette; the results'
+ * $0D23: the map rows, BG2's scroll and the palette; the results'
  * big picture; the turning picture; the menu's map; the car's picture.
  */
 /* The car picture table's words are where the original kept the three art
@@ -206,7 +206,6 @@ static void split_upload(void)
         ResultsMapRowsUpload();
         /* fall through */
     case 0x08:
-        OamDmaAll();
         Bg2ScrollFromTable(0);
         CgramUploadAll();
         break;
@@ -216,7 +215,6 @@ static void split_upload(void)
         break;
     case 0x0A:
         VramUploadGsuBuffer();
-        OamDmaAll();
         /* fall through */
     case 0x06:
         CgramUploadAll();
@@ -254,7 +252,7 @@ void race_frame_upload(void)
     switch (g.fx_upload_stage) {
     case 0x00:
         if (!g.fx_buffer) {
-            NmiFrameUploadSprites();
+            CgramUploadAll();
             return;
         }
         g.fx_upload_stage = 0x02;
@@ -269,7 +267,7 @@ void race_frame_upload(void)
         break;
     case 0x06:
         if (g.fx_buffer) {
-            NmiFrameUploadSprites();
+            CgramUploadAll();
             return;
         }
         g.fx_upload_stage = 0x08;
@@ -291,7 +289,6 @@ void race_frame_upload(void)
     }
     race_picture_shown(shown);
     g.frame_stage_00 = 0;
-    g.oam_upload_wanted--;
 }
 
 /* One update of a wait; the race's steps resume when it is over. */
@@ -370,7 +367,7 @@ static void wait_step(void)
 static void race_step(void)
 {
     flow.stopped = 0;
-    SpriteSlot1Countdown();
+    ColourRecord1Countdown();
     if (g.split_screen)
         RaceFrameRunTwoPlayers();
     else

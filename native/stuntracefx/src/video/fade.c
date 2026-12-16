@@ -42,3 +42,32 @@ uint16_t FadeStep(void)
         return fade_out();
     return fade_in_by(fade_in_step(g.fade_level));
 }
+
+/* The second colour-flash record's countdown. */
+void ColourRecord1Countdown(void)
+{
+    if (g.slot_count == 0xFF) {
+        g.slot_mask &= (uint8_t)~0x02;
+        return;
+    }
+    g.slot_mask |= 0x02;
+    g.slot[1].unused4 = 0;
+    g.slot[1].unused5 = 2;
+    g.slot[1].unused6 = 0xA7;
+    g.slot[1].first = (uint8_t)(g.slot[1].value | 0xE0);
+    if (!g.slot_count) {
+        if (g.slot1_finished) {
+            if (!g.slot[1].value) {
+                g.slot_count--;
+                return;
+            }
+            g.slot[1].value = (uint8_t)(g.slot[1].value - 2);
+            return;
+        }
+        g.slot1_finished = 1;
+    }
+    g.slot[1].unused4 = 0;
+    g.slot[1].unused6 = 0xE7;
+    g.slot[1].first = 0xFF;
+    g.slot_count--;
+}

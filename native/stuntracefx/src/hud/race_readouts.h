@@ -18,6 +18,9 @@ typedef struct {
     int x, y;
 } HudGlyph;
 
+/* a place's X byte as the start lamp's slide takes it: at $B0 on parked off the screen (7E:B005) */
+static inline uint8_t SpriteYOnScreen(uint8_t y) { return y >= 0xB0 ? 0xF0 : y; }
+
 /* the readouts as they stand, placed for the whole window, in drawing order (the later over the earlier): at most
    `max`; the count */
 int race_readouts(HudGlyph *out, int max);

@@ -15,12 +15,9 @@ void GlyphColours(uint8_t b1, uint8_t b2, uint8_t b3);
 
 /* the frame's HUD work (hud_frame.c) */
 void HudDrawTime(void);
-void HudStuntScoreDigits(void);
-void HudDrawNumber3(uint8_t n, int sprite);
-void HudDrawValueA(void);
 void HudDrawValueB(void);
 void HudDrawValueC(void);
-void HudDigitSprites62(void);
+void HudRankTake(void);
 void StuntScoreUp(Object *o);
 void HitsCollect(uint16_t rec);
 void HitsToScoreAdd(void);
@@ -34,7 +31,17 @@ void HudPanelASlide(void);
 void HudPanelBSlide(void);
 void HudPanelsStep(void);
 void SlideStep(void);
-void OamClassName(void);
+void HudStartStageStep(void);
+
+/* what is put out of sight */
+void TopGaugesOff(void);
+void BottomGaugesOff(void);
+void TopHudOff(void);
+void BottomHudOff(void);
+void HudChampionshipHide(void);
+void HudRaceEndHide(void);
+void HudReplayShow(void);
+void HudModeHide(void);
 
 void DigitGlyphSelect(uint16_t digit);
 void RankBadgePlayer1(void);

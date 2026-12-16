@@ -205,11 +205,8 @@ static void hud_frame_while_gsu_runs(void)
         return;
     }
     if (g.hud_mode != 1 && g.hud_mode != 3)
-        HudDigitSprites62();
-    if (g.hud_mode != 3)
-        HudStuntScoreDigits();
+        HudRankTake();
     BackdropRowsUpdate();
-    HudDrawValueA();
     HudColourStep();
 }
 
@@ -665,7 +662,6 @@ void AttractCourseSetup(void)
     step_clock_restart();
     frame_state.held[0] = 0;
     attract_view_start();
-    (void)SpriteSlotFirst();
     RaceHudLoad();
     (void)FxTable2702Program();
 }

@@ -6,6 +6,7 @@
  */
 #include <string.h>
 
+#include "hud/hud.h"
 #include "audio/sound.h"
 #include "data/menu_tables.h"
 #include "data/race_tables.h"
@@ -94,7 +95,6 @@ void race_video_init(void)
     race_video.frame_image = nshvc_image_create(256, 224, NSHVC_IMAGE_INDEXED);
     race_video.frame_tiles_one = nshvc_tiles_create(8, 1024, 1);
     race_video.frame_map_one = nshvc_map_create(32, 32);
-    sprites_use_tiles(race_video.tiles, 0x200, 0x300);
 }
 
 static void frame_art_clear(void);
@@ -1040,7 +1040,6 @@ static void race_screen_layers(void)
     pic.line_tables = 0;
     pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_SPRITES;
     pic.sub_screen = 0;
-    sprites_use_tiles(race_video.tiles, 0x200, 0x300);
     GradientSetup();
 }
 
@@ -1050,11 +1049,11 @@ void race_screen_start(void)
 }
 
 /* What the one-player screen's blank lines before each picture did: the
-   sprites straight to the screen, the cycling colours, the main screen, the
+   start's slide-in stages, the cycling colours, the main screen, the
    fixed colour and the window setup. */
 void RaceVideoUpload1P(void)
 {
-    OamDirectStage();
+    HudStartStageStep();
     RasterColoursUnlessSplitStages();
     pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_SPRITES;
     pic.blend.fixed_bgr15 = fixed_from(windows.colours);
@@ -1074,11 +1073,10 @@ void RaceVideoWindows1P(void)
     WindowSplitAnimate();
 }
 
-/* The two-player screen's work before the picture: the sprites and colours,
+/* The two-player screen's work before the picture: the colours,
    the windows, each half's fixed colour and the top half's backdrop. */
 void RaceVideoUpload2P(void)
 {
-    OamDmaAll();
     WindowLayoutStepForScreen();
     RasterPaletteUpload();
     WindowHdmaBands();
@@ -1212,11 +1210,10 @@ void RaceScreenSetup(void)
     pic.race.course_screen = 1;
     pic.bg[2].draw_list.id = 0;        /* the menus' 3D layer off: left on, the engine filled the race's list twice */
     pic.palette[1] = 0;
-    sprites_use_tiles(race_video.tiles, 0x200, 0x300);
 }
 
 /* What the blank lines before each picture of the course screen set: the
-   sprites, the colour maths, the fixed colour, the map, the wipe. */
+   map and the wipe. */
 void RaceCourseUpload(void)
 {
     video_map_write(race_video.course_map, 0, 0, 32, 64, backdrop_map(0));
@@ -1272,18 +1269,6 @@ void RaceHudLoad(void)
         RaceHudSetupTwoPlayers();
     else
         RaceHudSetup();
-}
-
-/* The stage with no picture to upload: the sprites out once a step when the
-   count allows, then the colours. */
-void NmiFrameUploadSprites(void)
-{
-    if (g.oam_upload_wanted) {
-        g.oam_upload_wanted = 0;
-        if (!g.start_light)
-            OamDmaAll();
-    }
-    CgramUploadAll();
 }
 
 /* ---- the frame and panels around the 3D ---- */

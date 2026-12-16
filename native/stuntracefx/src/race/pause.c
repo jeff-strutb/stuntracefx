@@ -91,17 +91,12 @@ static int timer_out(void)
     return --g.panel_delay == 0;
 }
 
-/* @routine 07:C53A Gauge6BPlace, 07:C546 Gauge6APlace: the six-sprite gauge's
-   Y, and the X high bits of the twelve sprites from 27 (x 0) or 91 (x $10)
-   cleared. */
-static void gauge6_place(uint8_t *at, uint8_t y, unsigned x)
+/* @routine 07:C53A Gauge6BPlace, 07:C546 Gauge6APlace: a half's boost row back at its place, its gauges shown
+   (0 the top, 1 the bottom). */
+static void gauge6_place(uint8_t *at, uint8_t y, int half)
 {
-    static const uint8_t keep[4] = {0xBF, 0xAA, 0xAA, 0xEA};
-    unsigned i;
-
     *at = y;
-    for (i = 0; i < 4; i++)
-        sprite_high_set((int)((6 + i + x) * 4), (uint8_t)(sprite_high_get((int)((6 + i + x) * 4)) & keep[i]));
+    g.hud_two_gauges_off[half] = 0;
 }
 
 /* @routine 07:BC32 PauseStageStart */
@@ -123,7 +118,7 @@ static void stage_resume_b(void)
 {
     if (!timer_out())
         return;
-    gauge6_place(&g.gauge_place[6], 0x5A, 0x00);
+    gauge6_place(&g.gauge_place[6], 0x5A, 0);
     pause_resume();
 }
 
@@ -132,7 +127,7 @@ static void stage_resume_a(void)
 {
     if (!timer_out())
         return;
-    gauge6_place(&g.gauge_place[7], 0xC2, 0x10);
+    gauge6_place(&g.gauge_place[7], 0xC2, 1);
     pause_resume();
 }
 
@@ -141,7 +136,7 @@ static void stage_replay_end(void)
 {
     if (!timer_out()) {
         if (g.panel_delay == 0x01)
-            HudSpritesPlace();
+            HudReplayShow();
         return;
     }
     g.gauge_place[6] = 0x93;            /* $0E14 */
@@ -213,21 +208,19 @@ static void choice_made(int quit_extra)
 }
 
 /* Left on continue, right on quit. */
-static void choice_move(uint16_t pressed, void (*left)(void), void (*right)(void))
+static void choice_move(uint16_t pressed)
 {
     if (!g.pause_choice) {
         if (!(pressed & 0x0200))
             return;
         sound_play(SND_CURSOR);
         g.pause_choice--;
-        left();
         return;
     }
     if (!(pressed & 0x0100))
         return;
     sound_play(SND_CURSOR);
     g.pause_choice = 0;
-    right();
 }
 
 /* @routine 07:BD09 PauseStageChoice */
@@ -237,14 +230,14 @@ static void stage_choice(void)
 
     if (quit_driving) {
         quit_driving = 0;
-        choice_move(0x0200, PauseChoiceLeft, PauseChoiceRight);  /* the cursor to quit, as its button moves it */
+        choice_move(0x0200);  /* the cursor to quit, as its button moves it */
         choice_made(1);
         return;
     }
     if (pressed & 0x9000)
         choice_made(1);
     else
-        choice_move(pressed, PauseChoiceLeft, PauseChoiceRight);
+        choice_move(pressed);
 }
 
 /* @routine 07:BD8D PauseStageChoiceP1 */
@@ -253,14 +246,14 @@ static void stage_choice_p1(void)
     uint16_t pressed = frame_state.pressed_copy[0];
 
     if (quit_driving) {
-        choice_move(0x0200, PauseChoiceLeftPad1, PauseChoiceRightPad1);
+        choice_move(0x0200);
         choice_made(0);
         return;                         /* quit_driving stays until the quit menu takes its first row */
     }
     if (pressed & 0x9000)
         choice_made(0);
     else
-        choice_move(pressed, PauseChoiceLeftPad1, PauseChoiceRightPad1);
+        choice_move(pressed);
 }
 
 /* @routine 07:BDFB PauseStageChoiceP2 */
@@ -271,7 +264,7 @@ static void stage_choice_p2(void)
     if (pressed & 0x9000)
         choice_made(0);
     else
-        choice_move(pressed, PauseChoiceLeftPad2, PauseChoiceRightPad2);
+        choice_move(pressed);
 }
 
 static void continue_wait(uint8_t owner)
@@ -309,7 +302,7 @@ static void stage_quit_menu_p2(void)
     g.pause_player = 0xFF;
     g.panel_bottom = 0x01;
     g.split_stage = 0x0E;
-    BottomHudSpritesOff();
+    BottomHudOff();
     quit_menu_open();
 }
 
@@ -321,7 +314,7 @@ static void stage_quit_menu(void)
     g.pause_player = 0x00;
     g.panel_top = 0x01;
     g.split_stage = 0x0C;
-    TopHudSpritesOff();
+    TopHudOff();
     quit_menu_open();
 }
 
@@ -360,7 +353,7 @@ static void quit_menu_take(uint8_t *panel, uint8_t stage, void (*park)(void))
 }
 
 /* Down and up move the cursor; each row shows it. */
-static void quit_menu(int pad, uint8_t *panel, uint8_t stage, void (*park)(void), void (*cars)(void))
+static void quit_menu(int pad, uint8_t *panel, uint8_t stage, void (*park)(void))
 {
     uint16_t pressed = frame_state.pressed_copy[pad];
     uint8_t cursor = g.records_cursor;
@@ -404,7 +397,6 @@ static void quit_menu(int pad, uint8_t *panel, uint8_t stage, void (*park)(void)
         break;
     case 0x06:
         CarSelectTwoPlayers();
-        cars();
         break;
     default:
         return;
@@ -417,13 +409,13 @@ static void quit_menu(int pad, uint8_t *panel, uint8_t stage, void (*park)(void)
 /* @routine 07:BFC9 PauseQuitMenu */
 static void stage_pause_quit_menu(void)
 {
-    quit_menu(0, &g.panel_bottom, 0x0E, BottomHudSpritesOff, SpritePiecesTwoCars);
+    quit_menu(0, &g.panel_bottom, 0x0E, BottomHudOff);
 }
 
 /* @routine 07:BEDB PauseQuitMenuP2 */
 static void stage_pause_quit_menu_p2(void)
 {
-    quit_menu(1, &g.panel_top, 0x0C, TopHudSpritesOff, SpritePiecesTwoCarsTop);
+    quit_menu(1, &g.panel_top, 0x0C, TopHudOff);
 }
 
 /* @routine 07:BC1C PauseReplayStages: the table at 07:BC24. */
@@ -511,8 +503,7 @@ int PauseOnStart(void)
     g.pause_player = 0;
     sound_pause();
     windows.layout_request = 0x01;
-    HudSpritesHide();
-    OamLargeColumns();
+    HudRaceEndHide();
     g.pause_stage_b--;
     g.finish_mark = 0;
     g.palette_animate = 0;
@@ -527,12 +518,12 @@ int PauseOnStart(void)
     return 1;
 }
 
-static void pause_pad_start(uint8_t owner, void (*sprites)(void), PauseKind kind)
+static void pause_pad_start(uint8_t owner, void (*gauges_off)(void), PauseKind kind)
 {
     g.pause_player = owner;
     sound_pause();
     windows.layout_request = 0x01;
-    sprites();
+    gauges_off();
     g.pause_stage_b--;
     g.finish_mark = 0;
     g.palette_animate = 0;
@@ -549,7 +540,7 @@ int OamStagePause(void)
     if (!quit_take())
         return 0;
     quit_driving = 1;
-    pause_pad_start(0x00, TopGaugeSpritesOff, PAUSE_PAD_1);
+    pause_pad_start(0x00, TopGaugesOff, PAUSE_PAD_1);
     return 1;
 }
 

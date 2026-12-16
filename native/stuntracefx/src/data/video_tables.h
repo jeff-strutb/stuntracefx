@@ -81,7 +81,7 @@ uint16_t level_column_tile(uint16_t at);                /* and their full rows' 
 
 /* ---- sprites ---- */
 typedef struct { uint8_t x, y, tile, attr, size; } SpritePiece;
-/* the sprite groups (MetaspriteDraw): a group's first piece (a byte offset
+/* the groups of pieces: a group's first piece (a byte offset
    into the pieces) and its count word, and a piece */
 uint16_t sprite_group_first(int group);
 uint16_t sprite_group_count(int group);

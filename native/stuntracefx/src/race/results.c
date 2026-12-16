@@ -12,6 +12,7 @@
 
 #include "audio/sound.h"
 #include "data/race_tables.h"
+#include "data/video_tables.h"
 #include "hud/hud.h"
 #include "menu/menu.h"
 #include "race/race.h"
@@ -117,41 +118,14 @@ static void name_tiles(uint16_t x, uint16_t name)
     map_byte_set((uint16_t)(x + 4), (uint8_t)(((name >> 10) & 0x1F) + 0xCA));
 }
 
-/* @routine 07:C911 PlaceFrameFromValue: the car sprite's frame for a record's tag. */
-static uint8_t place_frame(uint8_t tag)
-{
-    g.piece_set = (uint16_t)((g.piece_set & 0xFF00) | (tag >= 0x24 ? 9 : tag >= 0x18 ? 6 : tag >= 0x0C ? 3 : 0));
-    return (uint8_t)g.piece_set;
-}
-
-/* The cars of the three records with a time or score, at Y $54, $6C, $84,
-   from sprite 76 on, each sprite's size byte $60. */
-static void record_cars(uint8_t x, uint16_t empty)
-{
-    static const uint8_t ys[3] = {0x54, 0x6C, 0x84};
-    unsigned n;
-
-    for (n = 0; n < 3; n++) {
-        if (g.record_times[n] == empty)
-            continue;
-        place_frame((uint8_t)g.record_tags[n]);
-        g.piece_tile = 0xF4;
-        SpritePieces3(x, ys[n], g.piece_set, 0x3E, (int)(0x4C + 4 * n));
-        sprite_high_set((int)(0x4C + 4 * n), 0x60);
-    }
-}
-
 /* The records' wait: B or START on to step `next`; else the player's place
-   row cycles and the cars are drawn. */
-static void records_wait(uint8_t next, const uint16_t *rows, int count, uint8_t x, uint16_t empty)
+   row cycles and the records' cars show, turning. */
+static void records_wait(uint8_t next, const uint16_t *rows, int count)
 {
     if (pressed(0x9000)) {
         sound_play(SND_SELECT);
         g.results_step = next;
         g.results_cars_shown = 0;
-        sprite_high_set(0x4C, 0x55);
-        sprite_high_set(0x50, 0x55);
-        sprite_high_set(0x54, 0x55);
         g.overlay_state = 0x05;
         return;
     }
@@ -159,11 +133,7 @@ static void records_wait(uint8_t next, const uint16_t *rows, int count, uint8_t 
         TilemapPaletteCycle(g.record_place == 2 ? rows[1] : g.record_place > 2 ? rows[2] : rows[0], count);
     if ((g.frame_count & 0x07) == 0x07)
         g.piece_selector = (uint8_t)(g.piece_selector + 1 >= 4 ? 0 : g.piece_selector + 1);
-    g.piece_palette = 0x3E;
-    g.piece_x = x;
-    g.piece_tile = 0xF4;
     g.results_cars_shown = 1;
-    record_cars(x, empty);
 }
 
 /* @routine 07:C731 StuntRecordsWait */
@@ -171,7 +141,7 @@ static void StuntRecordsWait(void)
 {
     static const uint16_t rows[3] = {0x018F, 0x024F, 0x09AF};
 
-    records_wait(0x0A, rows, 7, 0x40, 0x0000);
+    records_wait(0x0A, rows, 7);
 }
 
 /* @routine 07:C811 TimedRecordsWait */
@@ -179,7 +149,7 @@ static void TimedRecordsWait(void)
 {
     static const uint16_t rows[3] = {0x0195, 0x0255, 0x0315};
 
-    records_wait(0x0D, rows, 11, 0x58, 0xFFFF);
+    records_wait(0x0D, rows, 11);
 }
 
 /* @routine 07:C8FE ResultsNext */
@@ -303,6 +273,62 @@ static void ResultsCarPicture(void)
     car_picture();
 }
 
+/* The page's car: in from the right, out to the left and back again by g.overlay_state, bobbing, two frames; the
+   picture draws it from g.results_car. */
+static void results_car_step(void)
+{
+    uint16_t a;
+
+    switch (g.overlay_state) {
+    case 0:
+        g.overlay_x = 0x009A;
+        g.overlay_y = 0x006A;
+        g.overlay_attr = 0;
+        g.overlay_state = 1;
+        break;
+    case 2:
+        a = (uint16_t)(g.overlay_x - 9);
+        g.overlay_x = a;
+        if ((a & 0x8000) && a < 0xFFB0)
+            g.overlay_state = 1;
+        break;
+    case 3:
+        g.overlay_x = 0xFE00;
+        g.overlay_attr = 0x40;
+        g.overlay_state = 4;
+        break;
+    case 4:
+        a = (uint16_t)(g.overlay_x + 2);
+        g.overlay_x = a;
+        if (!(a & 0x8000) && a >= 0x0020) {
+            g.overlay_x = 0x0020;
+            g.overlay_state = 7;
+        }
+        break;
+    case 5:
+        g.overlay_x = 0x0100;
+        g.overlay_attr = 0;
+        g.overlay_state = 6;
+        break;
+    case 6:
+        a = (uint16_t)(g.overlay_x - 3);
+        g.overlay_x = a;
+        if (a < 0x009A) {
+            g.overlay_x = 0x009A;
+            g.overlay_state = 7;
+        }
+        break;
+    default:
+        break;
+    }
+    g.results_car.shown = 1;
+    g.results_car.x = g.overlay_x;
+    g.results_car.y = (uint8_t)(g.overlay_y - ((g.frame_count & 4) ? 0 : 1));
+    g.results_car.step = (g.frame_count & 4) ? 0 : 8;
+    g.results_car.colours = car_picture_palette(g.overlay_picture);
+    g.results_car.attr = g.overlay_attr;
+}
+
 /* ---- the menu after the race ---- */
 
 static void menu_rows(unsigned at, int count, void (*other_row)(void), void (*last_row)(void))
@@ -370,7 +396,6 @@ static void ResultsMenu(void)
         g.race_again = 0;
         sound_play(SND_SELECT);
         g.results_arrows.shown = 0;
-        sprite_high_set(0x34, 0x55);
         rows_retry();
         return;
     }
@@ -412,25 +437,11 @@ static void ResultsMenu(void)
     default:
         break;
     }
-    /* the car's choice: sprites 52 and 53 blink by bit 3 of the frame count */
-    if (g.frame_count & 0x08) {
-        uint8_t y = (uint8_t)(g.overlay_y + 0x18);
-
-        sprite_x_set(52, (uint8_t)(g.overlay_x - 0x08));
-        sprite_x_set(53, (uint8_t)(g.overlay_x + 0x40));
-        sprite_y_set(52, y);
-        sprite_y_set(53, y);
-        sprite_tile_set(52, 0x19);
-        sprite_tile_set(53, 0x19);
-        sprite_attributes_set(52, 0x76);
-        sprite_attributes_set(53, 0x36);
-        sprite_high_set(52, 0x50);
-        g.results_arrows.shown = 1;
+    /* the car's choice: the arrows blink by bit 3 of the frame count */
+    g.results_arrows.shown = (g.frame_count & 0x08) != 0;
+    if (g.results_arrows.shown) {
         g.results_arrows.x = (uint8_t)g.overlay_x;
-        g.results_arrows.y = y;
-    } else {
-        sprite_high_set(52, 0x55);
-        g.results_arrows.shown = 0;
+        g.results_arrows.y = (uint8_t)(g.overlay_y + 0x18);
     }
     if (pressed(0x0100))
         car_change(1);
@@ -475,13 +486,12 @@ static void ResultsWaitWindow(void)
     g.split_stage = 0x06;
 }
 
-/* The results' text line: $0D45's low nibble 2 and line $0E3D as sprites from 96 on. */
+/* The results' text line: $0D45's low nibble 2 and the course's name shown. */
 static void total_line(void)
 {
     /* $0D45's low nibble 2: BG1 off in the middle, the sky's and scroll's channels off */
     g.line_effects.results_bg1_off = 1;
     g.line_effects.course_wipe = g.line_effects.course_scroll = g.line_effects.sky = 0;
-    OamTextLine(0x60, 0xC0, 0x67, 0x2F, 0x38);
     g.results_name_shown = 1;
 }
 
@@ -499,27 +509,11 @@ static void ResultsTotalLine(void)
     total_line_end(0x0190);
 }
 
-/* @routine 07:D576 OamWordRow5: the five letters at $07:D5AD as sprites 91-95. */
-static void OamWordRow5(void)
-{
-    unsigned i;
-
-    for (i = 0; i < 5; i++) {
-        int n = 91 + (int)i;
-
-        sprite_x_set(n, (uint8_t)(0xA5 + 8 * i));
-        sprite_y_set(n, 0x4E);
-        sprite_tile_set(n, (uint8_t)(results_totals_word_letter((int)i) + 0xC0));
-        sprite_attributes_set(n, 0x38);
-    }
-    g.results_word_shown = 1;
-}
-
 /* @routine 07:CFE8 ResultsTotalLineWords */
 static void ResultsTotalLineWords(void)
 {
     total_line();
-    OamWordRow5();
+    g.results_word_shown = 1;          /* @routine 07:D576 OamWordRow5: the word over the totals */
     total_line_end(0x018E);
     if (g.race_time_best[2])
         ResultsTotalTiles();
@@ -812,7 +806,7 @@ void ResultsScreenStep(void)
 void OverlayFrameStep(void)
 {
     ResultsScreenStep();
-    OverlaySpritesStep();
+    results_car_step();
 }
 
 /* ---- the championship's screen between its races ---- */
@@ -827,7 +821,7 @@ void ChampionshipStageStart(void)
     g.overlay_state = 0;
     WindowSlideUpSound();
     step_next();
-    ChampionshipSpritesHide();
+    HudChampionshipHide();
 }
 
 /* @routine 07:BA56 (stage 1) */
@@ -919,7 +913,7 @@ int ChampionshipScreenFrame(void)
     ChampionshipScreenStep();
     if (race_flow_stopped())
         return 0;
-    OverlaySpritesStep();
+    results_car_step();
     frame_state.pressed_copy[0] = frame_state.pressed_copy[1] = 0;
     frame_state.held[0] = frame_state.held[1] = 0;
     return (g.fade_level & 0x80) != 0;

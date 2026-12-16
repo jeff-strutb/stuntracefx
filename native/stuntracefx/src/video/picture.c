@@ -15,6 +15,7 @@
 #include "video/picture.h"
 #include "video/race_hud.h"
 #include "video/screen_2d.h"
+#include "video/screen_pieces.h"
 #include "menu/menu.h"
 #include "menu/menu_look.h"
 #include "menu/menu_window.h"

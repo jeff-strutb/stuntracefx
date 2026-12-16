@@ -29,7 +29,6 @@ static DataTable
     LEADER_CAR_ANIMATIONS = DATA_TABLE("results/leader_car_animations"), /* words, by car */
     LEADER_PALETTES = DATA_TABLE("results/leader_palettes"),             /* words, by step */
     LETTER_TILES = DATA_TABLE("results/letter_tiles"),                   /* words, by letter */
-    COURSE_SPRITE_LISTS = DATA_TABLE("menu/course_sprite_lists"),        /* words */
     GAUGE_NEEDLES = DATA_TABLE("menu/gauge_needles"),                    /* bytes, by car and band */
     COURSE_PICTURE_PLACES = DATA_TABLE("menu/course_picture_places"),    /* words, by course */
     RECORD_TAGS = DATA_TABLE("records/tags"),                            /* words, by entry */
@@ -61,12 +60,6 @@ static DataTable
     FRAME_ART_BASES = DATA_TABLE("menu/frame_art_bases"),       /* words */
     FRAME_OFFSETS = DATA_TABLE("menu/frame_offsets"),           /* words */
     CROSS_FADE_LEVELS = DATA_TABLE("menu/cross_fade_levels");   /* words, by step (even) */
-
-/* the sprite lists' places among COURSE_SPRITE_LISTS */
-static const uint16_t course_sprite_lists[] = {
-    [MENU_COURSE_SPRITES_0] = 0x0000, [MENU_COURSE_SPRITES_0_SIZES] = 0x0154,
-    [MENU_COURSE_SPRITES_64] = 0x00A8, [MENU_COURSE_SPRITES_64_SIZES] = 0x0162
-};
 
 /* the screens' packed pictures */
 static DataTable pictures[MENU_PICS] = {
@@ -100,7 +93,7 @@ void menu_tables_load(void)
         &SELECTION_ROWS, &SELECTION_MODELS, &CAR_SETTINGS, &CAR_SETTING_ROWS, &SAVED_CHOICES, &SETTING_OBJECTS,
         &SETTING_ANIMATIONS, &INITIAL_TILES, &CHOICE_REPEAT, &CHOICE_LEFT, &CHOICE_RIGHT, &PAIR_ANIMATIONS,
         &BUTTON_SEQUENCE, &PLACE_CAR_ANIMATIONS, &LEADER_CAR_ANIMATIONS, &LEADER_PALETTES, &LETTER_TILES,
-        &COURSE_SPRITE_LISTS, &GAUGE_NEEDLES, &COURSE_PICTURE_PLACES, &RECORD_TAGS, &PANEL_ROWS_STUNT,
+        &GAUGE_NEEDLES, &COURSE_PICTURE_PLACES, &RECORD_TAGS, &PANEL_ROWS_STUNT,
         &PANEL_COLUMNS_STUNT, &PANEL_ROWS, &PANEL_COLUMNS, &LOGO_SPRITES, &TITLE_TEXT_TILES, &LOADER_TILES,
         &PALETTE_TITLE, &PALETTE_MENU, &PALETTE_CHAMPION, &CONTROL_BY_CHOICE, &CONTROL_BY_SETTING, &CHOICE_SAVED,
         &PAIR_MODELS, &PAIR_ROWS, &CURSOR_COLUMNS, &CHAMPION_FRAME_STEPS, &CHAMPION_FRAME_CHOICES,
@@ -276,11 +269,6 @@ uint16_t menu_place_car_animation(int leader, int car)
 uint16_t menu_leader_palette(int step) { return data_word(&LEADER_PALETTES, (uint32_t)step * 2); }
 uint16_t menu_letter_tile(int letter) { return data_word(&LETTER_TILES, (uint32_t)letter * 2); }
 
-uint16_t menu_course_sprite_word(MenuSpriteList list, int k)
-{
-    return data_word(&COURSE_SPRITE_LISTS, course_sprite_lists[list] + (uint32_t)k * 2);
-}
-
 uint8_t menu_gauge_needle(uint16_t car_script, int band)
 {
     /* the cars' course scripts, as the car record names them, and each one's needles */
@@ -300,7 +288,6 @@ uint8_t menu_gauge_needle(uint16_t car_script, int band)
 uint16_t menu_course_picture_place(int course) { return data_word(&COURSE_PICTURE_PLACES, (uint32_t)course * 2); }
 
 uint16_t records_first_tag(int entry) { return data_word(&RECORD_TAGS, (uint32_t)entry * 2); }
-uint16_t records_sprite_group_count(int group) { return sprite_group_count(group); }
 
 uint16_t records_panel_row_start(int stunt, int row)
 {

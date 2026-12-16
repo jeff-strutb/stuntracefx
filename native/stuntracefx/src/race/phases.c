@@ -201,15 +201,9 @@ static void panel_next_delay(uint8_t d)
     g.panel_delay = d;
 }
 
-/* Result line `line` (0-2) shown: its sprites brought on (Y), the next state, sound $49. */
+/* Result line `line` (0-2) shown: the lamps lit so far, the next state, sound $49. */
 static void panel_line(int line)
 {
-    if (g.split_screen) {
-        sprite_y_set(0x2C + line, 0x20);
-        sprite_y_set(0x6C + line, 0x88);
-    } else {
-        sprite_y_set(0x24 + line, 0x28);
-    }
     g.hud_lamp_lights = (uint8_t)(line + 1);   /* the readouts' lamps (hud/race_readouts.c, race_two_readouts.c) */
     panel_next_delay(0x32);
     sound_play(SND_PANEL_LINE);
@@ -248,16 +242,7 @@ void ResultsPanelSteps(void)
     case 0x0A:
         if (!panel_delay_out())
             return;
-        /* the lines' marks: their sprites' character $A2 */
-        for (int i = 0; i < 3; i++) {
-            if (g.split_screen) {
-                sprite_tile_set(0x2C + i, 0xA2);
-                sprite_tile_set(0x6C + i, 0xA2);
-            } else {
-                sprite_tile_set(0x24 + i, 0xA2);
-            }
-        }
-        g.hud_lamp_go = 1;
+        g.hud_lamp_go = 1;              /* the lamps turn to go */
         panel_next_delay(0x32);
         sound_play(SND_PANEL_DONE);
         g.finish_mark = 0x01;
@@ -367,7 +352,7 @@ static void finish_alone(int player, uint16_t colour, uint8_t phase, uint8_t t)
     g.player_phase[player] = phase;
     g.finish_timer = t;
     g.end_ready = t;
-    HudSpritesHide();
+    HudRaceEndHide();
     SoundReset();
     sound_play(SND_RACE_OVER);
 }
@@ -423,7 +408,7 @@ static void lap_finish(int player)
         g.finish_lines = 0;
         g.end_timer = 0x23;
         g.player_phase[player] = 0x0A;
-        OamHideForHudMode();
+        HudModeHide();
         TryUsed();
         sound_play(SND_RACE_END);
         return;
@@ -462,7 +447,7 @@ panel:
     g.player_phase[player] = 0x08;
     g.end_panel_in = 0;
     g.end_timer = 0x70;
-    OamHideForHudMode();
+    HudModeHide();
     RaceTimeKeep();
     g.time_shown = g.time_left >= 0x0099 ? 0x0099 : g.time_left;
     if (g.clock_minutes >= 0x0008)
@@ -833,7 +818,7 @@ void TimeUpBattle(void)
     if (!g.time_up_shown) {
         if (!g.time_up_timer) {
             sound_play(SND_RACE_END);
-            HudSpritesHide();
+            HudRaceEndHide();
             g.time_up_timer = 0x3C;
             g.time_up_shown = 0x3C;
         }
@@ -869,7 +854,7 @@ void TimeUpStunt(void)
             g.time_up_timer = 0x20;
             g.time_up_shown--;
             sound_play(SND_RACE_END);
-            HudSpritesHide();
+            HudRaceEndHide();
         }
         return;
     }
