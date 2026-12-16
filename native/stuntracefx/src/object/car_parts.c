@@ -129,7 +129,7 @@ void PartReturnStep(Object *o)
     o->roll = ApproachQuarterMin4Byte(o->roll, car->roll, &moved);
     ObjectApplyVelocity(o);
     if (o->car_part.steps == 0x01)
-        SoundPort0QueuePush((o->car_part.state & PART_MARKED) ? 0x4D : 0x4E);
+        sound_play((o->car_part.state & PART_MARKED) ? SND_PART_RETURN_C : SND_PART_RETURN_D);
     ObjectRebucket(o);
     o->timer = 3;
     if (o->car_part.steps) {
@@ -150,7 +150,7 @@ void PartReturn(Object *o)
 {
     ObjectSetHandler(o, H_PART_RETURN_STEP);
     o->car_part.steps = 0x0A;
-    SoundPort0QueuePush((o->car_part.state & PART_MARKED) ? 0x4C : 0x4B);
+    sound_play((o->car_part.state & PART_MARKED) ? SND_PART_RETURN_B : SND_PART_RETURN_A);
     PartReturnStep(o);
 }
 
@@ -443,7 +443,7 @@ int CarCrashParts(Object *o, uint8_t flags)
     for (int p = 0; p < 6; p++)
         if (shed(o, crash_part_model_word(i & 3, p), &crash_sets[i & 3][p], flags, p == 0) && p == 0)
             return 1;
-    SoundPort0QueuePush((flags & 0x01) ? 0x5B : 0x43);
+    sound_play((flags & 0x01) ? SND_CAR_WRECK : SND_PART_OFF);
     return 0;
 }
 

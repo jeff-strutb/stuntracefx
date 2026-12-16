@@ -151,7 +151,7 @@ static void counter_tick(Object *o)
     }
     if (!(o->score_counter.state & COUNTER_COUNTING)) {
         o->score_counter.state |= COUNTER_COUNTING;
-        SoundPort0QueuePush(0x32);
+        sound_play(SND_COUNTER_TICK);
     }
     if (o->score_counter.count != 0x09)
         o->score_counter.count++;
@@ -255,7 +255,7 @@ void ObjectFireworkShellStep(Object *o)
     if (!(RecordContactSummary(o) & 0x01))
         return;
     ObjectRelease(o);
-    SoundPort0QueuePush(0x56);
+    sound_play(SND_PUSH_3);
     firework_burst(o);
 }
 
@@ -310,7 +310,7 @@ void ObjectFinishGateStep(Object *o)
     if (!hit(o) || g.laps_counted[0] != 0x02 || (o->gate.state & GATE_DONE))
         return;
     o->gate.state |= GATE_DONE;
-    SoundPort0QueuePush(0x11);
+    sound_play(SND_FINISH_GATE);
     shell(o, 0x03C0, 0x3C, 0x32, 0x23);
     shell(o, 0xFC40, 0x78, 0x3C, 0x0C);
 }
@@ -372,7 +372,7 @@ void ObjectBumperStep(Object *o)
     if (o->bumper.state & GATE_DONE)
         return;
     o->bumper.state |= GATE_DONE;
-    SoundPort0QueuePush(0x54);
+    sound_play(SND_PUSH_1);
     o->bumper.bulge = 0x06;
 }
 
@@ -408,7 +408,7 @@ void ObjectSwitchStep(Object *o)
         return;
     o->switch_.state |= SWITCH_ON;
     o->heading = (uint8_t)(o->heading + 0x0C);
-    SoundPort0QueuePush(0x55);
+    sound_play(SND_PUSH_2);
 }
 
 /* @routine 09:92AE ObjectSwitchRecord */
@@ -477,7 +477,7 @@ static void sky_ball(Object *o, uint16_t target_z)
     n->sky_ball.unread2 = 0;
     n->sky_ball.life = 0x0A;
     n->sky_ball.follow = 0x0A;
-    SoundPort0QueuePush(0x0E);
+    sound_play(SND_BALL_HIT);
 }
 
 /*
@@ -588,7 +588,7 @@ void ObjectBallDropStep(Object *o)
             break;
     }
     GsuRecordBoostRaise(r, 0x40);
-    SoundPort0QueuePush(0x25);
+    sound_play(SND_BALL_DROP);
     n = ObjectSpawn(model_word(MODEL_RAISE_BALL));
     if (n) {
         Object *p = obj_at(g.player_car);
@@ -638,7 +638,7 @@ static void cannon_ball(Object *o, ObjectHandler h, uint16_t dx, uint16_t dy, ui
     n->cannon_ball.drift = drift;
     n->cannon_ball.life = life;
     n->cannon_ball.homing = home;
-    SoundPort0QueuePush(0x0E);
+    sound_play(SND_BALL_HIT);
 }
 
 /*
@@ -735,7 +735,7 @@ static void wave_ball(Object *o, ObjectHandler h, uint16_t dx, uint16_t dy, uint
     o->x = (uint16_t)(o->x + gx);
     o->z = (uint16_t)(o->z + gz);
     n->wave_ball.life = life;
-    SoundPort0QueuePush(0x0E);
+    sound_play(SND_BALL_HIT);
 }
 
 static void wave_gate_frame(Object *o, int which)
@@ -848,7 +848,7 @@ void ObjectWaveBallBigStep(Object *o)
     if (o->wave_ball.state & WAVE_BALL_HIT)
         return;
     o->wave_ball.state |= WAVE_BALL_HIT;
-    SoundPort0QueuePush(0x59);
+    sound_play(SND_BOUNCE);
 }
 
 /* @routine 09:9F3C ObjectWaveBallBigRecord */
@@ -887,7 +887,7 @@ void ObjectLanternStep(Object *o)
     if (o->gate.state & GATE_DONE)
         return;
     o->gate.state |= GATE_DONE;
-    SoundPort0QueuePush(0x10);
+    sound_play(SND_LANTERN);
     ObjectRelease(o);
     spark(o, 0x14, 0x0028, 0xFFD3, 0x0000);
     spark(o, 0x03, 0xFFD8, 0xFFD3, 0x0000);
@@ -941,14 +941,14 @@ void ObjectChimeGateStep(Object *o)
             return;
         o->gate.state |= CHIME_IN;
         o->gate.state &= (uint8_t)~CHIME_OUT;
-        SoundPort1QueuePush(0x13);
+        sound_chime(1);
         return;
     }
     if (o->gate.state & CHIME_OUT)
         return;
     o->gate.state |= CHIME_OUT;
     o->gate.state &= (uint8_t)~CHIME_IN;
-    SoundPort1QueuePush(0x0E);
+    sound_chime(0);
 }
 
 /* @routine 09:A2B1 ObjectChimeGateRecord */
@@ -1016,7 +1016,7 @@ void ObjectDarkGate(Object *o)
 }
 
 /* the first car contact sets or clears bit 1 of its record's +$8A and plays a sound */
-static void car_flag_frame(Object *o, int on, uint8_t snd)
+static void car_flag_frame(Object *o, int on, SoundEcho echo)
 {
     uint16_t r = synced(o) ? next_contact() : 0;
 
@@ -1033,11 +1033,11 @@ static void car_flag_frame(Object *o, int on, uint8_t snd)
         else
             GsuRecordCourseFlagsClear(r, 0x02);
     }
-    SoundPort1QueuePush(snd);
+    sound_echo(echo);
 }
 
 /* @routine 09:A49D ObjectCarFlagOffGateStep */
-void ObjectCarFlagOffGateStep(Object *o) { car_flag_frame(o, 0, 0x11); }
+void ObjectCarFlagOffGateStep(Object *o) { car_flag_frame(o, 0, SOUND_ECHO_HALF); }
 
 /* @routine 09:A476 ObjectCarFlagOffGateRecord */
 void ObjectCarFlagOffGateRecord(Object *o)
@@ -1054,7 +1054,7 @@ void ObjectCarFlagOffGate(Object *o)
 }
 
 /* @routine 09:A52C ObjectCarFlagOnGateStep */
-void ObjectCarFlagOnGateStep(Object *o) { car_flag_frame(o, 1, 0x10); }
+void ObjectCarFlagOnGateStep(Object *o) { car_flag_frame(o, 1, SOUND_ECHO_NONE); }
 
 /* @routine 09:A505 ObjectCarFlagOnGateRecord */
 void ObjectCarFlagOnGateRecord(Object *o)
@@ -1113,7 +1113,7 @@ static void GateFlashOnClock(void)
     if (((uint8_t)(g.clock_fraction >> 8) >> 4) & 0x01)
         return;
     g.picture_effects |= 0x10;
-    SoundPort0QueuePush(0x36);
+    sound_play(SND_GATE_FLASH);
 }
 
 /* @routine 09:A6DC GateFadeUp */
@@ -1162,7 +1162,7 @@ void ObjectSweepGateStep(Object *o)
         return;
     o->gate.state |= GATE_DONE;
     g.picture_effects |= 0x10;
-    SoundPort0QueuePush(0x36);
+    sound_play(SND_GATE_FLASH);
     ObjectRelease(o);
 }
 
@@ -1177,7 +1177,7 @@ void ObjectSlideChimeGateStep(Object *o)
         if (!(o->gate.state & SLIDE_CHIME_IN)) {
             o->gate.state |= SLIDE_CHIME_IN;
             o->gate.state &= (uint8_t)~SLIDE_CHIME_OUT;
-            SoundPort1QueuePush(0x13);
+            sound_chime(1);
         }
         if (g.laps_counted[0] != 0x01 || (o->gate.state & SLIDE_CHIME_SLID))
             return;
@@ -1190,7 +1190,7 @@ void ObjectSlideChimeGateStep(Object *o)
     }
     if (!(o->gate.state & SLIDE_CHIME_OUT)) {
         o->gate.state |= SLIDE_CHIME_OUT;
-        SoundPort1QueuePush(0x0E);
+        sound_chime(0);
     }
     o->gate.state &= (uint8_t)~SLIDE_CHIME_IN;
 }
@@ -1244,7 +1244,7 @@ void ObjectBonusMarkerStep(Object *o)
     GsuRecordCourseFlagsSet(r, 0x01);
     if (((uint8_t)(g.clock_fraction >> 8) >> 4) & 0x03) {
         g.picture_effects |= 0x10;
-        SoundPort0QueuePush(0x36);
+        sound_play(SND_GATE_FLASH);
     }
     ObjectRelease(o);
 }
@@ -1265,7 +1265,7 @@ void ObjectBonusGateStep(Object *o)
     if (o->gate.state & GATE_DONE)
         return;
     o->gate.state |= GATE_DONE;
-    SoundPort1QueuePush(0x10);
+    sound_echo(SOUND_ECHO_NONE);
     if (g.laps_counted[0] != 0x00 || !g.bonus_markers_taken)
         return;
     GsuRecordCourseFlagsSet(r, 0x01);
@@ -1287,7 +1287,7 @@ void ObjectBonusEndGateStep(Object *o)
     if (o->gate.state & GATE_DONE)
         return;
     o->gate.state |= GATE_DONE;
-    SoundPort1QueuePush(0x0F);
+    sound_echo(SOUND_ECHO_FULL);
     if (g.laps_counted[0] == 0x02 || !g.bonus_markers_taken)
         return;
     GsuRecordCourseFlagsClear(r, 0x01);
@@ -1357,7 +1357,7 @@ void ObjectTimeGateStep(Object *o)
     if (!hit(o) || g.laps_counted[0] == o->lap_count.lap)
         return;
     o->lap_count.lap = g.laps_counted[0];
-    SoundPort0QueuePush(0x41);
+    sound_play(SND_TIME_GATE);
     g.time_left = bcd_add_bonus(g.time_left, g.time_gate_bonus);
 }
 
@@ -1436,7 +1436,7 @@ void ObjectLapBallUpStep(Object *o)
         return;
     lap_take_0a(o);
     GsuRecordBoostRaise(r, 0x40);
-    SoundPort0QueuePush(0x25);
+    sound_play(SND_BALL_DROP);
     spark_follow(model_word(MODEL_RAISE_BALL));
 }
 
@@ -1466,7 +1466,7 @@ void ObjectLapBallDownStep(Object *o)
         return;
     lap_take_0a(o);
     GsuRecordRepair(r, 0x40);
-    SoundPort0QueuePush(0x1B);
+    sound_play(SND_LAP_BALL_DOWN);
     spark_follow(model_word(MODEL_LOWER_BALL));
 }
 
@@ -1658,7 +1658,7 @@ void ObjectBreakableStep(Object *o)
     if (!hit(o))
         return;
     ObjectRelease(o);
-    SoundPort0QueuePush(0x5A);
+    sound_play(SND_BREAK);
     breakable_burst(o);
 }
 
@@ -1738,7 +1738,7 @@ static void crowd_spawn(Object *o, uint16_t dx, uint16_t dy, uint16_t dz, uint8_
     n->pitch = 0xF8;
     n->piece.life = life;
     handler(n, h);
-    SoundPort0QueuePush(0x52);
+    sound_play(SND_CROWD);
 }
 
 /* @routine 09:C7C9 LapCrowdStep0 (with 09:C7D2 LapCrowdMove0) */
@@ -1943,7 +1943,7 @@ void ObjectBellGateStep(Object *o)
     if (o->gate.state & GATE_DONE)
         return;
     o->gate.state |= GATE_DONE;
-    SoundPort0QueuePush(0x2E);
+    sound_play(SND_BELL_GATE);
 }
 
 /* @routine 09:CBDB ObjectBellGate, 09:CBF9 ObjectBellGateRecord */
@@ -1951,7 +1951,7 @@ GATE(ObjectBellGate, ObjectBellGateRecord, ObjectBellGateStep, H_BELL_RECORD, H_
 
 /* A fan or wheel: circles its centre taking the centre's roll; over part
    of the turn it shows the lit model, with `sound` the first time */
-static void fan_frame(Object *o, int all_three, uint16_t lit, uint8_t sound)
+static void fan_frame(Object *o, int all_three, uint16_t lit, Sound sound)
 {
     uint8_t roll;
 
@@ -1965,7 +1965,7 @@ static void fan_frame(Object *o, int all_three, uint16_t lit, uint8_t sound)
         if (!(o->orbiter.state & ORBITER_LIT)) {
             o->orbiter.state |= ORBITER_LIT;
             if (sound && !ObjectKept(o))    /* not when kept running far (animate.c) */
-                SoundPort0QueuePush(sound);
+                sound_play(sound);
         }
     }
     o->roll = (uint8_t)(o->roll + 0xAA);
@@ -1973,7 +1973,7 @@ static void fan_frame(Object *o, int all_three, uint16_t lit, uint8_t sound)
 }
 
 /* @routine 09:CEE8 ObjectFanStep */
-void ObjectFanStep(Object *o) { fan_frame(o, 0, model_word(MODEL_FAN_LIT), 0x00); }
+void ObjectFanStep(Object *o) { fan_frame(o, 0, model_word(MODEL_FAN_LIT), (Sound)0); }
 
 /* @routine 09:CEA8 ObjectFan */
 void ObjectFan(Object *o)
@@ -1990,7 +1990,7 @@ void ObjectFanCentreStep(Object *o)
 }
 
 /* @routine 09:D023 ObjectWheelStep */
-void ObjectWheelStep(Object *o) { fan_frame(o, 1, model_word(MODEL_WHEEL_LIT), 0x38); }
+void ObjectWheelStep(Object *o) { fan_frame(o, 1, model_word(MODEL_WHEEL_LIT), SND_WHEEL); }
 
 /* @routine 09:CFE3 ObjectWheel */
 void ObjectWheel(Object *o)
@@ -2096,7 +2096,7 @@ void ObjectFinaleGateStep(Object *o)
     rail(o, 0xFB00, 0x0000, 0x1180);
     rail(o, 0xF9C0, 0xFB00, 0x1680);
     rail(o, 0xF740, 0x0000, 0x1180);
-    SoundPort0QueuePush(0x33);
+    sound_play(SND_FINALE_GATE);
     ObjectRelease(o);
 }
 
@@ -2140,7 +2140,7 @@ void ObjectBreakableGateStep(Object *o)
         return;
     breakable_put(o, 0xFCE0, 0xF980, 0x0B40, 0x5A);
     breakable_put(o, 0xFC40, 0xF920, 0x0F00, 0x23);
-    SoundPort0QueuePush(0x53);
+    sound_play(SND_BREAK_GATE);
 }
 
 /* @routine 09:D517 ObjectBreakableGateRecord */
@@ -2169,11 +2169,11 @@ void ObjectBreakableGate2Step(Object *o)
     } else if (g.laps_counted[0] == 0x01) {
         breakable_put(o, 0xFB00, 0xF880, 0xEE80, 0x5A);
         breakable_put(o, 0xFA60, 0xF920, 0xF100, 0x23);
-        SoundPort0QueuePush(0x53);
+        sound_play(SND_BREAK_GATE);
     } else if (g.laps_counted[0] == 0x02) {
         breakable_put(o, 0xFB00, 0xFB40, 0xEE80, 0x5A);
         breakable_put(o, 0xFA60, 0xFA60, 0xF100, 0x23);
-        SoundPort0QueuePush(0x53);
+        sound_play(SND_BREAK_GATE);
     }
 }
 
@@ -2205,7 +2205,7 @@ void ObjectDuoGateStep(Object *o)
     } else if (!(o->gate.state & DUO_FIRST)) {
         o->gate.state |= DUO_FIRST;
         g.current_player = 0x00;
-        SoundPort0QueuePush(0x5A);
+        sound_play(SND_BREAK);
     }
     if (!(RecordContactSummary(o) & 0x02)) {
         o->gate.state &= (uint8_t)~DUO_SECOND;
@@ -2215,7 +2215,7 @@ void ObjectDuoGateStep(Object *o)
         return;
     o->gate.state |= DUO_SECOND;
     g.current_player = 0x01;
-    SoundPort0QueuePush(0x5A);
+    sound_play(SND_BREAK);
 }
 
 static void record424alt(Object *o, uint8_t high)
@@ -2259,7 +2259,7 @@ void ObjectBurstGateStep(Object *o)
     o->gate.state |= GATE_DONE;
     for (i = 0; i < 8; i++)
         burst_piece(o, model_word((ObjectModel)p[i][0]), 0x0000, p[i][1], p[i][2], p[i][3]);
-    SoundPort0QueuePush(0x5A);
+    sound_play(SND_BREAK);
 }
 
 /* @routine 09:E0BA ObjectBurstGateRecord */
@@ -2315,7 +2315,7 @@ void ObjectLampPostStep(Object *o)
     if (o->gate.state & LAMP_POST_RANG)
         return;
     o->gate.state |= LAMP_POST_RANG;
-    SoundPort0QueuePush(0x58);
+    sound_play(SND_LAMP_POST);
 }
 
 /* @routine 09:E1A3 ObjectLampPostRecord */
@@ -2346,7 +2346,7 @@ void ObjectBumpPostStep(Object *o)
     if (o->bumper.state & GATE_DONE)
         return;
     o->bumper.state |= GATE_DONE;
-    SoundPort0QueuePush(0x59);
+    sound_play(SND_BOUNCE);
     o->bumper.bulge = 0x06;
 }
 
@@ -2373,7 +2373,7 @@ static void gate_slide_step(Object *o)
     if (!(o->slide_lap.state & SLIDE_LAP_STARTED)) {
         o->slide_lap.state |= SLIDE_LAP_STARTED;
         g.slide_gate_state = 0x01;
-        SoundPort0QueuePush(0x5F);
+        sound_play(SND_GATE_SLIDE);
     }
     if (o->x == o->slide_lap.target_x) {
         g.slide_gate_state = 0x02;
@@ -2502,8 +2502,8 @@ void ObjectWindowOffGateStep(Object *o) { window_gate_frame(o, 0); }
 /* @routine 09:E87F ObjectWindowOffGate, 09:E89D ObjectWindowOffGateRecord */
 GATE(ObjectWindowOffGate, ObjectWindowOffGateRecord, ObjectWindowOffGateStep, H_WINDOW_OFF_RECORD, H_WINDOW_OFF_STEP, 0x0780)
 
-/* the first touch makes `sound` on port 1 */
-static void beep_frame(Object *o, uint8_t sound)
+/* the first touch sets the echo */
+static void beep_frame(Object *o, SoundEcho echo)
 {
     if (!hit(o)) {
         o->gate.state &= (uint8_t)~GATE_DONE;
@@ -2512,20 +2512,20 @@ static void beep_frame(Object *o, uint8_t sound)
     if (o->gate.state & GATE_DONE)
         return;
     o->gate.state |= GATE_DONE;
-    SoundPort1QueuePush(sound);
+    sound_echo(echo);
 }
 
 /* @routine 09:E936 ObjectBeepGate11Step */
-void ObjectBeepGate11Step(Object *o) { beep_frame(o, 0x11); }
+void ObjectBeepGate11Step(Object *o) { beep_frame(o, SOUND_ECHO_HALF); }
 /* @routine 09:E8F1 ObjectBeepGate11, 09:E90F ObjectBeepGate11Record */
 GATE(ObjectBeepGate11, ObjectBeepGate11Record, ObjectBeepGate11Step, H_BEEP_11_RECORD, H_BEEP_11_STEP, 0x0780)
 /* @routine 09:E9AE ObjectBeepGate10Step */
-void ObjectBeepGate10Step(Object *o) { beep_frame(o, 0x10); }
+void ObjectBeepGate10Step(Object *o) { beep_frame(o, SOUND_ECHO_NONE); }
 /* @routine 09:E969 ObjectBeepGate10, 09:E987 ObjectBeepGate10Record */
 GATE(ObjectBeepGate10, ObjectBeepGate10Record, ObjectBeepGate10Step, H_BEEP_10_RECORD, H_BEEP_10_STEP, 0x0780)
 
-/* a hit sets picture-effect bits; the first touch makes `sound` on port 1 */
-static void slide_bits_frame(Object *o, uint8_t and_mask, uint8_t or_mask, uint8_t sound)
+/* a hit sets picture-effect bits; the first touch sets the echo */
+static void slide_bits_frame(Object *o, uint8_t and_mask, uint8_t or_mask, SoundEcho echo)
 {
     if (!hit(o)) {
         o->gate.state &= (uint8_t)~GATE_DONE;
@@ -2535,15 +2535,15 @@ static void slide_bits_frame(Object *o, uint8_t and_mask, uint8_t or_mask, uint8
     if (o->gate.state & GATE_DONE)
         return;
     o->gate.state |= GATE_DONE;
-    SoundPort1QueuePush(sound);
+    sound_echo(echo);
 }
 
 /* @routine 09:EA26 ObjectSlideBitsGateStep */
-void ObjectSlideBitsGateStep(Object *o) { slide_bits_frame(o, 0xFF, 0x0A, 0x0F); }
+void ObjectSlideBitsGateStep(Object *o) { slide_bits_frame(o, 0xFF, 0x0A, SOUND_ECHO_FULL); }
 /* @routine 09:E9E1 ObjectSlideBitsGate, 09:E9FF ObjectSlideBitsGateRecord */
 GATE(ObjectSlideBitsGate, ObjectSlideBitsGateRecord, ObjectSlideBitsGateStep, H_SLIDE_BITS_RECORD, H_SLIDE_BITS_STEP, 0x0780)
 /* @routine 09:EAA8 ObjectSlideBitGateStep */
-void ObjectSlideBitGateStep(Object *o) { slide_bits_frame(o, 0xF7, 0x04, 0x10); }
+void ObjectSlideBitGateStep(Object *o) { slide_bits_frame(o, 0xF7, 0x04, SOUND_ECHO_NONE); }
 /* @routine 09:EA63 ObjectSlideBitGate, 09:EA81 ObjectSlideBitGateRecord */
 GATE(ObjectSlideBitGate, ObjectSlideBitGateRecord, ObjectSlideBitGateStep, H_SLIDE_BIT_RECORD, H_SLIDE_BIT_STEP, 0x0780)
 
@@ -2595,11 +2595,11 @@ void ObjectSlideGateUpStep(Object *o)
             return;
         o->gate.state |= CHIME_IN;
         o->gate.state &= (uint8_t)~CHIME_OUT;
-        SoundPort1QueuePush(0x11);
+        sound_echo(SOUND_ECHO_HALF);
         return;
     }
     if (g.picture_effects & 0x01) {
-        SoundPort1QueuePush(0x10);
+        sound_echo(SOUND_ECHO_NONE);
         return;
     }
     if (palettes.target != 0x7FFF)
@@ -2608,7 +2608,7 @@ void ObjectSlideGateUpStep(Object *o)
         return;
     o->gate.state |= CHIME_OUT;
     o->gate.state &= (uint8_t)~CHIME_IN;
-    SoundPort1QueuePush(0x10);
+    sound_echo(SOUND_ECHO_NONE);
 }
 
 /* @routine 09:EBE5 ObjectSlideGateUp, 09:EC03 ObjectSlideGateUpRecord */
@@ -2734,7 +2734,7 @@ void ObjectLapLightStep(Object *o)
     if (!hit(o))
         return;
     o->lap_light.lap = g.laps_counted[0];
-    SoundPort0QueuePush(0x5C);
+    sound_play(SND_LAP_LIGHT);
     o->lap_light.state |= LAP_LIGHT_LIT;
     ObjectSpawnPuff(obj_at(g.player_car));
 }

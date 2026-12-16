@@ -1,7 +1,8 @@
 /*
  * object_tables.h: the objects' data from the cartridge, as typed data
- * (plan section 3, Data). Where each table is in the cartridge is written
- * once, in object_tables.c; object/ reads them only through these.
+ * (plan section 3, Data). Each table is a file of the game's data
+ * (data/tables.h), named once in object_tables.c and loaded at start by
+ * object_tables_load; object/ reads them only through these.
  */
 #ifndef STUNTRACEFX_OBJECT_TABLES_H
 #define STUNTRACEFX_OBJECT_TABLES_H
@@ -9,6 +10,8 @@
 #include <stdint.h>
 
 #include "data/ref.h"
+
+void object_tables_load(void);
 
 /* ---- the course scripts (object/course_script.c) ----
    A script is a run of entries, each its command byte, then its fields.

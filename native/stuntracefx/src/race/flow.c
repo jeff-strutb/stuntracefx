@@ -313,7 +313,7 @@ static void wait_step(void)
             return;
         if (g.hud_mode) {
             g.results_step = 0;
-            SoundPort0QueuePushRaw(0x30);
+            sound_play_for(0, SND_RESULTS_IN);
             race_wait_champion(race_go_on);
             return;
         }
@@ -601,7 +601,6 @@ void SoftResetCheck(void)
     if ((frame_state.held[0] & 0x3030) != 0x3030 || (frame_state.held[0] & 0xCFCF))
         return;
     g.reset_state = 0xFF;
-    SoundPort1QueuePush(0x04);
     g.fade_out = 0x01;
     g.panel_delay = 0x70;
     flow.wait = WAIT_SOFT_RESET;

@@ -79,7 +79,7 @@ static int quit_take(void)
 /* 07:BC88: the race goes on: sound $16, the flags that hold it cleared. */
 static void pause_resume(void)
 {
-    SoundPort1QueuePush(0x16);
+    sound_resume();
     g.pause_stage_b = 0;
     g.finish_mark--;
     g.palette_animate--;
@@ -208,7 +208,7 @@ static void choice_made(int quit_extra)
     g.pause_stage = 0x08;
     if (quit_extra && !g.hud_mode && !g.time_override) {
         TryUsed();
-        SoundPort1QueuePush(0x22);
+        sound_quit();
     }
 }
 
@@ -218,14 +218,14 @@ static void choice_move(uint16_t pressed, void (*left)(void), void (*right)(void
     if (!g.pause_choice) {
         if (!(pressed & 0x0200))
             return;
-        SoundPort0QueuePush(0x45);
+        sound_play(SND_CURSOR);
         g.pause_choice--;
         left();
         return;
     }
     if (!(pressed & 0x0100))
         return;
-    SoundPort0QueuePush(0x45);
+    sound_play(SND_CURSOR);
     g.pause_choice = 0;
     right();
 }
@@ -341,7 +341,7 @@ static void quit_menu_take(uint8_t *panel, uint8_t stage, void (*park)(void))
 {
     uint8_t cursor = g.records_cursor;
 
-    SoundPort0QueuePush(0x46);
+    sound_play(SND_SELECT);
     if (cursor == 0x04) {
         if (!g.quit_cars_shown) {
             g.quit_cars_shown = 0xFF;
@@ -377,7 +377,7 @@ static void quit_menu(int pad, uint8_t *panel, uint8_t stage, void (*park)(void)
     switch (cursor) {
     case 0x00:
         if (pressed & 0x0400) {
-            SoundPort0QueuePush(0x45);
+            sound_play(SND_CURSOR);
             g.records_cursor = 0x02;
         }
         QuitMenuRow1Cycle();
@@ -386,10 +386,10 @@ static void quit_menu(int pad, uint8_t *panel, uint8_t stage, void (*park)(void)
         return;
     case 0x02:
         if (pressed & 0x0400) {
-            SoundPort0QueuePush(0x45);
+            sound_play(SND_CURSOR);
             g.records_cursor = 0x04;
         } else if (pressed & 0x0800) {
-            SoundPort0QueuePush(0x45);
+            sound_play(SND_CURSOR);
             g.records_cursor = 0x00;
         }
         QuitMenuRow1Plain();
@@ -398,7 +398,7 @@ static void quit_menu(int pad, uint8_t *panel, uint8_t stage, void (*park)(void)
         return;
     case 0x04:
         if (pressed & 0x0800) {
-            SoundPort0QueuePush(0x45);
+            sound_play(SND_CURSOR);
             g.records_cursor = 0x02;
         }
         break;
@@ -509,7 +509,7 @@ int PauseOnStart(void)
         return 0;
     quit_driving = 1;
     g.pause_player = 0;
-    SoundPort1QueuePush(0x15);
+    sound_pause();
     windows.layout_request = 0x01;
     HudSpritesHide();
     OamLargeColumns();
@@ -530,7 +530,7 @@ int PauseOnStart(void)
 static void pause_pad_start(uint8_t owner, void (*sprites)(void), PauseKind kind)
 {
     g.pause_player = owner;
-    SoundPort1QueuePush(0x15);
+    sound_pause();
     windows.layout_request = 0x01;
     sprites();
     g.pause_stage_b--;

@@ -1016,7 +1016,7 @@ void ObjectExhaustStep(Object *o)
             if (!clear && (w & 0x80) && !small_drop && ((uint8_t)(0 - w - 0x0A) & 0x80)) {
                 o->rank_sign.state = 0x03;
                 o->rank_sign.shown = 0x08;
-                SoundPort0QueuePush(0x3B);
+                sound_play(SND_EXHAUST);
             }
             if (!small_drop)
                 o->rank_sign.segment = v;
@@ -1098,13 +1098,13 @@ void ObjectExhaustStart(Object *o)
 
 /* A latch bit in the player's flags and its sound: when the bit is not as
    wanted, the sound and the bit changed */
-static void latch(uint16_t bit, int on, void (*snd)(void))
+static void latch(uint16_t bit, int on, void (*snd)(int player, int on))
 {
     uint16_t *w = &g.player_flags[g.current_player ? 1 : 0];
 
     if (((*w & bit) != 0) == on)
         return;
-    snd();
+    snd(g.current_player, on);
     if (on)
         *w |= bit;
     else
@@ -1141,60 +1141,60 @@ void PlayerCarEvents(Object *o)
                 }
             } else {
                 if (fx_rec(rec)->part_contacts & 0x0020)
-                    latch(0x0004, 1, PlayerSound12);
+                    latch(0x0004, 1, sound_scrape);
                 else
-                    latch(0x0004, 0, PlayerSound0C);
+                    latch(0x0004, 0, sound_scrape);
             }
         }
         if (fx_rec(rec)->sides & 0x0400)
-            latch(0x0001, 1, PlayerSound23);
+            latch(0x0001, 1, sound_engine_rise);
         else
-            latch(0x0001, 0, PlayerSound24);
+            latch(0x0001, 0, sound_engine_rise);
         found = (fx_rec(rec)->sides & 0x2000) && (fx_rec(rec)->flags40 & 0x0800)
                 && !(fx_rec(rec)->flags40 & 0x0100);
-        latch(0x0002, found, found ? PlayerSound0D : PlayerSound0B);
+        latch(0x0002, found, sound_skid);
         v = (uint8_t)(fx_rec(rec)->slide >> 8);
         if (!(v & 0x80)) {
             if (v < 0x01)
-                PlayerStopHeldSound();
+                sound_slide(g.current_player, 0);
             else if (v < 0x02)
-                PlayerHoldSound32();
+                sound_slide(g.current_player, 1);
             else if (v < 0x04)
-                PlayerHoldSound33();
+                sound_slide(g.current_player, 2);
             else if (v < 0x05)
-                PlayerHoldSound34();
+                sound_slide(g.current_player, 3);
             else if (v < 0x64)
-                PlayerHoldSound35();
+                sound_slide(g.current_player, 4);
         }
         w = fx_rec(rec)->push_total;
         if (w && !(w & 0x8000) && !below(w, 0x0032)) {
             if (below(w, 0x01F4))
-                SoundPort0QueuePush(0x54);
+                sound_play(SND_PUSH_1);
             else if (below(w, 0x0320))
-                SoundPort0QueuePush(0x55);
+                sound_play(SND_PUSH_2);
             else if (below(w, 0x044C))
-                SoundPort0QueuePush(0x56);
+                sound_play(SND_PUSH_3);
             else if (below(w, 0x07D0))
-                SoundPort0QueuePush(0x57);
+                sound_play(SND_PUSH_4);
             ObjectSpawnSparklePair(o);
         }
         w = fx_rec(rec)->contact_flags;
         if (w & 0x0100)
-            SoundPort0QueuePush(0x0A);
+            sound_play(SND_CAR_TOUCH_A);
         else if (w & 0x0200)
-            SoundPort0QueuePush(0x0D);
+            sound_play(SND_CAR_TOUCH_B);
         w = fx_rec(rec)->impact;
         if (w & 0x8000) {
             w = (uint16_t)-w;
             if (!below(w, 0x0041)) {
                 if (below(w, 0x0050))
-                    SoundPort0QueuePush(0x16);
+                    sound_play(SND_IMPACT_1);
                 else if (below(w, 0x005A))
-                    SoundPort0QueuePush(0x17);
+                    sound_play(SND_IMPACT_2);
                 else if (below(w, 0x006E))
-                    SoundPort0QueuePush(0x18);
+                    sound_play(SND_IMPACT_3);
                 else if (below(w, 0x03E8))
-                    SoundPort0QueuePush(0x19);
+                    sound_play(SND_IMPACT_4);
             }
             if (!below(w, 0x0046)) {
                 o->car.state |= CAR_JOLTED;
@@ -1229,7 +1229,7 @@ void PlayerCarEvents(Object *o)
 
                 if (!(*f & 0x0020)) {
                     g.save_bad_flag = 0x11;
-                    SoundPort0QueuePush(0x3D);
+                    sound_play(SND_DAMAGE_WARNING);
                     *f |= 0x0020;
                 }
                 if (!(o->car.state & CAR_LOOSE) && RandomStep() >= 0x4C)
@@ -1429,7 +1429,7 @@ void CameraPointFromTable(Object *o)
         uint8_t v;
 
         o->director.state &= (uint8_t)~DIRECTOR_CUE;
-        SoundPort0QueuePush(0x24);
+        sound_play(SND_ZOOM);
         if ((o->director.state & DIRECTOR_BACK) && (o->director.state &= (uint8_t)~DIRECTOR_BACK, back)) {
             v = (uint8_t)(back + count - 1);
             if (v == c->byte34)

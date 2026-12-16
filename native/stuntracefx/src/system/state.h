@@ -285,6 +285,19 @@ typedef struct {
     uint8_t hud_dots;                   /* the map's dots as MapMarkersPanelB last plotted them: how many, */
     uint8_t hud_dot_x[32], hud_dot_y[32];   /* their places on the original's screen (Y $F0 on above the top), */
     uint16_t hud_dot_look[32];          /* their character and attributes */
+    /* the two-player race's readouts (hud/race_two_readouts.c), each player's: 0 the first (panel B's routines), 1 the
+       second (panel A's): */
+    uint8_t hud_two_time[2][3];         /* the time as HudDrawTime last drew it in that player's half: minutes, seconds,
+                                           hundredths, BCD (it holds while the HUD does) */
+    uint8_t hud_two_dots[2];            /* the map's dots as MapMarkersPanelB (0) and A (1) last plotted them: how many, */
+    uint8_t hud_two_dot_x[2][4], hud_two_dot_y[2][4];   /* their places, */
+    uint16_t hud_two_dot_look[2][4];    /* their character and attributes */
+    uint8_t hud_two_speed[2];           /* the speed as HudDrawValueB (0) and C (1) last drew it */
+    uint8_t hud_two_gauges_held[2];     /* the gauges drawn once (HudGaugesPanelB, A): before, as the set-up left them */
+    uint8_t hud_two_damage[2], hud_two_boost[2];        /* the gauges' values as last drawn, */
+    uint16_t hud_two_damage_at[2], hud_two_boost_at[2]; /* and their places (X low, Y high) */
+    uint8_t hud_two_gauges_off[2];      /* the boost row put out of sight (Top/BottomGaugeSpritesOff) */
+    uint8_t hud_two_panel_off[2];       /* the lamp's housing too, from its second piece (Top/BottomHudSpritesOff) */
     uint16_t slide_value, slide_step, slide_target, slide_direction; /* $19F6, $19F8, $19FA, $19FC */
     uint16_t hud_point_index;           /* $0D6B */
     uint16_t hud_point_x, hud_point_y;  /* $0D6D, $0D6F */

@@ -6,6 +6,8 @@
  *
  * Each sprite byte is written as an offset in the sprite table.
  */
+#include <string.h>
+
 #include "audio/sound.h"
 #include "data/race_tables.h"
 #include "fx/fx.h"
@@ -342,6 +344,13 @@ void RaceHudSetupTwoPlayers(void)
     fx_work.screen_clear = 2;
     MenuCourseScreenSetup();
     PaletteCourseLoad(g.course);
+    /* the two-player readouts' state (hud/race_two_readouts.c): nothing drawn or put away yet */
+    memset(g.hud_two_time, 0, sizeof g.hud_two_time);
+    memset(g.hud_two_dots, 0, sizeof g.hud_two_dots);
+    memset(g.hud_two_gauges_held, 0, sizeof g.hud_two_gauges_held);
+    memset(g.hud_two_gauges_off, 0, sizeof g.hud_two_gauges_off);
+    memset(g.hud_two_panel_off, 0, sizeof g.hud_two_panel_off);
+    g.hud_lamp_lights = g.hud_lamp_go = g.hud_lamp_slid = 0;
     /* the panels' eight sprites: the top half's from $2F, the bottom's from $6F */
     for (int k = 0; k < 8; k++) {
         uint16_t y = (uint16_t)(4 * k);

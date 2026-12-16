@@ -60,7 +60,7 @@ static void md_next(int after, int prev, int here, uint16_t id)
  */
 static void records_menu_back(void)
 {
-    sound_port0_push(0x2F);
+    sound_play(SND_ZOOM_OUT);
     CourseScreenState8();
     OamBufferHideLarge();
 }
@@ -72,7 +72,7 @@ static void records_menu_back(void)
  */
 static void records_menu_go(void)
 {
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
     g.course_screen_state = 0x0A;
     ColourFadeBg123Start();
     OamBufferHideLarge();
@@ -96,7 +96,7 @@ static void records_view(void)
 {
     g.course_screen_state = 0x0C;
     g.records_wait = 0;
-    sound_port0_push(0x24);
+    sound_play(SND_ZOOM);
 }
 
 /* The three-choice menus' highlights. */
@@ -136,18 +136,18 @@ static void menu_all(void)
     switch (g.records_cursor) {
     case 0:
         if (p & (PAD_B | PAD_START)) { records_menu_go(); return; }
-        if (p & PAD_DOWN) { sound_port0_push(0x45); all_middle_show(); return; }
+        if (p & PAD_DOWN) { sound_play(SND_CURSOR); all_middle_show(); return; }
         all_top_show();
         break;
     case 2:
         if (p & (PAD_B | PAD_START)) { records_menu_back(); return; }
-        if (p & PAD_UP) { sound_port0_push(0x45); all_middle_show(); return; }
+        if (p & PAD_UP) { sound_play(SND_CURSOR); all_middle_show(); return; }
         all_bottom_show();
         break;
     default:
         if (g.every_course_open != 3 && (p & (PAD_B | PAD_START))) { records_view(); return; }
-        if (p & PAD_UP) { sound_port0_push(0x45); all_top_show(); return; }
-        if (p & PAD_DOWN) { sound_port0_push(0x45); all_bottom_show(); return; }
+        if (p & PAD_UP) { sound_play(SND_CURSOR); all_top_show(); return; }
+        if (p & PAD_DOWN) { sound_play(SND_CURSOR); all_bottom_show(); return; }
         all_middle_show();
         break;
     }
@@ -165,11 +165,11 @@ static void menu_two(void)
     }
     if (g.records_cursor == 0) {
         if (p & (PAD_B | PAD_START)) { records_menu_go(); return; }
-        if (p & PAD_DOWN) { sound_port0_push(0x45); speed_bottom_show(); return; }
+        if (p & PAD_DOWN) { sound_play(SND_CURSOR); speed_bottom_show(); return; }
         speed_top_show();
     } else {
         if (p & (PAD_B | PAD_START)) { records_menu_back(); return; }
-        if (p & PAD_UP) { sound_port0_push(0x45); speed_top_show(); return; }
+        if (p & PAD_UP) { sound_play(SND_CURSOR); speed_top_show(); return; }
         speed_bottom_show();
     }
 }
@@ -177,7 +177,7 @@ static void menu_two(void)
 static void speed_alt_leave(void)
 {
     g.time_override = 0;
-    sound_port0_push(0x2F);
+    sound_play(SND_ZOOM_OUT);
     g.course_screen_state = 0x0E;
     g.champ_stage++;
     OamBufferHideLarge();
@@ -192,11 +192,11 @@ static void menu_speed_alt(void)
     if (g.records_cursor == 0) {
         if (p & PAD_Y) { speed_alt_leave(); return; }
         if (p & (PAD_B | PAD_START)) { records_menu_go(); return; }
-        if (p & PAD_DOWN) { sound_port0_push(0x45); alt_bottom_show(); return; }
+        if (p & PAD_DOWN) { sound_play(SND_CURSOR); alt_bottom_show(); return; }
         alt_top_show();
     } else {
         if (p & PAD_Y || p & (PAD_B | PAD_START)) { speed_alt_leave(); return; }
-        if (p & PAD_UP) { sound_port0_push(0x45); alt_top_show(); return; }
+        if (p & PAD_UP) { sound_play(SND_CURSOR); alt_top_show(); return; }
         alt_bottom_show();
     }
 }
@@ -214,18 +214,18 @@ static void menu_stunt_three(void)
     switch (g.records_cursor) {
     case 0:
         if (p & (PAD_B | PAD_START)) { records_menu_go(); return; }
-        if (p & PAD_DOWN) { sound_port0_push(0x45); all_middle_show(); return; }
+        if (p & PAD_DOWN) { sound_play(SND_CURSOR); all_middle_show(); return; }
         all_top_show();
         break;
     case 2:
         if (p & (PAD_B | PAD_START)) { records_menu_back(); return; }
-        if (p & PAD_UP) { sound_port0_push(0x45); all_middle_show(); return; }
+        if (p & PAD_UP) { sound_play(SND_CURSOR); all_middle_show(); return; }
         all_bottom_show();
         break;
     default:
         if (p & (PAD_B | PAD_START)) { records_view(); return; }
-        if (p & PAD_UP) { sound_port0_push(0x45); all_top_show(); return; }
-        if (p & PAD_DOWN) { sound_port0_push(0x45); all_bottom_show(); return; }
+        if (p & PAD_UP) { sound_play(SND_CURSOR); all_top_show(); return; }
+        if (p & PAD_DOWN) { sound_play(SND_CURSOR); all_bottom_show(); return; }
         all_middle_show();
         break;
     }
@@ -416,12 +416,12 @@ static void speed_records_page(void)
 
     if (p & PAD_RIGHT) {
         if (g.times_step < 4) {
-            sound_port0_push(0x45);
+            sound_play(SND_CURSOR);
             g.times_step++;
         }
     } else if (p & PAD_LEFT) {
         if (g.times_step) {
-            sound_port0_push(0x45);
+            sound_play(SND_CURSOR);
             g.times_step--;
         }
     }
@@ -475,7 +475,7 @@ void SpeedRecordsScreen(void)
         return;
     }
     if (pad() & (PAD_B | PAD_START)) {
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         g.course_screen_state = 0x0A;
         ColourFadeBg123Start();
     }
@@ -492,10 +492,10 @@ void StuntRecordsScreen(void)
 
         origin(0x81, 0x89);
         if (p & PAD_RIGHT) {
-            sound_port0_push(0x45);
+            sound_play(SND_CURSOR);
             g.course = g.course >= 0x1A ? 0x17 : (uint8_t)(g.course + 1);
         } else if (p & PAD_LEFT) {
-            sound_port0_push(0x45);
+            sound_play(SND_CURSOR);
             g.course = g.course <= 0x17 ? 0x1A : (uint8_t)(g.course - 1);
         }
         md_first(0x0015);

@@ -10,7 +10,7 @@
 #include <stdlib.h>
 
 #include "audio/sound.h"
-#include "data/cart.h"
+#include "data/object_tables.h"
 #include "data/race_tables.h"
 #include "hud/hud.h"
 #include "object/object.h"
@@ -94,12 +94,15 @@ double PlayerRaceProgress(int player)
         return 0;
     if (table != made_table || bank != made_bank) {
         made_table = table, made_bank = bank;
-        n = cart16(bank, table);
+        n = track_table_last(cart_ref(bank, table));
         if (n > RACE_SEGMENTS)
             n = RACE_SEGMENTS;
         for (i = 1; i <= n; i++) {
-            sx[i] = (int16_t)cart16(bank, (uint16_t)(table + 2 + (i - 1) * 8));
-            sz[i] = (int16_t)cart16(bank, (uint16_t)(table + 2 + (i - 1) * 8 + 4));
+            uint16_t place[3];
+
+            track_table_place(cart_ref(bank, table), (uint16_t)i, place);
+            sx[i] = (int16_t)place[0];
+            sz[i] = (int16_t)place[2];
         }
         start[1] = 0;
         for (i = 1; i <= n; i++) {
@@ -327,13 +330,13 @@ static void player_one_phase_race(void)
         if (g.laps_done[0] == g.laps_counted[0])
             return;
         g.laps_counted[0] = g.laps_done[0];
-        SoundPort0QueuePush(0x35);
+        sound_play(SND_SCORE);
         g.tries_left++;
         g.glyphs_extended++;
         return;
     }
-    SoundPort0QueuePushRaw(0x02);
-    SoundPort0QueuePush(0x15);
+    music_play(SONG_WIN);
+    sound_play(SND_CAR_FINISHED_ALT);
     OamHideForHudMode();
     g.player_phase[0] = 0x0A;
     g.freeze = 0x0A;
@@ -400,8 +403,6 @@ static void player_one_phase_tally(void)
 static void player_one_phase_end(void)
 {
     if (g.end_timer) {
-        if (g.end_timer == 0x0A)
-            SoundPort1QueuePush(0x04);
         if (!--g.end_timer) {
             windows.bands_kind = 0x01;
             WindowSlideUpSound();
@@ -479,7 +480,7 @@ static void stunt_panel_wait(void)
         g.banner_timer[0] = 0x0F;
         return;
     }
-    SoundPort0QueuePushRaw(0x02);
+    music_play(SONG_WIN);
     CarFinishSound();
     g.banner[0] = 0x06;
     g.finish_mark = 0;
@@ -536,7 +537,7 @@ static void stunt_phase_race(void)
         g.player_phase[0] = 0x0C;
         g.end_panel_in = 0;
         g.time_up_timer = 0x80;
-        SoundPort0QueuePush(0x31);
+        sound_play(SND_TIME_UP);
         return;
     }
     if (g.car_flags_low[0] & 0x01) {
@@ -548,7 +549,7 @@ static void stunt_phase_race(void)
         g.end_ready = 0x0C;
         HudSpritesHide();
         SoundReset();
-        SoundPort0QueuePush(0x37);
+        sound_play(SND_RACE_OVER);
         return;
     }
     switch (g.banner[0]) {
@@ -689,7 +690,7 @@ static void time_up_phase_race(void)
     if (g.clock_minutes == 0x09 && g.clock_seconds == 0x59 && (uint8_t)(g.clock_fraction >> 8) == 0x99) {
         g.time_up_timer = 0x20;
         g.player_phase[0] = 0x0C;
-        SoundPort0QueuePush(0x31);
+        sound_play(SND_TIME_UP);
         return;
     }
     if (g.rivals_left)
@@ -698,7 +699,7 @@ static void time_up_phase_race(void)
     g.freeze = 0x08;
     g.finish_mark = 0;
     g.end_timer = 0x30;
-    SoundPort0QueuePush(0x3E);
+    sound_play(SND_TIME_UP_STOP);
     sprite_high_set(0x74, 0x55);        /* sprites $74-$7F: X's ninth bit, small */
     sprite_high_set(0x78, 0x55);
     sprite_high_set(0x7C, 0x55);

@@ -42,6 +42,13 @@ void HudDrawTime(void)
         return;
     }
     base = g.time_sprite_base / 4;
+    if (g.split_screen) {               /* the two-player readouts' (hud/race_two_readouts.c): this half's as drawn */
+        int p = base >= 64;
+
+        g.hud_two_time[p][0] = (uint8_t)(g.clock_minutes & 0x0F);
+        g.hud_two_time[p][1] = (uint8_t)g.clock_seconds;
+        g.hud_two_time[p][2] = (uint8_t)(g.clock_fraction >> 8);
+    }
     v = (uint8_t)g.clock_seconds;
     digit(base + 6, v & 0x0F);
     digit(base + 4, v >> 4);
@@ -81,8 +88,29 @@ void HudDrawNumber3(uint8_t n, int sprite)
 
 /* @routine 7E:E7AE HudDrawValueA, E7BA HudDrawValueB, E7C6 HudDrawValueC */
 void HudDrawValueA(void) { HudDrawNumber3(g.status_level[0], 0x45); }
-void HudDrawValueB(void) { HudDrawNumber3(g.status_level[0], 0x0A); }
-void HudDrawValueC(void) { HudDrawNumber3(g.status_level[1], 0x4A); }
+void HudDrawValueB(void)
+{
+    if (g.split_screen)
+        g.hud_two_speed[0] = g.status_level[0];     /* the two-player readouts' (hud/race_two_readouts.c) */
+    HudDrawNumber3(g.status_level[0], 0x0A);
+}
+
+void HudDrawValueC(void)
+{
+    if (g.split_screen)
+        g.hud_two_speed[1] = g.status_level[1];
+    HudDrawNumber3(g.status_level[1], 0x4A);
+}
+
+/* the two-player readouts' gauges (hud/race_two_readouts.c): player p's as drawn */
+static void two_gauges_held(int p)
+{
+    g.hud_two_gauges_held[p] = 1;
+    g.hud_two_damage[p] = g.gauge_one[p];
+    g.hud_two_damage_at[p] = (uint16_t)(g.gauge_place[2 + p] << 8 | g.gauge_place[p]);
+    g.hud_two_boost[p] = g.kept_enable[p];
+    g.hud_two_boost_at[p] = (uint16_t)(g.gauge_place[6 + p] << 8 | g.gauge_place[4 + p]);
+}
 
 /* @routine 7E:E7FC HudDigitSprites62: a digit on sprites 62 and 63. */
 void HudDigitSprites62(void)
@@ -105,7 +133,7 @@ void StuntScoreUp(Object *o)
     if ((v & 0xF0) == 0xA0)
         v = 0;
     g.stunt_score_high = v;
-    sound_port0_push(0x3C);
+    sound_play(SND_STUNT_SCORE);
 }
 
 /* @routine 09:C0AB HudCountMove19EECopy */
@@ -120,7 +148,7 @@ void HitsCollect(uint16_t rec)
 {
     if (g.time_up_shown)
         return;
-    sound_port0_push(0x35);
+    sound_play(SND_SCORE);
     GsuRecordBoostRaise(rec, 0x7F);
     GsuRecordRepair(rec, 0x7F);
     HitsToScoreAdd();
@@ -132,6 +160,8 @@ void HitsCollect(uint16_t rec)
  */
 void HudGaugesPanelA(void)
 {
+    if (g.split_screen)
+        two_gauges_held(1);
     SpriteBar4WithMarker(g.gauge_one[1], (uint16_t)(g.gauge_place[3] << 8 | g.gauge_place[1]), 0x50);
     SpriteBar6WithMarker(g.kept_enable[1], (uint16_t)(g.gauge_place[7] << 8 | g.gauge_place[5]), 0x5B);
 }
@@ -145,7 +175,9 @@ void HudGaugesPanelB(void)
 {
     if (!g.end_panel_in && !g.split_screen)
         return;
-    if (!g.split_screen) {
+    if (g.split_screen)
+        two_gauges_held(0);
+    else {
         /* the one-player race's readouts' gauges (hud/race_readouts.c): these values, kept once panel B is out */
         g.hud_gauges_held = 1;
         g.hud_damage_held = g.gauge_one[0];
@@ -177,6 +209,8 @@ static void map_marker_sprites(uint8_t origin_x, uint8_t origin_y, int step, int
 
     if (one)
         g.hud_dots = 0;
+    if (g.split_screen)
+        g.hud_two_dots[step < 0] = 0;
     for (int i = 0; objects.list[i]; i++) {
         const Object *o = obj_at(objects.list[i]);
         uint16_t v, sx, look;
@@ -185,12 +219,19 @@ static void map_marker_sprites(uint8_t origin_x, uint8_t origin_y, int step, int
         sx = (uint8_t)(((uint16_t)(v >> 8 | v << 8) + origin_x) & 0xFF);
         v = asr3((uint16_t)-o->z);
         v = (uint16_t)((uint16_t)(v + (uint16_t)(origin_y << 8)) & 0xFF00);
-        look = ram_code_7f16((uint16_t)(0x0B46 + 2 * (o->list_kind & 0x07)));
+        look = map_marker_look(o->list_kind & 0x07);
         if (one && g.hud_dots < sizeof g.hud_dot_x) {
             g.hud_dot_x[g.hud_dots] = (uint8_t)sx;
             g.hud_dot_y[g.hud_dots] = (uint8_t)(v >> 8);
             g.hud_dot_look[g.hud_dots] = look;
             g.hud_dots++;
+        }
+        if (g.split_screen && g.hud_two_dots[step < 0] < 4) {   /* the two-player readouts' */
+            int p = step < 0, k = g.hud_two_dots[p]++;
+
+            g.hud_two_dot_x[p][k] = (uint8_t)sx;
+            g.hud_two_dot_y[p][k] = (uint8_t)(v >> 8);
+            g.hud_two_dot_look[p][k] = look;
         }
         sprite_x_set(n, (uint8_t)sx);
         sprite_y_set(n, (uint8_t)(v >> 8));
@@ -244,8 +285,8 @@ static void hud_panel_sprites_x(uint8_t x_offset, int base)
         {0x0A, 0, 36}, {0x18, 0, 37}, {0x26, 1, 38}};
     uint8_t v0 = (uint8_t)(g.hud_slide + x_offset), v = v0, x;
 
-    if (!base && !g.split_screen)
-        g.hud_lamp_slid = 1;            /* the one-player readouts' lamp (hud/race_readouts.c) */
+    if (!base || g.split_screen)
+        g.hud_lamp_slid = 1;            /* the readouts' lamp (hud/race_readouts.c, race_two_readouts.c) */
     for (int i = 0; i < 4; i++) {
         if (i)
             v = (uint8_t)(v + 0x10);

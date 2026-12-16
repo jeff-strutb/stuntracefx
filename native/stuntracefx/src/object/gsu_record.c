@@ -525,7 +525,7 @@ static void RecordButtonSequence(uint16_t rec, uint16_t held)
             return;
         }
     }
-    SoundPort0QueuePush(0x48);
+    sound_play(SND_LAP_CROSSED);
     fx_rec(rec)->flags40 |= 0x2000;
     fx_rec(rec)->boost = 0x0180;
     fx16_set((uint16_t)(rec + CHEAT_WORD_PAST_RECORD), 0x1000);
@@ -637,7 +637,7 @@ void CarControlsToRecord(Object *o, uint16_t held, uint16_t prev, int player)
     }
     if ((held & 0x4000) && !fx_rec(rec)->boost) {
         if (!(g.player_flags[player] & 0x0010)) {
-            SoundPort0QueuePush(0x5E);
+            sound_play(SND_RECORD_BUTTON);
             g.player_flags[player] |= 0x0010;
         }
     } else {

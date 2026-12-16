@@ -595,7 +595,7 @@ void StuntRecordTime(void)
  * @routine 07:D6E8 RecordTimeCompare
  * WHAT IT DOES: Compares the record time (BCD hundredths, seconds, minutes)
  * with the best time's digits, most significant first: better $FF, worse or
- * no best time 1, equal 0; then sound $35 on port 0 unless muted.
+ * no best time 1, equal 0; then the score sound unless muted.
  */
 void RecordTimeCompare(uint16_t record)
 {
@@ -624,22 +624,22 @@ void RecordTimeCompare(uint16_t record)
         }
     }
     if (!g.lap_shown)
-        sound_port0_push(0x35);
+        sound_play(SND_SCORE);
 }
 
 static void record_compare_by_mode(uint16_t record)
 {
     if (g.hud_mode == 0)
-        sound_port0_push(0x35);
+        sound_play(SND_SCORE);
     else if (g.hud_mode == 2)
-        PlayerSound35();
+        sound_play(SND_SCORE);
     else
         RecordTimeCompare(record);
 }
 
 /*
  * @routine 07:D62C RecordCompareTime0
- * WHAT IT DOES: By mode: 0 plays sound $35, 2 PlayerSound35, others compare
+ * WHAT IT DOES: By mode: 0 and 2 play the score sound, others compare
  * record time 0 with the best (RecordTimeCompare).
  * @routine 07:D64F RecordCompareTime1
  * WHAT IT DOES: As RecordCompareTime0 for record time 1.

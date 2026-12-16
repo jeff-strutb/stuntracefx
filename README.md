@@ -237,7 +237,9 @@ cmake --build native/stuntracefx/build/macos
 
 `extract_assets.py` checks the ROM's SHA-1 and writes `cart.dat`: an image
 of the cartridge with the data the game reads (`tools/assets.csv`) at its
-place and nothing where the code was. Other hosts take `NSHVC_HOST` and
+place and nothing where the code was; and `data/`, the game's tables,
+pictures and scripts each in a file of its own name (`tools/data_assets.csv`
+lists them and where each is in that image), which the game loads by name. Other hosts take `NSHVC_HOST` and
 `NSHVC_RENDER` as `builder/build.sh` sets them (iOS with Metal, Windows
 with Direct3D 12 through mingw-w64); plain cmake with no host builds the
 headless, null-rendered game.

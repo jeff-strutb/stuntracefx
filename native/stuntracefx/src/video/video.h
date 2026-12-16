@@ -97,7 +97,6 @@ uint16_t race_full_sky_colour(int row);             /* one player's full window:
 uint16_t race_two_sky_colour(int player, int row);  /* two players' colour 1 on a screen row */
 int race_underwater_cells(uint8_t texels[80][64], uint16_t colours[16]); /* Aqua Tunnel's ripple cells; 0 if not loaded */
 void sprites_place_results(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count); /* the results' page's */
-void sprites_place_two(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count);  /* two players' */
 unsigned sprite_name_of(const nshvc_sprite *s);  /* a sprite's 9-bit character name, as the original's table holds it */
 
 /* The race screen's engine objects, by role. */
@@ -258,6 +257,7 @@ typedef struct {
     WindowEdges normal;                 /* $7F:F857 */
     WindowEdges view_edges, top_view_edges, bottom_view_edges, split_edges; /* the view's window, each half's, the split's (the original's $7F:FFD1, $FFD5, $FFD9, $FFDD) */
     uint8_t setup;                      /* $19A9: 0, 2, 4, 6 or 8 */
+    uint8_t setup_shown;                /* the setup the picture shows, as WindowsSetupSelect last chose it */
     uint8_t colours[6];                 /* $19AC-$19B1: the fixed colour's three parts for each half */
     uint8_t layout_request;             /* $19BD */
     uint8_t layout_moving;              /* $19BC: $FF while it moves */

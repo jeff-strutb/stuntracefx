@@ -79,7 +79,7 @@ static int select_confirm(Actor *a)
     }
     a->handler = HANDLER_AWAY_CHECK;
     a->hidden = 0xFFFF;
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
     return 1;
 }
 
@@ -122,7 +122,7 @@ static void button_sequence(Actor *a)
     memset(pic.windows.layer_use, 0, sizeof pic.windows.layer_use);
     pic.windows.layer_use[4] = 0;
     pic.windows.layer_use[5] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
     a->handler = HANDLER_ERASE_CONFIRM;
     a->count = 0;
     actor_start_animation(a, 0x0152);
@@ -139,7 +139,7 @@ static void erase_cancel(Actor *a, int with_sound)
     menu_lines_set(MENU_LINES_TITLE, LINES_TM_C);
     pic.windows.mask_sub[0] = pic.windows.mask_sub[1] = pic.windows.mask_sub[2] = 0;
     if (with_sound)
-        sound_port0_push(0x47);
+        sound_play(SND_CANCEL);
     actor_start_animation(a, 0x0002);
 }
 
@@ -159,12 +159,12 @@ static void erase_question(Actor *a, uint16_t yes_anim, uint16_t no_anim, int se
     if ((pressed & PAD_LEFT) && !a->count) {
         a->count = 1;
         actor_start_animation(a, yes_anim);
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
     }
     if ((pressed & PAD_RIGHT) && a->count) {
         a->count = 0;
         actor_start_animation(a, no_anim);
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
     }
     if (!(pressed & PAD_B))
         return;
@@ -175,14 +175,14 @@ static void erase_question(Actor *a, uint16_t yes_anim, uint16_t no_anim, int se
     if (second) {
         SaveEraseAll();
         actor_start_animation(a, 0x0170);
-        sound_port0_push(0x36);
+        sound_play(SND_GATE_FLASH);
         a->handler = HANDLER_ERASE_DONE;
         a->count = 0x0040;
     } else {
         actor_start_animation(a, 0x0166);
         a->handler = HANDLER_ERASE_CONFIRM2;
         a->count = 0;
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
     }
 }
 
@@ -273,7 +273,7 @@ static void select_arrive(Actor *a)
     a->vy = (uint16_t)(a->vy + a->vy_frac);
     pos = a->vy;
     if (!(pos & 0x8000)) {
-        sound_port0_push(0x19);
+        sound_play(SND_IMPACT_4);
         a->handler = HANDLER_MODE_SELECT;
         a->count = 0;
         menu_lines_set(MENU_LINES_PREVIEW, 0xE0);
@@ -318,11 +318,11 @@ static void choice_up_down(void)
 
     menu.mode_previous = g.menu_mode;
     if (pad & PAD_UP) {
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.menu_mode = (uint16_t)((g.menu_mode - 1) & 3);
     }
     if (pad & PAD_DOWN) {
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.menu_mode = (uint16_t)((g.menu_mode + 1) & 3);
     }
     menu.countdown = (uint16_t)((menu.countdown - 1) & 0xFF);
@@ -390,7 +390,7 @@ static void choice_step_p1(uint16_t press)
 
         if (!(press & bit))
             continue;
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.choice_p1 = menu_choice_step(dir, g.choice_p1);
         s = save.progress;
         if ((!s || (!(s & 0x0004) && g.menu_mode != 3)) && g.choice_p1 == 3)
@@ -414,7 +414,7 @@ static void choice_step_p2(uint16_t press)
 
         if (!(press & bit))
             continue;
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.choice_p2 = menu_choice_step(dir, g.choice_p2);
         if (!(save.progress & 0x0004) && g.choice_p2 == 3)
             g.choice_p2 = instead;
@@ -486,7 +486,7 @@ static void mode_select(Actor *a)
     choice_up_down();
     if (!(frame_menu_pressed() & (PAD_B | PAD_START)))
         return;
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
     if (g.menu_mode == 3) {
         g.choice_p1 = g.choice_p2 = 1;
         if (!save.progress) {
@@ -764,20 +764,20 @@ static void settings_input(void)
 
     if ((pad & PAD_LEFT) && menu.row) {
         menu.row--;
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         settings_row_marker();
     }
     if ((pad & PAD_RIGHT) && menu.row != 2) {
         menu.row++;
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         settings_row_marker();
     }
     if (pad & PAD_UP) {
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.choices[menu.row] = g.choices[menu.row] == 0 ? 2 : (uint16_t)(g.choices[menu.row] - 1);
     }
     if (pad & PAD_DOWN) {
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.choices[menu.row] = g.choices[menu.row] == 2 ? 0 : (uint16_t)(g.choices[menu.row] + 1);
     }
     settings_show();
@@ -805,7 +805,7 @@ static void settings_select(Actor *a)
     if (!(frame_menu_pressed() & (PAD_B | PAD_Y | PAD_SELECT | PAD_START)))
         return;
     actors_set_hidden(0x0004, 0);
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
     actors_set_hidden(0x0005, 0);
     {
         Actor *k = actor_find(0x0006);
@@ -847,7 +847,7 @@ static void settings_select2(Actor *a)
     if (!(frame_menu_pressed() & (PAD_B | PAD_Y | PAD_SELECT | PAD_START)))
         return;
     actors_set_hidden(0x0004, 0);
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
     menu.hold_up = menu.hold_down = 0;
     actors_set_hidden(0x0008, 0);
     actors_set_hidden(0x0009, 0);
@@ -874,12 +874,12 @@ static void initials_step(uint16_t press)
     int repeat;
 
     if ((press & PAD_LEFT) && menu.position) {
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         row_palette5();
         menu.position--;
     }
     if ((press & PAD_RIGHT) && menu.position != 2) {
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         row_palette5();
         menu.position++;
     }
@@ -895,7 +895,7 @@ static void initials_step(uint16_t press)
     }
     if (repeat || (press & PAD_UP)) {
         menu.hold_up = 0;
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.settings_row[menu.position] = g.settings_row[menu.position] == 0x19 ? 0 : (uint16_t)(g.settings_row[menu.position] + 1);
         return;
     }
@@ -911,7 +911,7 @@ static void initials_step(uint16_t press)
     }
     if (repeat || (press & PAD_DOWN)) {
         menu.hold_down = 0;
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.settings_row[menu.position] = g.settings_row[menu.position] == 0 ? 0x19 : (uint16_t)(g.settings_row[menu.position] - 1);
     }
 }
@@ -947,7 +947,7 @@ static void typed_letters(void)
 
         if (c == 0x08) {
             if (menu.position) {
-                sound_port0_push(0x46);
+                sound_play(SND_SELECT);
                 row_palette5();
                 menu.position--;
             }
@@ -955,10 +955,10 @@ static void typed_letters(void)
         }
         if (c < 'A' || c > 'Z' || menu.position > 2)
             continue;
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         g.settings_row[menu.position] = (uint16_t)(c - 'A');
         if (menu.position < 2) {
-            sound_port0_push(0x46);
+            sound_play(SND_SELECT);
             row_palette5();
             menu.position++;
         }
@@ -1034,7 +1034,7 @@ static void initials_frame(Actor *a)
     frame_menu_pressed_clear(0);
     if (pad & (PAD_B | PAD_START)) {
         actors.exit_request = 1;
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         actor_free(a);
         return;
     }
@@ -1052,11 +1052,11 @@ static void initials_frame(Actor *a)
                 actor_start_animation(k, 0x008A);
         }
         menu.press_count[0] = 0;
-        sound_port0_push(0x47);
+        sound_play(SND_CANCEL);
         return;
     }
     if ((pad & PAD_SELECT) && g.menu_mode == 0) {
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         actors_set_hidden(0x0004, 0xFFFF);
         actors_set_hidden(0x0008, 0xFFFF);
         actors_set_hidden(0x0009, 0xFFFF);
@@ -1082,7 +1082,7 @@ static void settings_frame(Actor *a)
     if (a->count) {
         a->count--;
         if (a->count == 0x13 || a->count == 0x0E || a->count == 0x09 || a->count == 0x04)
-            sound_port0_push_raw(0x3F);
+            sound_play_for(0, SND_COUNT);
         if (!a->count) {
             Actor *k = actor_find(0x0004);
 
@@ -1099,7 +1099,7 @@ static void settings_frame(Actor *a)
     if (pad & PAD_Y) {
         a->handler = HANDLER_SLIDE_IN;
         a->count = 0x0080;
-        sound_port0_push(0x47);
+        sound_play(SND_CANCEL);
         actor_spawn(0x027E);
         actors_set_hidden(0x0004, 0xFFFF);
         actors_set_hidden(0x0005, 0xFFFF);
@@ -1114,7 +1114,7 @@ static void settings_frame(Actor *a)
                 actor_start_animation(k, 0x0090);
             actors_set_hidden(0x0004, 0xFFFF);
             actors_set_hidden(0x0005, 0xFFFF);
-            sound_port0_push(0x46);
+            sound_play(SND_SELECT);
             a->handler = HANDLER_PREVIEW_IDLE;
             menu.window_mode = 1;
             menu.window_size = 0x28;
@@ -1123,7 +1123,7 @@ static void settings_frame(Actor *a)
             menu_lines_set(MENU_LINES_PREVIEW, 0xE0);
             return;
         }
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         menu.hold_up = menu.hold_down = 0;
         actors_set_hidden(0x0005, 0xFFFF);
         kinds67_animate(0x00C2, 0x00C8);
@@ -1134,7 +1134,7 @@ static void settings_frame(Actor *a)
         return;
     }
     if ((pad & PAD_SELECT) && g.menu_mode == 0) {
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         actors_set_hidden(0x0004, 0xFFFF);
         actors_set_hidden(0x0005, 0xFFFF);
         kinds67_animate(0x00C2, 0x00C8);
@@ -1305,7 +1305,7 @@ static void preview_countdown(Actor *a)
     if (a->count) {
         a->count--;
         if (a->count == 0x13 || a->count == 0x0E || a->count == 0x09 || a->count == 0x04)
-            sound_port0_push_raw(0x3F);
+            sound_play_for(0, SND_COUNT);
         if (!a->count) {
             Actor *k = actor_find(0x0004);
 
@@ -1320,7 +1320,7 @@ static void preview_countdown(Actor *a)
     if (keys & 0x4000) {
         actors_set_hidden(0x0004, 0xFFFF);
         actors_set_hidden(0x0005, 0xFFFF);
-        sound_port0_push(0x47);
+        sound_play(SND_CANCEL);
         a->handler = HANDLER_PREVIEW_BACK_OUT;
         menu.window_mode = 1;
         menu.window_size = 0x28;
@@ -1331,7 +1331,7 @@ static void preview_countdown(Actor *a)
     if (keys & 0x9000) {
         actors.exit_request = 1;
         actors.fast_animation = 0;
-        sound_port0_push(0x46);
+        sound_play(SND_SELECT);
         actor_free(a);
     }
 }
@@ -1503,7 +1503,7 @@ void menu_actor_run(Actor *a)
             }
             a->vy = (uint16_t)(0 - v);
             a->vy_frac = 0;
-            sound_port0_push(0x19);
+            sound_play(SND_IMPACT_4);
         }
         height_to_scroll(a);
         break;
@@ -1525,7 +1525,7 @@ void menu_actor_run(Actor *a)
         drop_step(a);
         if ((a->vy_frac & 0x8000) && a->vy_frac < 0xFFA8) {
             a->handler = HANDLER_DROP_AWAY;
-            sound_port0_push_raw(0x13);
+            sound_play_for(0, SND_MENU_ACTOR);
         }
         height_to_scroll(a);
         break;

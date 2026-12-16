@@ -102,7 +102,6 @@ void RaceFrameStep(int step_only);
 int DemoRun(int which);
 /* the records panel's map buffer: one tile byte at a byte offset */
 void RecordsPanelTile(uint16_t offset, uint8_t tile);
-void PlayerSound35(void);
 void CourseScreenState8(void);
 /* the course screen before a race (course.c) */
 void RaceLoad(void);

@@ -829,6 +829,7 @@ void WindowsSubtractSetup(void)
 
 void WindowsSetupSelect(void)
 {
+    windows.setup_shown = windows.setup;
     switch (windows.setup) {
     case 0: WindowsColourAddBg12(); break;
     case 2: setup_colour_only(1, 0x03); break;
@@ -853,7 +854,6 @@ void ColourFadeBg12(void)
 /* @routine 03:FCC9 ColourMathA7Start */
 void ColourFadeBg123Start(void)
 {
-    sound_port1_push(0x04);
     windows.maths.subtract = 1;
     windows.maths.half = 0;
     windows.maths.layers = 0x27;

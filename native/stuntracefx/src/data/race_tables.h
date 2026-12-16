@@ -2,7 +2,8 @@
  * race_tables.h: the race's and the HUD's tables from the cartridge, as
  * typed data (plan section 3, Data). Where each table is in the cartridge
  * is written once, in race_tables.c; race/, hud/ and math/ read them only
- * through these.
+ * through these. Each table is a file of the game's data (data/tables.h),
+ * loaded at start by race_tables_load.
  *
  * A table's index is what the game keeps for it: an element, or, where a
  * step keeps a byte offset into a word table (the HUD's animation steps,
@@ -15,6 +16,8 @@
 #include <stdint.h>
 
 #include "data/ref.h"
+
+void race_tables_load(void);
 
 /* ---- math ---- */
 uint8_t trig_sine(uint8_t angle);       /* the byte sine and cosine tables */
@@ -124,5 +127,16 @@ uint16_t glyph_grow_x_offset(uint16_t at);
 uint16_t glyph_grow_y_offset(uint16_t at);
 uint16_t hud_message_letters(uint16_t index);                   /* message `index` (a byte offset into the list): its letters */
 uint16_t hud_message_glyph(uint16_t index, uint16_t k);         /* its letter k's glyph word, 0 a space */
+
+/* ---- the sound commands by a car (its menu order) ---- */
+uint8_t sound_race_start_command(uint8_t car);          /* SoundFromTableD89's */
+uint8_t sound_course_screen_command(uint8_t car);       /* SoundPairFromTable's */
+uint8_t sound_flag_command(uint8_t car);                /* SoundIfFlag40's */
+
+/* a map marker's tile (low byte) and attributes (high) by its object's list kind (0-7) */
+uint16_t map_marker_look(int kind);
+
+/* a block's transfer length: its transfer record's, by the record's number among them */
+uint16_t block_transfer_length(int record);
 
 #endif

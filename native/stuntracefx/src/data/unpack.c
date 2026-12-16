@@ -9,15 +9,14 @@
 #include "data/unpack.h"
 
 typedef struct {
-    uint32_t at;                /* the next byte to read, moving down */
+    const uint8_t *data;        /* the pack's bytes, read from `at` down */
+    uint32_t at;                /* the byte after the next to read */
     uint32_t buf;
-    uint8_t bank;
 } Bits;
 
 static uint8_t back_byte(Bits *s)
 {
-    s->at--;
-    return cart[s->at & (CART_SIZE - 1)];
+    return s->at ? s->data[--s->at] : 0;
 }
 
 static uint16_t back_word(Bits *s)
@@ -54,15 +53,13 @@ static uint32_t take(Bits *s, unsigned n)
 
 /*
  * @routine 01:CF42 FxUnpackProgram
- * WHAT IT DOES: Unpacks the data whose pack ends just below cart position
- * `end` into `out`, and returns its size.
+ * WHAT IT DOES: Unpacks the data whose pack ends at `s`'s place into `out`,
+ * and returns its size.
  */
-uint32_t unpack(uint32_t end, uint8_t *out, uint32_t room)
+static uint32_t unpack_from(Bits s, uint8_t *out, uint32_t room)
 {
-    Bits s;
     uint32_t size, left;
 
-    s.at = cart_offset((uint8_t)(end >> 16), (uint16_t)end);
     size = back_word(&s);
     left = size;
     (void)back_word(&s);
@@ -116,4 +113,18 @@ uint32_t unpack(uint32_t end, uint8_t *out, uint32_t room)
         }
     }
     return size;
+}
+
+uint32_t unpack(uint32_t end, uint8_t *out, uint32_t room)
+{
+    Bits s = {cart, cart_offset((uint8_t)(end >> 16), (uint16_t)end), 0};
+
+    return unpack_from(s, out, room);
+}
+
+uint32_t unpack_table(DataTable *pack, uint8_t *out, uint32_t room)
+{
+    Bits s = {pack->bytes, pack->size, 0};
+
+    return unpack_from(s, out, room);
 }

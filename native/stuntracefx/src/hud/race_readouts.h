@@ -13,11 +13,16 @@ typedef struct {
     uint16_t id;                        /* the readout and the glyph's place in it: the same glyph in two pictures */
     uint16_t name;
     uint8_t size, palette, hflip, vflip;
+    uint8_t player;                     /* two players: whose (0 the first, the top or left half) */
+    uint8_t behind;                     /* two players: the 3D's, not the HUD's (the start lamp): shown only over the view */
     int x, y;
 } HudGlyph;
 
 /* the readouts as they stand, placed for the whole window, in drawing order (the later over the earlier): at most
    `max`; the count */
 int race_readouts(HudGlyph *out, int max);
+/* the two-player race's readouts (race_two_readouts.c), each player's on the original's 256 x 224 screen as the
+   original laid them, not yet placed for the window; in drawing order; the count */
+int race_two_readouts(HudGlyph *out, int max);
 
 #endif
