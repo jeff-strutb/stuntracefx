@@ -39,10 +39,13 @@ The game's logic (what the original computed) stays. What changes is how its res
 | race, one player | panel boxes and frame (already images in the 3D's list) | indexed images: to RGBA |
 | race, one player | window bands, fixed-colour bands (fades), colour cycling | |
 | race, two players | backdrop and panels (already images in the list), frame (BG1 tiles), sprites | |
-| race | the view from above's pieces, results page, ending | |
-| course screen | static, cards, wipe (overlays and per-line edges) | |
-| menus | title, logo, selects, records, results, between-screens (tiles, sprites, per-line tables) | |
-| pause | its own screen (already its own drawing, over the blurred picture) | check |
+| race | the view from above | nothing to do: a camera of the 3D, no 2D of its own (`race/overhead.c`) |
+| race | the ending | on the one-player full window (its three demos), so drawn as the race is; no 2D of its own |
+| race | results page after a race (and the championship's pages between races, the same page) | **drawn as one list** (`video/screen_2d.c`, `picture.c results_full_draw`); pieces still from the slot table (`sprites_place_results`) |
+| course screen | static, cards, records' box, wipe | **drawn as one list** (`course_full_draw`); the wipe's state $0A and the cards' bands still laid by engine overlays (`course_wipe.c`) |
+| menus | logo, title, loader, selects, records, between-screens, the championship's close | **drawn as one list** (`menu_full_draw`); the championship's close not yet seen in a run |
+| menus, course screen, results | pieces from the objects' piece list (`pic.sprites`) and the screens' description in `pic` (layers, windows, per-line tables) | the compositor reads them; each screen to describe itself in its own terms next |
+| pause | its own screen (already its own drawing, over the blurred picture) | **checked**: images, overlays and shaders of its own, no `pic` |
 
 ### The race's sky and hills (2026-12-16)
 
@@ -182,3 +185,50 @@ off), same save for both:
   `rr_metal.m` (`addPresentedHandler`, from nativeshvc 303184b), not in this change.
 - **Not run:** the best time's digits (no run set a record: the scripted car does not finish a lap), the easing
   between updates (headless pictures are taken at updates), a race's end, the ending, Windows, any Intel GPU.
+
+### The menus, the course screen and the results' page as one list each (2026-12-16)
+
+Every screen that is not a race's view is now a single draw list the game makes. The engine gets that list as its only
+layer: no tile layers, no sprite table, no windows, no colour maths and no per-line tables reach it for these screens.
+`nshvc_palette_write` is still sent, because the 3D's images are indexed. The pieces:
+
+- **`video/art.c`**: the game's own store of character sets and maps. `video_tiles_write` / `video_map_write`
+  (`between.c`, deferred a picture as before) write there. The menus' sets and maps, the course screen's and the
+  results' page's map are the game's alone (ids from $40000000, never sent). `race_video.tiles` is also sent to the
+  engine, as the race's screens still read it. Each character keeps a version, so a picture is made again only where
+  a cell's word or its character changed.
+- **`video/screen_2d.c`**: the compositor. A screen's map becomes two RGBA pictures, the cells behind the pieces and the
+  cells in front, with granite rows and a wrap where the map wraps. The pieces' art becomes one atlas per 16 colours, a
+  character to a padded cell. The screen's rows are grouped into runs that show alike (same pictures, places, windows,
+  light), and each run is cut where its windows begin and end. Each part is drawn back to front in the mode's stacking
+  order: backdrop colour, pictures, pieces. A layer that is already a draw list (the menu's 3D car, the course
+  screen's static, the results' panel row) is drawn into a screen-sized image first. Where the original added one layer
+  over another (the title's art over its glow), the result is made once on the CPU and redone only when either moves.
+- **`shaders/screen_2d.shade`**: the fixed colour added or taken away (halved or not), the clip to black and the fade.
+  It works on 5-bit steps with the engine's own rounding, so the colours are the same to the level.
+- **`picture.c`**: `menu_full_draw`, `course_full_draw` and `results_full_draw` fill a `Screen2D` from the screen's
+  state and hand the list over (`list_only`). The menus' per-line tables (`menu_lines.c`) are now values the
+  compositor reads (`menu_lines_values`) instead of `nshvc_lines`. The granite's wide map and page copy are gone
+  (`menu_window.c`): the compositor draws the strip under the page. `course_lines_send` and `results_bg1_send` are
+  gone.
+
+What is still console-shaped: the screens describe themselves in `pic` (layers, windows, the per-line values), which
+the compositor turns into runs of rectangles. The pieces come from the objects' piece list (`pic.sprites`,
+`actors_build_sprites`), and for the results' page from the slot-written table (`sprites_place_results`). The course
+wipe's state $0A and the results' bands use the engine's overlays (`course_wipe.c`). Next: each screen draws from its
+own state (choices, records, the course's cards) as the HUD does, and `pic` goes.
+
+What changed on screen:
+- On the game selection's slide-in (7 pictures), the black box no longer overhangs the picture's right edge by up to 6
+  columns: the 3D layer is now kept to the 256 x 224 picture, like the screen's other layers.
+- The menu car's edge pixels differ by up to 11 levels out of 255 (28 pictures), because the car is resolved into an
+  image before it is laid in.
+
+Checked headless on Metal at 960 x 540, every picture compared to the pixel with the build before (b413a14c), same save:
+- **Pictures:** the logo, title and attract demo, 2,500 with no input, identical. The menus by Start every 90 updates
+  from 450, to the course menu's selects, the car and the Speed Trax course screen (cards, NOVICE CLASS records, wipe),
+  2,000, identical apart from the two differences above. A Stunt Trax race (`SRFX_COURSE=0x0C`, accelerate held) to
+  its TIME UP and the results' page with TRY AGAIN, CHANGE COURSE, CHANGE CAR and the car, 3,700, identical.
+- **Builds:** macOS, headless and Windows (mingw cross).
+- **Not run:** the championship's pages and close (no run reached one), the records screen from the menu, the easing
+  between updates (headless pictures are taken at updates), Windows, any Intel GPU.

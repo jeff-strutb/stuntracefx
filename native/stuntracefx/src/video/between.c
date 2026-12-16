@@ -152,7 +152,7 @@ static void queue_run(void)
             break;
         case WRITE_MAP:
             art_map_write(w.u.map.map, w.u.map.x, w.u.map.y, w.u.map.w, w.u.map.h,
-                                 (const uint16_t *)(const void *)data);
+                          (const uint16_t *)(const void *)data);
             break;
         case WRITE_COPY:
             memcpy(w.u.copy.to, data, w.bytes);
