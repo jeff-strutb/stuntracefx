@@ -8,6 +8,7 @@
 #include "data/cart.h"
 #include "data/race_tables.h"
 #include "data/tables.h"
+#include "data/video_tables.h"
 
 static void missing(const char *what)
 {
@@ -60,11 +61,28 @@ void data_tables_load(DataTable *const *tables, int n)
             table_load(tables[i]);
 }
 
+DataTable data_ram_tables = DATA_TABLE("race/ram_tables");
+DataTable data_object_block = DATA_TABLE("menu/object_block");
+enum { RAM_TABLES_ORIGIN = 0xA2D9, OBJECT_BLOCK_ORIGIN = 0x0800 };
+
 void data_load(void)
 {
+    static DataTable *const blocks[] = {&data_ram_tables, &data_object_block};
+
     cart_load();
+    DATA_TABLES_LOAD(blocks);
     race_tables_load();
+    video_tables_load();
 }
+
+uint8_t ram_table_byte(uint16_t address) { return data_byte(&data_ram_tables, (uint32_t)address - RAM_TABLES_ORIGIN); }
+uint16_t ram_table_word(uint16_t address) { return data_word(&data_ram_tables, (uint32_t)address - RAM_TABLES_ORIGIN); }
+const uint8_t *ram_table_bytes(uint16_t address, uint32_t count)
+{
+    return data_bytes(&data_ram_tables, (uint32_t)address - RAM_TABLES_ORIGIN, count);
+}
+uint8_t object_block_byte(uint16_t address) { return data_byte(&data_object_block, (uint32_t)address - OBJECT_BLOCK_ORIGIN); }
+uint16_t object_block_word(uint16_t address) { return data_word(&data_object_block, (uint32_t)address - OBJECT_BLOCK_ORIGIN); }
 
 int data_table_present(const DataTable *t) { return t->size != 0; }
 

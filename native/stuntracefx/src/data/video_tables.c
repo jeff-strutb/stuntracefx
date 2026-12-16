@@ -1,112 +1,97 @@
 /*
- * video_tables.c: where the video's tables are in the cartridge (bank and
- * address, the original's), each written once here, and their reads. Every
- * read is the original's: the address sum kept to 16 bits, a word
- * little-endian. The tables in the code the original copied to work RAM
- * are named by the address they ran at ($7E, $7F: data/cart.h).
+ * video_tables.c: the video's tables, each a file of the game's data
+ * (data/tables.h) named here once, and their reads. The tables in the code
+ * the original copied to work RAM are read by the address they ran at
+ * (data/tables.h's ram_table_* and object_block_*), as their own data names
+ * them.
  */
-#include "data/cart.h"
+#include <stdio.h>
+
+#include "data/race_tables.h"
+#include "data/tables.h"
 #include "data/unpack.h"
 #include "data/video_tables.h"
 
-typedef struct { uint8_t bank; uint16_t at; } Place;
-
-static uint8_t byte_at(Place p, unsigned offset) { return cart8(p.bank, (uint16_t)(p.at + offset)); }
-static uint16_t word_at(Place p, unsigned offset) { return cart16(p.bank, (uint16_t)(p.at + offset)); }
-static uint8_t ram7e_byte(uint16_t at, unsigned offset) { return ram_code_7e8((uint16_t)(at + offset)); }
-static uint16_t ram7e_word(uint16_t at, unsigned offset) { return ram_code_7e16((uint16_t)(at + offset)); }
-
 /* ---- packed art and maps ---- */
 
-/* the records in bank $03 that name packed data: its address, then its
-   bank; a transfer record's length is at +5 */
-enum { RECORDS_BANK = 0x03 };
-
-static uint32_t record_unpack(uint16_t record, uint8_t *out, uint32_t room)
-{
-    Place r = {RECORDS_BANK, record};
-
-    return unpack((uint32_t)byte_at(r, 2) << 16 | word_at(r, 0), out, room);
-}
-
-static uint16_t transfer_length(uint16_t transfer)
-{
-    Place t = {RECORDS_BANK, transfer};
-
-    return word_at(t, 5);
-}
-
-/* by a record and its transfer record, or (record 0) the packed data's end itself */
-static const struct { uint16_t record, transfer; uint32_t end; } k_video_blocks[] = {
-    [VIDEO_BLOCK_SPRITE_ART] = {0xF7DA, 0xF80D, 0},
-    [VIDEO_BLOCK_SHARED_ART] = {0xF7DD, 0xF814, 0},
-    [VIDEO_BLOCK_HUD_FRAME_SPEED] = {0xF7D1, 0xF829, 0},
-    [VIDEO_BLOCK_HUD_FRAME_STUNT] = {0xF7D4, 0xF830, 0},
-    [VIDEO_BLOCK_SPLIT_PANEL_MAP] = {0xF7E3, 0xF84C, 0},
-    [VIDEO_BLOCK_HUD_CARS] = {0, 0, 0x1D9228},
-    [VIDEO_BLOCK_HUD_PIECES] = {0, 0, 0x18FA38},
-    [VIDEO_BLOCK_AFTER_SPEED] = {0, 0, 0x18FAE8},
-    [VIDEO_BLOCK_AFTER_STUNT] = {0, 0, 0x18FB90},
-    [VIDEO_BLOCK_AFTER_ALL] = {0, 0, 0x18FC20},
-    [VIDEO_BLOCK_SPLIT_FRAME_ART] = {0, 0, 0x17FB84},
-    [VIDEO_BLOCK_SPLIT_FRAME_MAP] = {0, 0, 0x17FFAC},
-    [VIDEO_BLOCK_SPLIT_SPRITE_ART] = {0, 0, 0x18C770},
-    [VIDEO_BLOCK_COURSE_PICTURES] = {0, 0, 0x1DD970},
-    [VIDEO_BLOCK_HUD_PICTURE] = {0, 0, 0x1D8078},
-    [VIDEO_BLOCK_RESULTS_CARS] = {0, 0, 0x18D920},
+/* by its picture, and its transfer record's number among video/transfers (-1: none, its unpacked size) */
+static struct { DataTable pack; int transfer; } k_video_blocks[] = {
+    [VIDEO_BLOCK_SPRITE_ART] = {DATA_TABLE("video/sprite_art"), 0},
+    [VIDEO_BLOCK_SHARED_ART] = {DATA_TABLE("video/shared_art"), 1},
+    [VIDEO_BLOCK_HUD_FRAME_SPEED] = {DATA_TABLE("video/hud_frame_speed"), 4},
+    [VIDEO_BLOCK_HUD_FRAME_STUNT] = {DATA_TABLE("video/hud_frame_stunt"), 5},
+    [VIDEO_BLOCK_SPLIT_PANEL_MAP] = {DATA_TABLE("video/split_panel_map"), 9},
+    [VIDEO_BLOCK_HUD_CARS] = {DATA_TABLE("video/hud_cars"), -1},
+    [VIDEO_BLOCK_HUD_PIECES] = {DATA_TABLE("video/hud_pieces"), -1},
+    [VIDEO_BLOCK_AFTER_SPEED] = {DATA_TABLE("video/after_speed"), -1},
+    [VIDEO_BLOCK_AFTER_STUNT] = {DATA_TABLE("video/after_stunt"), -1},
+    [VIDEO_BLOCK_AFTER_ALL] = {DATA_TABLE("video/after_all"), -1},
+    [VIDEO_BLOCK_SPLIT_FRAME_ART] = {DATA_TABLE("video/split_frame_art"), -1},
+    [VIDEO_BLOCK_SPLIT_FRAME_MAP] = {DATA_TABLE("video/split_frame_map"), -1},
+    [VIDEO_BLOCK_SPLIT_SPRITE_ART] = {DATA_TABLE("video/split_sprite_art"), -1},
+    [VIDEO_BLOCK_COURSE_PICTURES] = {DATA_TABLE("video/course_pictures"), -1},
+    [VIDEO_BLOCK_HUD_PICTURE] = {DATA_TABLE("video/hud_picture"), -1},
+    [VIDEO_BLOCK_RESULTS_CARS] = {DATA_TABLE("video/results_cars"), -1},
 };
+enum { VIDEO_BLOCKS = sizeof k_video_blocks / sizeof k_video_blocks[0] };
 
 uint32_t video_block_unpack(VideoBlock block, uint8_t *out, uint32_t room)
 {
-    if (!k_video_blocks[block].record)
-        return unpack(k_video_blocks[block].end, out, room);
-    record_unpack(k_video_blocks[block].record, out, room);
-    return transfer_length(k_video_blocks[block].transfer);
+    uint32_t size = unpack_table(&k_video_blocks[block].pack, out, room);
+
+    return k_video_blocks[block].transfer < 0 ? size : block_transfer_length(k_video_blocks[block].transfer);
 }
 
-/* a course's records, three bytes a course */
-static const Place
-    COURSE_ART = {RECORDS_BANK, 0xF4F9}, COURSE_ART_2 = {RECORDS_BANK, 0xF54D},
-    COURSE_MAP = {RECORDS_BANK, 0xF5A1}, COURSE_MAP_2 = {RECORDS_BANK, 0xF5F5};
-enum { COURSE_ART_TRANSFER = 0xF853, COURSE_ART_2_TRANSFER = 0xF85A };
+/* each course's own files, course/NN/<name>: its backdrop's art and map (a
+   second of each on some courses), its colours 16-255 by day and by night
+   and 0-15 by day and by night (the low blocks running on into its sky's
+   colours, $20 on) */
+enum { COURSES = 28 };
+typedef enum { COURSE_DAY_COLOURS = 4, COURSE_NIGHT_COLOURS, COURSE_DAY_LOW_COLOURS, COURSE_NIGHT_LOW_COLOURS, COURSE_FILES } CourseFile;
+static const char *const k_course_files[COURSE_FILES] = {
+    [COURSE_BACKDROP_ART] = "backdrop_art", [COURSE_BACKDROP_ART_2] = "backdrop_art_2",
+    [COURSE_BACKDROP_MAP] = "backdrop_map", [COURSE_BACKDROP_MAP_2] = "backdrop_map_2",
+    [COURSE_DAY_COLOURS] = "day_colours", [COURSE_NIGHT_COLOURS] = "night_colours",
+    [COURSE_DAY_LOW_COLOURS] = "day_low_colours", [COURSE_NIGHT_LOW_COLOURS] = "night_low_colours",
+};
+static DataTable k_course[COURSES][COURSE_FILES];
+static char k_course_names[COURSES][COURSE_FILES][40];
 
-int course_block_present(int course, CourseBlock block)
-{
-    unsigned c = (unsigned)course * 3;
+/* the art's transfer records among video/transfers, the first part's and the second's */
+enum { COURSE_ART_TRANSFER = 10, COURSE_ART_2_TRANSFER = 11 };
 
-    if (block == COURSE_BACKDROP_ART_2)
-        return word_at(COURSE_ART_2, c) != 0;
-    if (block == COURSE_BACKDROP_MAP_2)
-        return byte_at(COURSE_MAP_2, c + 2) != 0;
-    return 1;
-}
+static DataTable *course_file(int course, int file) { return &k_course[(unsigned)course % COURSES][file]; }
+
+int course_block_present(int course, CourseBlock block) { return data_table_present(course_file(course, block)); }
 
 uint32_t course_block_unpack(int course, CourseBlock block, uint8_t *out, uint32_t room)
 {
-    unsigned c = (unsigned)course * 3;
+    uint32_t size = unpack_table(course_file(course, block), out, room);
 
     switch (block) {
     case COURSE_BACKDROP_ART:
-        record_unpack((uint16_t)(COURSE_ART.at + c), out, room);
-        return transfer_length(COURSE_ART_TRANSFER);
+        return block_transfer_length(COURSE_ART_TRANSFER);
     case COURSE_BACKDROP_ART_2:
-        record_unpack((uint16_t)(COURSE_ART_2.at + c), out, room);
-        return transfer_length(COURSE_ART_2_TRANSFER);
-    case COURSE_BACKDROP_MAP:
-        return record_unpack((uint16_t)(COURSE_MAP.at + c), out, room);
+        return block_transfer_length(COURSE_ART_2_TRANSFER);
     default:
-        return record_unpack((uint16_t)(COURSE_MAP_2.at + c), out, room);
+        return size;
     }
 }
 
 /* the turning pictures: three bytes each, the packed data's end and bank;
    an end below $8000 is another picture's number */
-static const Place TURN_PICTURES = {0x07, 0xC648};
+enum { TURN_PICTURES = 8 };
+static DataTable TURN_PICTURE_LIST = DATA_TABLE("video/turn_pictures");
+static DataTable k_turn_pictures[TURN_PICTURES] = {
+    DATA_TABLE("video/turn_picture_0"), DATA_TABLE("video/turn_picture_1"), DATA_TABLE("video/turn_picture_2"),
+    DATA_TABLE("video/turn_picture_3"), DATA_TABLE("video/turn_picture_4"), DATA_TABLE("video/turn_picture_5"),
+    DATA_TABLE("video/turn_picture_6"), DATA_TABLE("video/turn_picture_7"),
+};
 
 uint16_t turn_picture_resolve(uint16_t number)
 {
     for (;;) {
-        uint16_t end = word_at(TURN_PICTURES, (unsigned)(number * 3));
+        uint16_t end = data_word(&TURN_PICTURE_LIST, (unsigned)(number * 3));
 
         if (end >= 0x8000)
             return number;
@@ -116,24 +101,91 @@ uint16_t turn_picture_resolve(uint16_t number)
 
 uint32_t turn_picture_unpack(uint16_t number, uint8_t *out, uint32_t room)
 {
-    unsigned at = (unsigned)(number * 3);
-
-    return unpack((uint32_t)byte_at(TURN_PICTURES, at + 2) << 16 | word_at(TURN_PICTURES, at), out, room);
+    return number < TURN_PICTURES ? unpack_table(&k_turn_pictures[number], out, room) : 0;
 }
 
-static const Place COURSE_MODELS = {RECORDS_BANK, 0xF799};
+static DataTable
+    COURSE_MODELS = DATA_TABLE("course/models"),
+    BLEND_BITS = DATA_TABLE("course/blend_bits"),
+    CYCLE_LOW_DAY = DATA_TABLE("course/cycle_low_day"), CYCLE_LOW_LATE = DATA_TABLE("course/cycle_low_late"),
+    SKY_RUNS = DATA_TABLE("course/sky_runs"),
+    ROW_CYCLE = DATA_TABLE("results/row_cycle"), ROW_CYCLE_BATTLE = DATA_TABLE("results/row_cycle_battle"),
+    FIXED_LEVELS = DATA_TABLE("video/fixed_levels"),
+    LEVEL_COLUMN_PLACES = DATA_TABLE("video/level_column_places"), LEVEL_COLUMN_TILES = DATA_TABLE("video/level_column_tiles"),
+    SPRITE_GROUPS = DATA_TABLE("sprites/groups"), SPRITE_PIECES = DATA_TABLE("sprites/pieces"),
+    FLASH_GROUPS = DATA_TABLE("sprites/flash_groups"), FLASH_PIECES = DATA_TABLE("sprites/flash_pieces"),
+    PIECE_SETS_BY_SELECTOR = DATA_TABLE("sprites/piece_sets_by_selector"), PIECE_SETS = DATA_TABLE("sprites/piece_sets"),
+    PIECE_SET_PIECES = DATA_TABLE("sprites/piece_set_pieces"),
+    CAR_PICTURE_WORDS = DATA_TABLE("results/car_picture_words"), OVERLAY_PIECES = DATA_TABLE("results/overlay_pieces"),
+    COURSE_NAMES = DATA_TABLE("video/course_names"),
+    RECORDS_STUNT_PALETTES = DATA_TABLE("records/stunt_palettes"), RECORDS_SPEED_PALETTES = DATA_TABLE("records/speed_palettes"),
+    RECORDS_BATTLE_PALETTES = DATA_TABLE("records/battle_palettes"), RECORDS_CAR_PALETTES = DATA_TABLE("records/car_palettes"),
+    PRESET_EDGES = DATA_TABLE("window/preset_edges"),
+    RECORD_PAIRS_TWO = DATA_TABLE("window/record_pairs_two"), RECORD_PAIRS_ONE = DATA_TABLE("window/record_pairs_one"),
+    RECORD_BLOCKS = DATA_TABLE("window/record_blocks"), RECORD_LAST = DATA_TABLE("window/record_last"),
+    START_BANDS = DATA_TABLE("window/start_bands"),
+    EDGE_LIST_ROWS = DATA_TABLE("window/edge_list_rows"),
+    EDGE_LISTS = DATA_TABLE("window/edge_lists"),       /* a word a list (its place), then the lists */
+    LEVEL_TABLE = DATA_TABLE("window/level_table"),
+    TIME_GATE_BONUSES = DATA_TABLE("race/time_gate_bonuses"),     /* a word a class (its list's place), then the lists */
+    TOP_BAND_STARTS = DATA_TABLE("window/top_band_starts");
+/* courses 3 and 7's cycling colours 12-15, four lists of words, the last two the same */
+static DataTable k_cycles[6] = {
+    DATA_TABLE("course/cycle_0"), DATA_TABLE("course/cycle_1"), DATA_TABLE("course/cycle_2"),
+    DATA_TABLE("course/cycle_3"), DATA_TABLE("course/cycle_4"), DATA_TABLE("course/cycle_5"),
+};
+static const uint8_t k_cycle_3[4] = {0, 1, 2, 3}, k_cycle_7[4] = {4, 5, 2, 3};
 
-uint16_t course_models_word(int course) { return word_at(COURSE_MODELS, (unsigned)(course * 2)); }
+/* the places their own words count from: the first word's, the address in
+   their banks the lists' words give for the files' first bytes */
+enum { COURSE_NAMES_ORIGIN = 0x8000, EDGE_LISTS_ORIGIN = 0xF98B, TIME_GATE_BONUSES_ORIGIN = 0xF115 };
+
+void video_tables_load(void)
+{
+    static DataTable *const tables[] = {
+        &TURN_PICTURE_LIST, &COURSE_MODELS, &BLEND_BITS, &CYCLE_LOW_DAY, &CYCLE_LOW_LATE, &SKY_RUNS, &ROW_CYCLE,
+        &ROW_CYCLE_BATTLE, &FIXED_LEVELS, &LEVEL_COLUMN_PLACES, &LEVEL_COLUMN_TILES, &SPRITE_GROUPS, &SPRITE_PIECES,
+        &FLASH_GROUPS, &FLASH_PIECES, &PIECE_SETS_BY_SELECTOR, &PIECE_SETS, &PIECE_SET_PIECES, &CAR_PICTURE_WORDS,
+        &OVERLAY_PIECES, &COURSE_NAMES, &RECORDS_STUNT_PALETTES, &RECORDS_SPEED_PALETTES, &RECORDS_BATTLE_PALETTES,
+        &RECORDS_CAR_PALETTES, &PRESET_EDGES, &RECORD_PAIRS_TWO, &RECORD_PAIRS_ONE, &RECORD_BLOCKS, &RECORD_LAST,
+        &START_BANDS, &EDGE_LIST_ROWS, &EDGE_LISTS, &LEVEL_TABLE, &TIME_GATE_BONUSES, &TOP_BAND_STARTS,
+    };
+    DataTable *each[VIDEO_BLOCKS + TURN_PICTURES + 6 + COURSES * COURSE_FILES];
+    int n = 0, i, c, f;
+
+    DATA_TABLES_LOAD(tables);
+    for (i = 0; i < VIDEO_BLOCKS; i++)
+        each[n++] = &k_video_blocks[i].pack;
+    for (i = 0; i < TURN_PICTURES; i++)
+        each[n++] = &k_turn_pictures[i];
+    for (i = 0; i < 6; i++)
+        each[n++] = &k_cycles[i];
+    for (c = 0; c < COURSES; c++)
+        for (f = 0; f < COURSE_FILES; f++) {
+            DataTable *t = &k_course[c][f];
+
+            snprintf(k_course_names[c][f], sizeof k_course_names[c][f], "course/%02d/%s", c, k_course_files[f]);
+            t->name = k_course_names[c][f];
+            /* a second backdrop and a night sky only where the course has them */
+            t->optional = f == COURSE_BACKDROP_ART_2 || f == COURSE_BACKDROP_MAP_2 || f == COURSE_NIGHT_LOW_COLOURS;
+            each[n++] = t;
+        }
+    data_tables_load(each, n);
+}
+
+uint16_t course_models_word(int course) { return data_word(&COURSE_MODELS, (unsigned)(course * 2)); }
 
 /* ---- colours ---- */
 
 enum {
-    FADE_IN_STEPS = 0xAC9D,             /* $7E */
+    FADE_IN_STEPS = 0xAC9D,
     CYCLE_10 = 0xB71B, CYCLE_11 = 0xB6FB, CYCLE_12 = 0xB70B,
     KEPT_E3 = 0xB4E9, KEPT_E1 = 0xB505, KEPT_E2 = 0xB521,
     STATUS_KEPT = 0xB5B9, STATUS_HIGH = 0xB5B1,
     GRADIENT_BAND_STARTS = 0xE69C,
 };
+static uint8_t ram7e_byte(uint16_t at, unsigned offset) { return ram_table_byte((uint16_t)(at + offset)); }
+static uint16_t ram7e_word(uint16_t at, unsigned offset) { return ram_table_word((uint16_t)(at + offset)); }
 
 uint16_t fade_in_step(uint8_t level) { return ram7e_word(FADE_IN_STEPS, (uint8_t)(level << 1)); }
 
@@ -144,47 +196,26 @@ uint16_t colour_cycle_colour(ColourCycle cycle, int i)
     return ram7e_word(table, (unsigned)(i * 2));
 }
 
-/* a course's colour blocks, three bytes a course (address, bank): its
-   colours 16-255 by day and by night, and 0-15 by day and by night; the
-   day low block runs on into the day sky's colours ($20 on), the night low
-   block's address into the night sky's (in the day block's bank) */
-static const Place
-    DAY_COLOURS = {RECORDS_BANK, 0xF649}, NIGHT_COLOURS = {RECORDS_BANK, 0xF69D},
-    DAY_LOW_COLOURS = {RECORDS_BANK, 0xF6F1}, NIGHT_LOW_COLOURS = {RECORDS_BANK, 0xF745};
-
-static uint16_t block_colour(Place blocks, int course, unsigned offset)
-{
-    unsigned c = (unsigned)course * 3;
-    Place b = {byte_at(blocks, c + 2), word_at(blocks, c)};
-
-    return word_at(b, offset);
-}
-
 uint16_t course_day_colour(int course, int colour)
 {
-    return block_colour(colour < 16 ? DAY_LOW_COLOURS : DAY_COLOURS, course, (unsigned)(2 * colour));
+    return data_word(course_file(course, colour < 16 ? COURSE_DAY_LOW_COLOURS : COURSE_DAY_COLOURS), (unsigned)(2 * colour));
 }
 
 uint16_t course_night_colour(int course, int colour)
 {
-    return block_colour(colour < 16 ? NIGHT_LOW_COLOURS : NIGHT_COLOURS, course, (unsigned)(2 * colour));
+    return data_word(course_file(course, colour < 16 ? COURSE_NIGHT_LOW_COLOURS : COURSE_NIGHT_COLOURS), (unsigned)(2 * colour));
 }
 
 uint16_t course_sky_colour(int course, int list, unsigned run)
 {
-    unsigned c = (unsigned)course * 3;
-    Place b = {byte_at(DAY_LOW_COLOURS, c + 2), word_at(list ? NIGHT_LOW_COLOURS : DAY_LOW_COLOURS, c)};
-
-    return word_at(b, 2 * run + 0x20);
+    return data_word(course_file(course, list ? COURSE_NIGHT_LOW_COLOURS : COURSE_DAY_LOW_COLOURS), 2 * run + 0x20);
 }
 
-int course_has_night_sky(int course) { return word_at(NIGHT_LOW_COLOURS, (unsigned)course * 3) != 0; }
-
-static const Place BLEND_BITS = {RECORDS_BANK, 0xEF1F};
+int course_has_night_sky(int course) { return data_table_present(course_file(course, COURSE_NIGHT_LOW_COLOURS)); }
 
 int colour_blends_to_night(int colour)
 {
-    uint16_t bits = word_at(BLEND_BITS, (unsigned)((colour >> 3) & 0x1E));
+    uint16_t bits = data_word(&BLEND_BITS, (unsigned)((colour >> 3) & 0x1E));
 
     return (bits >> (colour & 15)) & 1;
 }
@@ -201,92 +232,65 @@ uint16_t status_colour(StatusColours set, int i)
     return ram7e_word(set == STATUS_COLOURS_KEPT ? STATUS_KEPT : STATUS_HIGH, (unsigned)(i * 2));
 }
 
-/* courses 3 and 7's cycling colours 12-15, four lists of words; course $0B's
-   colour 15 low bytes, by day and late */
-static const uint16_t k_cycle_3[4] = {0xE45F, 0xE48B, 0xE4B7, 0xE4E3};
-static const uint16_t k_cycle_7[4] = {0xE50F, 0xE53B, 0xE4B7, 0xE4E3};
-enum { CYCLE_BANK = 0x04, CYCLE_LOW_DAY = 0xE407, CYCLE_LOW_LATE = 0xE433 };
-
 uint16_t course_cycle_colour(int course, int i, uint8_t at)
 {
-    Place p = {CYCLE_BANK, course == 3 ? k_cycle_3[i] : k_cycle_7[i]};
-
-    return word_at(p, at);
+    return data_word(&k_cycles[course == 3 ? k_cycle_3[i] : k_cycle_7[i]], at);
 }
 
-uint8_t course_cycle_low_byte(int late, uint8_t at)
-{
-    Place p = {CYCLE_BANK, late ? CYCLE_LOW_LATE : CYCLE_LOW_DAY};
-
-    return byte_at(p, at);
-}
+uint8_t course_cycle_low_byte(int late, uint8_t at) { return data_byte(late ? &CYCLE_LOW_LATE : &CYCLE_LOW_DAY, at); }
 
 uint16_t gradient_band_start(int band) { return ram7e_word(GRADIENT_BAND_STARTS, (unsigned)(band * 2)); }
 
-static const Place SKY_RUNS = {0x1F, 0xB44E};
+uint8_t sky_run_length(unsigned at) { return data_byte(&SKY_RUNS, at); }
 
-uint8_t sky_run_length(unsigned at) { return byte_at(SKY_RUNS, at); }
+uint8_t results_row_cycle_bits(int battle, uint8_t phase) { return data_byte(battle ? &ROW_CYCLE_BATTLE : &ROW_CYCLE, phase); }
 
-static const Place ROW_CYCLE = {0x07, 0xCF26}, ROW_CYCLE_BATTLE = {0x07, 0xCF2C};
-
-uint8_t results_row_cycle_bits(int battle, uint8_t phase) { return byte_at(battle ? ROW_CYCLE_BATTLE : ROW_CYCLE, phase); }
-
-static const Place FIXED_LEVELS = {RECORDS_BANK, 0xFE7B};
-
-uint8_t fixed_colour_level(uint8_t step) { return byte_at(FIXED_LEVELS, step); }
+uint8_t fixed_colour_level(uint8_t step) { return data_byte(&FIXED_LEVELS, step); }
 
 /* ---- the backdrop ---- */
 
-enum { BACKDROP_ONE_SCROLLS = 0xE811, BACKDROP_TWO_SCROLLS = 0xE920 };   /* $7E */
+enum { BACKDROP_ONE_SCROLLS = 0xE811, BACKDROP_TWO_SCROLLS = 0xE920 };
 
 uint16_t backdrop_one_scroll_base(int buffer) { return ram7e_word(BACKDROP_ONE_SCROLLS, (unsigned)(buffer * 2)); }
 uint16_t backdrop_two_scroll_base(int half) { return ram7e_word(BACKDROP_TWO_SCROLLS, (unsigned)(half * 2)); }
 
-static const Place LEVEL_COLUMN_PLACES = {0x02, 0xFB6E}, LEVEL_COLUMN_TILES = {0x02, 0xFB4E};
-
-uint16_t level_column_place(int column) { return word_at(LEVEL_COLUMN_PLACES, (unsigned)(2 * column)); }
-uint16_t level_column_tile(uint16_t at) { return word_at(LEVEL_COLUMN_TILES, at); }
+uint16_t level_column_place(int column) { return data_word(&LEVEL_COLUMN_PLACES, (unsigned)(2 * column)); }
+uint16_t level_column_tile(uint16_t at) { return data_word(&LEVEL_COLUMN_TILES, at); }
 
 /* ---- sprites ---- */
 
-static SpritePiece piece_at(Place pieces, uint16_t at)
+static SpritePiece piece_at(DataTable *pieces, uint16_t at)
 {
     SpritePiece s;
 
-    s.x = byte_at(pieces, at);
-    s.y = byte_at(pieces, (unsigned)at + 1);
-    s.tile = byte_at(pieces, (unsigned)at + 2);
-    s.attr = byte_at(pieces, (unsigned)at + 3);
-    s.size = byte_at(pieces, (unsigned)at + 4);
+    s.x = data_byte(pieces, at);
+    s.y = data_byte(pieces, (unsigned)at + 1);
+    s.tile = data_byte(pieces, (unsigned)at + 2);
+    s.attr = data_byte(pieces, (unsigned)at + 3);
+    s.size = data_byte(pieces, (unsigned)at + 4);
     return s;
 }
 
 /* four bytes a group: its first piece's byte offset, its count word; five bytes a piece */
-static const Place SPRITE_GROUPS = {0x04, 0xEDCB}, SPRITE_PIECES = {0x04, 0xEE4B};
-static const Place FLASH_GROUPS = {0x1C, 0xE5AC}, FLASH_PIECES = {0x1C, 0xE62C};
-static const Place PIECE_SETS_BY_SELECTOR = {0x07, 0xB981}, PIECE_SETS = {0x1C, 0xF09E}, PIECE_SET_PIECES = {0x1C, 0xF11E};
-
-uint16_t sprite_group_first(int group) { return word_at(SPRITE_GROUPS, (unsigned)(group * 4)); }
-uint16_t sprite_group_count(int group) { return word_at(SPRITE_GROUPS, (unsigned)(group * 4 + 2)); }
-SpritePiece sprite_group_piece(uint16_t at) { return piece_at(SPRITE_PIECES, at); }
-uint16_t flash_group_first(int set) { return word_at(FLASH_GROUPS, (unsigned)(set * 4)); }
-uint16_t flash_group_count(int set) { return word_at(FLASH_GROUPS, (unsigned)(set * 4 + 2)); }
-SpritePiece flash_group_piece(uint16_t at) { return piece_at(FLASH_PIECES, at); }
-uint8_t piece_set_of(uint8_t selector) { return byte_at(PIECE_SETS_BY_SELECTOR, selector); }
-uint16_t piece_set_first(uint16_t set) { return word_at(PIECE_SETS, (unsigned)((uint16_t)(set << 2) & 0xFF)); }
-SpritePiece piece_set_piece(uint16_t at) { return piece_at(PIECE_SET_PIECES, at); }
+uint16_t sprite_group_first(int group) { return data_word(&SPRITE_GROUPS, (unsigned)(group * 4)); }
+uint16_t sprite_group_count(int group) { return data_word(&SPRITE_GROUPS, (unsigned)(group * 4 + 2)); }
+SpritePiece sprite_group_piece(uint16_t at) { return piece_at(&SPRITE_PIECES, at); }
+uint16_t flash_group_first(int set) { return data_word(&FLASH_GROUPS, (unsigned)(set * 4)); }
+uint16_t flash_group_count(int set) { return data_word(&FLASH_GROUPS, (unsigned)(set * 4 + 2)); }
+SpritePiece flash_group_piece(uint16_t at) { return piece_at(&FLASH_PIECES, at); }
+uint8_t piece_set_of(uint8_t selector) { return data_byte(&PIECE_SETS_BY_SELECTOR, selector); }
+uint16_t piece_set_first(uint16_t set) { return data_word(&PIECE_SETS, (unsigned)((uint16_t)(set << 2) & 0xFF)); }
+SpritePiece piece_set_piece(uint16_t at) { return piece_at(&PIECE_SET_PIECES, at); }
 
 /* the three car pictures the overlay's palettes go by (the operands of its
    comparisons), and its pieces: three bytes each, x, y, tile */
-static const Place CAR_PICTURE_WORDS = {0x04, 0xE066}, OVERLAY_PIECES = {0x04, 0xE1B6};
-
 uint8_t car_picture_palette(uint16_t picture)
 {
-    if (picture == word_at(CAR_PICTURE_WORDS, 0))
+    if (picture == data_word(&CAR_PICTURE_WORDS, 0))
         return 0;
-    if (picture == word_at(CAR_PICTURE_WORDS, 2))
+    if (picture == data_word(&CAR_PICTURE_WORDS, 2))
         return 2;
-    if (picture == word_at(CAR_PICTURE_WORDS, 4))
+    if (picture == data_word(&CAR_PICTURE_WORDS, 4))
         return 4;
     return 8;
 }
@@ -295,44 +299,36 @@ SpritePiece overlay_piece(unsigned at)
 {
     SpritePiece s = {0, 0, 0, 0, 0};
 
-    s.x = byte_at(OVERLAY_PIECES, at);
-    s.y = byte_at(OVERLAY_PIECES, at + 1);
-    s.tile = byte_at(OVERLAY_PIECES, at + 2);
+    s.x = data_byte(&OVERLAY_PIECES, at);
+    s.y = data_byte(&OVERLAY_PIECES, at + 1);
+    s.tile = data_byte(&OVERLAY_PIECES, at + 2);
     return s;
 }
 
-/* the courses' names: a word each (by the course's byte, doubled) naming its text in the same bank */
-static const Place COURSE_NAMES = {0x07, 0x8000};
-
+/* the courses' names: a word each (by the course's byte, doubled) naming its text */
 uint8_t course_name_byte(int course, unsigned i)
 {
-    Place text = {COURSE_NAMES.bank, word_at(COURSE_NAMES, (uint8_t)(course * 2))};
+    uint16_t text = data_word(&COURSE_NAMES, (uint8_t)(course * 2));
 
-    return byte_at(text, i);
+    return data_byte(&COURSE_NAMES, (uint16_t)(text + i) - (unsigned)COURSE_NAMES_ORIGIN);
 }
 
-static const Place
-    RECORDS_STUNT_PALETTES = {0x04, 0xE30F}, RECORDS_SPEED_PALETTES = {0x04, 0xE26A},
-    RECORDS_BATTLE_PALETTES = {0x04, 0xE30B}, RECORDS_CAR_PALETTES = {0x04, 0xE313};
+uint8_t records_palette_stunt(uint8_t stage) { return data_byte(&RECORDS_STUNT_PALETTES, stage); }
+uint8_t records_palette_speed(uint8_t i) { return data_byte(&RECORDS_SPEED_PALETTES, i); }
+uint8_t records_palette_battle(uint8_t stage) { return data_byte(&RECORDS_BATTLE_PALETTES, stage); }
+uint8_t records_palette_car(uint8_t car) { return data_byte(&RECORDS_CAR_PALETTES, car); }
 
-uint8_t records_palette_stunt(uint8_t stage) { return byte_at(RECORDS_STUNT_PALETTES, stage); }
-uint8_t records_palette_speed(uint8_t i) { return byte_at(RECORDS_SPEED_PALETTES, i); }
-uint8_t records_palette_battle(uint8_t stage) { return byte_at(RECORDS_BATTLE_PALETTES, stage); }
-uint8_t records_palette_car(uint8_t car) { return byte_at(RECORDS_CAR_PALETTES, car); }
-
-/* the strips' tile words, eight bytes a strip of four, sixteen of six ($7F) */
+/* the strips' tile words, eight bytes a strip of four, sixteen of six (the objects' block) */
 enum { STRIP4_TILES = 0x09CD, STRIP6_TILES = 0x0A66 };
-
-static uint16_t ram7f_word_at(const uint8_t *table, int i) { return (uint16_t)(table[2 * i] | table[2 * i + 1] << 8); }
 
 uint16_t strip4_tile(uint16_t selector, int i)
 {
-    return ram7f_word_at(ram_code_7f((uint16_t)(STRIP4_TILES + ((selector >> 1) & 0x00F8))), i);
+    return object_block_word((uint16_t)(STRIP4_TILES + ((selector >> 1) & 0x00F8) + 2 * i));
 }
 
 uint16_t strip6_tile(uint16_t selector, int i)
 {
-    return ram7f_word_at(ram_code_7f((uint16_t)(STRIP6_TILES + ((selector & 0x0038) << 1))), i);
+    return object_block_word((uint16_t)(STRIP6_TILES + ((selector & 0x0038) << 1) + 2 * i));
 }
 
 /* ---- the windows ---- */
@@ -388,7 +384,7 @@ static WindowBandEntry band_entry(uint8_t lines, uint16_t edges)
     return e;
 }
 
-/* $7E: the layouts' counts and edges by the layout's place, the layouts'
+/* the work RAM block's: the layouts' counts and edges by the layout's place, the layouts'
    ends, the band lists' and presets' places, the oscillator's rates, the
    fixed colour bands' limits and the level steps' thresholds */
 enum {
@@ -420,33 +416,33 @@ uint16_t window_layout_limit(int split) { return ram7e_word(LAYOUT_LIMITS, split
 /* a list's entries: a count, then its edges' word; a count of 0 ends it */
 int window_band_list(uint8_t select, WindowBandEntry *out, int max)
 {
-    const uint8_t *p = ram_code_7e(ram7e_word(BAND_LISTS, select));
+    uint16_t p = ram7e_word(BAND_LISTS, select);
     int n = 0;
 
-    while (*p && n < max) {
-        out[n++] = band_entry(p[0], (uint16_t)(p[1] | p[2] << 8));
-        p += 3;
+    while (ram_table_byte(p) && n < max) {
+        out[n++] = band_entry(ram_table_byte(p), ram_table_word((uint16_t)(p + 1)));
+        p = (uint16_t)(p + 3);
     }
     return n;
 }
 
 void window_band_preset(int paused, uint8_t index, WindowBandEntry out[3])
 {
-    const uint8_t *p = ram_code_7e(ram7e_word(paused ? BAND_PRESETS_PAUSED : BAND_PRESETS, index));
+    uint16_t p = ram7e_word(paused ? BAND_PRESETS_PAUSED : BAND_PRESETS, index);
     int i;
 
-    for (i = 0; i < 3; i++, p += 3)
-        out[i] = band_entry(p[0], (uint16_t)(p[1] | p[2] << 8));
+    for (i = 0; i < 3; i++, p = (uint16_t)(p + 3))
+        out[i] = band_entry(ram_table_byte(p), ram_table_word((uint16_t)(p + 1)));
 }
 
-uint8_t window_oscillator_rate(uint8_t level) { return ram_code_7e8((uint16_t)(OSCILLATOR_RATES + level - 1)); }
+uint8_t window_oscillator_rate(uint8_t level) { return ram_table_byte((uint16_t)(OSCILLATOR_RATES + level - 1)); }
 
 static BandLimits limits_at(uint16_t at)
 {
     BandLimits l;
 
-    l.stop = ram_code_7e8(at);
-    l.floor = ram_code_7e8((uint16_t)(at + 1));
+    l.stop = ram_table_byte(at);
+    l.floor = ram_table_byte((uint16_t)(at + 1));
     return l;
 }
 
@@ -454,68 +450,58 @@ BandLimits window_top_band_limits(uint8_t at) { return limits_at((uint16_t)(TOP_
 BandLimits window_low_band_limits(int raised) { return limits_at((uint16_t)(LOW_BAND_LIMITS + (raised ? 2 : 0))); }
 uint8_t window_level_threshold(int at) { return ram7e_byte(LEVEL_THRESHOLDS, (unsigned)at); }
 
-/* bank $09: the five fixed edges (four bytes each), the records' pairs
-   (two players', one player's), one player's eight blocks (32 bytes apart)
-   and last block, the four starting bands (count and edges' word, four bytes
+/* the five fixed edges (four bytes each), the records' pairs (two
+   players', one player's), one player's eight blocks (32 bytes apart) and
+   last block, the four starting bands (count and edges' word, four bytes
    each), the edge lists' first rows (as row * 4) and places, the fixed
    colour's table, the time gates' bonuses by class and the top band's start
-   by car */
-static const Place
-    PRESET_EDGES = {0x09, 0xF999},
-    RECORD_PAIRS_TWO = {0x09, 0xF634}, RECORD_PAIRS_ONE = {0x09, 0xF170},
-    RECORD_BLOCKS = {0x09, 0xF88B}, RECORD_LAST = {0x09, 0xF849},
-    START_BANDS = {0x09, 0xF163},
-    EDGE_LIST_ROWS = {0x09, 0xF155}, EDGE_LIST_PLACES = {0x09, 0xF98B},
-    LEVEL_TABLE = {0x09, 0xFB74},
-    TIME_GATE_BONUSES = {0x09, 0xF115}, TOP_BAND_STARTS = {0x09, 0xF14D};
-
+   by car: the tables above */
 void window_preset_edges(EdgesKind which, uint8_t out[4])
 {
     unsigned at = (unsigned)(which == EDGES_NORMAL ? 0 : 4 * (1 + which - EDGES_VIEW));
     int i;
 
     for (i = 0; i < 4; i++)
-        out[i] = byte_at(PRESET_EDGES, at + (unsigned)i);
+        out[i] = data_byte(&PRESET_EDGES, at + (unsigned)i);
 }
 
-uint8_t window_record_pair_byte(int two_players, unsigned at) { return byte_at(two_players ? RECORD_PAIRS_TWO : RECORD_PAIRS_ONE, at); }
-uint8_t window_record_block_byte(int block, unsigned at) { return byte_at(RECORD_BLOCKS, (unsigned)(0x20 * block) + at); }
-uint8_t window_record_last_byte(unsigned at) { return byte_at(RECORD_LAST, at); }
+uint8_t window_record_pair_byte(int two_players, unsigned at) { return data_byte(two_players ? &RECORD_PAIRS_TWO : &RECORD_PAIRS_ONE, at); }
+uint8_t window_record_block_byte(int block, unsigned at) { return data_byte(&RECORD_BLOCKS, (unsigned)(0x20 * block) + at); }
+uint8_t window_record_last_byte(unsigned at) { return data_byte(&RECORD_LAST, at); }
 
 WindowBandEntry window_start_band(int i)
 {
     unsigned at = (unsigned)(4 * i);
 
-    return band_entry(byte_at(START_BANDS, at), (uint16_t)(byte_at(START_BANDS, at + 1) | byte_at(START_BANDS, at + 2) << 8));
+    return band_entry(data_byte(&START_BANDS, at), data_word(&START_BANDS, at + 1));
 }
 
 int window_edge_list(uint16_t select, int *first_row, uint8_t pairs[][2], int max)
 {
-    Place list = {0x09, word_at(EDGE_LIST_PLACES, select)};
-    unsigned at = 0;
+    unsigned list = (uint16_t)(data_word(&EDGE_LISTS, select) - EDGE_LISTS_ORIGIN), at = 0;
     int n = 0;
 
-    *first_row = word_at(EDGE_LIST_ROWS, select) / 4;
+    *first_row = data_word(&EDGE_LIST_ROWS, select) / 4;
     for (;;) {
         if (n < max) {
-            pairs[n][0] = byte_at(list, at);
-            pairs[n][1] = byte_at(list, at + 1);
+            pairs[n][0] = data_byte(&EDGE_LISTS, list + at);
+            pairs[n][1] = data_byte(&EDGE_LISTS, list + at + 1);
         }
         at += 2;
         n++;
-        if (byte_at(list, at) == 0xFF)
+        if (data_byte(&EDGE_LISTS, list + at) == 0xFF)
             break;
     }
     return n < max ? n : max;
 }
 
-uint16_t window_level_word(int at) { return word_at(LEVEL_TABLE, (unsigned)at); }
+uint16_t window_level_word(int at) { return data_word(&LEVEL_TABLE, (unsigned)at); }
 
 uint8_t time_gate_bonus(uint8_t course_class, uint8_t stage)
 {
-    Place bonuses = {0x09, word_at(TIME_GATE_BONUSES, 2u * course_class)};
+    unsigned bonuses = (uint16_t)(data_word(&TIME_GATE_BONUSES, 2u * course_class) - TIME_GATE_BONUSES_ORIGIN);
 
-    return byte_at(bonuses, stage);
+    return data_byte(&TIME_GATE_BONUSES, bonuses + stage);
 }
 
-uint8_t window_top_band_start(uint8_t at) { return byte_at(TOP_BAND_STARTS, at); }
+uint8_t window_top_band_start(uint8_t at) { return data_byte(&TOP_BAND_STARTS, at); }

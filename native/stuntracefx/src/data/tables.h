@@ -28,6 +28,17 @@ void data_tables_load(DataTable *const *tables, int n);
 /* the data's tables, every module's, and the cartridge image Super FX code still reads (data/cart.h) */
 void data_load(void);
 
+/* The two blocks of code and data the original copied to work RAM at start,
+   their data read by the addresses it ran at there: the data's own words
+   name its places that way (a band list's entries, a trigger area). */
+extern DataTable data_ram_tables;       /* race/ram_tables: from $02:8000, run from $7E:A2D9 */
+extern DataTable data_object_block;     /* menu/object_block: from $05:8000, run from $7F:0800 */
+uint8_t ram_table_byte(uint16_t address);
+uint16_t ram_table_word(uint16_t address);
+const uint8_t *ram_table_bytes(uint16_t address, uint32_t count);
+uint8_t object_block_byte(uint16_t address);
+uint16_t object_block_word(uint16_t address);
+
 int data_table_present(const DataTable *t);
 /* a byte, a word; past the table's end 0, reported once */
 uint8_t data_byte(DataTable *t, uint32_t at);

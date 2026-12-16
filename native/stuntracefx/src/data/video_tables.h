@@ -1,17 +1,20 @@
 /*
  * video_tables.h: the video's tables from the cartridge, as typed data (plan
- * section 3, Data). Where each table is in the cartridge is written once, in
- * video_tables.c; video/ reads them only through these.
+ * section 3, Data). Each is a file of the game's data (data/tables.h), named
+ * once in video_tables.c and loaded at start by video_tables_load; video/
+ * reads them only through these.
  *
  * A table's index is what the game keeps for it: an element, or, where the
  * game keeps a byte offset into a table (a sprite group's pieces, a layout's
- * place), that offset. Each says which. Reads past a table's end give the
- * cartridge's next bytes, as the original's did.
+ * place), that offset. Each says which. A table runs as far as the
+ * original's reads of it went.
  */
 #ifndef STUNTRACEFX_VIDEO_TABLES_H
 #define STUNTRACEFX_VIDEO_TABLES_H
 
 #include <stdint.h>
+
+void video_tables_load(void);
 
 /* ---- packed art and maps, unpacked into `out` (`room` bytes) ---- */
 typedef enum {
