@@ -2,7 +2,7 @@
 # builder/release.sh: build Stunt Race FX Builder for macOS, Windows and Linux
 # and publish them on the repository's GitHub Releases page as vVERSION.
 #
-# VERSION: 1.0 unless set. The release is tagged at HEAD as it is when this
+# VERSION: 1.1 unless set. The release is tagged at HEAD as it is when this
 # starts, which must already be on GitHub. Running it again at the same
 # version replaces the files of that release.
 #
@@ -19,7 +19,7 @@ for a in "$@"; do
     [ "$a" = --no-build ] && BUILD=0
 done
 
-VERSION=${VERSION:-1.0}
+VERSION=${VERSION:-1.1}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=$DIST/StuntRaceFXBuilder-$VERSION-macOS.zip
@@ -50,6 +50,12 @@ cat > $NOTES <<EOF
 Stunt Race FX Builder makes a native build of **Stunt Race FX** (Super Nintendo, 1994) from your own copy of the cartridge: the game as C, compiled for your machine and running on nativeshvc, with everything drawn by the GPU. On a Mac it builds the game for the Mac, or for the iPhone and iPad; on Windows, for Windows; on Linux, for Linux.
 
 The game's data is copyrighted, so the builder does not include it: you provide your ROM, the builder checks it by MD5, takes the data the game reads from it (the ROM's code is not used: the C stands for it), and produces a game that runs on its own. The ROM is not needed once the build is done.
+
+### New in 1.1
+- **Faster on laptops and integrated graphics**: the 3D is smoothed with 4 samples a pixel instead of 8, the race is drawn in one pass, the game builds the next picture while the GPU draws the last, and the shaders do less work for each pixel.
+- **Direct3D 11 on Windows**: where Direct3D 12 is not available, the game draws with Direct3D 11 on its own.
+- **Native from end to end**: the HUD, the menus, the course screen and the results are drawn by the game itself, with its art as pictures; the music and sound effects are played by the game's own sound code; and the Super FX's work is plain C, with nothing of the cartridge's chip left in it.
+- **The data converted once**: the builder turns the ROM's data into the game's own files as it builds, and the game loads them as they are. To update a game built with an earlier version, build again into the same place; its records and settings stay.
 
 ### New in 1.0
 - **Every camera view**: Select (Tab by default) steps through the cartridge's own camera points (near, far, in the car, and the high view behind the car that L + R + Select gave on the cartridge), then the view from above, then back to the first. The pause screen's CAMERA button names the view in use (NEAR, FAR, IN-CAR, HIGH or ISOMETRIC) and steps the same cycle.
@@ -86,7 +92,7 @@ The game's data is copyrighted, so the builder does not include it: you provide 
 - **After the credits**: a cup started without closing the game no longer has a black HUD and pause screen.
 
 ### Features
-- **Native**: the game's own C for your machine, no emulator; its 3D is drawn by the GPU (Metal on the Mac, iPhone and iPad, Direct3D 12 on Windows, Vulkan on Linux).
+- **Native**: the game's own C for your machine, no emulator; its 3D is drawn by the GPU (Metal on the Mac, iPhone and iPad, Direct3D 12 on Windows, or Direct3D 11 where 12 is missing, Vulkan on Linux).
 - **Any window, any shape**: the race and the menus fill the window, wide or tall, and the 3D is drawn at the window's own resolution, sharp at any size.
 - **60 frames a second, and more**: the race runs the cartridge's own physics step for step, and the 3D is drawn on every frame between its steps (up to 120 a second on ProMotion iPhones and iPads).
 - **The courses' ground as polygon scenery**: green polygon mountains, oceans of waves, snowfields, to the horizon; solid 3D tyres and trees, and no distance where the scenery is cut off.
@@ -99,7 +105,7 @@ The game's data is copyrighted, so the builder does not include it: you provide 
 
 ### Download
 - **macOS** (12 or later, Apple silicon and Intel; the game it builds needs the same): \`StuntRaceFXBuilder-$VERSION-macOS.zip\`. Unzip and open Stunt Race FX Builder. It is not notarized: if macOS refuses to open it, Control-click it and choose Open, or allow it in System Settings, Privacy & Security.
-- **Windows** (10 or later, 64-bit; the game it builds needs the same, and a graphics driver with Direct3D 12; no Vulkan driver is needed): \`StuntRaceFXBuilder-$VERSION-Windows.zip\`. Unzip it and run \`StuntRaceFXBuilder.exe\` from the unzipped folder (the \`game\` folder beside it holds the game's code). It is not signed: if SmartScreen stops it, choose More info, then Run anyway.
+- **Windows** (10 or later, 64-bit; the game it builds needs the same, and a graphics driver with Direct3D 12 or 11; no Vulkan driver is needed): \`StuntRaceFXBuilder-$VERSION-Windows.zip\`. Unzip it and run \`StuntRaceFXBuilder.exe\` from the unzipped folder (the \`game\` folder beside it holds the game's code). It is not signed: if SmartScreen stops it, choose More info, then Run anyway.
 - **Linux** (x86_64 or arm64; glibc 2.35 or later, which is Ubuntu 22.04, Debian 12, Fedora 36 and anything newer; X11 or XWayland; a graphics driver with Vulkan; GTK 3 for the builder's window): \`StuntRaceFXBuilder-$VERSION-Linux-x86_64.tar.gz\` or \`StuntRaceFXBuilder-$VERSION-Linux-arm64.tar.gz\`. Extract it and run \`StuntRaceFXBuilder\` in the extracted folder (the \`game\` folder beside it holds the game's code). Without a desktop it builds from the terminal: \`./StuntRaceFXBuilder --rom YOUR_ROM.sfc --dest FOLDER --build\`. Run the builder, not the program in its \`game\` folder: that is the builder's copy of the game, without its data.
 - **Steam Deck**: in Desktop Mode, run the Linux x86_64 builder and build the game; then in Steam choose Add a Non-Steam Game and pick \`Stunt Race FX\` in the folder it made, to play it in Gaming Mode. It starts full screen.
 
