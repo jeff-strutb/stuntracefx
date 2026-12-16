@@ -158,40 +158,15 @@ FxCarMovePartsResult FxCarMoveParts(uint16_t entry_scratch_a, uint16_t entry_scr
     uint16_t parts;
     uint16_t half_x;
     uint16_t car_pos;
-    uint16_t offset_x;
-    uint16_t offset_y;
-    uint16_t offset_z;
     uint16_t part_ptr;
     uint16_t fxpart_46;
     uint16_t new_part_x;
     uint16_t new_part_y;
     uint16_t new_part_z;
-    uint16_t offset_ptr;
     uint16_t old_part_z;
     uint16_t steer_bias;
-    uint32_t row0_prod_a;
-    uint32_t row0_prod_b;
-    uint32_t row0_prod_c;
-    uint32_t row1_prod_a;
-    uint32_t row1_prod_b;
-    uint32_t row1_prod_c;
-    uint32_t row2_prod_a;
-    uint32_t row2_prod_b;
-    uint32_t row2_prod_c;
     uint16_t fxpart_world;
-    uint16_t offset_y_ptr;
     uint16_t world_offset_y;
-    uint16_t object_matrix_0;
-    uint16_t object_matrix_1;
-    uint16_t object_matrix_2;
-    uint16_t object_matrix_3;
-    uint16_t object_matrix_4;
-    uint16_t object_matrix_5;
-    uint16_t object_matrix_6;
-    uint16_t object_matrix_7;
-    uint16_t object_matrix_8;
-    uint16_t world_offset_ptr;
-    uint16_t world_offset_y_ptr;
 
     parts = fx_rec(car_record)->parts;
     for (;;) {
@@ -199,35 +174,20 @@ FxCarMovePartsResult FxCarMoveParts(uint16_t entry_scratch_a, uint16_t entry_scr
         if (part_ptr != 0) {
             fxpart_46 = fx_rec(part_ptr)->part_flags;
             if ((0x0400 & fxpart_46) == 0) {
-                offset_ptr = (uint16_t)(offsetof(FxRecord, part3c) + part_ptr);
-                world_offset_ptr = (uint16_t)(offsetof(FxRecord, part_world_x) + part_ptr);
-                offset_x = fx_ldw(offset_ptr);
-                offset_y_ptr = (uint16_t)(offset_ptr + 2);
-                offset_y = fx_ldw(offset_y_ptr);
-                offset_z = fx_ldw((uint16_t)(offset_y_ptr + 2));
-                object_matrix_0 = fx_work.object_matrix[0];
-                row0_prod_a = (uint32_t)((int32_t)(int16_t)offset_x * (int16_t)object_matrix_0);
-                object_matrix_3 = fx_work.object_matrix[3];
-                row0_prod_b = (uint32_t)((int32_t)(int16_t)offset_y * (int16_t)object_matrix_3);
-                object_matrix_6 = fx_work.object_matrix[6];
-                row0_prod_c = (uint32_t)((int32_t)(int16_t)offset_z * (int16_t)object_matrix_6);
-                fx_stw(world_offset_ptr, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(row0_prod_c >> 16) << 1 | (int)(row0_prod_c >> 15 & 1)) + (uint16_t)((uint16_t)(row0_prod_a >> 16) << 1 | (int)(row0_prod_a >> 15 & 1))) + (uint16_t)((uint16_t)(row0_prod_b >> 16) << 1 | (int)(row0_prod_b >> 15 & 1))));
-                world_offset_y_ptr = (uint16_t)(world_offset_ptr + 2);
-                object_matrix_1 = fx_work.object_matrix[1];
-                row1_prod_a = (uint32_t)((int32_t)(int16_t)offset_x * (int16_t)object_matrix_1);
-                object_matrix_4 = fx_work.object_matrix[4];
-                row1_prod_b = (uint32_t)((int32_t)(int16_t)offset_y * (int16_t)object_matrix_4);
-                object_matrix_7 = fx_work.object_matrix[7];
-                row1_prod_c = (uint32_t)((int32_t)(int16_t)offset_z * (int16_t)object_matrix_7);
-                fx_stw(world_offset_y_ptr, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(row1_prod_c >> 16) << 1 | (int)(row1_prod_c >> 15 & 1)) + (uint16_t)((uint16_t)(row1_prod_a >> 16) << 1 | (int)(row1_prod_a >> 15 & 1))) + (uint16_t)((uint16_t)(row1_prod_b >> 16) << 1 | (int)(row1_prod_b >> 15 & 1))));
-                object_matrix_2 = fx_work.object_matrix[2];
-                row2_prod_a = (uint32_t)((int32_t)(int16_t)offset_x * (int16_t)object_matrix_2);
-                object_matrix_5 = fx_work.object_matrix[5];
-                row2_prod_b = (uint32_t)((int32_t)(int16_t)offset_y * (int16_t)object_matrix_5);
-                entry_scratch_b = (uint16_t)((uint16_t)((uint16_t)(row2_prod_a >> 16) << 1 | (int)(row2_prod_a >> 15 & 1)) + (uint16_t)((uint16_t)(row2_prod_b >> 16) << 1 | (int)(row2_prod_b >> 15 & 1)));
-                object_matrix_8 = fx_work.object_matrix[8];
-                row2_prod_c = (uint32_t)((int32_t)(int16_t)offset_z * (int16_t)object_matrix_8);
-                fx_stw((uint16_t)(world_offset_y_ptr + 2), (uint16_t)((uint16_t)((uint16_t)(row2_prod_c >> 16) << 1 | (int)(row2_prod_c >> 15 & 1)) + entry_scratch_b));
+                {                       /* its place in the car's axes turned by the car's matrix (FMULT, ROL) */
+                    FxRecord *part = fx_rec(part_ptr);
+                    const uint16_t *m = fx_work.object_matrix;
+                    uint16_t local[3] = {part->part_local_x, part->part_local_y, part->part_local_z}, world[3];
+                    int c;
+
+                    for (c = 0; c < 3; c++)
+                        world[c] = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)local[2] * (int16_t)m[6 + c]) >> 15)
+                                              + (uint16_t)((uint32_t)((int32_t)(int16_t)local[0] * (int16_t)m[c]) >> 15)
+                                              + (uint16_t)((uint32_t)((int32_t)(int16_t)local[1] * (int16_t)m[3 + c]) >> 15));
+                    part->part_world_x = world[0];
+                    part->part_world_y = world[1];
+                    part->part_world_z = world[2];
+                }
                 fxpart_world = fx_rec(part_ptr)->part_world_x;
                 car_pos = fx_work.car_pos[0];
                 half_x = fx_rec(part_ptr)->pos_x;

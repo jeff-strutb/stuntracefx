@@ -30,7 +30,7 @@
  * Exit: (at the STOP) $246E = 0; the rest as the last record's handler
  * and FxNearestCar leave them.
  */
-FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entry_scratch_b, uint16_t entry_scratch_c, uint16_t rom_at)
+void FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entry_scratch_b, uint16_t entry_scratch_c, uint16_t rom_at)
 {
     int step_ends;                     /* FxCarFollowCourse ended the car's step */
     uint16_t count;
@@ -100,7 +100,7 @@ FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_
         FxNearestCar(candidate_car_out);
         fx_work.physics_busy = 0;
     }
-    return (FxPhysicsProgramResult){};
+    return;
 }
 
 

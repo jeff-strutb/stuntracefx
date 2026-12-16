@@ -343,7 +343,7 @@ void fx_tween_draw(float between)
         fractions_on = 1;
         fx_draw_begin(picture);
         nshvc_profile_begin(perf_frame);
-        (void)FxFrameProgram(0);
+        FxFrameProgram(0);
         nshvc_profile_end();
         fx_draw_flush();
         fractions_on = 0;

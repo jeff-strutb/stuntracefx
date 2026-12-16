@@ -34,21 +34,18 @@
  * Exit: (at the STOP) as the last part leaves the registers, flags and
  * RAM; R14 and the ROM buffer move as on the Super FX.
  */
-static FxFrameProgramResult frame_program(uint16_t draw_list_end);
+static void frame_program(uint16_t draw_list_end);
 
 /* The frame program's drawing is the picture's 3D; the HUD's programs that
    follow it draw the HUD (fx_draw_part). */
-FxFrameProgramResult FxFrameProgram(uint16_t draw_list_end)
+void FxFrameProgram(uint16_t draw_list_end)
 {
-    FxFrameProgramResult r;
-
     fx_draw_part(0);
-    r = frame_program(draw_list_end);
+    frame_program(draw_list_end);
     fx_draw_part(1);
-    return r;
 }
 
-static FxFrameProgramResult frame_program(uint16_t draw_list_end)
+static void frame_program(uint16_t draw_list_end)
 {
     uint16_t weather;
     uint16_t word_1c4;
@@ -112,280 +109,111 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
         { FxTextNoticeResult r_ = FxTextNotice(last_plot_result); text_draw_result = r_.text_draw_result; notice_car = r_.notice_car; };
         fx_rpix((uint8_t)text_draw_result, (uint8_t)notice_car);
     }
-    return (FxFrameProgramResult){};
+    return;
 }
 
 
 /*
  * @routine 01:AB81 FxObjectsDraw
- * WHAT IT DOES: Draws every object in the draw list from $023C: its
- * angles, flags and shape from the slot; a slot whose flags have bit 2
- * adds a burst of effect particles (FxEffectsAdd) and draws them
- * (FxParticlesDraw); else the shape's header (in ROM bank $14) picks
- * the model by distance (+$16, +$18, +$1A at depths $3E8, $7D0, $BB8)
- * and the object is drawn as a sprite (FxObjectSprite) or a model
- * (FxModelDraw).
- * HOW: Pushes R11 on the R10 stack and each slot's address around its
- * drawing; the next slot from its link word (+$00) until 0; returns by
- * pulling R15.
- * Entry: R10 = stack; R11 = return address.
- * Exit: as the last object leaves the registers, flags and RAM; R14 and
- * the ROM buffer move as on the Super FX.
+ * Draws every object of the draw list from $023C, by its FxDrawRecord: its angles and flags; a record with flags
+ * bit 2 adds a burst of effect particles (FxEffectsAdd) and draws them (FxParticlesDraw); else its model's header
+ * (bank $00) picks the model by distance (+$16, +$18, +$1A at depths $3E8, $7D0, $BB8) and the object is drawn as a
+ * model (FxModelDraw) or, with flags bit 3 and $01B4's low byte clear, as a sprite (FxObjectSprite).
  */
-FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end)
+static uint16_t object_materials(const FxDrawRecord *dr)
 {
-    uint16_t restored_model_ptr_kept;
-    uint16_t draw_list;
-    uint16_t flags_ptr;
-    uint16_t model_148;
-    uint16_t model_14e;
-    uint16_t model_150;
-    uint16_t model_1b4;
-    uint16_t model_1b6;
-    uint16_t pos_x_ptr;
-    uint16_t pos_y_ptr;
-    uint16_t pos_z_ptr;
-    uint16_t tex_u_ptr;
-    uint16_t draw_flags;
-    uint16_t model_bank;
-    uint16_t object_ptr;
-    uint16_t param_108a;
-    uint16_t angle_x_ptr;
-    uint16_t angle_y_ptr;
-    uint16_t angle_z_ptr;
-    uint16_t model_148_2;
-    uint16_t model_148_3;
-    uint16_t object_kind;
-    uint16_t sprite_size;
-    uint16_t angle_x_byte;
-    uint16_t angle_y_byte;
-    uint16_t angle_z_byte;
-    uint16_t effect_count;
-    uint16_t field_44_ptr;
-    uint16_t object_pos_x;
-    uint16_t object_pos_y;
-    uint16_t object_pos_z;
-    uint16_t lod_depth;
-    uint16_t points_total;
-    uint16_t tex_u_offset;
-    uint16_t tex_v_offset;
-    uint16_t material_mask;
-    uint16_t model_1b6_ptr;
-    uint16_t effect_rec_ptr;
-    uint16_t material_table;
-    uint16_t points_total_2;
-    uint16_t effect_byte_14e;
-    uint16_t effect_byte_150;
-    uint16_t model_field_ptr;
-    uint16_t next_object_ptr;
-    uint16_t object_field_44;
-    uint16_t object_kind_ptr;
-    uint16_t sprite_material;
-    uint16_t sprite_offset_y;
-    uint16_t model_header_ptr;
-    uint16_t effect_count_byte;
-    uint16_t material_mask_ptr;
-    uint16_t popped_object_ptr;
-    uint16_t model_points_check;
-    uint16_t restored_model_ptr;
-    uint16_t selected_model_ptr;
-    FxModelHeader header;
-    uint16_t table_override_ptr;
-    uint16_t effect_byte_14e_ptr;
-    uint16_t effect_byte_150_ptr;
-    uint16_t sprite_geometry_ptr;
-    uint16_t table_override_word;
+    uint16_t table = dr->materials;
 
-    draw_list = fx_work.draw_list;
-    object_ptr = draw_list;
-    if (draw_list != 0) {
-        for (;;) {
-            fx_romb(0);
-            fx_cmode(0);
-            fx_work.points_total = 0;
-            angle_z_ptr = (uint16_t)(object_ptr + 4);
-            angle_z_byte = fx_ldb(angle_z_ptr);
-            fx_work.angles[0] = angle_z_byte;
-            angle_x_ptr = (uint16_t)(angle_z_ptr + 1);
-            angle_x_byte = fx_ldb(angle_x_ptr);
-            fx_work.angles[1] = angle_x_byte;
-            angle_y_ptr = (uint16_t)(angle_x_ptr + 1);
-            angle_y_byte = fx_ldb(angle_y_ptr);
-            fx_work.angles[2] = angle_y_byte;
-            fx_angle_record(object_ptr);
-            fx_far_record(object_ptr);
-            fx_face_object(object_ptr);         /* its corners made exactly from its draw record (fx_face.c) */
-            flags_ptr = (uint16_t)(angle_y_ptr + 1);
-            draw_flags = fx_ldb(flags_ptr);
-            fx_draw_held_by_view(draw_flags & 0x80);     /* placed in the view's space: not the world's (fx_draw.c) */
-            model_field_ptr = (uint16_t)(flags_ptr + 1);
-            model_header_ptr = fx_ldw(model_field_ptr);
-            fx_solid_object(model_header_ptr, object_ptr);
-            selected_model_ptr = model_header_ptr;
-            if (model_header_ptr != 0) {
-                pos_y_ptr = (uint16_t)(model_field_ptr + 8);
-                object_pos_y = fx_ldw(pos_y_ptr);
-                fx_work.turned[1] = object_pos_y;
-                pos_x_ptr = (uint16_t)(pos_y_ptr + 2);
-                object_pos_x = fx_ldw(pos_x_ptr);
-                fx_work.turned[0] = object_pos_x;
-                pos_z_ptr = (uint16_t)(pos_x_ptr + 2);
-                object_pos_z = fx_ldw(pos_z_ptr);
-                fx_work.turned[2] = object_pos_z;
-                table_override_ptr = (uint16_t)(pos_z_ptr + 2);
-                if ((draw_flags & 4) == 0) {
-                    if ((draw_flags & 2) == 0) {
-                        table_override_word = fx_ldw(table_override_ptr);
-                        material_table = table_override_word;
-                        if (table_override_word != 0) {
-                        } else {
-                            material_table = fx_model_header(selected_model_ptr).material_table;
-                            if ((uint16_t)(material_table + 0x706F) != 0) {
-                            } else {
-                                param_108a = fx_work.material_override;
-                                if (param_108a == 0) {
-                                } else {
-                                    material_table = param_108a;
-                                }
-                            }
-                        }
-                        fx_work.material_table = material_table;
-                    } else {
-                        if ((draw_flags & 8) != 0) {
-                            table_override_word = fx_ldw(table_override_ptr);
-                            material_table = table_override_word;
-                            if (table_override_word != 0) {
-                            } else {
-                                material_table = fx_model_header(selected_model_ptr).material_table;
-                                if ((uint16_t)(material_table + 0x706F) != 0) {
-                                } else {
-                                    param_108a = fx_work.material_override;
-                                    if (param_108a == 0) {
-                                    } else {
-                                        material_table = param_108a;
-                                    }
-                                }
-                            }
-                            fx_work.material_table = material_table;
-                        } else {
-                            fx_work.material_table = 0x8D30;
-                        }
-                    }
-                    object_kind_ptr = (uint16_t)(table_override_ptr + 2);
-                    header = fx_model_header(selected_model_ptr);
-                    fx_work.detail_level = header.detail;
-                    restored_model_ptr_kept = selected_model_ptr;
-                    lod_depth = fx_far_depth(object_pos_z);     /* a far object's by its true depth */
-                    if (lod_depth >= 0x0BB8)
-                        selected_model_ptr = header.lod[2];
-                    else if (lod_depth >= 0x07D0)
-                        selected_model_ptr = header.lod[1];
-                    else if (lod_depth >= 0x03E8)
-                        selected_model_ptr = header.lod[0];
-                    header = fx_model_header(selected_model_ptr);
-                    fx_work.geometry = header.geometry;
-                    fx_work.model_bank = header.bank;
-                    fx_work.points = header.points;
-                    restored_model_ptr = restored_model_ptr_kept;
-                    object_kind = fx_ldb(object_kind_ptr);
-                    field_44_ptr = (uint16_t)(object_kind_ptr + 1);
-                    fx_work.object_kind = object_kind;
-                    object_field_44 = fx_ldb(field_44_ptr);
-                    fx_work.part_word = object_field_44;
-                    material_mask_ptr = (uint16_t)(field_44_ptr + 1);
-                    material_mask = fx_ldb(material_mask_ptr);
-                    fx_work.material_mask = material_mask;
-                    model_1b6_ptr = (uint16_t)(material_mask_ptr + 1);
-                    if ((draw_flags & 8) == 0) {
-                        model_1b6 = fx_ldb(model_1b6_ptr);
-                        fx_work.model_1b6 = model_1b6;
-                        tex_u_ptr = (uint16_t)(model_1b6_ptr + 1);
-                        tex_u_offset = fx_ldb(tex_u_ptr);
-                        fx_work.tex_u_off = (uint16_t)(tex_u_offset << 8 | tex_u_offset >> 8);
-                        tex_v_offset = fx_ldb((uint16_t)(tex_u_ptr + 1));
-                        fx_work.tex_v_off = (uint16_t)(tex_v_offset << 8 | tex_v_offset >> 8);
-                        model_points_check = fx_work.points;
-                        if (model_points_check == 0) {
-                        } else {
-                            FxModelDraw();
-                        }
-                    } else {
-                        model_1b4 = fx_work.model_1b4;
-                        if ((uint16_t)(model_1b4 & 0xFF) != 0) {
-                            model_1b6 = fx_ldb(model_1b6_ptr);
-                            fx_work.model_1b6 = model_1b6;
-                            tex_u_ptr = (uint16_t)(model_1b6_ptr + 1);
-                            tex_u_offset = fx_ldb(tex_u_ptr);
-                            fx_work.tex_u_off = (uint16_t)(tex_u_offset << 8 | tex_u_offset >> 8);
-                            tex_v_offset = fx_ldb((uint16_t)(tex_u_ptr + 1));
-                            fx_work.tex_v_off = (uint16_t)(tex_v_offset << 8 | tex_v_offset >> 8);
-                            model_points_check = fx_work.points;
-                            if (model_points_check == 0) {
-                            } else {
-                                FxModelDraw();
-                            }
-                        } else {
-                            fx_romb(0);
-                            sprite_size = fx_model_header(restored_model_ptr).sprite_size;
-                            fx_work.sprite_size = sprite_size;
-                            sprite_material = fx_ldb(model_1b6_ptr);
-                            fx_work.sprite_material = sprite_material;
-                            sprite_offset_y = fx_ldb((uint16_t)(model_1b6_ptr + 1));
-                            fx_work.model_ce = (uint16_t)(int16_t)(int8_t)sprite_offset_y;
-                            sprite_geometry_ptr = fx_work.geometry;
-                            if (sprite_geometry_ptr == 0) {
-                            } else {
-                                { FxObjectSpriteResult r_ = FxObjectSprite(8, draw_list_end); draw_list_end = r_.source_row_accum_out; };
-                            }
-                        }
-                    }
-                } else {
-                    effect_rec_ptr = (uint16_t)(table_override_ptr - 0x000C);
-                    model_148 = fx_ldw(effect_rec_ptr);
-                    fx_work.model_148 = model_148;
-                    effect_byte_14e_ptr = (uint16_t)(effect_rec_ptr + 2);
-                    effect_byte_14e = fx_ldb(effect_byte_14e_ptr);
-                    fx_work.model_14e = (uint16_t)(effect_byte_14e & 0xFF);
-                    effect_byte_150_ptr = (uint16_t)(effect_byte_14e_ptr + 1);
-                    effect_byte_150 = fx_ldb(effect_byte_150_ptr);
-                    fx_work.model_150 = (uint16_t)(effect_byte_150 & 0xFF);
-                    effect_count_byte = fx_ldb((uint16_t)(effect_byte_150_ptr + 1));
-                    effect_count = ((uint16_t)(effect_count_byte & 0xFF) & 7);
-                    points_total = effect_count;
-                    if (effect_count != 0) {
-                    } else {
-                        points_total = 0xFFFF;
-                    }
-                    fx_work.points_total = points_total;
-                    points_total_2 = fx_work.points_total;
-                    if (points_total_2 == 0) {
-                    } else {
-                        if (points_total_2 & 0x8000) {
-                        } else {
-                            model_150 = fx_work.model_150;
-                            model_148_2 = fx_work.model_148;
-                            model_14e = fx_work.model_14e;
-                            FxEffectsAdd(points_total_2, model_150, model_148_2, model_14e);
-                        }
-                        model_148_3 = fx_work.model_148;
-                        draw_list_end = FxParticlesDraw(model_148_3);
-                    }
-                }
-            }
-            fx_face_object(0);                  /* no object's: what follows draws from the chip's numbers */
-            popped_object_ptr = object_ptr;
-            next_object_ptr = fx_ldw(popped_object_ptr);
-            object_ptr = next_object_ptr;
-            if (next_object_ptr == 0) {
-                break;
-            } else {
-                continue;
-            }
-        }
-        return (FxObjectsDrawResult){};
-    } else {
-        return (FxObjectsDrawResult){};
+    if (table == 0) {
+        table = fx_model_header(dr->model).material_table;
+        if (table == 0x8F91 && fx_work.material_override != 0)     /* the mark for $108A's */
+            table = fx_work.material_override;
     }
+    return table;
+}
+
+static void object_model(const FxDrawRecord *dr)
+{
+    fx_work.model_1b6 = dr->look;
+    fx_work.tex_u_off = (uint16_t)(dr->tex_u << 8);
+    fx_work.tex_v_off = (uint16_t)(dr->tex_v << 8);
+    if (fx_work.points != 0)
+        FxModelDraw();
+}
+
+static uint16_t object_draw(const FxDrawRecord *dr, uint16_t draw_list_end)
+{
+    FxModelHeader header;
+    uint16_t model = dr->model, depth, count;
+
+    fx_work.turned[1] = dr->y;
+    fx_work.turned[0] = dr->x;
+    fx_work.turned[2] = dr->z;
+    if (dr->flags & 4) {                /* an effect: its particles */
+        fx_work.model_148 = dr->particles;
+        fx_work.model_14e = dr->effect_a;
+        fx_work.model_150 = dr->effect_b;
+        count = (uint16_t)(dr->effect_count & 7);
+        fx_work.points_total = count ? count : 0xFFFF;
+        if (!(fx_work.points_total & 0x8000))
+            FxEffectsAdd(fx_work.points_total, fx_work.model_150, fx_work.model_148, fx_work.model_14e);
+        return FxParticlesDraw(fx_work.model_148);
+    }
+    if (!(dr->flags & 2) || (dr->flags & 8))
+        fx_work.material_table = object_materials(dr);
+    else
+        fx_work.material_table = 0x8D30;
+    header = fx_model_header(model);
+    fx_work.detail_level = header.detail;
+    depth = fx_far_depth(dr->z);        /* a far object's by its true depth */
+    if (depth >= 0x0BB8)
+        header = fx_model_header(header.lod[2]);
+    else if (depth >= 0x07D0)
+        header = fx_model_header(header.lod[1]);
+    else if (depth >= 0x03E8)
+        header = fx_model_header(header.lod[0]);
+    fx_work.geometry = header.geometry;
+    fx_work.model_bank = header.bank;
+    fx_work.points = header.points;
+    fx_work.object_kind = dr->kind;
+    fx_work.part_word = dr->part;
+    fx_work.material_mask = dr->material_mask;
+    if (!(dr->flags & 8) || (fx_work.model_1b4 & 0xFF)) {
+        object_model(dr);
+        return draw_list_end;
+    }
+    fx_romb(0);                         /* a sprite */
+    fx_work.sprite_size = fx_model_header(model).sprite_size;
+    fx_work.sprite_material = dr->look;
+    fx_work.model_ce = (uint16_t)(int16_t)(int8_t)dr->tex_u;
+    if (fx_work.geometry != 0)
+        draw_list_end = FxObjectSprite(8, draw_list_end).source_row_accum_out;
+    return draw_list_end;
+}
+
+void FxObjectsDraw(uint16_t draw_list_end)
+{
+    uint16_t at;
+    FxDrawRecord *dr;
+    int c;
+
+    for (at = fx_work.draw_list; at != 0; at = fx_draw_record(at)->next) {
+        dr = fx_draw_record(at);
+        fx_romb(0);
+        fx_cmode(0);
+        fx_work.points_total = 0;
+        for (c = 0; c < 3; c++)
+            fx_work.angles[c] = dr->angle[c];
+        fx_angle_record(at);
+        fx_far_record(at);
+        fx_face_object(at);             /* its corners made exactly from its draw record (fx_face.c) */
+        fx_draw_held_by_view(dr->flags & 0x80);     /* placed in the view's space: not the world's (fx_draw.c) */
+        fx_solid_object(dr->model, at);
+        if (dr->model != 0)
+            draw_list_end = object_draw(dr, draw_list_end);
+        fx_face_object(0);              /* no object's: what follows draws from the chip's numbers */
+    }
+    return;
 }
 
 

@@ -898,7 +898,7 @@ static void survey_record(const uint8_t *record, double at[3])
         memset(rec_area, 0, sizeof rec_area);
         nrec_face = 0;
         fx_face_survey(survey_sink, survey_face, at);
-        (void)FxObjectsDraw(0);
+        FxObjectsDraw(0);
         fx_face_survey(NULL, NULL, NULL);
         if (survey_points > from && ncand < CANDIDATES) {
             int q;

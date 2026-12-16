@@ -122,9 +122,18 @@ typedef struct __attribute__((may_alias)) FxRecord {
         uint16_t steer_bias;                    /* +$3A */
         uint16_t part_world_z;
     };
-    uint16_t part3c;                            /* +$3C */
-    uint16_t parts;                             /* +$3E: its first part */
-    uint16_t flags40;                           /* +$40 */
+    union {
+        uint16_t part3c;                        /* +$3C */
+        uint16_t part_local_x;                  /* +$3C-$40 of a part: its place in the car's axes */
+    };
+    union {
+        uint16_t parts;                         /* +$3E: its first part */
+        uint16_t part_local_y;
+    };
+    union {
+        uint16_t flags40;                       /* +$40 */
+        uint16_t part_local_z;
+    };
     uint16_t sides;                             /* +$42 */
     uint16_t flags44;                           /* +$44 */
     uint16_t part_flags;                        /* +$46: bit 9 no child; bits 0 and 4 it can break off */
@@ -187,6 +196,31 @@ _Static_assert(offsetof(FxRecord, child) == 0x12 && offsetof(FxRecord, pos_x) ==
                && offsetof(FxRecord, part_world_z) == 0x3A && offsetof(FxRecord, part_offset_x) == 0x4A
                && offsetof(FxRecord, analog_steer) == 0x68 && offsetof(FxRecord, car_number) == 0x96, "FxRecord's offsets");
 _Static_assert(offsetof(FxContact, other) == 0x0C && offsetof(FxContact, flags) == 0x10, "FxContact's offsets");
+
+
+/* A draw record: the main CPU's for each object of the frame, 30 bytes each at $0AAA (FXIN_RECORDS, GsuRecordsUpload),
+   linked by depth from fx_work.draw_list (the sort's, fx/render/sort.c). */
+typedef struct {
+    uint16_t next;                              /* +$00: the next by depth, 0 at the end */
+    uint16_t key;                               /* +$02: the depth key: the main CPU's part, then the sort's sum */
+    uint8_t angle[3];                           /* +$04-$06: its angles' high bytes */
+    uint8_t flags;                              /* +$07: bit 7 placed in view space; bit 2 an effect; bit 3 a sprite
+                                                   (with $01B4's low byte clear); bit 1 without bit 3 the table $8D30 */
+    uint16_t model;                             /* +$08: its model's header (bank $00), 0 for none */
+    uint16_t particles;                         /* +$0A: an effect's particles */
+    uint8_t effect_a, effect_b;                 /* +$0C, +$0D: an effect's two bytes (FxEffectsAdd) */
+    uint8_t effect_count;                       /* +$0E: bits 0-2 an effect's burst, 0 none */
+    uint8_t unused_0f;
+    uint16_t y, x, z;                           /* +$10-$14: its place from the view, then in view space */
+    uint16_t materials;                         /* +$16: its material table, 0 for its model's */
+    uint8_t kind;                               /* +$18 */
+    uint8_t part;                               /* +$19: its model part */
+    uint8_t material_mask;                      /* +$1A */
+    uint8_t look;                               /* +$1B: $01B6 for a model, a sprite's material */
+    uint8_t tex_u, tex_v;                       /* +$1C, +$1D: its texture's offsets; a sprite's y offset at +$1C */
+} FxDrawRecord;
+_Static_assert(sizeof(FxDrawRecord) == 30, "a draw record is 30 bytes");
+#define fx_draw_record(h) ((FxDrawRecord *)(void *)&fx_ram[(uint16_t)(h)])
 
 #ifdef FX_CHECK_RECORDS
 void fx_check_record(uint16_t h, const char *file, int line);
@@ -527,7 +561,6 @@ typedef struct { uint16_t right_x; uint16_t final_row_y; } FxDrawBitmap64x16Resu
 typedef struct { uint16_t right_x; uint16_t next_row_y; } FxDrawBitmap8x16Result;
 typedef struct { uint16_t caller_list_end_out; uint16_t caller_write_ptr_out; uint16_t rom_at_out; } FxDrawListResult;
 typedef struct { uint16_t angle_sign_xor; uint16_t swap_mark; } FxDriveDecideResult;
-typedef struct { } FxFrameProgramResult;
 typedef struct { uint16_t quotient; uint16_t place_y_out; uint16_t high_words_hi; } FxHitAddUnitResult;
 typedef struct { uint16_t segment_out; uint16_t rom_at_out; } FxLapSegmentResult;
 typedef struct { uint16_t last_next_rec; uint16_t last_size_addr; } FxListSweepResult;
@@ -535,8 +568,6 @@ typedef struct { uint16_t s1; uint16_t c2; uint16_t s2; uint16_t rom_at; } FxMat
 typedef struct { uint16_t where_store_out; } FxMatrixFromAngles01Result;
 typedef struct { uint16_t out_r9; uint16_t out_r11; } FxMatrixFromAnglesProgramResult;
 typedef struct { uint16_t last_result; uint16_t out_r1; uint16_t out_r2; uint16_t out_r3; uint16_t first_two; uint16_t matrix_last; } FxMatrixRotateProgramResult;
-typedef struct { } FxModelMirrorProgramResult;
-typedef struct { } FxModelRecordProgramResult;
 typedef struct { uint16_t world_sum_x_out; uint16_t world_sum_y_out; uint16_t push_flags_high_out; uint16_t record_restored_out; uint16_t working_record_out; uint16_t rom_at_out; } FxObjectBounceResult;
 typedef struct { uint16_t last_collision_result; uint16_t last_contact_ptr; uint16_t last_other_ptr_out; uint16_t record_restored; uint16_t collided_record; uint16_t rom_at_out; } FxObjectCollideOnlyResult;
 typedef struct { uint16_t last_collision_result; uint16_t last_contact_ptr; uint16_t last_other_ptr_out; uint16_t record_restored; uint16_t collided_record; uint16_t rom_at_out; } FxObjectDropResult;
@@ -545,13 +576,9 @@ typedef struct { uint16_t children_result; uint16_t sweep_result_7; uint16_t swe
 typedef struct { uint16_t last_child_ptr; uint16_t last_swept_record_out; uint16_t last_swept_value_out; } FxObjectFreeChildrenResult;
 typedef struct { uint16_t pose_cos_out; uint16_t pose_sin_out; uint16_t pose_aux_out; uint16_t record_out; uint16_t pose_matrix_ptr_out; uint16_t rom_at_out; } FxObjectMarkTouchedResult;
 typedef struct { uint16_t source_row_accum_out; } FxObjectSpriteResult;
-typedef struct { } FxObjectSpriteProgramResult;
 typedef struct { uint16_t row_error_out; } FxObjectSpriteRowsResult;
-typedef struct { } FxObjectsDrawResult;
 typedef struct { uint16_t quotient; uint16_t push_y_out; uint16_t high_words_hi; uint16_t rom_at_out; } FxPartPullResult;
 typedef struct { uint16_t last_low; uint16_t y_row; uint16_t model_record_out; uint16_t car_out; uint16_t last_part; uint16_t rom_at_out; } FxPartsUpdateResult;
-typedef struct { } FxPhysicsProgramResult;
-typedef struct { } FxPopReturnC4A5Result;
 typedef struct { uint16_t xor; uint16_t screen_position_x; uint16_t screen_position_y; } FxProjectPointResult;
 typedef struct { uint16_t screen_position_x; uint16_t screen_position_y; uint16_t size_1; uint16_t scale; } FxProjectScaledResult;
 typedef struct { uint16_t outcode_word; uint16_t screen_x; uint16_t screen_y; uint16_t exit_aux_a; uint16_t exit_aux_c; uint16_t exit_aux_b; } FxProjectVertexResult;
@@ -572,8 +599,6 @@ typedef struct { uint16_t heading_angle; uint16_t angle_sign_xor; uint16_t swap_
 typedef struct { uint16_t segment_number; uint16_t segment_count; uint16_t entry_ptr; uint16_t last_dist_sum; uint16_t rom_at; } FxRecordSegmentResult;
 typedef struct { uint16_t record_y; uint16_t record_z_out; uint16_t last_contact_result; uint16_t last_contact_aux; } FxRecordTouchesResult;
 typedef struct { uint16_t records_apart; uint16_t normalize_aux_out; } FxRecordsApartResult;
-typedef struct { } FxReturnOneRestoreResult;
-typedef struct { } FxScaleFromTable14PullResult;
 typedef struct { uint16_t spread_value_out; uint16_t car_y_out; uint16_t car_z_out; uint16_t other_car_out; } FxSpreadCarsResult;
 typedef struct { uint16_t rom_at; } FxSpriteMaterialResult;
 typedef struct { uint16_t new_value; uint16_t pose_aux; } FxSteerFromInputResult;
@@ -582,8 +607,6 @@ typedef struct { uint16_t push_x_out; uint16_t push_y_out; } FxSumsPushWorldResu
 typedef struct { uint16_t old_world; uint16_t y_row; } FxSumsRotateLocalResult;
 typedef struct { uint16_t last_byte; uint16_t out_r1; int out_rV; int out_rC; } FxTable2702ProgramResult;
 typedef struct { uint16_t entry_out; uint16_t address; } FxTableEntryWordsResult;
-typedef struct { } FxText3DLeftColumnResult;
-typedef struct { } FxText3DRowEndNopResult;
 typedef struct { uint16_t end_x; uint16_t end_y; } FxTextDrawResult;
 typedef struct { uint16_t text_draw_result; uint16_t notice_car; } FxTextNoticeResult;
 typedef struct { uint16_t entry_scratch_b_out; uint16_t last_other_car; uint16_t old; } FxTrafficSidesResult;
@@ -644,7 +667,7 @@ uint16_t FxEffectsAge(uint16_t entry_y);
 uint16_t FxEffectsDraw(uint16_t entry_plot_result);
 uint16_t FxEffectsRun(uint16_t entry_plot_result);
 uint16_t FxEffectsSpawn(uint16_t number_records, uint16_t incoming_x, int rC);
-FxFrameProgramResult FxFrameProgram(uint16_t draw_list_end);
+void FxFrameProgram(uint16_t draw_list_end);
 void FxGaugeLeft(void);
 void FxGaugeRight(void);
 void FxGaugeTop(void);
@@ -669,8 +692,8 @@ void FxMatrixTranspose(uint16_t matrix);
 uint16_t FxMatrixTranspose04(uint16_t matrix);
 void FxModelDraw(void);
 uint16_t FxModelMaterial(uint16_t rom_at);
-FxModelMirrorProgramResult FxModelMirrorProgram(uint16_t draw_list_end);
-FxModelRecordProgramResult FxModelRecordProgram(uint16_t draw_list_end);
+void FxModelMirrorProgram(uint16_t draw_list_end);
+void FxModelRecordProgram(uint16_t draw_list_end);
 void FxNearestCar(uint16_t prev_nearest_car);
 void FxNoiseFill(void);
 void FxNopReturn(void);
@@ -686,13 +709,13 @@ FxObjectMarkTouchedResult FxObjectMarkTouched(uint16_t pose_cos, uint16_t pose_s
 void FxObjectNewProgram(uint16_t segment_arg, uint16_t nearest_number, uint16_t nearest_dist_x);
 void FxObjectSlideClamp(uint16_t limit, uint16_t objects_1, uint16_t objects_2);
 FxObjectSpriteResult FxObjectSprite(uint16_t sprite_scale, uint16_t draw_list_end);
-FxObjectSpriteProgramResult FxObjectSpriteProgram(void);
+void FxObjectSpriteProgram(void);
 FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale);
-FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end);
+void FxObjectsDraw(uint16_t draw_list_end);
 FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t part, uint16_t rom_at);
 uint16_t FxParticlesDraw(uint16_t key);
 FxPartsUpdateResult FxPartsUpdate(uint16_t entry_product_lo, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t rom_at);
-FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entry_scratch_b, uint16_t entry_scratch_c, uint16_t rom_at);
+void FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entry_scratch_b, uint16_t entry_scratch_c, uint16_t rom_at);
 void FxPixelRun(uint16_t colour, uint16_t start_x, uint16_t start, uint16_t count);
 void FxPlotTestProgram(void);
 uint16_t FxPoolChecksum(void);
@@ -701,7 +724,7 @@ uint16_t fx_pool_block(uint16_t pool, uint16_t bytes);
 uint16_t FxPoolTake(uint16_t pool, uint16_t bytes);
 void FxPoolsMerge(void);
 void FxPoolsMergeProgram(void);
-FxPopReturnC4A5Result FxPopReturnC4A5(void);
+void FxPopReturnC4A5(void);
 FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t depth);
 void FxProjectPoints(uint16_t count_more, uint16_t points, uint16_t where_store);
 FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_positive, uint16_t size);
@@ -743,11 +766,11 @@ FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a,
 FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint16_t normalize_aux_in);
 void FxRectFill(uint16_t colour, uint16_t left_x, uint16_t top_left, uint16_t width, uint16_t height);
 void FxRectFrame(uint16_t colour, uint16_t left_x, uint16_t top_left, uint16_t width, uint16_t height_least);
-FxReturnOneRestoreResult FxReturnOneRestore(void);
+void FxReturnOneRestore(void);
 void FxRotateXZByte(uint16_t point_x, uint16_t angle, uint16_t point_z);
 void FxRowsCopyProgram(void);
 void FxScaleFromTable14(void);
-FxScaleFromTable14PullResult FxScaleFromTable14Pull(void);
+void FxScaleFromTable14Pull(void);
 void FxScreenClear(void);
 void FxSortObjectsProgram(void);
 FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record);
@@ -765,8 +788,8 @@ FxTable2702ProgramResult FxTable2702Program(void);
 void FxTable7C6Byte(uint16_t rom_at);
 FxTableEntryWordsResult FxTableEntryWords(uint16_t entry);
 void FxText3D(uint16_t colour);
-FxText3DLeftColumnResult FxText3DLeftColumn(uint16_t font_bits_entry, uint16_t column_x, uint16_t row_y, uint16_t font_row, uint16_t string_ptr, uint16_t row_sum, uint16_t column_sum, uint16_t row_step, uint16_t column_step, uint16_t count);
-FxText3DRowEndNopResult FxText3DRowEndNop(uint16_t screen_row, uint16_t font_row, uint16_t row_accum, uint16_t row_step, uint16_t col_step);
+void FxText3DLeftColumn(uint16_t font_bits_entry, uint16_t column_x, uint16_t row_y, uint16_t font_row, uint16_t string_ptr, uint16_t row_sum, uint16_t column_sum, uint16_t row_step, uint16_t column_step, uint16_t count);
+void FxText3DRowEndNop(uint16_t screen_row, uint16_t font_row, uint16_t row_accum, uint16_t row_step, uint16_t col_step);
 FxTextDrawResult FxTextDraw(uint16_t entry_x);
 FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg);
 void FxTextProgram(uint16_t text_ptr);

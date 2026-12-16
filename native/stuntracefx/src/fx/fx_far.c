@@ -297,7 +297,7 @@ static void merged_pass(void)
         }
         fx_work.draw_list = SLOT_FIRST;
         fx_work.model_1b4 = 0;
-        (void)FxObjectsDraw(0);
+        FxObjectsDraw(0);
         fx_ground_object_end();
     }
     fx_draw_flush();

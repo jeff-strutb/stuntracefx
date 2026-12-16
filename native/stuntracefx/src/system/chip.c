@@ -192,7 +192,7 @@ void ViewDefaults(void)
  */
 void FramePhysicsAndObjects(void)
 {
-    (void)FxPhysicsProgram(0, 0, 0, 0, 0);
+    FxPhysicsProgram(0, 0, 0, 0, 0);
     BucketTriggersFromView();
     ObjectDrawListBuild();
     BucketTriggersFixedArea();
@@ -229,7 +229,7 @@ void ViewUpdateAndSort(void)
 void FramePicture(void)
 {
     GsuParamsUpdate();
-    (void)FxFrameProgram(0);
+    FxFrameProgram(0);
 }
 
 /* The chip's draw buffer: the two buffers are `$2C00` (screen base $0B) and

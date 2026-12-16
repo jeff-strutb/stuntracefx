@@ -221,7 +221,7 @@ static void hud_frame_while_gsu_runs(void)
 static void frame_picture_panel_b(void)
 {
     GsuParamsUpdate();
-    (void)FxFrameProgram(0);
+    FxFrameProgram(0);
     hud_frame_while_gsu_runs();
     HudGaugesPanelB();
     if (g.split_screen) {
@@ -238,7 +238,7 @@ static void frame_picture_panel_b(void)
 static void frame_picture_panel_a(void)
 {
     GsuParamsUpdate();
-    (void)FxFrameProgram(0);
+    FxFrameProgram(0);
     hud_frame_while_gsu_runs();
     HudGaugesPanelA();
     MapMarkersPanelA();
