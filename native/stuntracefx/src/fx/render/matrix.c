@@ -80,7 +80,6 @@ void FxMatrixFromAngles01(uint16_t *m)
 {
     uint16_t sz, cz, sx, cx, sy, cy, sx_cy, cx_cy, sx_sy, cx_sy;
 
-    fx_romb(0);
     sz = fx_sine(fx_work.angles[0]);
     cz = fx_cosine(fx_work.angles[0]);
     sx = fx_sine(fx_work.angles[1]);

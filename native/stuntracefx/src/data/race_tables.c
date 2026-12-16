@@ -96,10 +96,6 @@ void race_tables_load(void)
 
 uint8_t trig_sine(uint8_t angle) { return data_byte(&SINE, angle); }
 uint8_t trig_cosine(uint8_t angle) { return data_byte(&SINE, 64u + angle); }
-/* the Super FX's: the tables' address in any bank, from the cartridge image */
-enum { SINE_ADDRESS = 0x96FE, COSINE_ADDRESS = 0x973E };
-uint8_t trig_sine_in_bank(uint8_t bank, uint8_t angle) { return cart8(bank, (uint16_t)(SINE_ADDRESS + angle)); }
-uint8_t trig_cosine_in_bank(uint8_t bank, uint8_t angle) { return cart8(bank, (uint16_t)(COSINE_ADDRESS + angle)); }
 
 uint8_t demo_script_byte(uint16_t at) { return data_byte(&DEMO_SCRIPTS, at); }
 uint16_t demo_script_word(uint16_t at) { return data_word(&DEMO_SCRIPTS, at); }
