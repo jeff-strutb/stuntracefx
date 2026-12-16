@@ -46,9 +46,8 @@ uint16_t FxCarAddPart(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     FxPartScript part;
 
     fx_spill(stack);
-    fx_push(stack, car_record);
     record = FxPoolTake(FX_AT(pool_first), FX_PART_BYTES, stack);
-    car_ptr = fx_pull(stack);
+    car_ptr = car_record;
     if (record != 0) {
         part = fx_part_script(rom_at);
         rom_at = (uint16_t)(rom_at + FX_PART_SCRIPT_BYTES);
@@ -101,7 +100,6 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     uint16_t rom_at_out;
     uint16_t entry_count;
     uint16_t start_value;
-    uint16_t part_loop_addr;
 
     fx_spill(stack);
     part_count = fx_rom_read(fxs.rombr, rom_at);
@@ -110,13 +108,9 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     count = part_count;
     if (part_count == 0) {
     } else {
-        part_loop_addr = 0x8F61;
         for (;;) {
-            fx_push(stack, part_loop_addr);
-            fx_push(stack, count);
             rom_at_out = FxCarAddPart(car_record, stack, rom_at_out);
-            count_2 = fx_pull(stack);
-            part_loop_addr = fx_pull(stack);
+            count_2 = count;
             count = (uint16_t)(count_2 - 1);
             if (count != 0) {
                 continue;
@@ -343,7 +337,6 @@ FxCarPoseResult FxCarPose(uint16_t car_record, uint16_t *stack)
     uint16_t last_part_velocity_z;
 
     fx_spill(stack);
-    fx_push(stack, car_record);
     yaw = fx_rec(car_record)->pitch;
     fx_work.angles[0] = (uint16_t)((uint16_t)~yaw + 1);
     pitch = fx_rec(car_record)->heading;
@@ -352,7 +345,7 @@ FxCarPoseResult FxCarPose(uint16_t car_record, uint16_t *stack)
     fx_work.angles[2] = (uint16_t)((uint16_t)~roll + 1);
     { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(FX_AT(object_matrix)); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
     FxMatrixTranspose04(FX_AT(object_matrix));
-    car_record_2 = fx_pull(stack);
+    car_record_2 = car_record;
     half_x = fx_rec(car_record_2)->pos_x;
     fx_work.car_pos[0] = half_x;
     y = fx_rec(car_record_2)->pos_y;

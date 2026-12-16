@@ -218,7 +218,6 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
     uint16_t angle_2;
     uint16_t divisor;
     uint16_t quotient;
-    uint16_t rom_at_2;
     uint16_t sign_xor;
     int y_is_zero;
     uint16_t y_minus_x;
@@ -230,7 +229,6 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
     uint16_t swap_marker_copy;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
     divisor = vector_x;
     if (!(vector_x & 0x8000)) {
     } else {
@@ -284,7 +282,6 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
         xor_negative_2 = 0x8000;
         angle_2 = (uint16_t)(angle_2 + xor_negative_2);
     }
-    rom_at_2 = fx_pull(stack);
     fx_unspill(stack);
     return (FxAngleOfResult){angle_2, xor_negative_2, prior_swap_marker};
 }

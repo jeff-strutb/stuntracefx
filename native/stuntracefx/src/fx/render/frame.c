@@ -139,6 +139,7 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
  */
 FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
 {
+    uint16_t restored_model_ptr_kept;
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t draw_list;
     uint16_t flags_ptr;
@@ -281,7 +282,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                     object_kind_ptr = (uint16_t)(table_override_ptr + 2);
                     header = fx_model_header(selected_model_ptr);
                     fx_work.detail_level = header.detail;
-                    fx_push(stack, selected_model_ptr);
+                    restored_model_ptr_kept = selected_model_ptr;
                     lod_depth = fx_far_depth(object_pos_z);     /* a far object's by its true depth */
                     if (lod_depth >= 0x0BB8)
                         selected_model_ptr = header.lod[2];
@@ -293,7 +294,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                     fx_work.geometry = header.geometry;
                     fx_work.model_bank = header.bank;
                     fx_work.points = header.points;
-                    restored_model_ptr = fx_pull(stack);
+                    restored_model_ptr = restored_model_ptr_kept;
                     object_kind = fx_ldb(object_kind_ptr);
                     field_44_ptr = (uint16_t)(object_kind_ptr + 1);
                     fx_work.object_kind = object_kind;
@@ -496,7 +497,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
         ce = fx_work.model_ce;
         sprite_size_field = ce;
         if (ce & 0x8000) {
-            fx_push(stack, sprite_size_field);
             x = fx_work.turned[0];
             y = fx_work.turned[1];
             { FxProjectScaledResult r_ = FxProjectScaled(x, y, depth_positive, sprite_scale); screen_position_x = r_.screen_position_x; screen_position_y = r_.screen_position_y; scale = r_.scale; };
@@ -504,7 +504,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             place_y = y;
             fx_work.model_ba = screen_position_x;
             fx_work.model_bc = screen_position_y;
-            pulled_size = fx_pull(stack);
+            pulled_size = sprite_size_field;
             size_negated = (uint16_t)((uint16_t)~pulled_size + 1);
             ce_2 = size_negated;
             if (size_negated != 0) {

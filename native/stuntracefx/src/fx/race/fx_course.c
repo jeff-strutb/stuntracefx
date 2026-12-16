@@ -494,7 +494,6 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
     restart_limit = catch_up.restart_limit;
     position_scale = catch_up.position_scale;
     rom_at_out = catch_up.after;
-    fx_push(stack, position_scale);
     catchup_count = fx_rec(car_record)->catch_up;
     next_catchup_count = (uint16_t)(catchup_count + 1);
     fx_rec(car_record)->catch_up = next_catchup_count;
@@ -521,7 +520,7 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
         } else {
         }
     }
-    restored_position_scale = fx_pull(stack);
+    restored_position_scale = position_scale;
     velocity_x = fx_rec(car_record)->vel_x;
     half_x = fx_rec(car_record)->pos_x;
     fx_rec(car_record)->pos_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_x * (int16_t)restored_position_scale) >> 16) + half_x);

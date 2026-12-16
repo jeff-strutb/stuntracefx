@@ -184,7 +184,6 @@ FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, ui
     uint16_t restored_record_ptr;
 
     fx_spill(stack);
-    fx_push(stack, record);
     velocity = fx_rec(record)->vel_x;
     vector_y = fx_rec(record)->vel_y;
     vector_z = fx_rec(record)->vel_z;
@@ -203,7 +202,7 @@ FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, ui
     dot_low_sum = (uint16_t)(dot_xy_low_sum + last_product_hi_2);
     dot_low_sum_doubled = (uint16_t)(dot_low_sum + dot_low_sum);
     align = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(dot_x_prod >> 16) + (uint16_t)(dot_y_prod >> 16) + ((uint32_t)dot_x_low + dot_y_low > 0xFFFF)) + dot_z_high + ((uint32_t)dot_xy_low_sum + last_product_hi_2 > 0xFFFF)) << 1 | ((uint32_t)dot_low_sum + dot_low_sum > 0xFFFF));
-    restored_record_ptr = fx_pull(stack);
+    restored_record_ptr = record;
     speed = fx_rec(restored_record_ptr)->speed;
     abs_speed = speed;
     if (!(speed & 0x8000)) {

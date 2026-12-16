@@ -212,6 +212,7 @@ FxTrafficSidesResult FxTrafficSides(uint16_t entry_scratch_b, uint16_t car_recor
  */
 FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, uint16_t *stack)
 {
+    uint16_t push_strength_kept;
     uint16_t y;
     uint16_t y_2;
     uint16_t cars;
@@ -282,21 +283,14 @@ FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, ui
                 distance_minus_radius = (uint16_t)((uint16_t)(abs_half_dz + entry_distance) - spread_radius);
                 if (!(distance_minus_radius & 0x8000)) {
                 } else {
-                    fx_push(stack, car_record);
-                    fx_push(stack, half_x);
-                    fx_push(stack, y);
-                    fx_push(stack, car_z);
-                    fx_push(stack, spread_radius);
                     overlap_abs = distance_minus_radius;
                     if (!(distance_minus_radius & 0x8000)) {
                     } else {
                         overlap_abs = (uint16_t)((uint16_t)~overlap_abs + 1);
                     }
-                    fx_push(stack, (uint16_t)(overlap_abs + overlap_abs));
-                    fx_push(stack, other_car);
+                    push_strength_kept = (uint16_t)(overlap_abs + overlap_abs);
                     { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)dx_double, (int16_t)0, (int16_t)dz_double}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_z = (uint16_t)n_.unit.z; } else { scaled_vector_x = 0; scaled_vector_z = 0; } };
-                    other_car = fx_pull(stack);
-                    push_strength = fx_pull(stack);
+                    push_strength = push_strength_kept;
                     velocity = fx_rec(other_car)->vel_x;
                     fx_rec(other_car)->vel_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)scaled_vector_x * (int16_t)push_strength) >> 16) + velocity);
                     other_velocity_z = fx_rec(other_car)->vel_z;
@@ -311,11 +305,6 @@ FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, ui
                     fx_rec(other_car)->heading_rate = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)spin_gain * (int16_t)(uint16_t)(push_strength_x2 + push_strength_x2)) >> 16) + yaw_rate);
                     entry_distance = 0x001E;
                     fx_rec(other_car)->spread = entry_distance;
-                    spread_radius = fx_pull(stack);
-                    car_z = fx_pull(stack);
-                    y = fx_pull(stack);
-                    half_x = fx_pull(stack);
-                    car_record = fx_pull(stack);
                 }
             } else {
             }

@@ -347,7 +347,6 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
                 } else {
                     fx_rec(record_holding)->contacts = next;
                 }
-                fx_push(stack, next);
                 block_size_addr = (uint16_t)(rec_ptr + 2);
                 block_size_word = fx_ldw(block_size_addr);
                 if (!(block_size_word & 0x8000)) {
@@ -363,7 +362,7 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
                 } else {
                     fx_stw(prior_keep_bit, (uint16_t)((uint16_t)~size_word + 1));
                 }
-                prior_next_rec = fx_pull(stack);
+                prior_next_rec = next;
                 next_2 = prior_next_rec;
             } else {
                 fx_contact(rec_ptr)->flags = (uint16_t)(flags10 & ~1);

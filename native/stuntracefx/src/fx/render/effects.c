@@ -437,8 +437,6 @@ uint16_t FxEffectsDraw(uint16_t entry_plot_result, uint16_t *stack)
     effect_ptr = 0x2688;
     effects_left = 0x0010;
     for (;;) {
-        fx_push(stack, effects_left);
-        fx_push(stack, effect_ptr);
         effect_kind_byte = fx_ldb(effect_ptr);
         effect_kind = (uint16_t)(effect_kind_byte & 0xFF);
         if (effect_kind == 0) {
@@ -450,8 +448,8 @@ uint16_t FxEffectsDraw(uint16_t entry_plot_result, uint16_t *stack)
             old_value = FxHazeSample(effect_kind, x, y, stack);
             entry_plot_result = FxHazePlot(old_value);
         }
-        effect_ptr_restored = fx_pull(stack);
-        effects_left_restored = fx_pull(stack);
+        effect_ptr_restored = effect_ptr;
+        effects_left_restored = effects_left;
         effect_ptr = (uint16_t)(effect_ptr_restored + 6);
         effects_left_dec = (uint16_t)(effects_left_restored - 1);
         effects_left = effects_left_dec;

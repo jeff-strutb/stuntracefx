@@ -70,7 +70,6 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
         wanted_speed_half = fx_div2(speed_wanted);
         speed_wanted = (uint16_t)(wanted_speed_half + fx_div2(wanted_speed_half));
     }
-    fx_push(stack, speed_wanted);
     { FxBearingToResult r_ = FxBearingTo(point_x, point_z, 0x0020, car_record, stack, rom_at); angle = r_.angle; swap_mark_out = r_.swap_mark_out; };
     pitch = fx_rec(car_record)->heading;
     bearing_error = (uint16_t)(angle - pitch);
@@ -80,7 +79,7 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
         yaw = fx_rec(car_record)->pitch;
         fx_rec(car_record)->pitch = (uint16_t)(yaw - fx_div2(fx_div2(yaw)));
     }
-    pulled_wanted_speed = fx_pull(stack);
+    pulled_wanted_speed = speed_wanted;
     speed = fx_rec(car_record)->speed;
     if (!((uint16_t)(speed - pulled_wanted_speed) & 0x8000)) {
         sides = 0x0040;
