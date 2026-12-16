@@ -21,6 +21,7 @@
 #include "system/state.h"
 #include "video/between.h"
 #include "video/picture.h"
+#include "video/art.h"
 #include "video/video.h"
 
 #include <stdio.h>
@@ -79,14 +80,15 @@ int race_results_page(void)
 
 void race_video_init(void)
 {
-    race_video.tiles = nshvc_tiles_create(4, 1024, 1);
+    /* kept in the game too (art.c): the course screen and the results' page draw their pieces from it */
+    race_video.tiles = art_tiles_create(4, 1024, 1);
     race_video.backdrop_one = nshvc_map_create(32, 64);
     race_video.frame_tiles_two = nshvc_tiles_create(4, 512, 1);
     race_video.frame_map_two = nshvc_map_create(32, 32);
     race_video.backdrop_image = nshvc_image_create(512, 512, NSHVC_IMAGE_INDEXED);
     race_video.panel_image = nshvc_image_create(256, 256, NSHVC_IMAGE_INDEXED);
-    race_video.course_tiles = nshvc_tiles_create(4, 1024, 1);
-    race_video.course_map = nshvc_map_create(32, 64);
+    race_video.course_tiles = art_tiles_create(4, 1024, 0);     /* the course screen's alone (screen_2d.c) */
+    race_video.course_map = art_map_create(32, 64, 0);
     race_video.frame_image = nshvc_image_create(256, 224, NSHVC_IMAGE_INDEXED);
     race_video.frame_tiles_one = nshvc_tiles_create(8, 1024, 1);
     race_video.frame_map_one = nshvc_map_create(32, 32);

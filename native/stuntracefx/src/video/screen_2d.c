@@ -20,8 +20,9 @@
  * are one run, and each run is cut across where its windows begin and end.
  * Each part of each run then draws, back to front: the backdrop's colour,
  * the pictures behind, the pieces, the pictures in front, in the order the
- * screen's mode stacks them; the 3D picture (a menu's car) is drawn into an
- * image of the screen's size first and laid in as a picture. The fixed
+ * screen's mode stacks them. A layer that is a draw list (a menu's 3D car,
+ * the course screen's static) is drawn into an image of the screen's size
+ * first and laid in as a picture. The fixed
  * colour's light (added or taken away, halved), the clip to black and the fade
  * are done on each picture's colours by screen_2d.shade; a picture lit by
  * another (the title's art over its glow) is made so once, on the CPU, while
@@ -572,7 +573,7 @@ static int region(int mode, int in) { return mode == 3 || (mode == 1 && !in) || 
 
 /* ---- the draw ---- */
 
-enum { E_BACKDROP, E_BG, E_PIECES, E_3D };
+enum { E_BACKDROP, E_BG, E_PIECES };
 typedef struct { uint8_t kind, layer, half; } Element;
 
 /* back to front, as the mode stacks them (half 0 the cells behind, 1 in front; pieces by their depth) */
@@ -591,14 +592,14 @@ static int order_of(const Picture *p, Element *e)
         }
     } else {
         E(E_BG, 1, 0); E(E_PIECES, 4, 0); E(E_BG, 0, 0); E(E_PIECES, 4, 1); E(E_BG, 1, 1); E(E_PIECES, 4, 2);
-        E(E_BG, 0, 1); E(E_3D, 2, 0); E(E_PIECES, 4, 3);
+        E(E_BG, 0, 1); E(E_BG, 2, 1); E(E_PIECES, 4, 3);
     }
 #undef E
     return n;
 }
 
-static nshvc_image image_3d;
-static int image_3d_w, image_3d_h;
+static nshvc_image list_images[3];
+static int list_w[3], list_h[3];
 
 /* the colours a layer's cells take: mode 1's BG3 four to a set, mode 3's BG1 its own numbers */
 static int pal_mode_of(int mode, int layer)
@@ -625,6 +626,7 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
     Element order[16];
     Pic *layer_pic[3] = { NULL, NULL, NULL };
     const Lit *lit_pic[3] = { NULL, NULL, NULL };
+    nshvc_image list_image[3];
     Atlas *atlas = NULL;
     int n_order, nb = 0, y, e, b, k, bright = s->brightness, ox = sh->origin_x, oy = sh->origin_y;
     int maths_sub = !p->blend.use_fixed && (p->sub_screen & 7);
@@ -654,13 +656,17 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
     }
     if (p->sprite_count)
         atlas = atlas_for(p->sprites[0].tiles);
-    if (p->bg[2].draw_list.id) {
-        if (!image_3d.id || image_3d_w != sh->width || image_3d_h != sh->height) {
-            image_3d = nshvc_image_create((uint32_t)sh->width, (uint32_t)sh->height, NSHVC_IMAGE_RGBA);
-            image_3d_w = sh->width;
-            image_3d_h = sh->height;
+    for (k = 0; k < 3; k++) {
+        list_image[k].id = 0;
+        if (!p->bg[k].draw_list.id)
+            continue;
+        if (!list_images[k].id || list_w[k] != sh->width || list_h[k] != sh->height) {
+            list_images[k] = nshvc_image_create((uint32_t)sh->width, (uint32_t)sh->height, NSHVC_IMAGE_RGBA);
+            list_w[k] = sh->width;
+            list_h[k] = sh->height;
         }
-        nshvc_draw_list_to_image(p->bg[2].draw_list, image_3d);
+        nshvc_draw_list_to_image(p->bg[k].draw_list, list_images[k]);
+        list_image[k] = list_images[k];
     }
 
     /* the rows in runs that show alike */
@@ -775,9 +781,13 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
                     }
                     quad((nshvc_image){ 0 }, 0, 0, 15, (float)x0, (float)y0, (float)x1, (float)y1, 0, 0, 0, 0,
                          argb5((uint32_t)rr, (uint32_t)gg, (uint32_t)bb));
-                } else if (el->kind == E_BG && el->layer == 2 && p->bg[2].draw_list.id) {
-                    if (el->half && image_3d.id)        /* mode 1: the 3D picture in BG3's place */
-                        quad(image_3d, what, p->blend.fixed_bgr15, bright, (float)x0, (float)y0, (float)x1, (float)y1, (float)x0,
+                } else if (el->kind == E_BG && p->bg[el->layer].draw_list.id) {
+                    /* a layer that is a draw list: its image, with the layer's cells behind (the engine's place for
+                       it); the 3D car in mode 3's third layer, over BG1 */
+                    nshvc_image li = list_image[el->layer];
+
+                    if (li.id && el->half == (p->mode == 3 && el->layer == 2))
+                        quad(li, what, p->blend.fixed_bgr15, bright, (float)x0, (float)y0, (float)x1, (float)y1, (float)x0,
                              (float)y0, (float)x1, (float)y1, 1);
                 } else if (el->kind == E_BG) {
                     Pic *pc = layer_pic[el->layer];
@@ -810,10 +820,6 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
                     } else {
                         wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, 0, pc->h, x0, y0, x1, y1, mx, my);
                     }
-                } else if (el->kind == E_3D) {
-                    if (image_3d.id)
-                        quad(image_3d, what, p->blend.fixed_bgr15, bright, (float)x0, (float)y0, (float)x1, (float)y1, (float)x0,
-                             (float)y0, (float)x1, (float)y1, 1);
                 } else if (atlas) {
                     int sp;
 
