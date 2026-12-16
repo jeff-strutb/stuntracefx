@@ -1490,14 +1490,20 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     grid.zmax = zmax;
     /* a lit face's level against its facing, fitted by least squares over
        the course's lit faces by area: level = k (n . light), n as Newell's
-       normals point; then turned to outward normals (rock_shades says
-       which way Newell's point) */
+       normals point. Its scale is the fit's, its sign always the chip's
+       (LIGHT_K's, for outward normals: a face turned to the eye is lit).
+       The sign of Newell's normals is told only by the survey's facing (the
+       sum of its faces' normals along z), which comes out the wrong way on
+       some courses: Lake Side and the night city arena (WATER_LIGHT), and
+       Easy Ride (+15.51 in a run of 2026-12-16, so every mountain face that
+       looked toward the eye was under level 6 and took it, the mountains
+       one solid green). */
     grid.light_k = LIGHT_K;
     if (rock_survey.lit_area > 0 && rock_survey.lit_nn > 1e-6 * rock_survey.lit_area) {
         double k = rock_survey.lit_ln / rock_survey.lit_nn;
 
         if (fabs(k) >= 4 && fabs(k) <= 32)     /* the chip's own is 15.75; else too few faces to tell */
-            grid.light_k = rock_survey.facing < 0 ? k : -k;
+            grid.light_k = LIGHT_K < 0 ? -fabs(k) : fabs(k);
     }
     if (!survey_points) {
         grid.nx = grid.nz = 0;
