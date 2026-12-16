@@ -101,25 +101,24 @@ void fx_draw_flush(void);
 
 /* The race's shapes in floats (fx/fx_face.c): what the frame program
    projects, noted as it goes. A model point's view-space sum with its
-   projected record's address; a face's points with their texels (between
+   number; a face's points with their texels (between
    fx_face_begin and fx_face_end, fx_face.h); a scaled sprite's place. */
-void fx_face_point(uint16_t record, uint16_t x, uint16_t y, uint16_t z);
+void fx_face_point(unsigned point, uint16_t x, uint16_t y, uint16_t z);
 /* The corners made exactly (fx_face.c; docs/stuntracefx/native/DEPTH.md):
    the object FxObjectsDraw takes (its draw record's address in the chip's
    RAM); the model's turn once FxModelDraw has its angles and flags; each
-   model point as its point command reads it, at its place in the list from
-   $0340, in the model's own axes (its bytes times the model's scale, or its
+   model point as its point command reads it, by its number in the list, in the model's own axes (its bytes times the model's scale, or its
    words). */
 void fx_face_object(uint16_t record);
 void fx_face_model(uint16_t flags);
-void fx_face_source(uint16_t at, int32_t x, int32_t y, int32_t z);
-/* FxModelFacing's flag byte for the triangle of the projected records at
-   a, b, c ($04E4 + 6i): bit 7, whether it faces away, from its points in
+void fx_face_source(unsigned point, int32_t x, int32_t y, int32_t z);
+/* FxModelFacing's flag byte for the triangle of the projected points a, b,
+   c: bit 7, whether it faces away, from its points in
    view space in floats (the sign of A . (B x C), which is the chip's cross
    product of the projected points with its behind-the-eye correction,
    without the rounding to whole pixels that flips it for small or distant
    faces); the chip's byte as it is when a point is not known. */
-uint8_t fx_face_facing(uint16_t a, uint16_t b, uint16_t c, uint8_t chip);
+uint8_t fx_face_facing(int a, int b, int c, uint8_t chip);
 void fx_face_vertex(uint8_t point, uint8_t u, uint8_t v);
 /* How FxModelMaterial chose the colour of the face it is about to queue,
    for the Enhanced two players' colours: 0 its own index, 1 lit (`index`

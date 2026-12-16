@@ -33,12 +33,11 @@
 #include "fx/fx_track.h"
 
 enum {
-    POINTS = 256,               /* a model's point records ($04E4 + 6i, i a byte) */
+    POINTS = 256,               /* a model's points, by number (a byte) */
     MOST = 64,                  /* a face's points: the chip's are 2 to 8, a solid's cap up to 60 */
     WORK = MOST + 8,            /* each clip adds at most one */
     SHAPES = 512,
-    CORNERS = 32768,
-    TABLE = 0x04E4
+    CORNERS = 32768
 };
 
 #define FOCAL 128.0             /* FxRatioClamp: (R1 / 2) * 256 / R3; the far table the same */
@@ -98,7 +97,7 @@ void fx_face_survey(FxSurveyPoint point, FxSurveyFace face, void *context)
    tyre's radius into the road for that picture. An object whose place is
    not known keeps the chip's corners. */
 
-enum { VIEW_ANGLES = 0x00DE, VIEW_MATRIX = 0x00E4, POINTS_AT = 0x0340, VIEW_STEPS = 24 };
+enum { VIEW_ANGLES = 0x00DE, VIEW_MATRIX = 0x00E4, VIEW_STEPS = 24 };
 
 static struct {
     double place[3];            /* the object's place in view space */
@@ -303,11 +302,9 @@ void fx_face_model(uint16_t flags)
         fx_track_piece(object_now.object, object_now.place, (const double (*)[3])exact.turn);   /* the track under the cars (fx_track.c) */
 }
 
-void fx_face_source(uint16_t at, int32_t x, int32_t y, int32_t z)
+void fx_face_source(unsigned i, int32_t x, int32_t y, int32_t z)
 {
-    unsigned i = (uint16_t)(at - POINTS_AT) / 6u;
-
-    if ((uint16_t)(at - POINTS_AT) % 6u || i >= POINTS)
+    if (i >= POINTS)
         return;
     source[i].v[0] = x;
     source[i].v[1] = y;
@@ -315,10 +312,8 @@ void fx_face_source(uint16_t at, int32_t x, int32_t y, int32_t z)
     source[i].made = exact.made;
 }
 
-void fx_face_point(uint16_t record, uint16_t x, uint16_t y, uint16_t z)
+void fx_face_point(unsigned i, uint16_t x, uint16_t y, uint16_t z)
 {
-    unsigned i = (uint16_t)(record - TABLE) / 6u;
-
     if (survey_sink)
         survey_sink((int16_t)x, (int16_t)y, (int16_t)z, survey_context);
 
@@ -350,17 +345,17 @@ void fx_face_point(uint16_t record, uint16_t x, uint16_t y, uint16_t z)
     point[i].z = ldexp((int16_t)z, fx_far_shift() - corner_shift());
 }
 
-uint8_t fx_face_facing(uint16_t a, uint16_t b, uint16_t c, uint8_t chip)
+uint8_t fx_face_facing(int a, int b, int c, uint8_t chip)
 {
-    uint16_t at[3] = { a, b, c };
+    int at[3] = { a, b, c };
     unsigned i[3], k;
     double det;
 
     for (k = 0; k < 3; k++) {
-        if ((uint16_t)(at[k] - TABLE) % 6u)
+        if (at[k] < 0 || at[k] >= POINTS)
             return chip;
-        i[k] = (uint16_t)(at[k] - TABLE) / 6u;
-        if (i[k] >= POINTS || !projection || point[i[k]].made != projection)
+        i[k] = (unsigned)at[k];
+        if (!projection || point[i[k]].made != projection)
             return chip;
     }
     det = point[i[0]].x * (point[i[1]].y * point[i[2]].z - point[i[1]].z * point[i[2]].y)
@@ -456,14 +451,14 @@ FxFaceCheck fx_face_check(void) { return counted; }
    chip floors (or for a near point ceils by sign), so within a pixel. */
 static void check_point(unsigned i, const View *v)
 {
-    uint16_t at = (uint16_t)(TABLE + 6 * i);
+    const FxVertex *at = fx_model_vertex(FX_VIEW_POINTS + (int)i);
     double x, y, dx, dy;
 
-    if (point[i].z <= 0 || point[i].z >= CHIP_FAR || (word((uint16_t)(at + 4)) & 0x00FF))
+    if (point[i].z <= 0 || point[i].z >= CHIP_FAR || (at->z & 0x00FF))
         return;
     place(v, point[i].x, point[i].y, point[i].z, &x, &y);
-    dx = fabs(x - (int16_t)word(at));
-    dy = fabs(y - (int16_t)word((uint16_t)(at + 2)));
+    dx = fabs(x - (int16_t)at->x);
+    dy = fabs(y - (int16_t)at->y);
     counted.vertices++;
     if (point[i].z < 256) {
         counted.near++;

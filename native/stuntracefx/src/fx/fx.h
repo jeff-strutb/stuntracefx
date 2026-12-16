@@ -32,6 +32,14 @@ typedef struct {
 } FxParticle;
 #define FX_PARTICLES 20
 
+/* A model's point, six bytes: turned into the view (x, y, z) at $0340 on, then projected (the screen's x and y, and
+   the clip word: the outcode bits in its low byte, $1F XOR them in its high byte) at $04E4 on. */
+typedef struct {
+    uint16_t x, y, z;
+} FxVertex;
+#define FX_VIEW_POINTS 70                       /* $0340-$04E3 */
+#define FX_SCREEN_POINTS 112                    /* $04E4-$0783 */
+
 /* A push or contact slot: twenty at $23A4, ten bytes each. Slot 0 is the record's push (its on flags, amount and
    direction); 1-19 the contact slots a collision fills (a face's flags, the high byte closing the slot; its depth,
    $7D00 for none; its normal). */
@@ -360,7 +368,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t points;                        /* $0018: a model's points in the cartridge */
     uint16_t model_at;                      /* $001A: the model's next command in the cartridge */
     uint16_t model_bank;                    /* $001C: the cartridge bank the model is in */
-    uint16_t points_out;                    /* $001E: where the turned points go */
+    uint16_t points_out;                    /* $001E: the next turned point (fx_model_vertex) */
     uint16_t angles[3];                     /* $0020-$0024: the angles a matrix is made from (FXIN_ANGLES): x, y, z */
     uint16_t turned[3];                     /* $0026-$002A: a vector turned by the view (FXIN_ROTATED), the view's offset for the particles */
     uint16_t vector_y;                      /* $002C: a vector's y (FXIN_VECTOR_Y), a new car's y */
@@ -387,7 +395,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t course_models;                 /* $0050: the course's model table in bank 3 */
     uint16_t shade_at;                      /* $0052 */
     uint16_t model_flags;                   /* $0054 */
-    uint16_t model_return;                  /* $0056: where the model's program goes back to */
+    uint16_t model_return;                  /* $0056: the model's queue's next entry (model_queue) */
     uint16_t colour;                        /* $0058: the face's or sprite's colour */
     uint16_t poly_list;                     /* $005A: the polygon's vertex list */
     uint16_t list_end;                      /* $005C */
@@ -483,8 +491,17 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint8_t pad_021C[0x0020];
     uint16_t draw_list;                     /* $023C: the first draw record by depth */
     uint8_t pad_023E[0x0102];
-    uint16_t haze_count;                    /* $0340: the haze's count */
-    uint8_t pad_0342[0x0D48];
+    union {
+        uint16_t haze_count;                /* $0340: the haze's count */
+        FxVertex view_points[FX_VIEW_POINTS];   /* $0340-$04E3: a model's points turned into the view */
+    };
+    FxVertex screen_points[FX_SCREEN_POINTS];   /* $04E4-$0783: and projected */
+    uint8_t pad_0784[0x0004];
+    uint16_t model_queue[20];               /* $0788-$07AF: the sub-lists a model's commands queue, 0 ending them */
+    uint16_t depth_slots[11];               /* $07B0-$07C5: the depths command $10 sorts */
+    uint8_t face_marks[256];                /* $07C6-$08C5: the model flags (bit 7), each triangle's facing */
+    uint8_t pad_08C6[0x01E4];
+    uint8_t pad_0AAA[0x05E0];
     uint16_t material_override;             /* $108A: a material table used for the default one when not 0 (nothing writes it) */
     uint16_t not_menu;                      /* $108C: 0 for the course menu's view, else the players' */
     uint16_t step_frames;                   /* $108E: the frames of the last step */
@@ -637,8 +654,25 @@ _Static_assert(offsetof(FxWork, unused_12) == 0x0012
                && offsetof(FxWork, steer_rate) == 0x2662
                && offsetof(FxWork, param_curve_a) == 0x267A
                && offsetof(FxWork, me_velocity) == 0x26FC
-               && offsetof(FxWork, weather) == 0x2B94
+               && offsetof(FxWork, screen_points) == 0x04E4
+               && offsetof(FxWork, model_queue) == 0x0788
+               && offsetof(FxWork, face_marks) == 0x07C6
                && offsetof(FxWork, weather) == 0x2B94, "FxWork's places");
+
+/* A model's point by its six-byte step from $0340: the view points, then from FX_VIEW_POINTS the projected ones (a
+   projected point j is FX_VIEW_POINTS + j, j a signed byte for the facing command), as the chip's lists ran on into
+   each other. A step past them both reads and keeps zeros. */
+static inline FxVertex *fx_model_vertex(int i)
+{
+    static FxVertex none;
+
+    if (i >= 0 && i < FX_VIEW_POINTS)
+        return &fx_work.view_points[i];
+    if (i >= FX_VIEW_POINTS && i < FX_VIEW_POINTS + FX_SCREEN_POINTS)
+        return &fx_work.screen_points[i - FX_VIEW_POINTS];
+    none = (FxVertex){0, 0, 0};
+    return &none;
+}
 
 typedef struct { uint16_t touch_pos_result; uint16_t record_z_out; uint16_t last_contact_ptr_out; uint16_t last_contact_flags_out; } FxAllTouchesResult;
 typedef struct { uint16_t angle; uint16_t xor_negative; uint16_t swap_marker_out; } FxAngleOfResult;

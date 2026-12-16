@@ -56,13 +56,15 @@ static uint8_t model_byte(uint16_t at) { return fx_rom_read(fxs.rombr, at); }
 static uint16_t model_word(uint16_t at) { return fx_rom_word_in(fxs.rombr, at); }
 
 /* a model flag ($07C6 + its number): its bit 7 */
-static int model_flag(uint8_t n) { return (fx_ldb((uint16_t)(0x07C6 + n)) & 0x80) != 0; }
+static int model_flag(uint8_t n) { return (fx_work.face_marks[n] & 0x80) != 0; }
 
-/* The sub-lists a model's commands queue to run after its main list ($0788 on, $0056 the next free word) */
+/* The sub-lists a model's commands queue to run after its main list ($0788 on, $0056 the next free entry); a queue
+   past its twenty entries keeps no more */
 static void model_queue(uint16_t at)
 {
-    fx_stw(fx_work.model_return, at);
-    fx_work.model_return = (uint16_t)(fx_work.model_return + 2);
+    if (fx_work.model_return < 20)
+        fx_work.model_queue[fx_work.model_return] = at;
+    fx_work.model_return = (uint16_t)(fx_work.model_return + 1);
 }
 
 /* Commands $58 and $3C: the list that follows runs; then each sub-list it queued (commands $60, $44, $28), in turn,
@@ -71,42 +73,41 @@ static void model_list_with_queue(uint16_t at)
 {
     uint16_t next;
 
-    fx_work.model_return = 0x0788;
+    fx_work.model_return = 0;
     model_run(at);
-    fx_stw(fx_work.model_return, 0);
-    fx_work.model_return = 0x0788;
+    model_queue(0);
+    fx_work.model_return = 0;
     for (;;) {
-        next = fx_ldw(fx_work.model_return);
-        fx_work.model_return = (uint16_t)(fx_work.model_return + 2);
+        next = fx_work.model_return < 20 ? fx_work.model_queue[fx_work.model_return] : 0;
+        fx_work.model_return = (uint16_t)(fx_work.model_return + 1);
         if (next == 0)
             break;
         model_run(next);
     }
 }
 
-/* Command $10: n sub-lists run back to front. The depths of the n points the following bytes name ($0344 + 6 each)
-   go to $07B0 on; then n times the deepest left is marked done ($8000) and its list (an address in the table after
-   the bytes) runs (01:8EA7) */
+/* Command $10: n sub-lists run back to front. The depths of the n points the following bytes name go to the depth
+   slots ($07B0 on); then n times the deepest left is marked done ($8000) and its list (an address in the table after
+   the bytes) runs (01:8EA7). The count and table's place are FxWork's, as a list run here may sort again. */
 static void model_depth_sort(uint16_t at)
 {
-    uint16_t n = model_byte(at), i, deepest, pick = 0, slot;
+    uint16_t n = model_byte(at), i, deepest, pick = 0;
 
     fx_work.model_150 = (uint16_t)(at + 1 + n - 0x07B0);
     fx_work.model_14e = n;
     fx_work.model_148 = n;
-    for (i = 0; i < n; i++)
-        fx_stw((uint16_t)(0x07B0 + 2 * i), fx_ldw((uint16_t)(0x0344 + 6 * model_byte((uint16_t)(at + 1 + i)))));
+    for (i = 0; i < n && i < 11; i++)
+        fx_work.depth_slots[i] = fx_model_vertex(model_byte((uint16_t)(at + 1 + i)))->z;
     do {
         deepest = 0x8000;
-        for (i = 0; i < fx_work.model_148; i++) {
-            slot = (uint16_t)(0x07B0 + 2 * i);
-            if ((int16_t)fx_ldw(slot) >= (int16_t)deepest) {
-                deepest = fx_ldw(slot);
-                pick = slot;
+        for (i = 0; i < fx_work.model_148 && i < 11; i++) {
+            if ((int16_t)fx_work.depth_slots[i] >= (int16_t)deepest) {
+                deepest = fx_work.depth_slots[i];
+                pick = i;
             }
         }
-        fx_stw(pick, 0x8000);
-        model_run(model_word((uint16_t)(fx_work.model_150 + pick)));
+        fx_work.depth_slots[pick] = 0x8000;
+        model_run(model_word((uint16_t)(fx_work.model_150 + 0x07B0 + 2 * pick)));
         fx_work.model_14e = (uint16_t)(fx_work.model_14e - 1);
     } while (fx_work.model_14e != 0);
 }
@@ -551,30 +552,13 @@ static void model_draw(uint16_t model_flags)
     detail_level = fx_work.detail_level;
     if (!((uint16_t)(detail_level - 3) & 0x8000)) {
     } else {
-        packed_low_0 = (uint8_t)(fx_work.view_matrix[0] >> 8);
-        packed_src_1 = (uint16_t)(0 + 0x0135);
-        packed_high_0 = fx_ldb(packed_src_1);
-        fx_work.matrix_packed[0] = ((uint16_t)(packed_high_0 << 8 | packed_high_0 >> 8) | packed_low_0);
-        packed_src_2 = (uint16_t)(packed_src_1 + 2);
-        packed_low_1 = fx_ldb(packed_src_2);
-        packed_src_3 = (uint16_t)(packed_src_2 + 2);
-        packed_high_1 = fx_ldb(packed_src_3);
-        fx_work.matrix_packed[1] = ((uint16_t)(packed_high_1 << 8 | packed_high_1 >> 8) | packed_low_1);
-        packed_src_4 = (uint16_t)(packed_src_3 + 2);
-        packed_low_2 = fx_ldb(packed_src_4);
-        packed_src_5 = (uint16_t)(packed_src_4 + 2);
-        packed_high_2 = fx_ldb(packed_src_5);
-        fx_work.matrix_packed[2] = ((uint16_t)(packed_high_2 << 8 | packed_high_2 >> 8) | packed_low_2);
-        packed_src_6 = (uint16_t)(packed_src_5 + 2);
-        packed_low_3 = fx_ldb(packed_src_6);
-        packed_src_7 = (uint16_t)(packed_src_6 + 2);
-        packed_high_3 = fx_ldb(packed_src_7);
-        fx_work.matrix_packed[3] = ((uint16_t)(packed_high_3 << 8 | packed_high_3 >> 8) | packed_low_3);
-        matrix_packed_4 = fx_ldb((uint16_t)(packed_src_7 + 2));
-        fx_work.matrix_packed[4] = matrix_packed_4;
+        /* the high bytes of the view matrix, two to a word */
+        for (int i = 0; i < 4; i++)
+            fx_work.matrix_packed[i] = (uint16_t)((fx_work.view_matrix[2 * i + 1] & 0xFF00) | fx_work.view_matrix[2 * i] >> 8);
+        fx_work.matrix_packed[4] = fx_work.view_matrix[8] >> 8;
     }
     fx_work.points_total = 0;
-    fx_work.points_out = 0x0340;
+    fx_work.points_out = 0;
     model_rom_bank = fx_work.model_bank;
     fx_romb(model_rom_bank);
     rom_at_2 = fx_work.geometry;
@@ -621,9 +605,11 @@ static FxModelPoint model_point_bytes(uint16_t list, unsigned i)
 
 static void model_point_out(uint16_t out, const uint16_t v[3])
 {
-    fx_stw(out, v[0]);
-    fx_stw((uint16_t)(out + 2), v[1]);
-    fx_stw((uint16_t)(out + 4), v[2]);
+    FxVertex *p = fx_model_vertex(out);
+
+    p->x = v[0];
+    p->y = v[1];
+    p->z = v[2];
 }
 
 /* the point turned by the view matrix (FMULT: the product's bits 15-30); x_part, the x column's share */
@@ -677,23 +663,23 @@ static uint16_t model_points(uint16_t list, int bytes, int mirrored)
         if (packed) {
             fx_face_source(out, p.x * scale, p.y * scale, p.z * scale);   /* the points exactly (fx_face.c) */
             if (mirrored)
-                fx_face_source((uint16_t)(out + 6), -p.x * scale, p.y * scale, p.z * scale);
+                fx_face_source((uint16_t)(out + 1), -p.x * scale, p.y * scale, p.z * scale);
             model_point_packed(p, v, other);
         } else {
             if (bytes)
                 p = (FxModelPoint){(int16_t)(p.x * scale), (int16_t)(p.y * scale), (int16_t)(p.z * scale)};
             fx_face_source(out, p.x, p.y, p.z);
             if (mirrored)
-                fx_face_source((uint16_t)(out + 6), -p.x, p.y, p.z);
+                fx_face_source((uint16_t)(out + 1), -p.x, p.y, p.z);
             model_point_view(p, v, other);
             for (c = 0; c < 3; c++)
                 other[c] = (uint16_t)(v[c] - other[c] - other[c]);
         }
         model_point_out(out, v);
-        out = (uint16_t)(out + 6);
+        out = (uint16_t)(out + 1);
         if (mirrored) {
             model_point_out(out, other);
-            out = (uint16_t)(out + 6);
+            out = (uint16_t)(out + 1);
         }
     }
     fx_work.points_out = out;
@@ -714,6 +700,7 @@ static uint16_t model_points(uint16_t list, int bytes, int mirrored)
  */
 static uint16_t model_project(uint16_t rom_at)
 {
+    int point;
     uint16_t flags;
     uint16_t view_y;
     uint16_t stack_2;
@@ -727,42 +714,31 @@ static uint16_t model_project(uint16_t rom_at)
     uint16_t vertex_x;
     uint16_t vertex_y;
     uint16_t vertex_z;
-    uint16_t depth_addr;
     uint16_t outcodes_2;
     uint16_t outcodes_3;
     uint16_t outcodes_4;
     uint16_t screen_x_2;
     uint16_t screen_y_2;
-    uint16_t vertex_ptr;
     uint16_t view_depth;
-    uint16_t outcode_ptr;
     uint16_t points_left;
     uint16_t recip_scale;
     uint16_t cam_offset_x;
     uint16_t cam_offset_y;
     uint16_t cam_offset_z;
-    uint16_t next_out_ptr;
     uint16_t outcode_word;
     uint16_t points_total;
     uint16_t screen_max_x;
     uint16_t screen_max_y;
-    uint16_t screen_y_ptr;
-    uint16_t vertex_x_ptr;
     uint16_t vertex_x_raw;
-    uint16_t vertex_y_ptr;
     uint16_t vertex_y_raw;
     uint16_t vertex_z_raw;
     uint16_t clamped_depth;
-    uint16_t screen_y_addr;
-    uint16_t vertex_y_addr;
-    uint16_t vertex_z_addr;
     uint16_t view_offset_x;
     uint16_t view_offset_y;
     uint16_t view_offset_z;
     uint16_t outcode_word_2;
     uint16_t saved_rom_bank;
     uint16_t depth_minus_far;
-    uint16_t next_vertex_ptr;
     uint16_t depth_minus_near;
     uint16_t outcode_plus_one;
     uint16_t points_left_next;
@@ -779,10 +755,9 @@ static uint16_t model_project(uint16_t rom_at)
     stack_2 = 0;
     fx_romb(0x0014);
     fx_work.model_at = rom_at;
-    vertex_ptr = 0x0344;
-    next_out_ptr = 0x04E4;
+    point = 0;
     for (;;) {
-        vertex_z_raw = fx_ldw(vertex_ptr);
+        vertex_z_raw = fx_model_vertex(point)->z;
         depth_minus_near = (uint16_t)((uint16_t)(vertex_z_raw + cam_offset_z) - 0x0100);
         view_depth = (uint16_t)(depth_minus_near + 0x0100);
         if (!(depth_minus_near & 0x8000)) {
@@ -792,15 +767,13 @@ static uint16_t model_project(uint16_t rom_at)
             } else {
                 clamped_depth = 0x43FE;
             }
-                        vertex_y_ptr = (uint16_t)(vertex_ptr - 2);
-            vertex_y_raw = fx_ldw(vertex_y_ptr);
+            vertex_y_raw = fx_model_vertex(point)->y;
             view_y = (uint16_t)(vertex_y_raw + cam_offset_y);
-            vertex_x_ptr = (uint16_t)(vertex_y_ptr - 2);
-            vertex_x_raw = fx_ldw(vertex_x_ptr);
+            vertex_x_raw = fx_model_vertex(point)->x;
             recip_scale = fx_depth_scale((uint16_t)(clamped_depth >> 1));
             screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(vertex_x_raw + cam_offset_x) * (int16_t)recip_scale) >> 16) + center_x);
-            fx_face_point(next_out_ptr, (uint16_t)(vertex_x_raw + cam_offset_x), view_y, view_depth);
-            fx_stw(next_out_ptr, screen_x);
+            fx_face_point(point, (uint16_t)(vertex_x_raw + cam_offset_x), view_y, view_depth);
+            fx_model_vertex(FX_VIEW_POINTS + point)->x = screen_x;
             rom_at_2 = 0;
             if (screen_x & 0x8000) {
                 outcode_plus_one = (uint16_t)(rom_at_2 + 1);
@@ -813,9 +786,8 @@ static uint16_t model_project(uint16_t rom_at)
                     rom_at_2 = (uint16_t)((int8_t)outcode_plus_one * (int8_t)4);
                 }
             }
-            screen_y_ptr = (uint16_t)(next_out_ptr + 2);
             screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)view_y * (int16_t)recip_scale) >> 16) + center_y);
-            fx_stw(screen_y_ptr, screen_y);
+            fx_model_vertex(FX_VIEW_POINTS + point)->y = screen_y;
             if (screen_y & 0x8000) {
                 rom_at_2 = (uint16_t)(rom_at_2 + 1);
             } else {
@@ -825,41 +797,33 @@ static uint16_t model_project(uint16_t rom_at)
                     rom_at_2 = (uint16_t)(rom_at_2 + 1);
                 }
             }
-            outcode_ptr = (uint16_t)(screen_y_ptr + 2);
             outcode_word = ((uint16_t)((0x001F ^ rom_at_2) << 8 | (0x001F ^ rom_at_2) >> 8) | rom_at_2);
-            fx_stw(outcode_ptr, outcode_word);
+            fx_model_vertex(FX_VIEW_POINTS + point)->z = outcode_word;
             stack_2 = (outcode_word | stack_2);
-            vertex_ptr = (uint16_t)(vertex_x_ptr + 0x000A);
             points_left_next = (uint16_t)(points_total - 1);
             points_total = points_left_next;
-            next_out_ptr = (uint16_t)(outcode_ptr + 2);
+            point++;
             if (points_left_next != 0) {
                 continue;
             } else {
                 break;
             }
         } else {
-            next_vertex_ptr = (uint16_t)(vertex_ptr - 4);
             outcodes = stack_2;
             fx_work.outcodes = outcodes;
             view_offset_z = fx_work.turned[2];
             view_offset_x = fx_work.turned[0];
             view_offset_y = fx_work.turned[1];
             for (;;) {
-                vertex_x = fx_ldw(next_vertex_ptr);
-                vertex_y_addr = (uint16_t)(next_vertex_ptr + 2);
-                vertex_y = fx_ldw(vertex_y_addr);
-                vertex_z_addr = (uint16_t)(vertex_y_addr + 2);
-                vertex_z = fx_ldw(vertex_z_addr);
-                next_vertex_ptr = (uint16_t)(vertex_z_addr + 2);
-                fx_face_point(next_out_ptr, (uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), (uint16_t)(vertex_z + view_offset_z));
+                vertex_x = fx_model_vertex(point)->x;
+                vertex_y = fx_model_vertex(point)->y;
+                vertex_z = fx_model_vertex(point)->z;
+                fx_face_point(point, (uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), (uint16_t)(vertex_z + view_offset_z));
                 { FxProjectVertexResult r_ = FxProjectVertex((uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), view_offset_x, (uint16_t)(vertex_z + view_offset_z), view_offset_z, view_offset_y); outcode_word_2 = r_.outcode_word; screen_x_2 = r_.screen_x; screen_y_2 = r_.screen_y; view_offset_x = r_.exit_aux_a; view_offset_z = r_.exit_aux_c; view_offset_y = r_.exit_aux_b; };
-                fx_stw(next_out_ptr, screen_x_2);
-                screen_y_addr = (uint16_t)(next_out_ptr + 2);
-                fx_stw(screen_y_addr, screen_y_2);
-                depth_addr = (uint16_t)(screen_y_addr + 2);
-                fx_stw(depth_addr, outcode_word_2);
-                next_out_ptr = (uint16_t)(depth_addr + 2);
+                fx_model_vertex(FX_VIEW_POINTS + point)->x = screen_x_2;
+                fx_model_vertex(FX_VIEW_POINTS + point)->y = screen_y_2;
+                fx_model_vertex(FX_VIEW_POINTS + point)->z = outcode_word_2;
+                point++;
                 outcodes_2 = fx_work.outcodes;
                 points_left = (uint16_t)(points_total - 1);
                 points_total = points_left;
@@ -980,8 +944,6 @@ static uint16_t model_sprite(uint16_t rom_at)
     uint16_t sprite_depth;
     uint16_t sprite_index;
     uint16_t texture_size;
-    uint16_t sprite_offset;
-    uint16_t sprite_rec_ptr;
     uint16_t after_flags_ptr;
     uint16_t after_colour_ptr;
     uint16_t sprite_depth_base;
@@ -989,13 +951,11 @@ static uint16_t model_sprite(uint16_t rom_at)
     sprite_index = fx_rom_read(fxs.rombr, at);
     next_ptr = (uint16_t)(rom_at + 1);
     at = next_ptr;
-    sprite_offset = (uint16_t)((uint8_t)sprite_index * (uint8_t)6);
-    sprite_rec_ptr = (uint16_t)(sprite_offset + 0x04E4);
-    ba = fx_ldw(sprite_rec_ptr);
+    ba = fx_model_vertex(FX_VIEW_POINTS + (uint8_t)sprite_index)->x;
     fx_work.model_ba = ba;
-    bc = fx_ldw((uint16_t)(sprite_rec_ptr + 2));
+    bc = fx_model_vertex(FX_VIEW_POINTS + (uint8_t)sprite_index)->y;
     fx_work.model_bc = bc;
-    sprite_depth_base = fx_ldw((uint16_t)(sprite_offset + 0x0344));
+    sprite_depth_base = fx_model_vertex((uint8_t)sprite_index)->z;
     depth_bias = fx_work.turned[2];
     sprite_depth = (uint16_t)(sprite_depth_base + depth_bias);
     fx_work.model_be = sprite_depth;
@@ -1489,23 +1449,25 @@ static uint16_t model_facing(uint16_t list)
     int bytes = (fx_work.model_flags & 0x4000) != 0;
 
     for (i = 0; i < n; i++) {
-        uint16_t point[3], x[3], y[3], clip = 0, turn;
+        int point[3];
+        uint16_t x[3], y[3], clip = 0, turn;
+        const FxVertex *at;
         uint8_t index;
         uint32_t across, down;
 
         for (k = 0; k < 3; k++) {
             index = model_byte((uint16_t)(list + 1 + 3 * i + k));
-            point[k] = (uint16_t)((bytes ? (uint16_t)(index * 6) : (uint16_t)((int8_t)index * 6)) + 0x04E4);
-            x[k] = bytes ? fx_ldb(point[k]) : fx_ldw(point[k]);
-            y[k] = bytes ? fx_ldb((uint16_t)(point[k] + 2)) : fx_ldw((uint16_t)(point[k] + 2));
+            point[k] = bytes ? index : (int8_t)index;
+            at = fx_model_vertex(FX_VIEW_POINTS + point[k]);
+            x[k] = bytes ? (at->x & 0xFF) : at->x;
+            y[k] = bytes ? (at->y & 0xFF) : at->y;
             if (!bytes)
-                clip ^= fx_ldb((uint16_t)(point[k] + 4));
+                clip ^= at->z & 0xFF;
         }
         across = (uint32_t)((int32_t)(int16_t)(uint16_t)(y[1] - y[0]) * (int16_t)(uint16_t)(x[2] - x[0]));
         down = (uint32_t)((int32_t)(int16_t)(uint16_t)(y[2] - y[0]) * (int16_t)(uint16_t)(x[1] - x[0]));
         turn = (uint16_t)((down - across) >> 16);
-        fx_stb((uint16_t)(0x07C6 + i),
-               fx_face_facing(point[0], point[1], point[2], (uint8_t)(((clip * 8) & 0xFF) ^ (turn >> 8))));
+        fx_work.face_marks[i] = fx_face_facing(point[0], point[1], point[2], (uint8_t)(((clip * 8) & 0xFF) ^ (turn >> 8)));
     }
     return (uint16_t)(list + 1 + 3 * n);
 }
