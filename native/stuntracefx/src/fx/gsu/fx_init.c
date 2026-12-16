@@ -29,7 +29,6 @@ void FxInit(void)
     uint16_t clear_ptr;
     uint16_t ram_test_w;
 
-    fx_ramb(0);
     fx_stw(0x2732, 0);
     fx_stw(0x26F0, 0);
     fx_stw(FX_RAM_TEST_W, 0x1234);

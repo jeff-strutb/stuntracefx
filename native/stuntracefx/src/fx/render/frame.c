@@ -668,8 +668,8 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             ce_2 = (uint16_t)(size_headroom + ce_2);
         }
         fx_stw(FX_MODEL_CE, ce_2);
-        fx_sprite_place(place_x, place_y, depth_positive, place_size, (uint16_t)(fx_ram[fx_ram_at(FX_MODEL_BA)] | fx_ram[fx_ram_at(FX_MODEL_BA ^ 1)] << 8),
-                        (uint16_t)(fx_ram[fx_ram_at(FX_MODEL_BC)] | fx_ram[fx_ram_at(FX_MODEL_BC ^ 1)] << 8), ce_2);
+        fx_sprite_place(place_x, place_y, depth_positive, place_size, (uint16_t)(fx_ram[FX_MODEL_BA] | fx_ram[(uint16_t)(FX_MODEL_BA ^ 1)] << 8),
+                        (uint16_t)(fx_ram[FX_MODEL_BC] | fx_ram[(uint16_t)(FX_MODEL_BC ^ 1)] << 8), ce_2);
         sprite_material = fx_ldw(FX_SPRITE_MATERIAL);
         FxSpriteMaterial(sprite_material, screen_position_y, scale);
         sprite_visible = fx_ldw(0x0042);
@@ -689,7 +689,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             fx_stw(FX_SPRITE_CLIP_W, (uint16_t)(clip_width - ce_3));
             ba = fx_ldw(FX_MODEL_BA);
             sprite_left_x = (uint16_t)(ba - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1)));
-            fx_sbk(sprite_left_x);
+            fx_stw(FX_MODEL_BA, sprite_left_x);
             sprite_clip_x = fx_ldw(FX_SPRITE_CLIP_X);
             if (!((uint16_t)((uint16_t)(sprite_left_x - sprite_clip_x) - 1) & 0x8000)) {
                 clip_width_recheck = fx_ldw(0x003A);
@@ -698,7 +698,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                     return (FxObjectSpriteResult){draw_list_end, 0};
                 } else {
                     bc = fx_ldw(FX_MODEL_BC);
-                    fx_sbk((uint16_t)(bc - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1))));
+                    fx_stw(FX_MODEL_BC, (uint16_t)(bc - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1))));
                     c8 = fx_ldw(FX_MODEL_C8);
                     if (ce_3 < c8) {
                         fx_romb(0);
@@ -821,7 +821,7 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
     fx_stw(FX_SPRITE_CLIP_W, (uint16_t)(screen_width - sprite_width));
     ba = fx_ldw(FX_MODEL_BA);
     sprite_left_x = (uint16_t)(ba - (uint16_t)((uint16_t)(sprite_width >> 1) - 0xFFFF - !(sprite_width & 1)));
-    fx_sbk(sprite_left_x);
+    fx_stw(FX_MODEL_BA, sprite_left_x);
     sprite_clip_x = fx_ldw(FX_SPRITE_CLIP_X);
     if (!((uint16_t)((uint16_t)(sprite_left_x - sprite_clip_x) - 1) & 0x8000)) {
         screen_width_2 = fx_ldw(0x003A);
@@ -830,7 +830,7 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
             return (FxObjectSpriteAtResult){sprite_width, incoming_row, 0};
         } else {
             bc = fx_ldw(FX_MODEL_BC);
-            fx_sbk((uint16_t)(bc - (uint16_t)((uint16_t)(sprite_width >> 1) - 0xFFFF - !(sprite_width & 1))));
+            fx_stw(FX_MODEL_BC, (uint16_t)(bc - (uint16_t)((uint16_t)(sprite_width >> 1) - 0xFFFF - !(sprite_width & 1))));
             c8 = fx_ldw(FX_MODEL_C8);
             if (sprite_width < c8) {
                 fx_romb(0);
@@ -1265,7 +1265,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
     fx_spill(stack);
     particles_left = count;
     fx_romb(0x0014);
-    fx_ramb(0);
     slot_ptr = 0x273E;
     random_seed = fx_ldw(0x01D0);
     count_2 = 0x0014;
@@ -2400,7 +2399,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
     effect_seed = fx_ldw(0x01D0);
     count = drops;
     if (drops != 0) {
-        fx_ramb(0);
         fx_romb(0x0014);
         fx_cmode(1);
         weather_ge_rain = (weather >= 1);
@@ -2428,7 +2426,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
             plot_y = (uint16_t)(((uint16_t)(seed_sum >> 8) & drift_mask) - drift_bias);
         }
         weather_drift = fx_ldw(FX_WEATHER_DRIFT);
-        fx_sbk((uint16_t)(fx_div2(fx_div2(fx_div2((uint16_t)(plot_y - weather_drift)))) + weather_drift));
+        fx_stw(FX_WEATHER_DRIFT, (uint16_t)(fx_div2(fx_div2(fx_div2((uint16_t)(plot_y - weather_drift)))) + weather_drift));
         param_00e0 = fx_ldw(GSU_PARAM_00E0);
         weather_turn = fx_ldw(FX_WEATHER_TURN);
         fx_stw(FX_WEATHER_TURN, param_00e0);
@@ -2490,7 +2488,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 seed_carry = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -2503,7 +2501,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 seed_carry = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -2512,7 +2510,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                         }
                         if (run_lBDDD) {
                             run_lBDDD = 0;
-                            fx_sbk(drop_x_wrapped);
+                            fx_stw(drop_x_ptr, drop_x_wrapped);
                             drop_x_clamped = drop_x_wrapped;
                             haze_x8_2 = fx_ldw(FX_HAZE_X8);
                             drop_y = fx_ldw(drop_y_ptr);
@@ -2525,7 +2523,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                     run_lBE0C = 1;
                                 } else {
                                     drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                                    fx_sbk(drop_y_low_bound);
+                                    fx_stw(drop_y_ptr, drop_y_low_bound);
                                     drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                     seed_carry = 1;
                                     fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -2538,7 +2536,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                     run_lBE0C = 1;
                                 } else {
                                     drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                                    fx_sbk(drop_y_low_bound);
+                                    fx_stw(drop_y_ptr, drop_y_low_bound);
                                     drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                     seed_carry = 1;
                                     fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -2547,7 +2545,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                             }
                             if (run_lBE0C) {
                                 run_lBE0C = 0;
-                                fx_sbk(drop_y_wrapped);
+                                fx_stw(drop_y_ptr, drop_y_wrapped);
                                 drop_y_clamped = drop_y_wrapped;
                                 me_z = fx_ldw(FX_ME_Z);
                                 drop_z = fx_ldw(drop_z_ptr);
@@ -2555,7 +2553,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 drop_z_moved = (uint16_t)(drop_z + me_z);
                                 if (!(drop_z_moved & 0x8000)) {
                                     if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                                        fx_sbk(drop_z_moved);
+                                        fx_stw(drop_z_ptr, drop_z_moved);
                                         perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                                         recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
                                         fx_r14(recip_table_addr);
@@ -2700,14 +2698,14 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                         }
                                     } else {
                                         drop_z_bound = 0;
-                                        fx_sbk(drop_z_bound);
+                                        fx_stw(drop_z_ptr, drop_z_bound);
                                         seed_carry = 1;
                                         fx_stw(drop_extra_ptr, 0);
                                         drop_ptr = (uint16_t)(drop_extra_ptr + 2);
                                     }
                                 } else {
                                     drop_z_bound = 0x01FF;
-                                    fx_sbk(drop_z_bound);
+                                    fx_stw(drop_z_ptr, drop_z_bound);
                                     seed_carry = 1;
                                     fx_stw(drop_extra_ptr, 0);
                                     drop_ptr = (uint16_t)(drop_extra_ptr + 2);
@@ -2887,7 +2885,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -2901,7 +2899,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -2909,7 +2907,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
                     haze_x8 = fx_ldw(FX_HAZE_X8);
                     drop_y = fx_ldw(drop_y_ptr);
@@ -2922,7 +2920,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -2936,7 +2934,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -2944,7 +2942,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
                     me_z = fx_ldw(FX_ME_Z);
                     drop_z = fx_ldw(drop_z_ptr);
@@ -2952,7 +2950,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
                             fx_r14(recip_table_addr);
@@ -3103,7 +3101,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3111,7 +3109,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3281,7 +3279,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3295,7 +3293,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3303,7 +3301,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
                     haze_x8 = fx_ldw(FX_HAZE_X8);
                     drop_y = fx_ldw(drop_y_ptr);
@@ -3316,7 +3314,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3330,7 +3328,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3338,7 +3336,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
                     me_z = fx_ldw(FX_ME_Z);
                     drop_z = fx_ldw(drop_z_ptr);
@@ -3346,7 +3344,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
                             fx_r14(recip_table_addr);
@@ -3497,7 +3495,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3505,7 +3503,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3682,7 +3680,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3696,7 +3694,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3704,7 +3702,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
                     haze_x8 = fx_ldw(FX_HAZE_X8);
                     drop_y = fx_ldw(drop_y_ptr);
@@ -3717,7 +3715,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3731,7 +3729,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3739,7 +3737,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
                     me_z = fx_ldw(FX_ME_Z);
                     drop_z = fx_ldw(drop_z_ptr);
@@ -3747,7 +3745,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
                             fx_r14(recip_table_addr);
@@ -3898,7 +3896,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3906,7 +3904,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -4083,7 +4081,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4097,7 +4095,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4105,7 +4103,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
                     haze_x8 = fx_ldw(FX_HAZE_X8);
                     drop_y = fx_ldw(drop_y_ptr);
@@ -4118,7 +4116,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4132,7 +4130,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4140,7 +4138,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
                     me_z = fx_ldw(FX_ME_Z);
                     drop_z = fx_ldw(drop_z_ptr);
@@ -4148,7 +4146,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
                             fx_r14(recip_table_addr);
@@ -4299,7 +4297,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -4307,7 +4305,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -4485,7 +4483,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 past_drop_end = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4499,7 +4497,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 past_drop_end = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4507,7 +4505,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 continue;
                             }
                         }
-                        fx_sbk(drop_x_wrapped);
+                        fx_stw(drop_x_ptr, drop_x_wrapped);
                         drop_x_clamped = drop_x_wrapped;
                         haze_x8 = fx_ldw(FX_HAZE_X8);
                         drop_y = fx_ldw(drop_y_ptr);
@@ -4520,7 +4518,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 run_lBE0C = 1;
                             } else {
                                 drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                                fx_sbk(drop_y_low_bound);
+                                fx_stw(drop_y_ptr, drop_y_low_bound);
                                 drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                 past_drop_end = 1;
                                 fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4534,7 +4532,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 run_lBE0C = 1;
                             } else {
                                 drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                                fx_sbk(drop_y_low_bound);
+                                fx_stw(drop_y_ptr, drop_y_low_bound);
                                 drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                 past_drop_end = 1;
                                 fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4542,7 +4540,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 continue;
                             }
                         }
-                        fx_sbk(drop_y_wrapped);
+                        fx_stw(drop_y_ptr, drop_y_wrapped);
                         drop_y_clamped = drop_y_wrapped;
                         me_z = fx_ldw(FX_ME_Z);
                         drop_z = fx_ldw(drop_z_ptr);
@@ -4550,7 +4548,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                         drop_z_moved = (uint16_t)(drop_z + me_z);
                         if (!(drop_z_moved & 0x8000)) {
                             if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                                fx_sbk(drop_z_moved);
+                                fx_stw(drop_z_ptr, drop_z_moved);
                                 perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                                 recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
                                 fx_r14(recip_table_addr);
@@ -4694,7 +4692,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 }
                             } else {
                                 drop_z_bound = 0;
-                                fx_sbk(drop_z_bound);
+                                fx_stw(drop_z_ptr, drop_z_bound);
                                 past_drop_end = 1;
                                 fx_stw(drop_ptr, 0);
                                 drop_at = (uint16_t)(drop_ptr + 2);
@@ -4702,7 +4700,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             }
                         } else {
                             drop_z_bound = 0x01FF;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_ptr, 0);
                             drop_at = (uint16_t)(drop_ptr + 2);

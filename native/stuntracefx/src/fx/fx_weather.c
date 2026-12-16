@@ -60,7 +60,7 @@ static float cx, cy, left, right, top, bottom, list_x, list_y;
 /* a word of the chip's RAM, read without moving its last RAM address */
 static float word_at(uint16_t a)
 {
-    return (float)(int16_t)(fx_ram[fx_ram_at(a)] | fx_ram[fx_ram_at((uint16_t)(a ^ 1))] << 8);
+    return (float)(int16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
 }
 
 /* the chip's factor for depth z: its table's word at $14:(z + 300) * 2 -

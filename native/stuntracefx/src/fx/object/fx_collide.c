@@ -319,7 +319,7 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
                     }
                     flags10_2 = fx_ldw((uint16_t)(FXREC_FLAGS10 + contact_ptr_in));
                     contact_flag = 1;
-                    fx_sbk((flags10_2 | contact_flag));
+                    fx_stw((uint16_t)(FXREC_FLAGS10 + contact_ptr_in), (flags10_2 | contact_flag));
                     return (FxContactNoteResult){contact_ptr_in, contact_flag};
                 }
             }
@@ -403,7 +403,7 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
             }
             flags10_2 = fx_ldw((uint16_t)(FXREC_FLAGS10 + contact_ptr_in));
             contact_flag = 1;
-            fx_sbk((flags10_2 | contact_flag));
+            fx_stw((uint16_t)(FXREC_FLAGS10 + contact_ptr_in), (flags10_2 | contact_flag));
             return (FxContactNoteResult){contact_ptr_in, contact_flag};
         } else {
             return (FxContactNoteResult){contact_ptr_in, pool_size_addr};

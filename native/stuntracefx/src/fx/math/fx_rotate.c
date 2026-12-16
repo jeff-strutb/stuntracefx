@@ -150,7 +150,6 @@ FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix)
     uint32_t sin1_interp_prod;
     uint32_t sin2_interp_prod;
 
-    fx_ramb(0);
     fx_romb(0);
     angle0 = fx_ldw(0x0020);
     sin0_index = (uint16_t)(angle0 >> 8);

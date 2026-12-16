@@ -168,7 +168,7 @@ uint16_t FxPoolTake(uint16_t pool_chain, uint16_t bytes, uint16_t *stack)
             fx_stw((uint16_t)(FXREC_ALL_PREV + records), record_ptr);
         }
         flags1c = fx_ldw((uint16_t)(FXREC_FLAGS1C + record_ptr));
-        fx_sbk((4 | flags1c));
+        fx_stw((uint16_t)(FXREC_FLAGS1C + record_ptr), (4 | flags1c));
     }
     return record_ptr;
 }
@@ -367,7 +367,7 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
                 prior_next_rec = fx_pull(stack);
                 next_2 = prior_next_rec;
             } else {
-                fx_sbk((uint16_t)(flags10 & ~1));
+                fx_stw((uint16_t)(FXREC_FLAGS10 + rec_ptr), (uint16_t)(flags10 & ~1));
                 kept_rec = rec_ptr;
                 next_2 = fx_ldw((uint16_t)(FXREC_NEXT + rec_ptr));
             }
@@ -441,7 +441,7 @@ void FxRecordNew422(void)
     if (record == 0) {
     } else {
         pool_fail_count = fx_ldw(0x2482);
-        fx_sbk((uint16_t)(pool_fail_count + 1));
+        fx_stw(0x2482, (uint16_t)(pool_fail_count + 1));
         list_422 = fx_ldw(FX_LIST_422);
         if (list_422 == 0) {
         } else {

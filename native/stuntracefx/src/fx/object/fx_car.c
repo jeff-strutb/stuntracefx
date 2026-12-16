@@ -808,7 +808,7 @@ FxCarHitResult FxCarHit(uint16_t spread_in, uint16_t car_y_in, uint16_t prior_ca
                 }
                 hit_sum = fx_ldw(FX_HIT_SUM);
                 hit_sum_total = (uint16_t)(hit_sum + impact_scaled);
-                fx_sbk(hit_sum_total);
+                fx_stw(FX_HIT_SUM, hit_sum_total);
                 if (hit_on != 0) {
                     damage_step = fx_div2(hit_sum_total);
                     if (!((uint16_t)(damage_step - 0x0010) & 0x8000)) {
@@ -817,19 +817,19 @@ FxCarHitResult FxCarHit(uint16_t spread_in, uint16_t car_y_in, uint16_t prior_ca
                             damage_step = 0x0060;
                         }
                         fxrec_82 = fx_ldw((uint16_t)(FXREC_DAMAGE + car_record));
-                        fx_sbk((uint16_t)(fxrec_82 + damage_step));
+                        fx_stw((uint16_t)(FXREC_DAMAGE + car_record), (uint16_t)(fxrec_82 + damage_step));
                         if ((uint16_t)(damage_step - 0x0018) & 0x8000) {
                             flags40_2 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
-                            fx_sbk((flags40_2 | 0x0080));
+                            fx_stw((uint16_t)(FXREC_FLAGS40 + car_record), (flags40_2 | 0x0080));
                         } else {
                             direction = fx_ldw((uint16_t)(FXREC_DIRECTION + car_record));
-                            fx_sbk((direction | 0x0080));
+                            fx_stw((uint16_t)(FXREC_DIRECTION + car_record), (direction | 0x0080));
                             if ((uint16_t)(damage_step - 0x0038) & 0x8000) {
                                 flags40_3 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
-                                fx_sbk((flags40_3 | 0x0040));
+                                fx_stw((uint16_t)(FXREC_FLAGS40 + car_record), (flags40_3 | 0x0040));
                             } else {
                                 flags40_4 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
-                                fx_sbk((flags40_4 | 0x0020));
+                                fx_stw((uint16_t)(FXREC_FLAGS40 + car_record), (flags40_4 | 0x0020));
                             }
                         }
                         flags40_5 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
@@ -847,7 +847,7 @@ FxCarHitResult FxCarHit(uint16_t spread_in, uint16_t car_y_in, uint16_t prior_ca
                         if ((uint16_t)(fxrec_82_2 - 0x0200) & 0x8000) {
                         } else {
                             flags40_6 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
-                            fx_sbk((1 | flags40_6));
+                            fx_stw((uint16_t)(FXREC_FLAGS40 + car_record), (1 | flags40_6));
                         }
                     } else {
                     }

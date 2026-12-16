@@ -572,7 +572,7 @@ FxLapSegmentResult FxLapSegment(uint16_t car_record, uint16_t rom_at)
                     if (segment != 1) {
                     } else {
                         laps = fx_ldw((uint16_t)(FXREC_LAPS + car_record));
-                        fx_sbk((uint16_t)(laps + 1));
+                        fx_stw((uint16_t)(FXREC_LAPS + car_record), (uint16_t)(laps + 1));
                     }
                 }
             } else {
@@ -581,7 +581,7 @@ FxLapSegmentResult FxLapSegment(uint16_t car_record, uint16_t rom_at)
                     if (segment != 1) {
                     } else {
                         laps = fx_ldw((uint16_t)(FXREC_LAPS + car_record));
-                        fx_sbk((uint16_t)(laps + 1));
+                        fx_stw((uint16_t)(FXREC_LAPS + car_record), (uint16_t)(laps + 1));
                     }
                 } else {
                 }
@@ -735,7 +735,7 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
     fx_push(stack, position_scale);
     catchup_count = fx_ldw((uint16_t)(car_record + 0x0072));
     next_catchup_count = (uint16_t)(catchup_count + 1);
-    fx_sbk(next_catchup_count);
+    fx_stw((uint16_t)(car_record + 0x0072), next_catchup_count);
     if (next_catchup_count == 0) {
         segment = fx_ldw((uint16_t)(car_record + FXREC_SEGMENT));
         if (segment != 0) {
@@ -747,7 +747,7 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
         }
     } else {
         if (!((uint16_t)(next_catchup_count - restart_limit) & 0x8000)) {
-            fx_sbk(0);
+            fx_stw((uint16_t)(car_record + 0x0072), 0);
             segment = fx_ldw((uint16_t)(car_record + FXREC_SEGMENT));
             if (segment != 0) {
                 { FxTableEntryWordsResult r_ = FxTableEntryWords(segment); entry_out_2 = r_.entry_out; address = r_.address; };
@@ -762,13 +762,13 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
     restored_position_scale = fx_pull(stack);
     velocity_x = fx_ldw((uint16_t)(car_record + 0x002E));
     half_x = fx_ldw((uint16_t)(car_record + FXREC_HALF_X));
-    fx_sbk((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_x * (int16_t)restored_position_scale) >> 16) + half_x));
+    fx_stw((uint16_t)(car_record + FXREC_HALF_X), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_x * (int16_t)restored_position_scale) >> 16) + half_x));
     velocity_y = fx_ldw((uint16_t)(car_record + 0x0030));
     y = fx_ldw((uint16_t)(car_record + FXREC_Y));
-    fx_sbk((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_y * (int16_t)restored_position_scale) >> 16) + y));
+    fx_stw((uint16_t)(car_record + FXREC_Y), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_y * (int16_t)restored_position_scale) >> 16) + y));
     velocity_z = fx_ldw((uint16_t)(car_record + 0x0032));
     car_z = fx_ldw((uint16_t)(car_record + 0x0022));
-    fx_sbk((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_z * (int16_t)restored_position_scale) >> 16) + car_z));
+    fx_stw((uint16_t)(car_record + 0x0022), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_z * (int16_t)restored_position_scale) >> 16) + car_z));
     parts = fx_ldw((uint16_t)(car_record + FXCAR_PARTS));
     for (;;) {
         linked_part_ptr = parts;

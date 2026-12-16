@@ -293,7 +293,7 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
         }
     }
     old_value_2 = fx_ldw(0x0340);
-    fx_sbk((uint16_t)(fx_div2(fx_div2((uint16_t)(sample_out_ptr - 0x0342))) + old_value_2));
+    fx_stw(0x0340, (uint16_t)(fx_div2(fx_div2((uint16_t)(sample_out_ptr - 0x0342))) + old_value_2));
     fx_unspill(stack);
     return old_value_2;
 }

@@ -111,7 +111,7 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
             if (!(push_amount_raw & 0x8000)) {
                 if ((uint16_t)((uint16_t)(0 - push_amount_raw) + 0x7D00) != 0) {
                     push_flags = fx_ldw(FX_PUSH_FLAGS);
-                    fx_sbk((push_flags | push_flags_word));
+                    fx_stw(FX_PUSH_FLAGS, (push_flags | push_flags_word));
                     push_amount = (uint16_t)(push_amount_raw + push_amount_raw);
                     fx_stw(FX_PUSH_AMOUNT, push_amount);
                     sizes = fx_ldw(push_normal_ptr);
@@ -398,7 +398,7 @@ FxSumsRotateLocalResult FxSumsRotateLocal(void)
     object_matrix_6 = fx_ldw(FX_OBJECT_MATRIX_6);
     z_m6_prod = (uint32_t)((int32_t)(int16_t)local_z * (int16_t)object_matrix_6);
     world_sum = fx_ldw(FX_WORLD_SUM);
-    fx_sbk((uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m6_prod >> 16) << 1 | (int)(z_m6_prod >> 15 & 1)) + (uint16_t)((uint16_t)(x_m0_prod >> 16) << 1 | (int)(x_m0_prod >> 15 & 1))) + (uint16_t)((uint16_t)(y_m3_prod >> 16) << 1 | (int)(y_m3_prod >> 15 & 1))) + world_sum));
+    fx_stw(FX_WORLD_SUM, (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m6_prod >> 16) << 1 | (int)(z_m6_prod >> 15 & 1)) + (uint16_t)((uint16_t)(x_m0_prod >> 16) << 1 | (int)(x_m0_prod >> 15 & 1))) + (uint16_t)((uint16_t)(y_m3_prod >> 16) << 1 | (int)(y_m3_prod >> 15 & 1))) + world_sum));
     object_matrix_2 = fx_ldw(FX_OBJECT_MATRIX_2);
     x_m2_prod = (uint32_t)((int32_t)(int16_t)local_sum * (int16_t)object_matrix_2);
     object_matrix_5 = fx_ldw(FX_OBJECT_MATRIX_5);
@@ -406,7 +406,7 @@ FxSumsRotateLocalResult FxSumsRotateLocal(void)
     object_matrix_8 = fx_ldw(FX_OBJECT_MATRIX_8);
     z_m8_prod = (uint32_t)((int32_t)(int16_t)local_z * (int16_t)object_matrix_8);
     old_world_2344 = fx_ldw(0x2344);
-    fx_sbk((uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m8_prod >> 16) << 1 | (int)(z_m8_prod >> 15 & 1)) + (uint16_t)((uint16_t)(x_m2_prod >> 16) << 1 | (int)(x_m2_prod >> 15 & 1))) + (uint16_t)((uint16_t)(y_m5_prod >> 16) << 1 | (int)(y_m5_prod >> 15 & 1))) + old_world_2344));
+    fx_stw(0x2344, (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m8_prod >> 16) << 1 | (int)(z_m8_prod >> 15 & 1)) + (uint16_t)((uint16_t)(x_m2_prod >> 16) << 1 | (int)(x_m2_prod >> 15 & 1))) + (uint16_t)((uint16_t)(y_m5_prod >> 16) << 1 | (int)(y_m5_prod >> 15 & 1))) + old_world_2344));
     object_matrix_1 = fx_ldw(FX_OBJECT_MATRIX_1);
     x_m1_prod = (uint32_t)((int32_t)(int16_t)local_sum * (int16_t)object_matrix_1);
     object_matrix_4 = fx_ldw(FX_OBJECT_MATRIX_4);
@@ -415,7 +415,7 @@ FxSumsRotateLocalResult FxSumsRotateLocal(void)
     object_matrix_7 = fx_ldw(FX_OBJECT_MATRIX_7);
     z_m7_prod = (uint32_t)((int32_t)(int16_t)local_z * (int16_t)object_matrix_7);
     old_world_2 = fx_ldw(0x2342);
-    fx_sbk((uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m7_prod >> 16) << 1 | (int)(z_m7_prod >> 15 & 1)) + rotated_third_partial) + old_world_2));
+    fx_stw(0x2342, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m7_prod >> 16) << 1 | (int)(z_m7_prod >> 15 & 1)) + rotated_third_partial) + old_world_2));
     return (FxSumsRotateLocalResult){old_world_2, rotated_third_partial};
 }
 
@@ -453,19 +453,19 @@ FxSumsApplyResult FxSumsApply(uint16_t record)
     if (((world_sum | world_sum_y_2) | world_sum_z) == 0) {
     } else {
         half_x = fx_ldw((uint16_t)(FXREC_HALF_X + record));
-        fx_sbk((uint16_t)(fx_div2(world_sum) + half_x));
+        fx_stw((uint16_t)(FXREC_HALF_X + record), (uint16_t)(fx_div2(world_sum) + half_x));
         y = fx_ldw((uint16_t)(record + FXREC_Y));
-        fx_sbk((uint16_t)(fx_div2(world_sum_y_2) + y));
+        fx_stw((uint16_t)(record + FXREC_Y), (uint16_t)(fx_div2(world_sum_y_2) + y));
         record_z = fx_ldw((uint16_t)(record + 0x0022));
-        fx_sbk((uint16_t)(fx_div2(world_sum_z) + record_z));
+        fx_stw((uint16_t)(record + 0x0022), (uint16_t)(fx_div2(world_sum_z) + record_z));
         scaled_x = fx_ldw((uint16_t)(FXREC_SCALED_X + record));
-        fx_sbk((uint16_t)((uint16_t)(world_sum + world_sum) + scaled_x));
+        fx_stw((uint16_t)(FXREC_SCALED_X + record), (uint16_t)((uint16_t)(world_sum + world_sum) + scaled_x));
         record_speed_y = fx_ldw((uint16_t)(record + 0x0030));
         sum_y_x2 = (uint16_t)(world_sum_y_2 + world_sum_y_2);
         sum_y_x4 = (uint16_t)(sum_y_x2 + sum_y_x2);
-        fx_sbk((uint16_t)((uint16_t)(sum_y_x4 + sum_y_x4) + record_speed_y));
+        fx_stw((uint16_t)(record + 0x0030), (uint16_t)((uint16_t)(sum_y_x4 + sum_y_x4) + record_speed_y));
         record_speed_z = fx_ldw((uint16_t)(record + 0x0032));
-        fx_sbk((uint16_t)((uint16_t)(world_sum_z + world_sum_z) + record_speed_z));
+        fx_stw((uint16_t)(record + 0x0032), (uint16_t)((uint16_t)(world_sum_z + world_sum_z) + record_speed_z));
     }
     return (FxSumsApplyResult){world_sum, world_sum_y_2};
 }
@@ -840,15 +840,15 @@ FxPushAt2Result FxPushAt2(uint16_t point_x, uint16_t point_y, uint16_t point_z, 
     torque_a = fx_ldw(0x0068);
     turn_sum_a = fx_ldw(0x233C);
     torque_a_2x = (uint16_t)(torque_a + torque_a);
-    fx_sbk((uint16_t)((uint16_t)(torque_a_2x + torque_a_2x) + turn_sum_a));
+    fx_stw(0x233C, (uint16_t)((uint16_t)(torque_a_2x + torque_a_2x) + turn_sum_a));
     torque_c = fx_ldw(0x002E);
     turn_sum_b = fx_ldw(0x233E);
     torque_c_2x = (uint16_t)(torque_c + torque_c);
-    fx_sbk((uint16_t)((uint16_t)(torque_c_2x + torque_c_2x) + turn_sum_b));
+    fx_stw(0x233E, (uint16_t)((uint16_t)(torque_c_2x + torque_c_2x) + turn_sum_b));
     torque_b = fx_ldw(0x002C);
     spin = fx_ldw(FX_SPIN);
     torque_b_2x = (uint16_t)(torque_b + torque_b);
-    fx_sbk((uint16_t)((uint16_t)(torque_b_2x + torque_b_2x) + spin));
+    fx_stw(FX_SPIN, (uint16_t)((uint16_t)(torque_b_2x + torque_b_2x) + spin));
     fx_unspill(stack);
     fx_unspill(stack);
     fx_unspill(stack);
@@ -1008,15 +1008,15 @@ FxPushAt1Result FxPushAt1(uint16_t push_x, uint16_t push_y, uint16_t push_z, uin
     cross_a_reload = fx_ldw(0x0068);
     spin_a = fx_ldw(0x233C);
     cross_a_x2 = (uint16_t)(cross_a_reload + cross_a_reload);
-    fx_sbk((uint16_t)((uint16_t)(cross_a_x2 + cross_a_x2) + spin_a));
+    fx_stw(0x233C, (uint16_t)((uint16_t)(cross_a_x2 + cross_a_x2) + spin_a));
     cross_c_reload = fx_ldw(0x002E);
     spin_c = fx_ldw(0x233E);
     cross_c_x2 = (uint16_t)(cross_c_reload + cross_c_reload);
-    fx_sbk((uint16_t)((uint16_t)(cross_c_x2 + cross_c_x2) + spin_c));
+    fx_stw(0x233E, (uint16_t)((uint16_t)(cross_c_x2 + cross_c_x2) + spin_c));
     cross_b_reload = fx_ldw(0x002C);
     spin = fx_ldw(FX_SPIN);
     cross_b_x2 = (uint16_t)(cross_b_reload + cross_b_reload);
-    fx_sbk((uint16_t)((uint16_t)(cross_b_x2 + cross_b_x2) + spin));
+    fx_stw(FX_SPIN, (uint16_t)((uint16_t)(cross_b_x2 + cross_b_x2) + spin));
     fx_unspill(stack);
     fx_unspill(stack);
     fx_unspill(stack);
@@ -1175,15 +1175,15 @@ FxPushAtHalfResult FxPushAtHalf(uint16_t offset_x, uint16_t offset_y, uint16_t o
     cross_x_word = fx_ldw(0x0068);
     twist_base_x = fx_ldw(0x233C);
     cross_x_x2 = (uint16_t)(cross_x_word + cross_x_word);
-    fx_sbk((uint16_t)((uint16_t)(cross_x_x2 + cross_x_x2) + twist_base_x));
+    fx_stw(0x233C, (uint16_t)((uint16_t)(cross_x_x2 + cross_x_x2) + twist_base_x));
     cross_z_word = fx_ldw(0x002E);
     twist_base_y = fx_ldw(0x233E);
     cross_z_x2 = (uint16_t)(cross_z_word + cross_z_word);
-    fx_sbk((uint16_t)((uint16_t)(cross_z_x2 + cross_z_x2) + twist_base_y));
+    fx_stw(0x233E, (uint16_t)((uint16_t)(cross_z_x2 + cross_z_x2) + twist_base_y));
     cross_y_word = fx_ldw(0x002C);
     spin = fx_ldw(FX_SPIN);
     cross_y_x2 = (uint16_t)(cross_y_word + cross_y_word);
-    fx_sbk((uint16_t)((uint16_t)(cross_y_x2 + cross_y_x2) + spin));
+    fx_stw(FX_SPIN, (uint16_t)((uint16_t)(cross_y_x2 + cross_y_x2) + spin));
     fx_unspill(stack);
     fx_unspill(stack);
     fx_unspill(stack);
@@ -1342,15 +1342,15 @@ FxPushAtQuarterResult FxPushAtQuarter(uint16_t arm_x, uint16_t arm_y, uint16_t a
     torque_x = fx_ldw(0x0068);
     turn_x_base = fx_ldw(0x233C);
     torque_x_x2 = (uint16_t)(torque_x + torque_x);
-    fx_sbk((uint16_t)((uint16_t)(torque_x_x2 + torque_x_x2) + turn_x_base));
+    fx_stw(0x233C, (uint16_t)((uint16_t)(torque_x_x2 + torque_x_x2) + turn_x_base));
     torque_z = fx_ldw(0x002E);
     turn_z_base = fx_ldw(0x233E);
     torque_z_x2 = (uint16_t)(torque_z + torque_z);
-    fx_sbk((uint16_t)((uint16_t)(torque_z_x2 + torque_z_x2) + turn_z_base));
+    fx_stw(0x233E, (uint16_t)((uint16_t)(torque_z_x2 + torque_z_x2) + turn_z_base));
     torque_y = fx_ldw(0x002C);
     spin = fx_ldw(FX_SPIN);
     torque_y_x2 = (uint16_t)(torque_y + torque_y);
-    fx_sbk((uint16_t)((uint16_t)(torque_y_x2 + torque_y_x2) + spin));
+    fx_stw(FX_SPIN, (uint16_t)((uint16_t)(torque_y_x2 + torque_y_x2) + spin));
     fx_unspill(stack);
     fx_unspill(stack);
     fx_unspill(stack);
@@ -1382,7 +1382,7 @@ FxPushAt4TwistResult FxPushAt4Twist(uint16_t offset_x, uint16_t offset_y, uint16
     twist_base_x = fx_ldw(0x233C);
     cross_x_x2 = (uint16_t)(cross_x_word + cross_x_word);
     cross_x_x4 = (uint16_t)(cross_x_x2 + cross_x_x2);
-    fx_sbk((uint16_t)((uint16_t)(cross_x_x4 + cross_x_x4) + twist_base_x));
+    fx_stw(0x233C, (uint16_t)((uint16_t)(cross_x_x4 + cross_x_x4) + twist_base_x));
     fx_unspill(stack);
     return (FxPushAt4TwistResult){twist_base_x, place_y, model_record_2};
 }
@@ -1589,15 +1589,15 @@ FxPushAt4Result FxPushAt4(uint16_t point_x, uint16_t point_y, uint16_t point_z, 
     push_x = fx_ldw(0x0068);
     sum_x = fx_ldw(0x233C);
     push_x_doubled = (uint16_t)(push_x + push_x);
-    fx_sbk((uint16_t)((uint16_t)(push_x_doubled + push_x_doubled) + sum_x));
+    fx_stw(0x233C, (uint16_t)((uint16_t)(push_x_doubled + push_x_doubled) + sum_x));
     push_z = fx_ldw(0x002E);
     sum_z = fx_ldw(0x233E);
     push_z_doubled = (uint16_t)(push_z + push_z);
-    fx_sbk((uint16_t)((uint16_t)(push_z_doubled + push_z_doubled) + sum_z));
+    fx_stw(0x233E, (uint16_t)((uint16_t)(push_z_doubled + push_z_doubled) + sum_z));
     push_y = fx_ldw(0x002C);
     spin = fx_ldw(FX_SPIN);
     push_y_doubled = (uint16_t)(push_y + push_y);
-    fx_sbk((uint16_t)((uint16_t)(push_y_doubled + push_y_doubled) + spin));
+    fx_stw(FX_SPIN, (uint16_t)((uint16_t)(push_y_doubled + push_y_doubled) + spin));
     fx_unspill(stack);
     fx_unspill(stack);
     fx_unspill(stack);

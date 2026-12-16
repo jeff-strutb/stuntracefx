@@ -298,9 +298,9 @@ FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, ui
                     other_car = fx_pull(stack);
                     push_strength = fx_pull(stack);
                     velocity = fx_ldw((uint16_t)(FXREC_VELOCITY + other_car));
-                    fx_sbk((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)scaled_vector_x * (int16_t)push_strength) >> 16) + velocity));
+                    fx_stw((uint16_t)(FXREC_VELOCITY + other_car), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)scaled_vector_x * (int16_t)push_strength) >> 16) + velocity));
                     other_velocity_z = fx_ldw((uint16_t)(other_car + 0x0032));
-                    fx_sbk((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)scaled_vector_z * (int16_t)push_strength) >> 16) + other_velocity_z));
+                    fx_stw((uint16_t)(other_car + 0x0032), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)scaled_vector_z * (int16_t)push_strength) >> 16) + other_velocity_z));
                     yaw_rate = fx_ldw((uint16_t)(FXREC_HEADING_RATE + other_car));
                     spin_gain = 0xC180;
                     if (yaw_rate & 0x8000) {
@@ -308,7 +308,7 @@ FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, ui
                         spin_gain = 0x3E80;
                     }
                     push_strength_x2 = (uint16_t)(push_strength + push_strength);
-                    fx_sbk((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)spin_gain * (int16_t)(uint16_t)(push_strength_x2 + push_strength_x2)) >> 16) + yaw_rate));
+                    fx_stw((uint16_t)(FXREC_HEADING_RATE + other_car), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)spin_gain * (int16_t)(uint16_t)(push_strength_x2 + push_strength_x2)) >> 16) + yaw_rate));
                     entry_distance = 0x001E;
                     fx_stw((uint16_t)(FXREC_SPREAD + other_car), entry_distance);
                     spread_radius = fx_pull(stack);
@@ -458,7 +458,7 @@ void FxNearestCar(uint16_t prev_nearest_car, uint16_t *stack)
                     fx_stw(0x2642, smoothed_gap_init);
                 }
                 smoothed_gap_stored = fx_ldw(0x2642);
-                fx_sbk((uint16_t)(smoothed_gap_stored - fx_div2(fx_div2((uint16_t)(smoothed_gap_init - lead_gap_clamped)))));
+                fx_stw(0x2642, (uint16_t)(smoothed_gap_stored - fx_div2(fx_div2((uint16_t)(smoothed_gap_init - lead_gap_clamped)))));
                 near_band = (uint16_t)((uint32_t)((int32_t)(int16_t)best_distance * (int16_t)0x0080) >> 16);
                 if ((uint16_t)(near_band - 7) & 0x8000) {
                 } else {
@@ -468,7 +468,7 @@ void FxNearestCar(uint16_t prev_nearest_car, uint16_t *stack)
                 smoothed_gap_check = fx_ldw(0x2642);
                 if ((uint16_t)(smoothed_gap_check - 0x00FF) & 0x8000) {
                 } else {
-                    fx_sbk(0x00FF);
+                    fx_stw(0x2642, 0x00FF);
                 }
                 fx_stw(FX_NEAR_CAR, prev_nearest_car);
                 half_x_3 = fx_ldw((uint16_t)(FXREC_HALF_X + prev_nearest_car));

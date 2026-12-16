@@ -63,7 +63,7 @@ void FxListClearBit0(uint16_t record_holding)
     } else {
         for (;;) {
             flags10 = fx_ldw((uint16_t)(FXREC_FLAGS10 + list_item_ptr));
-            fx_sbk((uint16_t)(flags10 & ~1));
+            fx_stw((uint16_t)(FXREC_FLAGS10 + list_item_ptr), (uint16_t)(flags10 & ~1));
             next = fx_ldw((uint16_t)(FXREC_NEXT + list_item_ptr));
             list_item_ptr = next;
             if (next != 0) {
@@ -105,7 +105,7 @@ void FxRecordHoldY(uint16_t record)
     y_held = fx_ldw((uint16_t)(FXREC_Y_HELD + record));
     if (!((uint16_t)(y_held - y_2) & 0x8000)) {
     } else {
-        fx_sbk(0);
+        fx_stw((uint16_t)(FXREC_Y_HELD + record), 0);
     }
     return;
 }
@@ -239,7 +239,6 @@ void FxRecordRaise6A(void)
     uint16_t raised_6a_value;
 
     fx_romb(0);
-    fx_ramb(0);
     record_arg = fx_ldw(GSU_RECORD_ARG);
     amount = fx_ldw(GSU_IN_AMOUNT);
     fxrec_6a = fx_ldw((uint16_t)(FXREC_BOOST + record_arg));
@@ -248,7 +247,7 @@ void FxRecordRaise6A(void)
     } else {
         raised_6a_value = 0x0180;
     }
-    fx_sbk(raised_6a_value);
+    fx_stw((uint16_t)(FXREC_BOOST + record_arg), raised_6a_value);
     return;
 }
 
@@ -275,7 +274,6 @@ void FxRecordLower82(void)
     uint16_t lowered_value_82;
 
     fx_romb(0);
-    fx_ramb(0);
     record_arg = fx_ldw(GSU_RECORD_ARG);
     amount = fx_ldw(GSU_IN_AMOUNT);
     fxrec_82 = fx_ldw((uint16_t)(FXREC_DAMAGE + record_arg));
@@ -285,7 +283,7 @@ void FxRecordLower82(void)
     } else {
         new_value_82 = 0;
     }
-    fx_sbk(new_value_82);
+    fx_stw((uint16_t)(FXREC_DAMAGE + record_arg), new_value_82);
     return;
 }
 
@@ -318,7 +316,6 @@ void FxTimersProgram(void)
     uint16_t slot_flags_again;
 
     fx_romb(0x0014);
-    fx_ramb(0);
     slot_ptr = 0x273E;
     count = 0x0014;
     for (;;) {
@@ -480,19 +477,19 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
             delta_x_byte = fx_ldb((uint16_t)(particle_ptr + 3));
             all_prev = fx_ldw((uint16_t)(particle_ptr + FXREC_ALL_PREV));
             particle_x = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_x_byte + all_prev);
-            fx_sbk(particle_x);
+            fx_stw((uint16_t)(particle_ptr + FXREC_ALL_PREV), particle_x);
             view_offset_x = fx_ldw(0x0026);
             rel_x = (uint16_t)(particle_x + view_offset_x);
             all_next = fx_ldb((uint16_t)(particle_ptr + FXREC_ALL_NEXT));
             pool = fx_ldw((uint16_t)(particle_ptr + FXREC_POOL));
             particle_y = (uint16_t)((uint16_t)(int16_t)(int8_t)all_next + pool);
-            fx_sbk(particle_y);
+            fx_stw((uint16_t)(particle_ptr + FXREC_POOL), particle_y);
             view_offset_y = fx_ldw(0x0028);
             rel_y = (uint16_t)(particle_y + view_offset_y);
             delta_z_byte = fx_ldb((uint16_t)(particle_ptr + 5));
             fxcar_0a = fx_ldw((uint16_t)(particle_ptr + FXREC_HANDLER));
             particle_z = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_z_byte + fxcar_0a);
-            fx_sbk(particle_z);
+            fx_stw((uint16_t)(particle_ptr + FXREC_HANDLER), particle_z);
             view_offset_z = fx_ldw(0x002A);
             rel_z = (uint16_t)(particle_z + view_offset_z);
             particle_flags = fx_ldb((uint16_t)(particle_ptr + 1));

@@ -168,7 +168,7 @@ static float pos[3], view[3][3], scale;
 
 static uint16_t word(uint16_t a)
 {
-    return (uint16_t)(fx_ram[fx_ram_at(a)] | fx_ram[fx_ram_at((uint16_t)(a ^ 1))] << 8);
+    return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
 }
 
 /* the output's pixels a picture pixel: how fine a solid's round must be */

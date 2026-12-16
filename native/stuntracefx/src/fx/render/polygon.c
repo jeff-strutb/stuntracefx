@@ -618,7 +618,7 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
         outcodes = fx_ldw(FX_OUTCODES);
         points_left = (uint16_t)(count_2 - 1);
         count_2 = points_left;
-        fx_sbk((outcode_pulled | outcodes));
+        fx_stw(FX_OUTCODES, (outcode_pulled | outcodes));
         if (points_left != 0) {
             continue;
         } else {

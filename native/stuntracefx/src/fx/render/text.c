@@ -190,7 +190,6 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
     bottom_row_y = fx_ldw(FX_TEXT_Y);
     small_font = 0;
     line_height = 0x0020;
-    fx_ramb(0);
     fx_cmode(0);
     palette_ptr = 0x2702;
     text_script_ptr = fx_ldw(0x2732);

@@ -78,7 +78,7 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
     if ((flags40 & 0x0100) == 0) {
     } else {
         yaw = fx_ldw((uint16_t)(FXREC_PITCH + car_record));
-        fx_sbk((uint16_t)(yaw - fx_div2(fx_div2(yaw))));
+        fx_stw((uint16_t)(FXREC_PITCH + car_record), (uint16_t)(yaw - fx_div2(fx_div2(yaw))));
     }
     pulled_wanted_speed = fx_pull(stack);
     speed = fx_ldw((uint16_t)(FXREC_SPEED + car_record));
@@ -130,14 +130,14 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
     spread = fx_ldw((uint16_t)(FXREC_SPREAD + car_record));
     if (spread == 0) {
     } else {
-        fx_sbk((uint16_t)(spread - 1));
+        fx_stw((uint16_t)(FXREC_SPREAD + car_record), (uint16_t)(spread - 1));
         sides = (0xFBEF & sides);
     }
     stuck = fx_ldw((uint16_t)(FXCAR_STUCK + car_record));
     stuck_counter = stuck;
     if (stuck & 0x8000) {
         next_stuck_counter = (uint16_t)(stuck_counter + 1);
-        fx_sbk(next_stuck_counter);
+        fx_stw((uint16_t)(FXCAR_STUCK + car_record), next_stuck_counter);
         if (!((uint16_t)(next_stuck_counter + 0x0014) & 0x8000)) {
         } else {
             sides = (3 ^ (0x0020 | (0xFBAF & sides)));
@@ -149,16 +149,16 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
                 stuck_2 = fx_ldw((uint16_t)(FXCAR_STUCK + car_record));
                 if (stuck_2 == 0) {
                 } else {
-                    fx_sbk((uint16_t)(stuck_2 - 1));
+                    fx_stw((uint16_t)(FXCAR_STUCK + car_record), (uint16_t)(stuck_2 - 1));
                 }
             } else {
                 stuck_3 = fx_ldw((uint16_t)(FXCAR_STUCK + car_record));
-                fx_sbk((uint16_t)(stuck_3 + 1));
+                fx_stw((uint16_t)(FXCAR_STUCK + car_record), (uint16_t)(stuck_3 + 1));
             }
         } else {
             stuck_counter = 0xFFD8;
             next_stuck_counter = (uint16_t)(stuck_counter + 1);
-            fx_sbk(next_stuck_counter);
+            fx_stw((uint16_t)(FXCAR_STUCK + car_record), next_stuck_counter);
             if (!((uint16_t)(next_stuck_counter + 0x0014) & 0x8000)) {
             } else {
                 sides = (3 ^ (0x0020 | (0xFBAF & sides)));
@@ -445,12 +445,12 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
         if (list == 0) {
         } else {
             flags1c = fx_ldw((uint16_t)(car_record + FXREC_FLAGS1C));
-            fx_sbk((flags1c | 0x0040));
+            fx_stw((uint16_t)(car_record + FXREC_FLAGS1C), (flags1c | 0x0040));
         }
         flags1c_2 = fx_ldw((uint16_t)(car_record + FXREC_FLAGS1C));
         if ((flags1c_2 & 0x0010) != 0) {
         } else {
-            fx_sbk((flags1c_2 | 0x0010));
+            fx_stw((uint16_t)(car_record + FXREC_FLAGS1C), (flags1c_2 | 0x0010));
             fx_stw((uint16_t)(car_record + 0x0072), 0xFFFF);
             fx_stw((uint16_t)(car_record + 0x002E), 0);
             fx_stw((uint16_t)(car_record + 0x0030), 0);
@@ -471,7 +471,7 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
         flags1c_3 = fx_ldw((uint16_t)(car_record + FXREC_FLAGS1C));
         if ((flags1c_3 & 0x0010) == 0) {
         } else {
-            fx_sbk((uint16_t)(flags1c_3 & ~0x0010));
+            fx_stw((uint16_t)(car_record + FXREC_FLAGS1C), (uint16_t)(flags1c_3 & ~0x0010));
             { FxCarPoseResult r_ = FxCarPose(car_record, stack); last_change_low_2 = r_.last_change_low; last_change_high_2 = r_.last_change_high; segment_scratch_a = r_.pose_aux; segment_scratch_b = r_.last_part_ptr; rom_at_4 = r_.rom_at; };
             { FxCarVelocityFromSegmentResult r_ = FxCarVelocityFromSegment(last_change_low_2, last_change_high_2, segment_scratch_a, car_record, segment_scratch_b, stack, rom_at_4); up_ = r_.up; course_followed_2 = r_.course_followed; entry_scratch_a = r_.result_speed; entry_scratch_b = r_.segment_entry_ptr; rom_at = r_.rom_at_out; };
             if (up_) {                       /* it returned past us */
