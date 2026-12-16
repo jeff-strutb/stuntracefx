@@ -829,6 +829,7 @@ void WindowsSubtractSetup(void)
 
 void WindowsSetupSelect(void)
 {
+    windows.setup_shown = windows.setup;
     switch (windows.setup) {
     case 0: WindowsColourAddBg12(); break;
     case 2: setup_colour_only(1, 0x03); break;

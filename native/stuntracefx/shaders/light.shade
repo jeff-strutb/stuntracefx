@@ -1,0 +1,27 @@
+/* light.shade: the race's lighting on its 3D or its sky and hills
+   (video/race_light.c), drawn into an image and laid back a pixel to a
+   texel: the fixed colour added to each channel (nshvc_input(0) above 0)
+   or taken off it (below 0), held between none and full, as the
+   original's colour maths added or took its fixed colour off the layers
+   in the view.
+
+   The game's colours are 5 bits a channel, widened to 8 (v * 8 + v / 4):
+   each channel is taken back to its 5 bits, lit there and widened again,
+   so a colour of the game's comes out as the original's maths made it. A
+   pixel between colours (a smoothed edge) keeps what it has beyond its 5
+   bits.
+
+   Inputs: 0 the way (1 add, -1 subtract); 1, 2, 3 the colour's red,
+   green and blue, 0 to 31. uv is the image's texel, a pixel to a texel.
+   The image's alpha (how much of the pixel the list covered) is kept. */
+vec4 shade(vec2 uv) {
+    vec4 c = nshvc_image(ivec2(floor(uv)));
+    vec3 f = vec3(nshvc_input(1), nshvc_input(2), nshvc_input(3));
+    vec3 k = floor(c.rgb * 255.0 + 0.5);
+    vec3 v = floor(k / 8.0);
+    vec3 rest = k - (v * 8.0 + floor(v / 4.0));
+    vec3 lit = clamp(nshvc_input(0) > 0.0 ? v + f : v - f, 0.0, 31.0);
+    vec3 out8 = clamp(lit * 8.0 + floor(lit / 4.0) + rest, 0.0, 255.0);
+
+    return vec4(out8 / 255.0, c.a);
+}
