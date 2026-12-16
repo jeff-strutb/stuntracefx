@@ -158,4 +158,38 @@ static inline void fx_car_params(uint16_t at)
 /* $04:9BC6: the push variants, by fx_work.param_push (a byte offset) */
 static inline uint16_t fx_push_variant(uint16_t param_push) { return fx_rom_word((uint16_t)(0x9BC6 + param_push)); }
 
+/* A model's header in bank $00 (a draw record's +$08), its geometry in its own bank */
+typedef struct {
+    uint16_t geometry;                  /* +$00: the model's commands */
+    uint8_t bank;                       /* +$02: their bank */
+    uint16_t points;                    /* +$03: its points */
+    uint8_t detail;                     /* +$07: its detail level */
+    uint16_t sprite_size;               /* +$10: a sprite's size */
+    uint16_t material_table;            /* +$12: its default materials ($8F91 a mark for $108A's) */
+    uint16_t lod[3];                    /* +$16, +$18, +$1A: the simpler models from 1,000, 2,000 and 3,000 away */
+} FxModelHeader;
+
+static inline FxModelHeader fx_model_header(uint16_t at)
+{
+    FxModelHeader h;
+
+    h.geometry = fx_rom_word_in(0, at);
+    h.bank = fx_rom_read(0, (uint16_t)(at + 2));
+    h.points = fx_rom_word_in(0, (uint16_t)(at + 3));
+    h.detail = fx_rom_read(0, (uint16_t)(at + 7));
+    h.sprite_size = fx_rom_word_in(0, (uint16_t)(at + 0x10));
+    h.material_table = fx_rom_word_in(0, (uint16_t)(at + 0x12));
+    h.lod[0] = fx_rom_word_in(0, (uint16_t)(at + 0x16));
+    h.lod[1] = fx_rom_word_in(0, (uint16_t)(at + 0x18));
+    h.lod[2] = fx_rom_word_in(0, (uint16_t)(at + 0x1A));
+    return h;
+}
+
+/* $14:D0DC: a burst's particles' spreads, a signed x byte and y byte for each */
+static inline int8_t fx_spray_x(uint16_t n) { return (int8_t)fx_rom_read(0x14, (uint16_t)(0xD0DC + 2 * n)); }
+static inline int8_t fx_spray_y(uint16_t n) { return (int8_t)fx_rom_read(0x14, (uint16_t)(0xD0DD + 2 * n)); }
+
+/* $14:896C: the perspective scale for each depth step */
+static inline uint16_t fx_depth_scale(uint16_t i) { return fx_rom_word_in(0x14, (uint16_t)(0x896C + 2 * i)); }
+
 #endif
