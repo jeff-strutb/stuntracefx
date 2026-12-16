@@ -441,6 +441,7 @@ void ChampionshipSpritesHide(void)
 {
     int i;
 
+    g.hud_lamp_hidden = 1;
     OamHideRange(36, 0x15);
     OamHideRange(96, 0x10);
     for (i = 0; i < 4; i++)
@@ -454,7 +455,7 @@ void HudSpritesHide(void)
 {
     g.hud_map_y_b = 0xF8;
     g.gauge_place[6] = 0xF8;
-    g.hud_time_hidden = g.hud_boost_hidden = 1;
+    g.hud_time_hidden = g.hud_boost_hidden = g.hud_map_hidden = 1;
     if (g.hud_mode) {
         OamHideRange(75, 0x0C);
         OamHideRange(96, 0x20);
@@ -484,7 +485,7 @@ void HudSpritesPlace(void)
     static const uint8_t at94[5] = {119, 121, 123, 125, 127};
     int i;
 
-    g.hud_boost_hidden = 0;
+    g.hud_boost_hidden = g.hud_map_hidden = 0;
     if (!g.race_skipped) {
         g.hud_time_hidden = 0;
         for (i = 0; i < 7; i++)
@@ -512,8 +513,9 @@ void OamHideForHudMode(void)
 
     g.hud_map_y_b = 0xE0;
     g.gauge_place[6] = 0xE0;
+    g.hud_lamp_hidden = 1;
     if (g.hud_mode != 2)
-        g.hud_time_hidden = g.hud_boost_hidden = 1;
+        g.hud_time_hidden = g.hud_boost_hidden = g.hud_map_hidden = 1;
     for (i = 36; i < 36 + 0x15; i++)
         set_y(i, 0xE0);
     if (!g.hud_mode) {
@@ -1067,7 +1069,6 @@ static int piece_root(int *up, int i)
  */
 static void place_full(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count, int results);
 
-void sprites_place_full(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count) { place_full(out, in, count, 0); }
 
 /* The results' page (race_results_list): the page's sprites (the car, its
    text) at the original's picture's place, the car whole as it drives in

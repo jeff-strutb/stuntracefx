@@ -173,19 +173,29 @@ static uint16_t asr3(uint16_t v)
  */
 static void map_marker_sprites(uint8_t origin_x, uint8_t origin_y, int step, int n)
 {
+    int one = !g.split_screen && step > 0;  /* panel B's for one player: the readouts keep the dots (hud/race_readouts.c) */
+
+    if (one)
+        g.hud_dots = 0;
     for (int i = 0; objects.list[i]; i++) {
         const Object *o = obj_at(objects.list[i]);
-        uint16_t v, sx;
+        uint16_t v, sx, look;
 
         v = asr3(o->x);
         sx = (uint8_t)(((uint16_t)(v >> 8 | v << 8) + origin_x) & 0xFF);
         v = asr3((uint16_t)-o->z);
         v = (uint16_t)((uint16_t)(v + (uint16_t)(origin_y << 8)) & 0xFF00);
+        look = ram_code_7f16((uint16_t)(0x0B46 + 2 * (o->list_kind & 0x07)));
+        if (one && g.hud_dots < sizeof g.hud_dot_x) {
+            g.hud_dot_x[g.hud_dots] = (uint8_t)sx;
+            g.hud_dot_y[g.hud_dots] = (uint8_t)(v >> 8);
+            g.hud_dot_look[g.hud_dots] = look;
+            g.hud_dots++;
+        }
         sprite_x_set(n, (uint8_t)sx);
         sprite_y_set(n, (uint8_t)(v >> 8));
-        v = ram_code_7f16((uint16_t)(0x0B46 + 2 * (o->list_kind & 0x07)));
-        sprite_tile_set(n, (uint8_t)v);
-        sprite_attributes_set(n, (uint8_t)(v >> 8));
+        sprite_tile_set(n, (uint8_t)look);
+        sprite_attributes_set(n, (uint8_t)(look >> 8));
         n += step;
     }
 }
@@ -234,6 +244,8 @@ static void hud_panel_sprites_x(uint8_t x_offset, int base)
         {0x0A, 0, 36}, {0x18, 0, 37}, {0x26, 1, 38}};
     uint8_t v0 = (uint8_t)(g.hud_slide + x_offset), v = v0, x;
 
+    if (!base && !g.split_screen)
+        g.hud_lamp_slid = 1;            /* the one-player readouts' lamp (hud/race_readouts.c) */
     for (int i = 0; i < 4; i++) {
         if (i)
             v = (uint8_t)(v + 0x10);

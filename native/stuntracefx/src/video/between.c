@@ -15,6 +15,7 @@
 #include "race/race.h"
 #include "system/state.h"
 #include "video/between.h"
+#include "video/race_hud.h"
 #include "video/video.h"
 
 enum {
@@ -279,10 +280,12 @@ void video_update_end(void)
     deferring = 0;
     if (!pic.race.on) {
         steps_sprites.kept = 0;
+        race_hud_step_end();            /* forgets its steps off the race */
         return;
     }
     if (!race_step_updated())
         return;
+    race_hud_step_end();
     memcpy(steps_sprites.s[0], steps_sprites.s[1], sizeof steps_sprites.s[0]);
     steps_sprites.count[0] = steps_sprites.count[1];
     steps_sprites.count[1] = pic.sprite_count > 128 ? 128 : pic.sprite_count;
@@ -341,7 +344,7 @@ static int same_screen(const Picture *a, const Picture *b)
 
 /* With one player, a sprite in the lines the original blanked: parked above
    the top (Y $F0 on), wholly above line 16, or from line 208, as the full
-   window leaves them out (sprites_place_full). Moved from there it is
+   window left them out (the results' page still does: sprites_place_results). Moved from there it is
    placed anew, not eased: the original showed it at once where it went
    (the start's lights, set from line 0 to 40 in one step, dropped into
    their housing over the step; Jeff, 2026-11-30: "the colors seem to drop

@@ -15,6 +15,9 @@
 /* the glyph sprites' tables in Game.glyph_sprite_block: where each one starts (24 words each) */
 enum { GS_X = 0, GS_Y = 24, GS_GLYPH = 48, GS_STEP = 72, GS_TARGET = 96 };
 
+/* what the one-player panel row's right box shows (g.hud_box) */
+enum { HUD_BOX_NONE, HUD_BOX_RANK_REST, HUD_BOX_DASHES, HUD_BOX_BEST_TIME, HUD_BOX_NO_TIME, HUD_BOX_STARS };
+
 typedef struct {
     /* ---- the session: boot, modes, what was chosen ---- */
     uint8_t car[2];                     /* $0D89, $0D8A: each player's car, 0 to 3, 4 for none */
@@ -272,6 +275,16 @@ typedef struct {
     uint8_t hud_damage_held, hud_boost_held;    /* those values */
     uint8_t hud_rest;                   /* the tries left as the HUD was set up: its REST, as the original drew it once */
     uint8_t hud_rank;                   /* the rank the HUD last took (set up, then each frame of the race: HudDigitSprites62) */
+    uint8_t hud_box;                    /* what the panel row's right box shows, as the HUD's set-up chose (HUD_BOX_*) */
+    uint8_t hud_best[3];                /* the best time it shows: minutes, seconds, hundredths, BCD (HudBestTimeDigits) */
+    uint8_t hud_lamp_lights;            /* the start lamp's lights lit, 0-3 (ResultsPanelSteps' lines) */
+    uint8_t hud_lamp_go;                /* they have turned to go (its marks) */
+    uint8_t hud_lamp_hidden;            /* the lamp put out of sight (OamHideForHudMode, ChampionshipSpritesHide) */
+    uint8_t hud_lamp_slid;              /* its place taken from the slide (until then parked off the screen as the HUD's list put it) */
+    uint8_t hud_map_hidden;             /* the course map and its dots the same (OamHideForHudMode, HudSpritesHide) */
+    uint8_t hud_dots;                   /* the map's dots as MapMarkersPanelB last plotted them: how many, */
+    uint8_t hud_dot_x[32], hud_dot_y[32];   /* their places on the original's screen (Y $F0 on above the top), */
+    uint16_t hud_dot_look[32];          /* their character and attributes */
     uint16_t slide_value, slide_step, slide_target, slide_direction; /* $19F6, $19F8, $19FA, $19FC */
     uint16_t hud_point_index;           /* $0D6B */
     uint16_t hud_point_x, hud_point_y;  /* $0D6D, $0D6F */

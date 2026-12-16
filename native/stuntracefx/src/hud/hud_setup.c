@@ -136,6 +136,9 @@ static void digit_tiles(int n, uint8_t d)
 /* The five digits of a BCD time into the best time's sprites. */
 static void time_tiles(uint8_t min, uint8_t sec, uint8_t hund)
 {
+    g.hud_best[0] = min;
+    g.hud_best[1] = sec;
+    g.hud_best[2] = hund;
     digit_tiles(0x3C, min & 0x0F);
     digit_tiles(0x3E, (uint8_t)(sec >> 4));
     digit_tiles(0x58, sec & 0x0F);
@@ -151,7 +154,11 @@ static void race_hud_sprites_hide(void)
 }
 
 /* @routine 03:DF61 HudBestTimeSprites */
-static void hud_best_time_sprites(void) { HUD_BYTES(best_time_sprites); }
+static void hud_best_time_sprites(void)
+{
+    g.hud_box = HUD_BOX_BEST_TIME;
+    HUD_BYTES(best_time_sprites);
+}
 
 /* @routine 03:DF10 HudBestTimeDigits: a packed time as the best time. */
 void HudBestTimeDigits(uint16_t packed)
@@ -163,7 +170,11 @@ void HudBestTimeDigits(uint16_t packed)
     hud_best_time_sprites();
 }
 
-static void no_time(void) { HUD_BYTES(no_time_sprites); }
+static void no_time(void)
+{
+    g.hud_box = HUD_BOX_NO_TIME;
+    HUD_BYTES(no_time_sprites);
+}
 static void flags(void) { HUD_BYTES(flag_sprites); }
 
 /* HUD mode 3: returns 1 to go on as mode 0. */
@@ -219,6 +230,7 @@ static void mode_stunt(void)
         return;
     }
     race_hud_sprites_hide();
+    g.hud_box = HUD_BOX_STARS;
     HUD_BYTES(stunt_score_sprites);
     palettes.target = 0x2127;
 }
@@ -240,6 +252,7 @@ static void mode_speed_battle(int speed)
         sprite_tile_set(0x3E, 0x3F);
         sprite_tile_set(0x3C, 0x3F);
         HUD_BYTES(battle_alt_sprites);
+        g.hud_box = HUD_BOX_DASHES;
         race_hud_sprites_hide();
     } else {
         player_tiles(g.player_rank[0], 0x3E);
@@ -247,6 +260,7 @@ static void mode_speed_battle(int speed)
         HUD_BYTES(battle_p1_sprites);
         player_tiles(g.tries_left, 0x3C);
         g.hud_rest = g.tries_left;
+        g.hud_box = HUD_BOX_RANK_REST;
         HUD_BYTES(battle_p2_sprites);
         if (g.time_override) {
             palettes.target = 0x3947;
@@ -275,6 +289,10 @@ void RaceHudSetup(void)
     oam_high_table_from_list(0x01AA);
     g.hud_time_hidden = g.hud_boost_hidden = 0;
     g.hud_gauges_held = 0;
+    g.hud_box = HUD_BOX_NONE;
+    g.hud_lamp_lights = g.hud_lamp_go = g.hud_lamp_hidden = g.hud_lamp_slid = 0;
+    g.hud_map_hidden = 0;
+    g.hud_dots = 0;
     switch (g.hud_mode) {
     case 3:
         if (mode_all())

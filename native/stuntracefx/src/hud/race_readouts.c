@@ -52,12 +52,16 @@ enum {
     TIME_Y = 140, TIME_TICK = 20, TIME_TICKS = 21,
     TIME_LAST_X = 0xAC + 0x2E,          /* the hundredths' last digit's left column once the time is in */
     MAP_END_X = 0x1F - 8,               /* the boost row's left cap once in */
-    MAP_FRAME_X = 0x2A - 0x0D,          /* the course map's frame once in (it stays in the sprite table) */
-    MAP_FRAME_TOP = 72, MAP_FRAME_BOTTOM = 76
+    MAP_FRAME_X = 0x2A - 0x0D,          /* the course map's frame once in */
+    MAP_FRAME_TOP = 72, MAP_FRAME_BOTTOM = 76, MAP_Y = 0x70,
+    DASH = 63,                          /* the right box's dash, where there is no best time */
+    LAMP_X = 0x10, LAMP_Y = 32, LAMP_TOP = 164, LAMP_BOTTOM = 168,  /* the start lamp's housing, once in */
+    LIGHT_Y = 40, LIGHT_ON = 160, LIGHT_GO = 162
 };
 
 static HudGlyph *out_at;
 static int out_n, out_max;
+static uint16_t next_id;                /* the next glyph's id: the readout's in the high byte */
 
 /* the columns of character `name` holding a pixel, bit 7 the leftmost */
 static unsigned columns_of(unsigned name)
@@ -93,6 +97,7 @@ static void put(unsigned name, int size, int palette, int hflip, int vflip, int 
     if (out_n >= out_max)
         return;
     o = &out_at[out_n++];
+    o->id = next_id++;
     o->name = (uint16_t)(name & 0x1FF);
     o->size = (uint8_t)size;
     o->palette = (uint8_t)palette;
@@ -206,17 +211,51 @@ static void speed(void)
     place_panel(first);
 }
 
-static void rank_and_rest(void)
+/* The panel row's right box, as the HUD's set-up chose (hud_box): the rank and the tries left (Speed Trax, the
+   attract demo), or a dash in each where the race is skipped; the best time with its ticks, or dashes where there is none (a course with the time set, Stunt
+   Trax's time trial); the stars collected of the 40 (Stunt Trax). */
+static void right_box(void)
 {
-    int first;
+    static const int dash_x[5] = { 171, 187, 195, 213, 221 };
+    int first = out_n, k;
 
-    if (g.hud_mode != 0 || g.race_skipped)
+    switch (g.hud_box) {
+    case HUD_BOX_RANK_REST:
+        digit(g.hud_rank, RANK_X, DIGIT_Y);
+        place_panel(first);
+        first = out_n;
+        digit(g.hud_rest, REST_X, DIGIT_Y);
+        break;
+    case HUD_BOX_DASHES:
+        put(DASH, 1, 3, 0, 0, RANK_X, DIGIT_Y + 8);
+        place_panel(first);
+        first = out_n;
+        put(DASH, 1, 3, 0, 0, REST_X, DIGIT_Y + 8);
+        break;
+    case HUD_BOX_BEST_TIME:
+        digit(g.hud_best[0] & 0x0Fu, 172, DIGIT_Y);
+        digit(g.hud_best[1] >> 4, 188, DIGIT_Y);
+        digit(g.hud_best[1] & 0x0Fu, 196, DIGIT_Y);
+        digit(g.hud_best[2] >> 4, 212, DIGIT_Y);
+        digit(g.hud_best[2] & 0x0Fu, 220, DIGIT_Y);
+        put(TIME_TICK, 1, 3, 0, 0, 180, DIGIT_Y);
+        put(TIME_TICKS, 1, 3, 0, 0, 204, DIGIT_Y);
+        break;
+    case HUD_BOX_NO_TIME:
+        for (k = 0; k < 5; k++)
+            put(DASH, 1, 3, 0, 0, dash_x[k], DIGIT_Y + 4);
+        put(TIME_TICK, 1, 3, 0, 0, 180, DIGIT_Y);
+        put(TIME_TICKS, 1, 3, 0, 0, 204, DIGIT_Y);
+        break;
+    case HUD_BOX_STARS:
+        digit(g.stunt_score_high >> 4, 189, DIGIT_Y);
+        digit(g.stunt_score_high & 0x0Fu, 197, DIGIT_Y);
+        digit(4, 221, DIGIT_Y);
+        digit(0, 229, DIGIT_Y);
+        break;
+    default:
         return;
-    first = out_n;
-    digit(g.hud_rank, RANK_X, DIGIT_Y);
-    place_panel(first);
-    first = out_n;
-    digit(g.hud_rest, REST_X, DIGIT_Y);
+    }
     place_panel(first);
 }
 
@@ -287,6 +326,86 @@ static void boost(void)
     place_edge(first, -1, map_left());
 }
 
+/* the lamp's leftmost column once in: its housing's first inked column at the slide's place, $10 */
+static int lamp_left(void)
+{
+    int f, l, f2, l2, top = inked(LAMP_TOP, 2, &f, &l), bottom = inked(LAMP_BOTTOM, 2, &f2, &l2);
+
+    if (!top && !bottom)
+        return LAMP_X;
+    return LAMP_X + (top && (!bottom || f <= f2) ? f : f2);
+}
+
+/* The start lamp at the view's top left: its housing, two rows of four 16 x 16 pieces, and the lights lit so far,
+   red until they turn to go. Parked off the screen until the start's slide; then it slides with hud_slide, in to $10
+   and out again, as the original placed it: each
+   piece's X in 8 bits, at $B0 on parked off the screen (SpriteYOnScreen); the first two lights a pixel further when
+   the place before reached $B0, as the original's add took that carry. Gone once the race runs (player 1's phase 6
+   on). It goes to the screen's own left edge (screen_lamp_anchor_x). */
+static void lamp(void)
+{
+    static const unsigned top[4] = { LAMP_TOP, LAMP_TOP + 1, LAMP_TOP + 1, LAMP_TOP + 2 };
+    static const unsigned bottom[4] = { LAMP_BOTTOM, LAMP_BOTTOM + 1, LAMP_BOTTOM + 1, LAMP_BOTTOM + 2 };
+    static const struct { uint8_t add, fresh; } light[3] = { { 0x0A, 0 }, { 0x18, 0 }, { 0x26, 1 } };
+    uint8_t v0 = g.hud_slide, v = v0;
+    int first = out_n, i, x0 = 0x7FFF, x1 = -0x7FFF, y0 = 0x7FFF, y1 = -0x7FFF, dx, dy, k;
+
+    if (!g.hud_lamp_slid || g.hud_lamp_hidden || g.player_phase[0] >= 6)
+        return;
+    for (i = 0; i < 4; i++) {
+        if (i)
+            v = (uint8_t)(v + 0x10);
+        put(top[i], 2, 3, 0, 0, SpriteYOnScreen(v), LAMP_Y);
+        put(bottom[i], 2, 3, 0, 0, SpriteYOnScreen(v), LAMP_Y + 16);
+    }
+    for (i = 0; i < 3; i++) {
+        int carry = !light[i].fresh && v >= 0xB0;
+
+        v = (uint8_t)(v0 + light[i].add + carry);
+        if (i < g.hud_lamp_lights)
+            put(g.hud_lamp_go ? LIGHT_GO : LIGHT_ON, 2, 3, 0, 0, SpriteYOnScreen(v), LIGHT_Y);
+    }
+    /* on the view's rows, a piece right of the view is parked; the lamp may hang out left of it */
+    for (i = k = first; i < out_n; i++)
+        if (out_at[i].x < VIEW_X + VIEW_W)
+            out_at[k++] = out_at[i];
+    out_n = k;
+    if (out_n == first)
+        return;
+    for (i = first; i < out_n; i++) {
+        x0 = out_at[i].x < x0 ? out_at[i].x : x0;
+        x1 = out_at[i].x + 15 > x1 ? out_at[i].x + 15 : x1;
+        y0 = out_at[i].y < y0 ? out_at[i].y : y0;
+        y1 = out_at[i].y + 15 > y1 ? out_at[i].y + 15 : y1;
+    }
+    dx = screen_lamp_anchor_x(x0, x1, lamp_left());
+    dy = screen_anchor_y(y0, y1);
+    for (i = first; i < out_n; i++) {
+        out_at[i].x += dx;
+        out_at[i].y += dy;
+    }
+}
+
+/* The course map at the view's lower left: its frame, four 16 x 16 pieces at hud_panel_b_x - $0D, which slides out
+   to $2A at the start, and over it the dots as MapMarkersPanelB last plotted them, from when the map is in (the first
+   listed on top).
+   With the boost row, on the outermost left box's edge. */
+static void map(void)
+{
+    uint8_t x = (uint8_t)(g.hud_panel_b_x - 0x0D);
+    int first = out_n, i;
+
+    if (g.hud_map_hidden)
+        return;
+    put(MAP_FRAME_TOP, 2, 3, 0, 0, x, MAP_Y);
+    put(MAP_FRAME_TOP + 2, 2, 3, 0, 0, (uint8_t)(x + 16), MAP_Y);
+    put(MAP_FRAME_BOTTOM, 2, 3, 0, 0, x, MAP_Y + 16);
+    put(MAP_FRAME_BOTTOM + 2, 2, 3, 0, 0, (uint8_t)(x + 16), MAP_Y + 16);
+    for (i = g.hud_dots - 1; i >= 0; i--)
+        put_word(g.hud_dot_look[i], 1, g.hud_dot_x[i], y_of((uint16_t)(g.hud_dot_y[i] << 8)));
+    place_edge(first, -1, map_left());   /* a piece beside the view (parked, or wrapped round) is not shown */
+}
+
 /* the rightmost column the time reaches once in: the hundredths' last digit's, by the widest digit */
 static int time_right(void)
 {
@@ -304,7 +423,8 @@ static void race_time(void)
     int x = g.hud_marker_x, first = out_n;
     unsigned hund = (unsigned)(g.clock_fraction >> 8) & 0xFF, sec = g.clock_seconds & 0xFF;
 
-    if (g.hud_mode == 1 || g.race_skipped || g.hud_time_hidden || g.hud_hold)
+    /* Stunt Trax shows it only when its HUD is blank (a time trial: hud_blank), and its hold does not hide it */
+    if (g.race_skipped || g.hud_time_hidden || (g.hud_mode == 1 ? !g.hud_blank : g.hud_hold != 0))
         return;
     digit(g.clock_minutes & 0x0F, x, TIME_Y);
     put(TIME_TICK, 1, 3, 0, 0, x + 8, TIME_Y);
@@ -318,24 +438,17 @@ static void race_time(void)
 
 int race_readouts(HudGlyph *out, int max)
 {
+    /* in drawing order: the later over the earlier (none overlap but the gauges' markers, drawn after their cells) */
+    static void (*const readout[])(void) = { lamp, map, speed, right_box, damage, boost, race_time };
+    unsigned k;
+
     out_at = out;
     out_n = 0;
     out_max = max;
-    speed();
-    rank_and_rest();
-    damage();
-    boost();
-    race_time();
-    return out_n;
-}
 
-int race_readouts_slot(int slot)
-{
-    if ((slot >= 57 && slot <= 59) || (slot >= 64 && slot <= 86))
-        return 1;
-    if (slot >= 60 && slot <= 63)
-        return g.hud_mode == 0 && !g.race_skipped;
-    if (slot >= 116 && slot <= 127)
-        return g.hud_mode != 1 && !g.race_skipped;
-    return 0;
+    for (k = 0; k < sizeof readout / sizeof readout[0]; k++) {
+        next_id = (uint16_t)(k << 8);
+        readout[k]();
+    }
+    return out_n;
 }

@@ -1,46 +1,32 @@
 /*
- * race_hud.c: the one-player race's HUD pieces (the time, the speed's and
- * rank's digits, the lamps, the gauges, the map and its dots, the words
- * and big numbers) drawn as the game's own 2D: a draw list over the 3D,
- * each piece a rectangle of the race art in its colours (Jeff, 2026-12-16:
- * the 2D rewrite).
+ * race_hud.c: the one-player race's HUD drawn as the game's own 2D: a
+ * draw list over the 3D, the panel row's boxes and then the readouts
+ * (hud/race_readouts.c: the start lamp, the course map and its dots, the
+ * speed, the right box, the damage and boost gauges, the time), each glyph
+ * a rectangle of the race art in its colours (Jeff, 2026-12-16: the 2D
+ * rewrite). No sprite table: the readouts come from the race's state.
  *
- * The readouts (the speed, rank, tries left, damage and boost gauges and
- * the time) come from the race's state (hud/race_readouts.c) and are drawn
- * over the rest. The rest (the start lamp, the map and its markers, Stunt
- * Trax's score, the best times, the words) the HUD's routines still say as
- * the original's did, by the pieces in pic.sprites, placed for the window
- * by sprites_place_full; this draws them, leaving out the table's copies
- * of the readouts (race_readouts_slot). The art is made into a picture for each set of 16
- * colours the pieces use, made again when the art or those colours change:
- * character n in a cell of its own at column n & 15, row n >> 4, its edge
- * texels repeated once round it, so that a pixel at a character's edge
- * mixes only its own texels (the samples the edge covers do the rest, as
- * they did on the console's sprites). A piece of 16 x 16 shows the four
- * characters n, n + 1, n + 16, n + 17, across within a row of 16 and down
- * within a page of 256; each is drawn as a rectangle of its own.
+ * The art is made into a picture for each set of 16 colours the readouts
+ * use, made again when the art or those colours change: character n in a
+ * cell of its own at column n & 15, row n >> 4, its edge texels repeated
+ * once round it, so that a pixel at a character's edge mixes only its own
+ * texels (the samples the edge covers do the rest). A 16 x 16 glyph shows
+ * the four characters n, n + 1, n + 16, n + 17, across within a row of 16
+ * and down within a page of 256; each is drawn as a rectangle of its own,
+ * and neighbours from the same picture in one call.
  *
- * The panel row's boxes (SPEED, DAMAGE, RANK, REST) go first, under the
- * pieces. The whole list is the picture's top layer and takes none of the
- * race's windows or colour maths (picture.c full_window_draw): the 3D's
- * lighting never reaches the HUD (Jeff, 2026-12-16: "the HUD should always
- * sit as the last layer on the screen, not effected by 3d scene
- * rendering").
- *
- * Order: a piece listed earlier shows over one listed later, so they are
- * drawn last first. A piece of priority 0 or 1 went behind the 3D and the
- * backdrop, which cover the whole window, so none is drawn.
+ * The whole list is the picture's top layer and takes none of the race's
+ * windows or colour maths (picture.c full_window_draw): the 3D's lighting
+ * never reaches the HUD (Jeff, 2026-12-16: "the HUD should always sit as
+ * the last layer on the screen, not effected by 3d scene rendering").
+ * Between updates the readouts move smoothly (ease).
  */
 #include <string.h>
 
-#include <stdio.h>
-#include <stdlib.h>
-#include "system/state.h"
 #include "nshvc/nshvc.h"
-static long tl_cnt[128]; static int tl_first[128], tl_last[128]; static unsigned tl_seen[128][16]; static int tl_ns[128];
-static void tmp_left_tab(int i, long c, int f, int l, const unsigned *seen, int n) { tl_cnt[i] = c; tl_first[i] = f; tl_last[i] = l; memcpy(tl_seen[i], seen, sizeof tl_seen[i]); tl_ns[i] = n; }
-void tmp_left_dump(void) { int i, k; for (i = 0; i < 128; i++) if (tl_cnt[i]) { fprintf(stderr, "LEFT %3d n=%ld frames %d-%d:", i, tl_cnt[i], tl_first[i], tl_last[i]);
-  for (k = 0; k < tl_ns[i]; k++) fprintf(stderr, " n%u p%u s%u%s%s", tl_seen[i][k] & 0x1FF, tl_seen[i][k] >> 9 & 7, tl_seen[i][k] >> 12 & 3, tl_seen[i][k] >> 14 & 1 ? "h" : "", tl_seen[i][k] >> 15 & 1 ? "v" : ""); fprintf(stderr, "\n"); } }
+#include "hud/race_readouts.h"
+#include "race/race.h"
+#include "video/between.h"
 #include "hud/race_readouts.h"
 #include "video/picture.h"
 #include "video/race_hud.h"
@@ -183,43 +169,96 @@ static void glyph_draw(unsigned name, int w, int h, int palette, int hflip, int 
         }
 }
 
-static void piece_draw(const nshvc_sprite *s)
+/* ---- between updates ---- */
+
+enum {
+    GLYPHS = 256,
+    EASE_FAR = 32,                      /* a glyph moved further in an update: placed anew */
+    STEP_FAR = 64                       /* the same in a step */
+};
+
+/* the readouts at the last two steps' ends (race_hud_step_end) */
+static HudGlyph step_glyphs[2][GLYPHS];
+static int step_count[2], steps_kept;
+
+static int same_look(const HudGlyph *a, const HudGlyph *b)
 {
-    glyph_draw(sprite_name_of(s), s->width, s->height, (int)s->palette, s->hflip, s->vflip,
-               (float)s->x + (float)s->x_sub / 256.0f, (float)s->y + (float)s->y_sub / 256.0f);
+    return a->id == b->id && a->name == b->name && a->size == b->size && a->palette == b->palette && a->hflip == b->hflip &&
+           a->vflip == b->vflip;
 }
 
-nshvc_draw_list race_hud_draw(const nshvc_sprite *pieces, uint32_t count)
+static const HudGlyph *find(const HudGlyph *list, int n, const HudGlyph *like)
+{
+    int i;
+
+    for (i = 0; i < n; i++)
+        if (same_look(&list[i], like))
+            return &list[i];
+    return NULL;
+}
+
+void race_hud_step_end(void)
+{
+    if (!race_full_window()) {
+        steps_kept = 0;
+        return;
+    }
+    memcpy(step_glyphs[0], step_glyphs[1], sizeof step_glyphs[0]);
+    step_count[0] = step_count[1];
+    step_count[1] = race_readouts(step_glyphs[1], GLYPHS);
+    if (steps_kept < 2)
+        steps_kept++;
+}
+
+/* A picture between two updates shows the update before's readouts (its game state is in while the picture draws),
+   each glyph eased towards its place at the newest update by the update's progress; one a step moved (the map's
+   dots, the gauges' markers: the race's HUD changes a step at a time) from the step before's place by the step's
+   progress, as the 3D is. A glyph not in both, or that changed its look, is not eased. */
+static void ease(HudGlyph *glyphs, int n)
+{
+    static HudGlyph newest[GLYPHS];
+    float t = video_between(), st;
+    int m, i;
+
+    if (!video_between_eased())
+        return;
+    video_between_world_out();
+    m = race_readouts(newest, GLYPHS);
+    video_between_world_in();
+    for (i = 0; i < n; i++) {
+        const HudGlyph *b = find(newest, m, &glyphs[i]);
+
+        if (b) {
+            glyphs[i].x = tween_position(glyphs[i].x, b->x, t, EASE_FAR);
+            glyphs[i].y = tween_position(glyphs[i].y, b->y, t, EASE_FAR);
+        }
+    }
+    if (steps_kept < 2)
+        return;
+    st = race_step_progress(t);
+    for (i = 0; i < n; i++) {
+        const HudGlyph *a = find(step_glyphs[0], step_count[0], &glyphs[i]), *b = find(step_glyphs[1], step_count[1], &glyphs[i]);
+
+        if (a && b && (a->x != b->x || a->y != b->y)) {
+            glyphs[i].x = tween_position(a->x, b->x, st, STEP_FAR);
+            glyphs[i].y = tween_position(a->y, b->y, st, STEP_FAR);
+        }
+    }
+}
+
+nshvc_draw_list race_hud_draw(void)
 {
     const ScreenShape *sh = screen_shape();
-    static HudGlyph glyphs[128];
+    static HudGlyph glyphs[GLYPHS];
     int i, n;
 
     if (!list.id)
         list = nshvc_draw_list_create();
     nshvc_draw_list_clear(list, (uint32_t)sh->width, (uint32_t)sh->height);
-    race_panel_boxes_draw(list);        /* the panel row's boxes, under the pieces that sit on them */
+    race_panel_boxes_draw(list);        /* the panel row's boxes, under the readouts that sit on them */
     atlases_check();
-    for (i = (int)count - 1; i >= 0; i--) {
-        const nshvc_sprite *s = &pieces[i];
-
-        if (s->priority < 2 || !s->width || !s->height)
-            continue;
-        if (s->x >= sh->width || s->y >= sh->height || s->x + s->width * 8 <= 0 || s->y + s->height * 8 <= 0)
-            continue;
-        if (race_readouts_slot(i))
-            continue;                   /* drawn below from the race's state */
-        { static int reg; static unsigned seen[128][16]; static int ns[128]; static long cnt[128]; static int first[128], last[128]; static int pic; int k2; unsigned key = sprite_name_of(s) | s->palette << 9 | s->width << 12 | s->hflip << 14 | s->vflip << 15;   /* TEMPORARY */
-          static void (*dump)(void);
-          if (getenv("TMP_LEFT")) { extern void tmp_left_dump(void); if (!reg) { reg = 1; atexit(tmp_left_dump); }
-            if (i == (int)count - 1 || 1) { }
-            cnt[i]++; if (!first[i]) first[i] = g.frame_count; last[i] = g.frame_count;
-            for (k2 = 0; k2 < ns[i]; k2++) if (seen[i][k2] == key) break; if (k2 == ns[i] && ns[i] < 16) seen[i][ns[i]++] = key;
-            tmp_left_tab(i, cnt[i], first[i], last[i], seen[i], ns[i]); } (void)dump; (void)pic; }
-        piece_draw(s);
-    }
-    n = race_readouts(glyphs, (int)(sizeof glyphs / sizeof glyphs[0]));
-    /* the readouts, from the race's state (hud/race_readouts.c), over the pieces */
+    n = race_readouts(glyphs, GLYPHS);
+    ease(glyphs, n);
     for (i = 0; i < n; i++)
         glyph_draw(glyphs[i].name, glyphs[i].size, glyphs[i].size, glyphs[i].palette, glyphs[i].hflip, glyphs[i].vflip,
                    (float)glyphs[i].x, (float)glyphs[i].y);

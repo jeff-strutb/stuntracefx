@@ -35,9 +35,7 @@ The game's logic (what the original computed) stays. What changes is how its res
 | screen | piece | state |
 |---|---|---|
 | race, one player, full window | sky and hills (BG2 tiles, the sky's colour per line) | **done** (`video/backdrop.c`) |
-| race, one player | HUD pieces: digits, lamps, countdown, time, boost, gauges, map and its dots (sprites) | **drawn natively** (`video/race_hud.c`); the HUD's routines still say what shows where through `pic.sprites` |
-| race, one player | HUD readouts: speed and MPH, rank, REST, damage gauge, boost row, time | **from the race's state** (`hud/race_readouts.c`) |
-| race, one player | HUD: start lamp, map and its markers, Stunt Trax's score, best times, words | next: still from `pic.sprites` |
+| race, one player | HUD: start lamp, map and its dots, speed, rank, REST, stars, best time, damage, boost, time | **done**: drawn natively (`video/race_hud.c`) from the race's state (`hud/race_readouts.c`); the window reads no sprite table |
 | race, one player | panel boxes and frame (already images in the 3D's list) | indexed images: to RGBA |
 | race, one player | window bands, fixed-colour bands (fades), colour cycling | |
 | race, two players | backdrop and panels (already images in the list), frame (BG1 tiles), sprites | |
@@ -78,9 +76,9 @@ sprites' windows and colour maths, so they follow the split screen's openings as
 lighting. Checked headless on Metal at 960 x 540: the Battle Trax launch (`SRFX_COURSE=0x10`), 1,500 pictures, the boxes
 in place with their digits and the box grey the same in every race picture.
 
-The HUD's routines still say what shows where, as the original's did: pieces in `pic.sprites`, placed for the window
-by `sprites_place_full`. `race_hud.c` draws them. A piece listed earlier shows over one listed later, so they are drawn
-last first. Pieces of priority 0 or 1 lay behind the 3D and the backdrop, which cover the window, so they aren't drawn.
+At this step the HUD's routines still said what shows where, as the original's did: pieces in `pic.sprites`, placed
+for the window by `sprites_place_full` (both gone from the race window since: below). `race_hud.c` draws them. A
+piece listed earlier shows over one listed later, so they are drawn last first. Pieces of priority 0 or 1 lay behind the 3D and the backdrop, which cover the window, so they aren't drawn.
 The art (characters $200-$3FF) is decoded into an RGBA picture for each set of 16 colours it is drawn in, at 128 + 16p.
 Each character sits in a 10 x 10 cell with its edge texels repeated round it, so an edge pixel mixes only its own
 texels. Each picture is remade when the art or its colours change. Each character of a piece is a rectangle. A tall
@@ -125,9 +123,8 @@ is also out of sight while the HUD holds (`hud_hold`), in Stunt Trax (its own ti
 The gauges show the values `HudGaugesPanelB` last took: it follows them while panel B is in and they stay after, as
 the original's sprites kept them; before it first runs the bars show empty, as the HUD's list set them.
 
-The old routines still write the table (the two-player screen and the results' page draw from it). In the race's
-whole window, `race_hud.c` leaves the table's copies of the readouts out (`race_readouts_slot`) and draws the
-readouts over the remaining pieces.
+The old routines still write the table (the two-player screen and the results' page draw from it). The race's whole
+window no longer reads it (next section).
 
 What changed on screen: the values are the race's as the picture is drawn, a step or two fresher than the table's,
 which held what it last copied (the speed read 044 where the table showed 031). The slide-ins at the start are smooth.
@@ -145,3 +142,43 @@ Checked:
 - **Builds:** macOS, iOS, Windows (D3D12), Android and headless.
 - **Not run:** a race's end on a Speed Trax course (the scripted car does not finish), the ending, a replay or pause's
   `HudSpritesPlace`, Windows, any Intel GPU.
+
+### The rest of the race's HUD from the race's state (2026-12-16)
+
+The one-player race window now draws its whole HUD from the race's state: `race_hud_draw` takes no sprites, the
+engine's sprite layer stays off there, and `sprites_place_full` is gone (the results' page keeps its own placing,
+`sprites_place_results`). Added to `hud/race_readouts.c`:
+
+| readout | from | where |
+|---|---|---|
+| start lamp: housing (two rows of four 16 x 16) and lights | `hud_slide` as `hud_panel_sprites_x` places it (8-bit X, $B0 on parked, the carry quirk); `hud_lamp_lights` (ResultsPanelSteps' lines), `hud_lamp_go` (the marks turn them) | the screen's left edge (`screen_lamp_anchor_x`) |
+| course map: frame (four 16 x 16) and dots | `hud_panel_b_x` - $0D in 8 bits, Y $70; the dots as `MapMarkersPanelB` last plotted them (`hud_dot_x/y/look`) | the left box's edge |
+| right box | `hud_box`, chosen at set-up: rank and REST; a dash in each (`race_skipped`); best time (`hud_best`, BCD) and ticks; dashes and ticks (no time yet); stars of 40 (`stunt_score_high`) | panel row |
+
+State the routines now keep where they used to move sprites: `hud_lamp_hidden` and `hud_map_hidden` beside the time's
+and boost's flags (`OamHideForHudMode`, `ChampionshipSpritesHide`, `HudSpritesHide`/`HudSpritesPlace`),
+`hud_lamp_slid` (the lamp keeps its parked place until the start's slide first places it), all cleared at set-up. The
+lamp goes once player 1's phase reaches 6, the map's pieces beside the view are not shown (parked there or wrapped
+round), as `place_full` did. The time shows in Stunt Trax only on its time trial (`hud_blank`, where
+`stunt_record_sprites` moved it to $AC).
+
+Between updates (`race_hud.c ease`), each readout glyph has an id (the readout and its place in it): a picture drawn
+between two updates shows the update before's readouts, each glyph eased to its place at the newest update, and one a
+race step moved (the dots, the gauges' markers) eased by the step's progress, as the sprites were
+(`race_hud_step_end` keeps the last two steps' readouts).
+
+What changed on screen: the readouts are the race's as each picture is drawn. The table showed some an update or two
+late, and during the start's stages only one band of it was sent each frame (`OamDirectStage`), so the map's frame
+reached its place a few frames later there, and its dots appeared up to half a second after the map was in (the
+original's whole table went up only at a step, while no stage ran). The dots now show as soon as the map is in.
+
+Checked headless on Metal at 960 x 540 against a build that drew the HUD from the table (the step before, readouts
+off), same save for both:
+- **Pictures:** 1,800 each of courses 0, 12, 20 and the attract demo; 1,500 of Test Run on courses $14 (fresh save: BEST
+  with dashes; the dev save: `race_skipped`, a dash in RANK and REST) and 3, and 7,000 of a Test Run on a fresh save.
+  The lamp matches in every picture, the map apart from its slide-in (16-27 pictures) and a dot an update late when it
+  moves, the right box apart from a changed value an update late. The attract demo's map and right box are identical.
+- **Builds:** macOS, iOS, Windows, Android and headless. The iOS simulator build fails in the engine's
+  `rr_metal.m` (`addPresentedHandler`, from nativeshvc 303184b), not in this change.
+- **Not run:** the best time's digits (no run set a record: the scripted car does not finish a lap), the easing
+  between updates (headless pictures are taken at updates), a race's end, the ending, Windows, any Intel GPU.

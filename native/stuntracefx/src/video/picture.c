@@ -497,7 +497,7 @@ static void list_layer(int n, nshvc_draw_list d)
 
 /* One player in the whole window: the game's own 2D and the 3D, three
    draw lists in order (mode 1 puts BG1's list over BG2's over BG3's): the
-   HUD's boxes and pieces (race_hud.c), the 3D, the sky and hills
+   HUD (race_hud.c: the panel boxes and the readouts, from the race's state), the 3D, the sky and hills
    (backdrop.c). The windows and colour maths the game set for BG1 and BG2
    go to the layers that now hold them. The HUD takes none: it sits over
    the picture whatever the race's lighting does to the 3D (Jeff,
@@ -506,15 +506,13 @@ static void list_layer(int n, nshvc_draw_list d)
 static void full_window_draw(const ScreenShape *sh)
 {
     static int32_t rows[1024];
-    static nshvc_sprite placed[128];
     nshvc_windows w = pic.windows, lw;
     nshvc_blend b = pic.blend;
     int r, k;
     static const int from[5] = { -1, 0, 1, -1, -1 };    /* each layer's settings: the HUD none, the 3D BG1's, the backdrop BG2's */
 
     nshvc_mode_set(1, 0, 0);            /* the order above, whatever the race's own mode and BG3 setting */
-    sprites_place_full(placed, pic.sprites, pic.sprite_count);
-    list_layer(0, race_hud_draw(placed, pic.sprite_count));
+    list_layer(0, race_hud_draw());
     list_layer(1, pic.bg[0].draw_list);
     list_layer(2, backdrop_draw());
     list_layer(3, (nshvc_draw_list){ 0 });
@@ -531,7 +529,7 @@ static void full_window_draw(const ScreenShape *sh)
     nshvc_blend_set(&b);
     nshvc_palette_write(0, 256, pic.palette);
     nshvc_sprites_show(0, 0);
-    nshvc_sprites_set(placed, 0, 0);
+    nshvc_sprites_set(pic.sprites, 0, 0);    /* no sprites: the HUD is the game's own list */
     if (g.line_effects.fixed_bands) {
         int32_t lines[224];
 
