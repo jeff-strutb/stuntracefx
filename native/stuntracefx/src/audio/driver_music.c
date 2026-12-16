@@ -12,7 +12,10 @@
 
 Driver d;
 
-uint8_t bank_byte(uint16_t at) { return d.bank ? d.bank->bytes[at] : 0; }
+static SoundBank no_bank;
+
+const SoundBank *bank(void) { return d.bank ? d.bank : &no_bank; }
+uint8_t bank_byte(uint16_t at) { return bank()->bytes[at]; }
 uint16_t bank_word(uint16_t at) { return (uint16_t)(bank_byte(at) | bank_byte((uint16_t)(at + 1)) << 8); }
 
 /* The sound processor's DIV: its quotient for any divisor, zero included. */
@@ -190,21 +193,20 @@ static void slide_to_note(Voice *v, uint8_t note)
  */
 void driver_set_instrument(Voice *v, uint8_t instrument)
 {
-    uint16_t at;
-    uint8_t adsr1, adsr2, gain, number;
+    const Instrument *in;
+    uint8_t adsr1, adsr2, number;
     uint32_t i = d.current;
 
     v->instrument = instrument;
     if (instrument & 0x80)
         instrument = (uint8_t)(instrument - 0xCA + d.percussion_base);
-    at = (uint16_t)(BANK_INSTRUMENTS + (uint16_t)instrument * 6);
     if (held_by_sfx())
         return;
-    number = bank_byte(at);
-    adsr1 = bank_byte((uint16_t)(at + 1));
-    adsr2 = bank_byte((uint16_t)(at + 2));
-    gain = bank_byte((uint16_t)(at + 3));
-    v->pitch_scale = (uint16_t)(bank_byte((uint16_t)(at + 4)) << 8 | bank_byte((uint16_t)(at + 5)));
+    in = &bank()->instruments[instrument];
+    number = in->sample;
+    adsr1 = in->adsr1;
+    adsr2 = in->adsr2;
+    v->pitch_scale = in->pitch_scale;
     if (number & 0x80) {
         synth_noise_hz(noise_hz_of(number & 0x1F));
         d.noise_voices |= d.current_bit;
@@ -215,7 +217,7 @@ void driver_set_instrument(Voice *v, uint8_t instrument)
     }
     {
         SynthEnvelope e = (adsr1 & 0x80) ? envelope_from_rates(adsr1 & 15, (adsr1 >> 4) & 7, adsr2 >> 5, adsr2 & 31)
-                                         : envelope_from_byte(gain);
+                                         : envelope_from_byte(in->gain);
 
         synth_envelope((int)i, &e);
     }
@@ -273,11 +275,7 @@ void driver_set_echo_delay(uint8_t delay)
 
 static void echo_setup_fir(uint8_t set)
 {
-    uint16_t at = (uint16_t)(BANK_FIR_SETS + (uint16_t)set * 8);
-    int i;
-
-    for (i = 0; i < 8; i++)
-        d.fir[i] = (int8_t)bank_byte((uint16_t)(at + i));
+    memcpy(d.fir, bank()->fir_sets[set], sizeof d.fir);
 }
 
 /*
@@ -465,7 +463,7 @@ static void song_start(void)
 {
     d.song = d.song_request;
     d.song_request = 0;
-    d.pattern = bank_word((uint16_t)(BANK_SONGS + (uint16_t)d.song * 2));
+    d.pattern = bank()->songs[d.song];
     d.pattern_delay = 2;
     driver_keys_release();
 }
@@ -721,8 +719,8 @@ static int voice_step(Voice *v)
             v->note_length = a;
             a = track_read(v);
             if (!(a & 0x80)) {
-                v->note_gate = bank_byte((uint16_t)(BANK_GATES + ((a >> 4) & 7)));
-                v->note_velocity = bank_byte((uint16_t)(BANK_VELOCITIES + (a & 15)));
+                v->note_gate = bank()->gates[(a >> 4) & 7];
+                v->note_velocity = bank()->velocities[a & 15];
                 a = track_read(v);
             }
         }

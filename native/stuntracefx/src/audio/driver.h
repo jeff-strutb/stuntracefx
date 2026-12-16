@@ -3,8 +3,10 @@
  * (driver_music.c) and the game's sound rules (driver_race.c,
  * driver_battle.c). All of it lives on the audio thread.
  *
- * The song, sample and table data keep their own format: a 64 KB bank in
- * which positions are 16-bit offsets, as the data itself stores them.
+ * A bank's tables (instruments, songs, effects, echo filters, the positional
+ * sound's steps) are read into native tables when it is made; the songs' and
+ * effects' sequences keep their own format, a byte stream in which positions
+ * are 16-bit offsets, as the data stores them.
  */
 #ifndef STUNTRACEFX_DRIVER_H
 #define STUNTRACEFX_DRIVER_H
@@ -13,24 +15,31 @@
 
 #include "audio/synth.h"
 
-/* where the driver's tables sit in the bank */
-enum {
-    BANK_INSTRUMENTS = 0x0590,
-    BANK_GATES = 0x0650,
-    BANK_VELOCITIES = 0x0658,
-    BANK_SONGS = 0x07F4,
-    BANK_FIR_SETS = 0x3FAA,
-    BANK_SAMPLE_DIRECTORY = 0x3F00
-};
-
 #define DRIVER_VOICES 8
 #define DRIVER_SAMPLES 256
 
+/* the position the race's finish music starts its pattern list at */
+enum { BANK_FINISH_PATTERN = 0xEE48 };
+
+typedef struct {
+    uint8_t sample;             /* bit 7: noise, at the clock in bits 0-4 */
+    uint8_t adsr1, adsr2, gain;
+    uint16_t pitch_scale;       /* 8.8 */
+} Instrument;
+
 /* A song and its samples, prepared on the game thread and handed over whole. */
 typedef struct {
-    uint8_t bytes[0x10000];
+    uint8_t bytes[0x10000];                     /* the sequences */
+    Instrument instruments[256];                /* percussion's continue past the melodic ones */
+    uint8_t gates[8], velocities[16];           /* a note's length and volume by its parameter byte */
+    uint16_t songs[256];                        /* each song's pattern list */
+    uint16_t effects[128];                      /* each sound effect's data, by number - 1 */
+    int8_t fir_sets[256][8];                    /* the echo's filters */
+    uint16_t position_pitch[8];                 /* the positional sound: pitch steps by distance */
+    uint8_t position_sides[16][2];              /* and its two sides by bearing */
+    uint8_t countdown_a, countdown_b;           /* bytes whose values say which race sounds are loaded */
     const SynthSample *samples[DRIVER_SAMPLES];
-    const SynthSample *noise[128];      /* source $23, by its block header's bits 1-7 */
+    const SynthSample *noise[128];              /* source $23, by its block header's bits 1-7 */
 } SoundBank;
 
 typedef struct {
@@ -94,6 +103,9 @@ typedef struct {
 } Driver;
 
 extern Driver d;
+
+/* the driver's bank, or an empty one before the first */
+const SoundBank *bank(void);
 
 /* driver_music.c */
 void driver_reset(void);

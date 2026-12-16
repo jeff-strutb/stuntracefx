@@ -7,15 +7,6 @@
 
 #include <stdint.h>
 
-enum {
-    BANK_SFX_TABLE = 0x0702,
-    BANK_COUNTDOWN_A = 0xCB10,
-    BANK_COUNTDOWN_B = 0xEE40,
-    BANK_FINISH_PATTERN = 0xEE48,
-    BANK_POSITION_PITCH = 0xEE20,
-    BANK_POSITION_SIDES = 0xEE30
-};
-
 /* The music plays on synth voices 0-7, each effect channel on its own of 8-15. */
 #define FX_VOICE(x) (8 + ((x) & 7))
 

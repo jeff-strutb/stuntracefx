@@ -117,7 +117,7 @@ static const uint8_t special_sounds[16] = {
 
 uint16_t sfx_pointer(uint8_t sound)
 {
-    return bank_word((uint16_t)(BANK_SFX_TABLE + (uint16_t)(uint8_t)((sound - 1) * 2)));
+    return bank()->effects[(uint8_t)(sound - 1) & 127];
 }
 
 /*
@@ -408,19 +408,23 @@ static void sfx_read(int x)
             break;
         case 0xEC: {
             uint8_t lo = bank_byte((uint16_t)(at + (uint8_t)(y + 1))), hi = bank_byte((uint16_t)(at + (uint8_t)(y + 2)));
-            uint8_t i = 0xBC;
+            int k;
 
+            /* the effect with this data, looked for from number $5F on round
+               the table; the look ends at the last entry if only its low
+               byte matches */
             y = (uint8_t)(y + 2);
-            for (;;) {
-                while (bank_byte((uint16_t)(BANK_SFX_TABLE + i)) != lo)
-                    i = (uint8_t)(i + 2);
-                i++;
-                if (bank_byte((uint16_t)(BANK_SFX_TABLE + i)) == hi) {
-                    sfx_start_data((uint8_t)((i >> 1) + 1), (uint16_t)(hi << 8 | lo));
+            for (k = 0; k < 128; k++) {
+                int e = (0x5E + k) & 127;
+                uint16_t at_e = bank()->effects[e];
+
+                if ((uint8_t)at_e != lo)
+                    continue;
+                if (at_e >> 8 == hi) {
+                    sfx_start_data((uint8_t)(e + 1), (uint16_t)(hi << 8 | lo));
                     break;
                 }
-                i++;
-                if (!i)
+                if (e == 127)
                     break;
             }
             break;
@@ -610,16 +614,16 @@ static void position_sound(int x)
 
     if (!up)
         a = (uint8_t)(a ^ 7);
-    offset = bank_word((uint16_t)(BANK_POSITION_PITCH + a * 2));
+    offset = bank()->position_pitch[a & 7];
     c->dsp_pitch = up ? (uint16_t)(base + offset) : (uint16_t)(base - offset);
     a = (uint8_t)(p >> 4);
     if (p & 0x80) {
         a = (uint8_t)((a & 0x0F) ^ 0x0F);
-        c->vol[1] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2)));
-        c->vol[0] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2 + 1)));
+        c->vol[1] = pan_scale(bank()->position_sides[a & 15][0]);
+        c->vol[0] = pan_scale(bank()->position_sides[a & 15][1]);
     } else {
-        c->vol[0] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2)));
-        c->vol[1] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2 + 1)));
+        c->vol[0] = pan_scale(bank()->position_sides[a & 15][0]);
+        c->vol[1] = pan_scale(bank()->position_sides[a & 15][1]);
     }
 }
 
@@ -1015,9 +1019,9 @@ static void staggered_checks(void)
  */
 static void game_state_tick(void)
 {
-    if (bank_byte(BANK_COUNTDOWN_B) == 0x98 && (s.game_flags & 0x10))
+    if (bank()->countdown_b == 0x98 && (s.game_flags & 0x10))
         s.game_flags |= 0x80;
-    if (bank_byte(BANK_COUNTDOWN_A) == 0x14) {
+    if (bank()->countdown_a == 0x14) {
         s.hold_time = 0x1E;
         s.game_flags |= 0x10;
     } else {
