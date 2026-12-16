@@ -16,7 +16,7 @@
  * @routine 0B:FA24 MenuCourseScreenSetup
  * WHAT IT DOES: Sets up the two-player race screen: the two players' sounds,
  * the course's picture unpacked ($1D:D970) and its rows to the art, the
- * raster stage 8, upload stage $0C, the gauges' and map's places; then the
+ * the two players' picture work (stage 8), upload stage $0C, the gauges' and map's places; then the
  * gradient.
  */
 void MenuCourseScreenSetup(void)
@@ -24,7 +24,7 @@ void MenuCourseScreenSetup(void)
     SoundPairFromTable();
     menu_picture_unpack(MENU_PIC_COURSE_PICTURES, unpack_buffer, UNPACK_ROOM);
     race_course_picture_write();
-    g.raster_chain = RASTER_TWO_PLAYERS;    /* the original's stage $08 */
+    g.picture_work = PICTURE_WORK_TWO_PLAYERS;    /* the original's stage $08 */
     g.fx_upload_stage = 0x000C;
     g.gauge_place[0] = 0xB0;            /* $0E0E */
     g.gauge_place[2] = 0x1C;            /* $0E10 */

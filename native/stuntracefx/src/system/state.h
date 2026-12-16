@@ -77,7 +77,7 @@ typedef struct {
     uint8_t panel_state;                /* $0D56 */
     uint8_t panel_delay;                /* $0D5F */
     uint16_t tally_state;               /* $0D65: the time bonus tally's state */
-    uint8_t raster_chain;               /* $0D3F: which per-frame raster work runs */
+    uint8_t picture_work;               /* $0D3F: which picture work runs each video frame */
     uint16_t time_taken_from;           /* $0E76 */
     uint16_t time_left_shown;           /* $0E78 */
     uint16_t bonus_step;                /* $0E7C */

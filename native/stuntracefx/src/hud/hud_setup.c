@@ -112,7 +112,7 @@ static void mode_speed_battle(int speed)
  * @routine 03:DECA RaceHudSetup
  * WHAT IT DOES: The one-player race HUD after its graphics: nothing out of
  * sight, the mode's right box, the scrolls, the HUD's
- * positions and the raster chain; the race's variables reset. The per-line
+ * positions and the picture work to run; the race's variables reset. The per-line
  * gradient tables the original built here are the video side's.
  */
 void RaceHudSetup(void)
@@ -141,7 +141,7 @@ void RaceHudSetup(void)
         mode_speed_battle(0);
         break;
     }
-    g.raster_chain = RASTER_ONE_PLAYER;
+    g.picture_work = PICTURE_WORK_ONE_PLAYER;
     g.gauge_place[4] = 0xC4;
     g.gauge_place[6] = 0x93;
     g.hud_map_origin_x[0] = 0x2A;

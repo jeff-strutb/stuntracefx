@@ -15,8 +15,8 @@ void input_read(const uint16_t pad[2])
 
     for (i = 0; i < 2; i++)
         frame_state.pad_now[i] = pad[i];
-    if (g.raster_chain)
-        return;                         /* the race's raster reads them */
+    if (g.picture_work)
+        return;                         /* the race's picture update reads them */
     for (i = 0; i < 2; i++) {
         uint16_t now = frame_state.pad_now[i];
 

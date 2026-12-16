@@ -3,7 +3,7 @@
  *
  * Order within an update: the work of a race frame runs from the vertical
  * blank before its picture to the lines inside it, so the stage that uploads
- * (RasterPaletteUpload and the windows' set-up) runs first and the steps the
+ * (PicturePaletteUpload and the windows' set-up) runs first and the steps the
  * original ran during the picture's lines run after it. video_draw then
  * draws that one picture.
  */
@@ -189,9 +189,9 @@ extern Palettes palettes;
 void PaletteCourseLoad(int course);
 void PaletteDarkenFour(uint16_t request);
 
-void RasterColours(void);
-void RasterPaletteUpload(void);
-void RasterColoursUnlessSplitStages(void);
+void PictureColours(void);
+void PicturePaletteUpload(void);
+void PictureColoursUnlessSplitStages(void);
 void PaletteKeptColoursStep(int player, int pad_index);
 void PlayerColoursFlash(uint8_t level, int player);
 void StatusColourPick(int item);

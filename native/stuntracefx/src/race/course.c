@@ -1,6 +1,6 @@
 /*
  * course.c: the course screen before a race (the original's RaceLoop): the
- * race's load, then each update the screen's raster work and a step of the
+ * race's load, then each update the screen's picture work and a step of the
  * screen for the HUD mode: the course chosen, its records panel, the window's
  * zoom into it, its records page (the menus') and the wipe away.
  *
@@ -1009,7 +1009,7 @@ void RaceLoad(void)
 /*
  * @routine 02:E289 RaceLoop (its start)
  * WHAT IT DOES: The course screen's start: the name's colours packed, the
- * players by mode, the race loaded, the screen's raster work on; 0 when the
+ * players by mode, the race loaded, the screen's picture work on; 0 when the
  * mode runs no race and there is no screen.
  */
 int CourseScreenBegin(void)
@@ -1021,7 +1021,7 @@ int CourseScreenBegin(void)
                                | ((uint16_t)(g.car_settings[2] & 0x1F) << 10));
     g.split_screen = g.hud_mode == 2 ? 2 : 0;   /* Battle Trax splits it (the table at $02:E338) */
     RaceLoad();
-    g.raster_chain = RASTER_COURSE;
+    g.picture_work = PICTURE_WORK_COURSE;
     g.fade_level = 0;
     g.fade_out = 0;
     g.records_state = 0;
@@ -1031,13 +1031,13 @@ int CourseScreenBegin(void)
 }
 
 /*
- * @routine 7E:A3A8 (raster stage $12)
- * WHAT IT DOES: The course screen's blank lines: the sprites, colour maths,
+ * @routine 7E:A3A8 (the original's stage $12)
+ * WHAT IT DOES: The course screen's work before its picture: the sprites, colour maths,
  * fixed colour, BG2's top scroll, the map and the wipe table, the static the
  * last loop asked for, the brightness. Its loop runs after it, then the work
- * at line 55 (CourseScreenRasterLine55) in the frame it shows.
+ * at line 55 (CourseScreenCountsUpdate) in the frame it shows.
  */
-void CourseScreenRasterBlank(void)
+void CourseScreenPictureUpdate(void)
 {
     RaceCourseUpload();
     if (g.fx_buffer) {
@@ -1054,8 +1054,8 @@ void CourseScreenRasterBlank(void)
     pic.blank = (g.fade_level & 0x80) != 0;
 }
 
-/* @routine 7E:A375 (raster stage $10): the counts, the pads, the fade and the sound ports. */
-void CourseScreenRasterLine55(void)
+/* @routine 7E:A375 (the original's stage $10, at line 55): the counts, the pads, the fade and the sound ports. */
+void CourseScreenCountsUpdate(void)
 {
     g.frame_count++;
     g.frames_since_step++;

@@ -975,7 +975,7 @@ void race_screen_start(void)
 void RaceVideoUpload1P(void)
 {
     HudStartStageStep();
-    RasterColoursUnlessSplitStages();
+    PictureColoursUnlessSplitStages();
     pic.fixed_bgr15 = fixed_from(windows.colours);
     WindowsSetupSelect();
 }
@@ -998,7 +998,7 @@ void RaceVideoWindows1P(void)
 void RaceVideoUpload2P(void)
 {
     WindowLayoutStepForScreen();
-    RasterPaletteUpload();
+    PicturePaletteUpload();
     WindowHdmaBands();
     WindowLayoutStepForScreen();
     BobWindowsRun();

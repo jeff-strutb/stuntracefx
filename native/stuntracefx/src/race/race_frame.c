@@ -487,9 +487,8 @@ void RaceFinishSplit(int player)
 
 /*
  * @routine 03:E838 RaceVarsReset
- * WHAT IT DOES: Resets the race's work variables before a race. The raster
- * interrupt's timers, the interrupt enable and BG3's scroll the original
- * wrote here have no meaning on the engine. Addresses with no reader converted yet are not stored: $0D9E,
+ * WHAT IT DOES: Resets the race's work variables before a race. The line
+ * timing and BG3's scroll the original set here have no meaning on the engine. Addresses with no reader converted yet are not stored: $0D9E,
  * $0DA0, $0DD8-$0DD9, $0E07, $0E08, $0E0B, $0E1A, $0E4F-$0E53, $0E54, $0E90,
  * $117E, $1180, the $7F:3462, $346A, $346E, $3466, $3476,
  * $345E halves.

@@ -15,8 +15,8 @@ Folded into other converted code
   0B:FB1C GradientFillCgaddB -> gradient.c GradientSetup
   7E:ADFD OamWriteSprites36To46 -> hud/hud_frame.c HudStartStageStep
   04:E06E OverlaySpritesState0 -> race/results.c results_car_step
-  7E:B31E RasterColoursCycling -> palette.c raster_colours_cycling
-  7E:B39A RasterColoursE4 -> palette.c RasterColoursUnlessSplitStages
+  7E:B31E (cycling colours) -> palette.c cycling_colours
+  7E:B39A (colours at $E4) -> palette.c PictureColoursUnlessSplitStages
   03:EDC6 PaletteCopy16To7F39D7 -> palette.c PaletteCourseLoad
   7E:E6E9 ColourBlend -> palette.c colour_blend
   7E:E6A2 ColourBlendToTarget -> palette.c HudColourStep (buffer_from_blend)
@@ -76,12 +76,12 @@ and map, the maps' own calls); no call takes a VRAM address.
   7E:ABD7 VramDmaFromGsuRam -> the named destination at each use
   7E:AC08 VramDmaRowsFromGsuRam -> the named destination at each use
   7E:ACF7 OamDma -> none: no sprite table, each screen draws its own pieces
-  7E:B0F6 CgramDma -> palette.c CgramDmaAll, RasterPaletteUpload
+  7E:B0F6 CgramDma -> palette.c CgramDmaAll, PicturePaletteUpload
   03:ECA8 DmaFromDescriptor -> race_video.c clear_all (its only use, VideoStartUploads)
   7F:08C7 VramDmaWideRowsFromGsuRam -> none: the two-player pictures' rows;
          both pictures are in the engine's draw list (race_two_player_list),
          race/flow.c two_player_rows keeps only the stages' order
-  7E:A7C9 NmiFrameUploadRace -> race/flow.c race_frame_upload (the race
+  7E:A7C9 (the race's picture upload) -> race/flow.c race_frame_upload (the race
          session's), the stages by role
   0B:F567 WindowHdmaChannelsSetup -> menu/screens.c ChampionScreenOpen (the
          menus session's per-line tables)
@@ -91,7 +91,7 @@ and map, the maps' own calls); no call takes a VRAM address.
 
 Converted by other sessions, with the code that drives them
 ------------------------------------------------------------
-  7E:A7BE NmiFrameUpload -> race/flow.c race_frame_upload (the race session's)
+  7E:A7BE (the picture upload) -> race/flow.c race_frame_upload (the race session's)
   07:C683 OverlayFramesUntilFaded -> race/results.c, one frame of it per
          update (the race session's)
 

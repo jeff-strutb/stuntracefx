@@ -10,7 +10,7 @@
 
 void CameraFollowStep(Camera *cam);
 
-enum { RASTER_NONE, RASTER_ONE_PLAYER, RASTER_TWO_PLAYERS, RASTER_COURSE };
+enum { PICTURE_WORK_NONE, PICTURE_WORK_ONE_PLAYER, PICTURE_WORK_TWO_PLAYERS, PICTURE_WORK_COURSE };
 
 /* The race's pacing (plan stage 8, decisions 4 and 5): one whole step every
    6 updates in every mode, the step's work told it took 6 frames, with no
@@ -106,9 +106,9 @@ void CourseScreenState8(void);
 /* the course screen before a race (course.c) */
 void RaceLoad(void);
 int CourseScreenBegin(void);            /* 0: the mode runs no race, no screen */
-void CourseScreenRasterBlank(void);
+void CourseScreenPictureUpdate(void);
 int CourseScreenUpdate(void);           /* 1: its fade out is done, the race goes on */
-void CourseScreenRasterLine55(void);
+void CourseScreenCountsUpdate(void);
 void CourseScreenStep(void);
 uint8_t CourseFromSelection(void);
 /* the race after the course menu: begin once, then each update until nonzero */
