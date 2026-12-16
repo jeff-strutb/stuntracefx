@@ -14,6 +14,8 @@
 
 #include <stdint.h>
 
+#include "data/formats/video.h"   /* SpritePiece, EdgesRef, WindowBandEntry, BandLimits */
+
 void video_tables_load(void);
 
 /* ---- packed art and maps, unpacked into `out` (`room` bytes) ---- */
@@ -80,9 +82,8 @@ uint16_t level_column_place(int column);                /* the level columns: a 
 uint16_t level_column_tile(uint16_t at);                /* and their full rows' words; at: bytes */
 
 /* ---- sprites ---- */
-typedef struct { uint8_t x, y, tile, attr, size; } SpritePiece;
-/* the groups of pieces: a group's first piece (a byte offset
-   into the pieces) and its count word, and a piece */
+/* the groups of pieces: a group's first piece and its count word, and a
+   piece by its place among them */
 uint16_t sprite_group_first(int group);
 uint16_t sprite_group_count(int group);
 SpritePiece sprite_group_piece(uint16_t at);
@@ -90,11 +91,11 @@ SpritePiece sprite_group_piece(uint16_t at);
 uint16_t flash_group_first(int set);
 uint16_t flash_group_count(int set);
 SpritePiece flash_group_piece(uint16_t at);
-/* the three-piece sets: a selector's set, a set's first piece (byte offset), a piece */
+/* the three-piece sets: a selector's set, a set's first piece, a piece */
 uint8_t piece_set_of(uint8_t selector);
 uint16_t piece_set_first(uint16_t set);
 SpritePiece piece_set_piece(uint16_t at);
-/* the results' car overlay: a car picture's palette bits, and the pieces by byte offset */
+/* the results' car overlay: a car picture's palette bits, and its pieces */
 uint8_t car_picture_palette(uint16_t picture);
 SpritePiece overlay_piece(unsigned at);                 /* x, y and tile */
 /* a course's name as sprite glyphs: byte 0 its length, then a glyph a byte (bit 7: a space) */
@@ -109,14 +110,7 @@ uint16_t strip4_tile(uint16_t selector, int i);
 uint16_t strip6_tile(uint16_t selector, int i);
 
 /* ---- the windows ---- */
-/* The band lists name a band's edges by where the original kept them: the
-   normal edges, the view's, each half's view, the split's, a row of the
-   edge rows, or a byte of the edge records. */
-typedef enum { EDGES_NORMAL, EDGES_VIEW, EDGES_TOP_VIEW, EDGES_BOTTOM_VIEW, EDGES_SPLIT, EDGES_ROW, EDGES_RECORD } EdgesKind;
-typedef struct { uint8_t kind; uint16_t at; } EdgesRef;  /* at: the row, or the records' byte */
-enum { WINDOW_EDGE_ROWS = 448, WINDOW_EDGE_RECORDS_SIZE = 0x0E00 };
 EdgesRef edges_ref_on(EdgesRef edges, int lines);       /* a repeating band's edges `lines` lines on */
-typedef struct { uint8_t lines; EdgesRef edges; } WindowBandEntry;
 
 /* the layouts' bands by the layout's place (bytes) */
 typedef enum { LAYOUT_ONE_TOP, LAYOUT_ONE_MIDDLE, LAYOUT_TWO_TOP, LAYOUT_TWO_MIDDLE, LAYOUT_PAUSED_TOP, LAYOUT_PAUSED_MIDDLE } LayoutLines;
@@ -128,8 +122,7 @@ int window_band_list(uint8_t select, WindowBandEntry *out, int max);
 /* a preset's three bands */
 void window_band_preset(int paused, uint8_t index, WindowBandEntry out[3]);
 uint8_t window_oscillator_rate(uint8_t level);          /* level 1-4 */
-/* the fixed colour bands' limits: the value that stops a step, and the floor */
-typedef struct { uint8_t stop, floor; } BandLimits;
+/* the fixed colour bands' limits */
 BandLimits window_top_band_limits(uint8_t at);
 BandLimits window_low_band_limits(int raised);
 uint8_t window_level_threshold(int at);                 /* the level steps' thresholds by byte offset, $FF-ended */

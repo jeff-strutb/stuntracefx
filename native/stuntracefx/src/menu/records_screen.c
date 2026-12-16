@@ -282,7 +282,7 @@ static void group_put(int id, int at, uint8_t x, uint8_t y)
     uint16_t from = sprite_group_first(id);
     int k, n = (uint8_t)sprite_group_count(id);
 
-    for (k = 0; k < n; k++, from = (uint16_t)(from + 5)) {
+    for (k = 0; k < n; k++, from++) {
         SpritePiece p = sprite_group_piece(from);
 
         p.x = (uint8_t)(p.x + x);
@@ -315,7 +315,7 @@ static void car_put(int at, uint16_t set, uint8_t x, uint8_t y)
     uint16_t from = piece_set_first((uint16_t)(piece_set_of(g.piece_selector) + set));
     int k;
 
-    for (k = 0; k < 3; k++, from = (uint16_t)(from + 5)) {
+    for (k = 0; k < 3; k++, from++) {
         SpritePiece p = piece_set_piece(from), *o = place(at + k);
 
         o->x = (uint8_t)(x + p.x);

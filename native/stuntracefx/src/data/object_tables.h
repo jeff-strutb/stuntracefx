@@ -1,13 +1,13 @@
 /*
- * object_tables.h: the objects' data from the cartridge, as typed data
- * (plan section 3, Data). Each table is a file of the game's data
- * (data/tables.h), named once in object_tables.c and loaded at start by
- * object_tables_load; object/ reads them only through these.
+ * object_tables.h: the objects' data, converted (data/formats/objects.h) and
+ * loaded at start by object_tables_load; object/ reads it only through these.
  */
 #ifndef STUNTRACEFX_OBJECT_TABLES_H
 #define STUNTRACEFX_OBJECT_TABLES_H
 
+#include "data/formats/objects.h"
 #include <stdint.h>
+
 
 
 void object_tables_load(void);
@@ -73,12 +73,13 @@ uint16_t model_record_touch(uint16_t record, int axis);         /* its touch box
 uint16_t model_record_radius(uint16_t record);                  /* the radius the draw list's sort culls it by */
 uint16_t model_record_depth_bias(uint16_t record);              /* what the sort adds to its draw record's depth key */
 
-/* ---- bank $09's object data: entries (a child's, an attachment's) and
-   lists (a car's attachments, its camera points), each named by the data
-   by its offset, the field offsets object.h's DATA_* ---- */
-uint16_t object_entry_word(uint16_t entry, unsigned field);
-uint8_t object_list_byte(uint16_t at);
-uint16_t object_list_word(uint16_t at);
+/* ---- the object data: entries (a child's, an attachment's), and each car's
+   camera point lists and attachments, by its CarScript ---- */
+const SrfxObjectEntry *object_entry(uint16_t id);
+const SrfxCameraList *camera_list(uint16_t list);       /* 0: the one a loose car's camera takes */
+const SrfxCameraPoint *camera_point(const SrfxCameraList *list, uint8_t point);
+uint16_t car_camera_list(uint16_t car, int view);       /* its list for a view (0-4) */
+const SrfxAttachments *car_attachment_list(uint16_t car);
 
 /* ---- small tables ---- */
 uint8_t facing_frame_32(uint8_t step);          /* a sprite's frame by its turn to the camera, in 32 steps */
@@ -92,13 +93,12 @@ uint8_t jump_rise(uint16_t timer);              /* a car's rise by its jump time
 typedef enum { EYE_BLINK_PLAIN, EYE_BLINK_TO_STARTLED, EYE_BLINK_TO_PLAIN, EYE_BLINK_STARTLED } EyeBlink;
 uint16_t eye_blink_look(EyeBlink blink, uint8_t step);
 
-/* ---- the camera paths: commands, each path named by its offset (object.h's PATH_*) ---- */
-uint8_t path_byte(uint16_t at);
-uint16_t path_word(uint16_t at);
+/* ---- the camera paths: each a run of commands from its name's first
+   (data/formats/objects.h's CameraPath) ---- */
+const SrfxPathCommand *camera_path_command(uint16_t at);
+uint16_t camera_path_start(CameraPath path);
 
-/* ---- the trigger areas: rectangles of map cells, data in the block of
-   code the original copies to work RAM; the data names an area by its
-   place in that block ---- */
+/* ---- the trigger areas: rectangles of map cells ---- */
 typedef uint16_t TriggerAreaRef;
 typedef struct {
     uint8_t cols, rows;                         /* the rectangle's cells across and down */

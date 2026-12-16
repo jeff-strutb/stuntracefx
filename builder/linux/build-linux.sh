@@ -5,7 +5,6 @@
 #   WORK/src/        the source at the commit built: native/stuntracefx, builder/
 #   WORK/nshvc/      nativeshvc
 #   WORK/vk/         Vulkan's headers (vulkan/, vk_video/)
-#   WORK/gen/        cart_table.h, the builder's data table
 #   WORK/sysroot-*   Ubuntu 22.04's C library per CPU (sysroot.py makes them once)
 #
 # Out: WORK/out-ARCH/{stuntracefx, shaders/, icon.png, icon.argb, StuntRaceFXBuilder}.
@@ -45,8 +44,8 @@ for A in amd64 arm64; do
     cp -R "$D/shaders" "$O/shaders"
     cp "$D/icon.png" "$D/icon.argb" "$O/"
     echo "built game-linux-$A"
-    ${T}gcc --sysroot="$SYS" $CFLAGS $LDFLAGS -O2 -Wall -Wextra -DRB_VERSION="\"$VERSION\"" -I"$WORK/src/builder/src/core" -I"$WORK/gen" \
-        "$WORK"/src/builder/src/core/*.c "$WORK/src/builder/src/linux/main.c" -ldl -lpthread -s \
+    ${T}gcc --sysroot="$SYS" $CFLAGS $LDFLAGS -O2 -Wall -Wextra -DRB_VERSION="\"$VERSION\"" -I"$WORK/src/builder/src/core" -I"$WORK/src/native/stuntracefx/src" \
+        "$WORK"/src/builder/src/core/*.c "$WORK"/src/builder/src/core/convert/*.c "$WORK/src/builder/src/linux/main.c" -ldl -lpthread -lm -s \
         -o "$O/StuntRaceFXBuilder"
     echo "built builder-linux-$A"
     # the newest glibc each needs: 2.35 or older, so Linux from 2022 on runs them

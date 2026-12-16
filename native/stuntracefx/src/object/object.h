@@ -169,10 +169,6 @@ typedef struct {
 
 extern RecordContacts record_contacts;
 
-/* an entry of the object data (data/object_tables' object_entry_word): a
-   child's or an attachment's */
-enum { DATA_MODEL = 0, DATA_LOOK = 2, DATA_SIZE = 4, DATA_HANDLER = 6, DATA_HANDLER_BANK = 8 };
-
 /* sign-extended byte */
 static inline int16_t sx8(uint8_t v) { return (int16_t)(int8_t)v; }
 
@@ -441,24 +437,7 @@ void ViewFromRecord(const Camera *cam);
 
 /* path.c */
 int ObjectPathCommand(Object *o);
-/* The camera paths: their offsets into the path table at $08:85B9 (path.c) */
-enum {
-    PATH_DEMO_SHOT = 0x0000,            /* $85B9: CameraPathB's in the attract demos */
-    PATH_GO_1 = 0x004A,                 /* $8603: CameraPathGo1 */
-    PATH_GO_2 = 0x00C0,                 /* $8679: CameraPathGo2 */
-    PATH_GO_3 = 0x00E2,                 /* $869B: CameraPathGo3 */
-    PATH_GO_4 = 0x00FA,                 /* $86B3: CameraPathGo4 */
-    PATH_GO_5 = 0x0112,                 /* $86CB: CameraPathGo5 */
-    PATH_GO_6 = 0x012A,                 /* $86E3: CameraPathGo6 */
-    PATH_GO_7 = 0x0150,                 /* $8709: CameraPathGo7 */
-    PATH_LOW_1 = 0x01A2,                /* $875B: CameraPathLow1 */
-    PATH_LOW_2 = 0x01FE,                /* $87B7: CameraPathLow2 */
-    PATH_DIRECTOR = 0x0238,             /* $87F1: the replay director's (CameraDirectorPathStart) */
-    PATH_SHOT_B = 0x0274,               /* $882D: CameraPathB's */
-    PATH_SHOT_A = 0x02A6,               /* $885F: CameraPathA's */
-    PATH_ORBIT = 0x0302                 /* $88BB: the orbit shot's (CameraOrbit) */
-};
-int ObjectPathStart(Object *o, uint16_t path);
+int ObjectPathStart(Object *o, CameraPath path);   /* data/formats/objects.h */
 
 /* course_script.c */
 void CourseScriptRun(const CourseScript *script);   /* data/object_tables' course_script */

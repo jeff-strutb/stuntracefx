@@ -352,9 +352,7 @@ nodir:
 static int data(ctx *c)
 {
     rb_check ck;
-    uint8_t *rom, *img;
-    size_t n;
-    char path[2048];
+    uint8_t *rom;
     int ok;
     say(c, 0.05, "Reading the ROM");
     if (!(rom = load_rom(c->job->rom, &ck))) {
@@ -365,15 +363,9 @@ static int data(ctx *c)
         free(rom);
         return 0;
     }
-    say(c, 0.3, "Taking the game's data from the ROM");
-    img = rb_cart(rom, &n, c->err, c->errlen);
+    say(c, 0.3, "Converting the game's data from the ROM");
+    ok = rb_game_data(rom, c->res, c->err, c->errlen);
     free(rom);
-    if (!img)
-        return 0;
-    say(c, 0.7, "Writing the game's data");
-    (void)n;
-    ok = rb_data_files(img, c->res, c->err, c->errlen);
-    free(img);
     return ok && !cancelled(c);
 }
 

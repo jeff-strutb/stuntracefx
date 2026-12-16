@@ -97,7 +97,7 @@ void course_pieces(Pieces *out)
 
         piece_add(out, (uint8_t)(p.x + (uint8_t)g.course_marker.pos), (uint8_t)(p.y + (uint8_t)(g.course_marker.pos >> 8)),
                   p.tile, ph ? cycled_attr(p.attr, ph) : p.attr, 1);
-        at = (uint16_t)(at + 5);
+        at++;
     } while (--n > 0);
 }
 
@@ -106,10 +106,10 @@ void course_pieces(Pieces *out)
 /* the page's car: twelve large pieces of its picture, those off the right or left left out */
 static void results_car(Pieces *out)
 {
-    unsigned at = g.results_car.attr ? 0x24 : 0;
+    unsigned at = g.results_car.attr ? 12 : 0;
     int i;
 
-    for (i = 0; i < 12; i++, at += 3) {
+    for (i = 0; i < 12; i++, at++) {
         SpritePiece piece = overlay_piece(at);
         uint16_t x = (uint16_t)(piece.x + g.results_car.x);
 
@@ -146,7 +146,7 @@ static void results_cars(Pieces *out)
             continue;
         i = (uint16_t)(piece_set_of(g.piece_selector) + frame);
         i = piece_set_first(i);
-        for (k = 0; k < 3; k++, i = (uint16_t)(i + 5)) {
+        for (k = 0; k < 3; k++, i++) {
             SpritePiece p = piece_set_piece(i);
 
             piece_add(out, (uint8_t)(x + p.x), (uint8_t)(ys[row] + p.y), (uint8_t)(0xF4 + p.tile),

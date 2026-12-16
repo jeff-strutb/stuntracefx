@@ -54,7 +54,7 @@ static const WindowEdges *edges_of(EdgesRef r)
 static EdgesRef ref_of(const WindowEdges *e)
 {
     const uint8_t *b = (const uint8_t *)(const void *)e;
-    EdgesRef r = {EDGES_NORMAL, 0};
+    EdgesRef r = {EDGES_NORMAL, 0, 0};
 
     if (e == &windows.view_edges)
         r.kind = EDGES_VIEW;

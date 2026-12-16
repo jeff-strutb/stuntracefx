@@ -17,14 +17,10 @@ here ships game data.
 3. The build: the code ships inside the builder; the data comes from the ROM.
 4. The result: the app, the .ipa or the folder, or the reason the build stopped.
 
-The result needs no ROM nor this tree: it carries the cartridge's data as
-`cart.dat`, an image of the ROM with each range the game reads
-(`native/stuntracefx/tools/assets.csv`) at its offset and nothing where the
-ROM's code was, as `native/stuntracefx/tools/extract_assets.py` makes it
-(`src/core/srfx.c`), and its tables, pictures and scripts as files of their
-own names in `data/` (`native/stuntracefx/tools/data_assets.csv`: each a
-range of that image). The game loads them at start-up (`src/data/cart.c`,
-`src/data/tables.c`), with its shaders beside them. The game, and the builder itself, have the game's own
+The result needs no ROM nor this tree: it carries the game's data in `data/`,
+converted from the ROM as it is built (`src/core/convert/`, the formats in
+`native/stuntracefx/src/data/formats/`), which the game loads at start-up as it
+is, with its shaders beside it. The game, and the builder itself, have the game's own
 icon (`native/stuntracefx/icon/icon.png`).
 
 **Records and settings** live in the game's own folder, so a built game copied
@@ -78,8 +74,9 @@ nativeshvc's `nshvc-build` configures it: on macOS universal (arm64 and x86_64
 built apart and joined) drawn with Metal, with its shaders and icon, and the
 iPhone app beside it (unsigned); on Windows drawn with Direct3D 12, its shaders
 (DXIL) beside it; on Linux (x86_64 and arm64) drawn with Vulkan, built on a Linux
-machine over ssh (`LINUX_HOST`) against Ubuntu 22.04's C library. The builder's data table (`cart_table.h`) is written from the
-game's `assets.csv` at the same commit, so the two always agree. Building
+machine over ssh (`LINUX_HOST`) against Ubuntu 22.04's C library. `check_payload.py` reads the game's
+`tools/assets.csv`, the ranges of the ROM that are its data, to prove the
+payload holds none of them. Building
 needs nativeshvc's checkout (`NSHVC`, `../nativeshvc`), Xcode's clang and the
 iOS SDK, cmake and ninja, glslangValidator and spirv-cross (dxc for the D3D12
 shaders; nativeshvc's own is used), mingw-w64 for Windows, brew's vulkan-headers

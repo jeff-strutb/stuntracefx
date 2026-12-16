@@ -52,8 +52,8 @@ if [ -n "$(ls -A "$G/assets" | grep -v '^\.gitkeep$')" ]; then
     echo "build.sh: the game's assets folder holds files at $REV; the payload must carry no data" >&2
     exit 1
 fi
-rm -rf $B/payload-macos $B/payload-windows $B/payload-linux-* $B/gen $B/game-* $B/linux
-mkdir -p $DIST $B/payload-macos/ios $B/payload-windows $B/win $B/gen $B/linux
+rm -rf $B/payload-macos $B/payload-windows $B/payload-linux-* $B/game-* $B/linux
+mkdir -p $DIST $B/payload-macos/ios $B/payload-windows $B/win $B/linux
 
 # the game for one system, as nativeshvc's nshvc-build configures it
 game() {    # DIR CMAKE-ARGS...
@@ -101,36 +101,15 @@ cp -R $B/game-windows/shaders $B/payload-windows/shaders
 python3 builder/check_payload.py "$ROM" "$G/tools/assets.csv" $B/payload-macos/stuntracefx "$IAPP/Stunt Race FX" \
     $B/payload-windows/stuntracefx.exe
 
-# ---- the builder's data tables: the game's own lists of what it reads --------------------------
-python3 - "$G/tools/assets.csv" "$G/tools/data_assets.csv" > $B/gen/cart_table.h <<'EOF'
-import csv, sys
-rows = [(int(r['start'], 16), int(r['end'], 16)) for r in csv.DictReader(open(sys.argv[1]))]
-files = [(r['name'], int(r['start'], 16), int(r['end'], 16)) for r in csv.DictReader(open(sys.argv[2]))]
-print('/* cart_table.h, written by builder/build.sh from native/stuntracefx/tools/assets.csv')
-print('   and data_assets.csv: each range [start, end) of the ROM the game reads, and the')
-print('   game\'s named data files (data/<name>), each a range of that image */')
-print('#define SRFX_CART_RANGES %d' % len(rows))
-print('static const uint32_t k_srfx_cart[SRFX_CART_RANGES][2] = {')
-for s, e in rows:
-    print('    { 0x%06X, 0x%06X },' % (s, e))
-print('};')
-print('#define SRFX_DATA_FILES %d' % len(files))
-print('static const struct { const char *name; uint32_t start, end; } k_srfx_data[SRFX_DATA_FILES] = {')
-for n, s, e in files:
-    print('    { "%s", 0x%06X, 0x%06X },' % (n, s, e))
-print('};')
-EOF
-
 # ---- the payload and builder: Linux, x86_64 and arm64 -----------------------------------------
 # built on a Linux machine against Ubuntu 22.04's C library (builder/linux/), from the same commit
 LINUX_HOST=${LINUX_HOST:-strutb@192.168.1.25}
 LW=srfx-linux
-ssh -o BatchMode=yes $LINUX_HOST "mkdir -p $LW/src/native $LW/nshvc $LW/vk $LW/gen"
+ssh -o BatchMode=yes $LINUX_HOST "mkdir -p $LW/src/native $LW/nshvc $LW/vk"
 rsync -a --delete --exclude build --exclude assets "$G" $LINUX_HOST:$LW/src/native/
 rsync -a --delete --exclude build "$TREE/builder" $LINUX_HOST:$LW/src/
 rsync -a --delete "$NSHVC/src" "$NSHVC/include" "$NSHVC/cmake" "$NSHVC/tools" "$NSHVC/CMakeLists.txt" $LINUX_HOST:$LW/nshvc/
 rsync -aL --delete "$(brew --prefix)/include/vulkan" "$(brew --prefix)/include/vk_video" $LINUX_HOST:$LW/vk/
-rsync -a $B/gen/cart_table.h $LINUX_HOST:$LW/gen/
 ssh -o BatchMode=yes $LINUX_HOST "mkdir -p $LW/src/native/stuntracefx/assets && sh $LW/src/builder/linux/build-linux.sh $LW $VERSION" \
     > $B/linux/build.log 2>&1 || { tail -30 $B/linux/build.log; echo "build.sh: the Linux build failed ($B/linux/build.log)" >&2; exit 1; }
 grep -E "^built|needs glibc" $B/linux/build.log
@@ -157,7 +136,7 @@ APP="$B/mac/Stunt Race FX Builder.app"
 rm -rf "$B/mac"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/payload"
 clang -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -O2 -Wall -Wextra -fobjc-arc -DRB_VERSION="\"$VERSION\"" \
-    -Ibuilder/src/core -I$B/gen builder/src/core/*.c builder/src/mac/main.m -framework Cocoa \
+    -Ibuilder/src/core -Inative/stuntracefx/src builder/src/core/*.c builder/src/core/convert/*.c builder/src/mac/main.m -framework Cocoa \
     -o "$APP/Contents/MacOS/StuntRaceFXBuilder"
 sed "s/@VERSION@/$VERSION/g" builder/src/mac/Info.plist > "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
@@ -182,9 +161,9 @@ x86_64-w64-mingw32-windres -I$B/win -Ibuilder/src/win builder/src/win/builder.rc
 rm -rf $DIST/StuntRaceFXBuilder-*-Windows.* "$B/win/Stunt Race FX Builder"
 mkdir -p "$B/win/Stunt Race FX Builder/game"
 OBJS=
-for s in builder/src/core/*.c builder/src/win/main.c; do
+for s in builder/src/core/*.c builder/src/core/convert/*.c builder/src/win/main.c; do
     o=$B/win/$(basename $s .c).o
-    x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DRB_VERSION="\"$VERSION\"" -Ibuilder/src/core -I$B/gen \
+    x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -DUNICODE -D_UNICODE -DRB_VERSION="\"$VERSION\"" -Ibuilder/src/core -Inative/stuntracefx/src \
         -c $s -o $o
     OBJS="$OBJS $o"
 done
