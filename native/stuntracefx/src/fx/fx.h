@@ -27,7 +27,9 @@ _Noreturn void fx_bad_dispatch(uint16_t at);
    the bits of +$42 as ever (the Original, the rivals, a demo, the bonus truck). Else FX_ANALOG_ON
    | (FX_ANALOG_MIDDLE + n): n from -FX_ANALOG_ONE to FX_ANALOG_ONE, positive to the left, the
    side Left (+$42 bit 0) steers to. FX_ANALOG_KNEE is the half of ONE where the Original's Left
-   and Right turn ends and its L and R's begins. The word was free: no code of either side names
+   and Right turn ends and its L and R's begins. Not read while the computer drives the car
+   (+$64 bit 3: after its finish, left idle on the split screen, a demo), whose turns are the
+   bits FxDriveDecide sets. The word was free: no code of either side names
    +$68 of a car's record, which FxPoolTake clears whole. */
 #define FXCAR_ANALOG_STEER 0x0068
 #define FX_ANALOG_ON 0x8000

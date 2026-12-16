@@ -280,9 +280,16 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
     steer_bias = fx_ldw((uint16_t)(FXCAR_STEER_BIAS + car_record));
     neg_steer_rate = (uint16_t)((uint16_t)~steer_rate + 1);
     {
-        uint16_t analog = fx_ldw((uint16_t)(FXCAR_ANALOG_STEER + car_record));
+        uint16_t driven = fx_ldw((uint16_t)(FXCAR_64 + car_record)) & 0x0008;
+        uint16_t analog = fx_ldw((uint16_t)(FXCAR_ANALOG_STEER + car_record));   /* read last, as ever: the RAM address after */
 
-        if ((analog & FX_ANALOG_ON) && (3 & control_bits) && !speed_scaled_steer)
+        /* not while the computer drives the car (+$64 bit 3: a player's car after its finish,
+           a split-screen player left idle, a demo): its turns are the bits FxDriveDecide sets,
+           and the player's stick, at rest, would hold them to nothing (Jeff, 2026-12-16: "after
+           a race concludes the player car drivs forward but with no 'intelligen'ce; in the
+           original it still 'raced' the track") */
+        if ((analog & FX_ANALOG_ON) && (3 & control_bits) && !speed_scaled_steer
+            && !driven)
             return (FxSteerFromInputResult){steer_analog(analog, control_bits, steer_bias), 0};
     }
     if ((0x000F & control_bits) != 0) {
