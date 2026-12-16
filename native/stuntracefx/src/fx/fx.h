@@ -31,6 +31,36 @@ typedef struct {
     uint16_t key;                               /* +$C: its effect's key (the draw record's particles word) */
 } FxParticle;
 #define FX_PARTICLES 20
+
+/* A haze effect: sixteen 6-byte slots at $2688 (render/effects.c) */
+typedef struct {
+    uint8_t time;                               /* +0: counted down; 0 a free slot; the haze shape drawn */
+    uint8_t kind;                               /* +1: 1 or 2 at random (read by nothing) */
+    uint16_t x, y;                              /* +2, +4: its place on the screen */
+} FxHaze;
+#define FX_HAZES 16
+
+/* A weather drop: eighty 10-byte slots at $2864 (FxWeatherReset, FxWeatherDraw) */
+typedef struct {
+    int8_t life;                                /* +0: counted down; 0 starts it again, below 0 it waits */
+    uint8_t colour;                             /* +1 */
+    uint16_t x, y, z;                           /* +2-+7: its place about the view */
+    uint8_t trail[2];                           /* +8, +9: a raindrop's last screen x and y, 0 0 for none */
+} FxDrop;
+#define FX_DROPS 80
+
+/* one step of the effects' random numbers: the seed's bytes swapped, rotated right through the carry and added to it
+   twice with the carry (SWAP, ROR, ADD, ADC). The first sum is given back; *carry is the last add's. */
+static inline uint16_t fx_effects_random(uint16_t *seed, int *carry)
+{
+    uint16_t s = *seed, turned = (uint16_t)((uint16_t)(s << 8 | s >> 8) >> 1 | *carry << 15);
+    uint16_t sum = (uint16_t)(turned + s);
+    int c = (uint32_t)turned + s > 0xFFFF;
+
+    *carry = (uint32_t)sum + s + c > 0xFFFF;
+    *seed = (uint16_t)(sum + s + c);
+    return sum;
+}
 /* A car's analogue steer value (Modern controls; input/controls.c), written each step by the game
    (object/gsu_record.c CarControlsToRecord), read by FxSteerFromInput. 0: none, the car steers by
    the bits of +$42 as ever (the Original, the rivals, a demo, the bonus truck). Else FX_ANALOG_ON
@@ -543,7 +573,8 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t param_jump;
     uint16_t init_2684;                     /* $2684, $2686: cleared by FxInit */
     uint16_t init_2686;
-    uint8_t pad_2688[0x0066];
+    FxHaze hazes[FX_HAZES];                 /* $2688-$26E7 */
+    uint8_t pad_26E8[0x0006];
     uint16_t effect_max;
     uint16_t ram_fault;                     /* $26F0: $000F when FxInit's RAM test failed */
     uint16_t course_flags;
@@ -560,7 +591,9 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t text_y;
     uint16_t replay_flags;
     FxParticle particles[FX_PARTICLES];     /* $273E-$2855 */
-    uint8_t pad_2856[0x0338];
+    uint8_t pad_2856[0x000E];
+    FxDrop drops[FX_DROPS];                 /* $2864-$2B83 */
+    uint8_t pad_2B84[0x000A];
     uint16_t weather_turn;
     uint16_t weather_drift;
     uint16_t weather_2b92;                  /* $2B92: cleared by FxInit */
@@ -670,8 +703,6 @@ typedef struct { uint16_t world_sum_x; uint16_t world_sum_y; } FxSumsApplyResult
 typedef struct { uint16_t push_x_out; uint16_t push_y_out; } FxSumsPushWorldResult;
 typedef struct { uint16_t old_world; uint16_t y_row; } FxSumsRotateLocalResult;
 typedef struct { uint16_t entry_out; uint16_t address; } FxTableEntryWordsResult;
-typedef struct { uint16_t end_x; uint16_t end_y; } FxTextDrawResult;
-typedef struct { uint16_t text_draw_result; uint16_t notice_car; } FxTextNoticeResult;
 typedef struct { uint16_t entry_scratch_b_out; uint16_t last_other_car; uint16_t old; } FxTrafficSidesResult;
 typedef struct { uint16_t moved; uint16_t bit_buffer_lo_out; uint16_t bits; uint16_t rom_at_out; } FxUnpackBitsResult;
 typedef struct { uint16_t buffer_hi; uint16_t buffer_lo; uint16_t rom_at_out; int out_rC; } FxUnpackRefillResult;
@@ -726,16 +757,16 @@ FxDrawBitmap8x16Result FxDrawBitmap8x16(uint16_t row_y, uint16_t left_x, uint16_
 FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr, uint16_t rom_at);
 FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t speed_wanted, uint16_t car_record);
 void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t count);
-uint16_t FxEffectsAge(uint16_t entry_y);
-uint16_t FxEffectsDraw(uint16_t entry_plot_result);
-uint16_t FxEffectsRun(uint16_t entry_plot_result);
-uint16_t FxEffectsSpawn(uint16_t number_records, uint16_t incoming_x, int rC);
+void FxEffectsAge(void);
+void FxEffectsDraw(void);
+void FxEffectsRun(void);
+void FxEffectsSpawn(uint16_t count, int carry);
 void FxFrameProgram(uint16_t draw_list_end);
 void FxGaugeLeft(void);
 void FxGaugeRight(void);
 void FxGaugeTop(void);
-uint16_t FxHazePlot(uint16_t entry_plot_y);
-uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y);
+void FxHazePlot(void);
+void FxHazeSample(uint16_t time, uint16_t x, uint16_t y);
 void FxHitAddRotated(uint16_t push_x, uint16_t push_y, uint16_t push_z, uint16_t place_x, uint16_t model_record, uint16_t hit_work_reg);
 uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t entry_product_lo, uint16_t scale);
 FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t place_x, uint16_t place_y, uint16_t model_record);
@@ -856,9 +887,9 @@ FxTableEntryWordsResult FxTableEntryWords(uint16_t entry);
 void FxText3D(uint16_t colour);
 void FxText3DLeftColumn(uint16_t font_bits_entry, uint16_t column_x, uint16_t row_y, uint16_t font_row, uint16_t string_ptr, uint16_t row_sum, uint16_t column_sum, uint16_t row_step, uint16_t column_step, uint16_t count);
 void FxText3DRowEndNop(uint16_t screen_row, uint16_t font_row, uint16_t row_accum, uint16_t row_step, uint16_t col_step);
-FxTextDrawResult FxTextDraw(uint16_t entry_x);
-FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg);
-void FxTextProgram(uint16_t text_ptr);
+void FxTextDraw(void);
+void FxTextNotice(void);
+void FxTextProgram(void);
 void FxTiles2bppTo4bppHigh(void);
 void FxTiles2bppTo4bppLow(void);
 void FxTimersProgram(void);
@@ -869,8 +900,8 @@ FxUnpackRefillResult FxUnpackRefill(uint16_t rom_at, int rC);
 void FxVectorNormalize(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z);
 void FxVectorNormalizeDelta(uint16_t from_x, uint16_t from_y, uint16_t from_z, uint16_t to_x, uint16_t to_y, uint16_t to_z);
 void FxVectorNormalizeTest(void);
-uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y);
-uint16_t FxWeatherReset(uint16_t weather);
+void FxWeatherDraw(uint16_t weather, uint16_t drops);
+void FxWeatherReset(uint16_t weather);
 FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t wheel, uint16_t rom_at);
 
 #endif

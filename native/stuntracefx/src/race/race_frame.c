@@ -278,7 +278,7 @@ void RaceFrameRun(void)
     SpeedGaugeUpdate(fx_work.player1);
     NearCarSoundUpdate();
     if (fx_work.text_notice)
-        FxTextProgram(0);
+        FxTextProgram();
     else
         RaceSoundsAndHud();
     one_player_finish();
