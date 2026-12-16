@@ -8,6 +8,7 @@
 #include "data/menu_tables.h"
 #include "menu/actors.h"
 #include "menu/menu.h"
+#include "menu/menu_look.h"
 #include "menu/menu_tables.h"
 #include "save/save.h"
 #include "system/game.h"
@@ -91,8 +92,7 @@ static void results_open_bottom(Actor *a)
     a->handler = HANDLER_RESULTS_WAIT_BUTTON;
     a->count = 0;
     menu_lines_set(MENU_LINES_CHAMPION, 0xE0);
-    pic.windows.mask_main[0] = pic.windows.mask_main[1] = pic.windows.mask_main[4] = 0;
-    pic.windows.layer_use[4] = 0;
+    menu_look.pieces_everywhere = 1;     /* the objects on every row now */
     if (g.leader_place && g.player_phase[0] == 8) {
         m = actor_find(0x0018);
         if (m) {

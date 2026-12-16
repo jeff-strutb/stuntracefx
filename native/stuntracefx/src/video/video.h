@@ -76,12 +76,7 @@ nshvc_map race_results_map(void);              /* its BG2: the blue texture over
 int race_results_map_box_at(void);             /* where in that map the box's first pixel is, each way */
 int race_two_full_window(void);                /* two players fill the window */
 int race_course_full_window(void);             /* the course screen fills the window */
-/* The course screen's wipe laid over the whole window (course_wipe.c): the
-   edges window 1 has by original line, and the blend that gives its level; off. */
-void course_wipe_overlay(const int32_t left[224], const int32_t right[224], const nshvc_blend *blend);
-void course_wipe_overlay_off(void);
-void bands_overlay(const int32_t left[224], const int32_t right[224]); /* the race's bands over the whole window */
-void bands_overlay_off(void);
+/* The race's bands laid over the one-player race's window as overlays (course_wipe.c); off. */
 nshvc_image fx_noise_image(void);              /* fx_draw.c: the static's noise texture */
 uint16_t fx_static_seed(int line);             /* fx_draw.c: the seed line 0-127 of the static's block was drawn with */
 void race_two_full_window_ready(int on);       /* interim: the 3D's side turns it on with its two-player rectangles */
@@ -297,6 +292,12 @@ typedef struct {
     } maths;
     uint8_t fixed_step;                 /* $7F:3408 */
     uint8_t fixed_level;                /* $7F:340D */
+    /* the maths the window setups chose for the race's screens: the fixed colour taken from (or added to) these
+       layers, halved or not (the results' page's fades by row, picture.c) */
+    struct {
+        uint8_t subtract, half;
+        uint8_t layers;                 /* bits: BG1-4, sprites, backdrop */
+    } setup_maths;
 } Windows;
 
 extern Windows windows;
@@ -381,6 +382,8 @@ uint8_t sprite_high_get(int first);
 typedef enum { SPRITE_X, SPRITE_Y, SPRITE_TILE, SPRITE_ATTRIBUTES } SpriteField;
 void sprite_field_set(int n, SpriteField field, uint8_t v);  /* for tables of sprites' fields */
 void OamDmaAll(void);
+const nshvc_sprite *race_pieces_uploaded(void); /* the race's table as its last upload took it (128) */
+void race_screen_pieces_keep(void);            /* an update's end: the course screen's and results' pieces kept */
 void OamDirectStage(void);
 void OamHideRange(int first, int count);
 void OamBufferClear(void);

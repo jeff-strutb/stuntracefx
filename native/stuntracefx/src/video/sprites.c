@@ -1,6 +1,7 @@
 /*
  * sprites.c: the race's sprite table. `sprites` is what the game builds; what
- * is on screen is pic.sprites, which only OamDmaAll and OamDirectStage change.
+ * is on screen is pic.sprites, which only OamDmaAll and OamDirectStage change
+ * (the course screen and the results' page draw the upload's own copy).
  * Each sprite's tile counts from the race's art: the sprites' first page is
  * tile $200 on in the shared set, the second $300.
  */
@@ -16,6 +17,8 @@
 #include "video/video.h"
 
 nshvc_sprite sprites[128];
+static nshvc_sprite uploaded[128];     /* the table as the last upload took it: the pieces the course screen and the
+                                          results' page draw (picture.c) */
 
 /* the tile set the table's tile numbers count in, and where its two pages
    start in it: set by each screen; the race's art by default */
@@ -141,8 +144,14 @@ static void set_tile_word(int n, uint16_t w)
 
 /* ---- the table to the screen ---- */
 
+const nshvc_sprite *race_pieces_uploaded(void)
+{
+    return uploaded;
+}
+
 void OamDmaAll(void)
 {
+    memcpy(uploaded, sprites, sizeof uploaded);
     memcpy(pic.sprites, sprites, sizeof pic.sprites);
     pic.sprite_count = 128;
 }

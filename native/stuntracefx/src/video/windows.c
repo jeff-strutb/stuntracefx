@@ -771,9 +771,9 @@ void WindowsColourAddBg12(void)
     pic.blend.use_fixed = 0;
     pic.blend.clip = 0;
     pic.blend.prevent = 2;
-    pic.blend.subtract = 0;
-    pic.blend.half = 0;
-    pic.blend.layers = 0x03;
+    pic.blend.subtract = windows.setup_maths.subtract = 0;
+    pic.blend.half = windows.setup_maths.half = 0;
+    pic.blend.layers = windows.setup_maths.layers = 0x03;
     masks_main(0x17);
 }
 
@@ -797,9 +797,9 @@ void WindowsAllInverted(void)
     pic.blend.use_fixed = 1;
     pic.blend.clip = 0;
     pic.blend.prevent = 1;
-    pic.blend.subtract = 1;
-    pic.blend.half = 0;
-    pic.blend.layers = 0x3F;
+    pic.blend.subtract = windows.setup_maths.subtract = 1;
+    pic.blend.half = windows.setup_maths.half = 0;
+    pic.blend.layers = windows.setup_maths.layers = 0x3F;
     masks_main(0x1F);
 }
 
@@ -807,9 +807,9 @@ void WindowsAllInverted(void)
 static void setup_colour_only(uint8_t subtract, uint8_t layers)
 {
     WindowsColourWindowOnly();
-    pic.blend.subtract = subtract;
-    pic.blend.half = 0;
-    pic.blend.layers = layers;
+    pic.blend.subtract = windows.setup_maths.subtract = subtract;
+    pic.blend.half = windows.setup_maths.half = 0;
+    pic.blend.layers = windows.setup_maths.layers = layers;
 }
 
 /* Window setup 6, which no script selects: the colour window from window 1, subtracting. */
@@ -821,9 +821,9 @@ void WindowsSubtractSetup(void)
     pic.blend.use_fixed = 1;
     pic.blend.clip = 0;
     pic.blend.prevent = 1;
-    pic.blend.subtract = 1;
-    pic.blend.half = 0;
-    pic.blend.layers = 0x01;
+    pic.blend.subtract = windows.setup_maths.subtract = 1;
+    pic.blend.half = windows.setup_maths.half = 0;
+    pic.blend.layers = windows.setup_maths.layers = 0x01;
     masks_main(0x01);
 }
 

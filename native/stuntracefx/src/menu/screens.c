@@ -12,12 +12,14 @@
 #include "fx/fx_draw.h"
 #include "menu/actors.h"
 #include "menu/menu.h"
+#include "menu/menu_look.h"
 #include "menu/menu_tables.h"
 #include "menu/menu_window.h"
 #include "race/race.h"
 #include "save/save.h"
 #include "system/game.h"
 #include "system/state.h"
+#include "video/art.h"
 #include "video/between.h"
 #include "video/picture.h"
 #include "video/video.h"
@@ -45,6 +47,13 @@ const uint8_t *menu_frame_data(uint16_t art)
     return &frames_sprites[at];
 }
 
+void menu_sets(nshvc_tiles *eight, nshvc_tiles *panels, nshvc_tiles *load)
+{
+    *eight = tiles_8bpp;
+    *panels = tiles_menu;
+    *load = tiles_load;
+}
+
 static uint32_t picture_unpack(MenuPicture p)
 {
     return menu_picture_unpack(p, picture, sizeof picture);
@@ -63,11 +72,10 @@ static void tiles_from_picture(nshvc_tiles set, uint32_t first, uint32_t bytes, 
     video_tiles_write(set, first, picture, bytes / per_tile, NSHVC_TILES_PLANAR, bytes / per_tile * per_tile);
 }
 
-/* A menu page written, and kept for the granite's map at the window's size. */
+/* A menu page written. */
 static void page_write(int page, const void *words)
 {
     menu_page_write(page, words);
-    menu_window_page(page, (const uint16_t *)words);
 }
 
 /* A picture's map pages, 32 x 32 words each, from page `first` on. */
@@ -81,14 +89,12 @@ static void pages_from_picture(int first, uint32_t bytes)
 
 /*
  * @routine 0B:F4B2 MenuScrollReset
- * WHAT IT DOES: The layers' scrolls back to 0.
+ * WHAT IT DOES: The pictures' places back to 0.
  */
 static void menu_scroll_reset(void)
 {
-    int i;
-
-    for (i = 0; i < 3; i++)
-        pic.bg[i].scroll_x = pic.bg[i].scroll_y = 0;
+    menu_look.art_y = 0;
+    menu_look.granite_x = 0;
     actors.scroll_x = actors.scroll_y = 0;
 }
 
@@ -96,21 +102,10 @@ static void menu_common_mode(void)
 {
     race_steps_end();                   /* no race steps drawn between behind this screen */
     race_screen_end();                  /* none of the race's layers left behind this screen */
-    pic.mode = 1;
-    pic.bg3_priority = 1;
-    pic.bg[0].tiles = menu_video.tiles_a;
-    pic.bg[0].map = menu_video.page_0;
-    pic.bg[1].tiles = menu_video.tiles_b;
-    pic.bg[1].map = menu_video.pages_1_2;
-    pic.bg[2].tiles = menu_video.tiles_text;
-    pic.bg[2].map = menu_video.text;
-    pic.bg[2].draw_list.id = 0;
     menu_lines_set(MENU_LINES_TITLE, 0);
-    memset(&pic.blend, 0, sizeof pic.blend);
-    pic.blend.use_fixed = 1;
-    memset(&pic.windows, 0, sizeof pic.windows);
-    /* past the picture: the checks (BG3) */
-    menu_window_screen(KEEP_BG1 | KEEP_BG2 | KEEP_SPRITES, 0);
+    menu_look.title_lit = menu_look.title_drop = menu_look.title_erase = 0;
+    menu_look.car = 0;
+    menu_window_screen(0);
 }
 
 /* The objects made and placed before the screen first shows. */
@@ -119,7 +114,7 @@ static void menu_objects_start(uint16_t list)
     actors_reset();
     actors_spawn_list(list);
     actors_run();
-    actors_build_sprites();
+    actors_build_pieces();
 }
 
 /*
@@ -129,9 +124,10 @@ static void menu_objects_start(uint16_t list)
 static void logo_open(void)
 {
     pic.blank = 1;
-    pic.main_screen = pic.sub_screen = 0;
+    menu_look.shows = 0;
     frame_state.brightness = 0;
     menu_common_mode();
+    menu_look.screen = LOOK_LOGO;
     SoundReset();
     menu_scroll_reset();
     palette_from(MENU_PALETTE_TITLE);
@@ -154,9 +150,8 @@ static void title_open(void)
     pic.blank = 1;
     frame_state.brightness = 0;
     menu_common_mode();
-    pic.blend.layers = 1;
-    pic.sub_screen = SHOW_BG2;
-    pic.blend.use_fixed = 0;
+    menu_look.screen = LOOK_TITLE;
+    menu_look.title_lit = 1;            /* the art lit by its glow */
     sound_upload_begin();
     menu_sounds_upload(MENU_SOUNDS_TITLE);
     sound_upload_end();
@@ -189,18 +184,16 @@ static void title_open(void)
 
 /*
  * @routine 0B:D14A MenuCrossFadeOut (its end)
- * WHAT IT DOES: The screen set up for the loader: mode 3, only BG2 on, BG2
- * on the loading tiles and the text map.
+ * WHAT IT DOES: The screen set up for the loader: its pattern alone, over
+ * the whole screen.
  */
 void menu_load_screen_open(void)
 {
     video_tiles_write(tiles_load, 0, menu_tiles(MENU_TILES_LOADER), 4, NSHVC_TILES_PLANAR, 4 * 32);
-    pic.mode = 3;
-    pic.bg[1].tiles = tiles_load;
-    pic.bg[1].map = menu_video.text;
-    pic.main_screen = SHOW_BG2;
+    menu_look.screen = LOOK_LOADER;
+    menu_look.shows = SHOWS_SECOND;
     menu_lines_set(MENU_LINES_TITLE, 0);
-    menu_window_screen(KEEP_BG1 | KEEP_BG3 | KEEP_SPRITES, 0);    /* past the picture: the loading pattern */
+    menu_window_screen(0);
 }
 
 /*
@@ -340,22 +333,6 @@ static void window_open_close_step(void)
     }
 }
 
-/* The race's picture is BG1's in the original: the engine shows a draw list
-   as a layer of its own, so BG3 stands in for it and follows BG1's switches,
-   windows and colour maths. */
-static void menu_3d_layer_follow(void)
-{
-    /* the picture is put together from the race's last drawing when asked for */
-    if (pic.bg[2].draw_list.id)
-        pic.bg[2].draw_list = fx_draw_picture(0);
-    pic.main_screen = (uint8_t)((pic.main_screen & ~SHOW_BG3) | ((pic.main_screen & SHOW_BG1) << 2));
-    pic.sub_screen = (uint8_t)((pic.sub_screen & ~SHOW_BG3) | ((pic.sub_screen & SHOW_BG1) << 2));
-    pic.windows.layer_use[2] = pic.windows.layer_use[0];
-    pic.windows.mask_main[2] = pic.windows.mask_main[0];
-    pic.windows.mask_sub[2] = pic.windows.mask_sub[0];
-    pic.blend.layers = (uint8_t)((pic.blend.layers & ~4) | ((pic.blend.layers & 1) << 2));
-}
-
 /* What the menu's vertical blank code did, ordered as it did it. `stage20`:
    the course menu and championship stage, which also steps the animated
    tiles, queues the presses and takes the positions the objects wrote. */
@@ -379,7 +356,6 @@ static void menu_frame_end(int stage20)
 {
     stage20_on = stage20;
     if (stage20) {
-        menu_3d_layer_follow();
         menu_frames_vram_tick();
         menu.slide_top = menu.slide_top_next;
         menu.slide_low = menu.slide_low_next;
@@ -413,37 +389,20 @@ static void menu_state_clear(void)
     menu.window_size = 0;
 }
 
-/* BG1 and BG2 for the course menu's full mode. */
+/* The course menu: the granite with the car in its box, the panels and
+   their objects sliding in from the right (the edge in the row tables). */
 static void preview_full_mode(void)
 {
     race_screen_end();                  /* none of the race's layers left behind this screen */
-    pic.mode = 3;
-    pic.bg3_priority = 0;
-    pic.bg[0].tiles = tiles_8bpp;
-    pic.bg[0].map = menu_video.pages_0_1;
-    pic.bg[1].tiles = tiles_menu;
-    pic.bg[1].map = menu_video.pages_2_3;
-    pic.bg[2].draw_list = fx_draw_picture(0);
-    memset(&pic.blend, 0, sizeof pic.blend);
-    pic.blend.use_fixed = 1;
-    pic.bg[1].scroll_x = (int16_t)0xFF00;
-    /* the per-line tables first: what an earlier screen's channels left is
-       the original's long before; this screen's own windows stand */
+    menu_look.screen = LOOK_COURSE_MENU;
+    menu_look.course_stage = COURSE_SLIDE;
+    menu_look.car = 1;
+    menu_look.shows = SHOWS_ART | SHOWS_SECOND | SHOWS_PIECES;
     menu_lines_set(MENU_LINES_PREVIEW, 0x90);
-    pic.windows.w[0].left = 0;
-    pic.windows.w[0].right = 0xFF;
-    memset(pic.windows.layer_use, 0, sizeof pic.windows.layer_use);
-    pic.windows.layer_use[1] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
-    pic.windows.layer_use[4] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
-    memset(pic.windows.mask_main, 0, sizeof pic.windows.mask_main);
-    pic.windows.mask_main[1] = 1;
-    pic.windows.mask_main[4] = 1;
-    pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_SPRITES;
-    pic.sub_screen = 0;
     menu.slide_top = menu.slide_top_next = 0;
     menu.slide_low = menu.slide_low_next = 0x00A8;
     *menu_table_byte(MENU_TABLE_PREVIEW_WINDOW, 1) = 0xFF;   /* the first run's left edge: none */
-    menu_window_screen(KEEP_BG2 | KEEP_BG3 | KEEP_SPRITES, 1);    /* past the picture: the granite */
+    menu_window_screen(1);
 }
 
 /* The palette and its full colours for the course menu. */
@@ -471,10 +430,10 @@ static void preview_open(void)
     menu_window_car_origin();
     RaceStart();
     actors_run();
-    actors_build_sprites();
+    actors_build_pieces();
     menu_scroll_reset();
     preview_full_mode();
-    pic.bg[0].scroll_x = 0x0100;        /* the second page */
+    menu_look.granite_x = 0x0100;       /* the second page */
     preview_palette();
     tiles_from_picture(tiles_menu, 0, picture_unpack(MENU_PIC_MENU_BG2_TILES), 32);
     pages_from_picture(2, picture_unpack(MENU_PIC_MENU_BG2_MAP));
@@ -496,7 +455,7 @@ static void preview_open(void)
  * @routine 0B:F09F MenuScreenOpenPreviewFade (its opening)
  * WHAT IT DOES: The first part of opening the course preview from the title:
  * no blanking; the objects made, the race started, the colours black and the
- * cross fade's mode set: BG1 of the new screen adds to the title's text.
+ * cross fade's look: the granite lit by the loader's pattern.
  */
 static void preview_fade_begin(void)
 {
@@ -514,23 +473,15 @@ static void preview_fade_begin(void)
     menu.slide_low = menu.slide_low_next = 0x00A8;
     *menu_table_byte(MENU_TABLE_PREVIEW_WINDOW, 1) = 0xFF;   /* the first run's left edge: none */
     actors_run();
-    actors_build_sprites();
-    pic.bg[0].tiles = tiles_8bpp;
-    pic.bg[0].map = menu_video.pages_0_1;
-    pic.bg[1].tiles = tiles_load;
-    pic.bg[2].draw_list = fx_draw_picture(0);
-    memset(&pic.blend, 0, sizeof pic.blend);
-    pic.blend.layers = 1;
-    pic.blend.use_fixed = 0;
-    pic.sub_screen = SHOW_BG2;
-    /* past the picture: the granite and the loading pattern it fades from */
-    menu_window_screen(KEEP_BG3 | KEEP_SPRITES, 1);
-    memset(pic.windows.mask_main, 0, sizeof pic.windows.mask_main);
-    memset(pic.windows.mask_sub, 0, sizeof pic.windows.mask_sub);
-    pic.main_screen = SHOW_BG1 | SHOW_BG2;
+    actors_build_pieces();
+    menu_look.screen = LOOK_COURSE_MENU;
+    menu_look.course_stage = COURSE_FADE;
+    menu_look.car = 1;
+    menu_look.shows = SHOWS_ART | SHOWS_SECOND;
+    menu_window_screen(1);
     /* the second page (the original queued its two scroll bytes, applied
        newest first): the picture without the window's grid */
-    pic.bg[0].scroll_x = 0x0100;
+    menu_look.granite_x = 0x0100;
 }
 
 /* --- the flow, frame by frame ------------------------------------------ */
@@ -555,7 +506,7 @@ static int preview_mode_fade;
 static void objects_frame(void)
 {
     actors_run();
-    actors_build_sprites();
+    actors_build_pieces();
 }
 
 /*
@@ -585,7 +536,7 @@ int MenuScreen0Run(void)
         break;
     case S_LOGO_SHOW:
         frame_state.brightness = frame_state.brightness_target = 15;
-        pic.main_screen = SHOW_SPRITES;
+        menu_look.shows = SHOWS_PIECES;
         state = S_LOGO_RUN;
         break;
     case S_LOGO_RUN:
@@ -655,7 +606,7 @@ int CourseMenuRun(void)
         state = S_TITLE_SHOW;
         break;
     case S_TITLE_SHOW:
-        pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_BG3 | SHOW_SPRITES;
+        menu_look.shows = SHOWS_ART | SHOWS_SECOND | SHOWS_BACK | SHOWS_PIECES;
         sound_hold_a = 0;
         state = S_TITLE_FADE;
         break;
@@ -765,7 +716,7 @@ int CourseMenuRun(void)
             state = S_COURSE_DONE;
         break;
     case S_COURSE_DONE:
-        menu_window_screen(0, 0);
+        menu_window_screen(0);
         fx_draw_set_origin(0, 0);
         g.hud_mode = (uint8_t)g.menu_mode;
         g.course_menu_seen = 1;
@@ -975,26 +926,13 @@ static void champion_open(void)
     frame_state.brightness = 0;
     race_steps_end();                   /* no race steps drawn between behind this screen */
     race_screen_end();                  /* none of the race's layers left behind this screen */
-    menu_window_screen(KEEP_BG2 | KEEP_BG3 | KEEP_SPRITES, 0);    /* past the picture: the granite, a whole page of it */
-    pic.mode = 3;
-    pic.bg3_priority = 0;
-    pic.bg[2].draw_list.id = 0;
-    pic.bg[0].tiles = tiles_8bpp;
-    pic.bg[0].map = menu_video.page_0;
-    pic.bg[1].tiles = menu_video.tiles_a;
-    pic.bg[1].map = menu_video.pages_1_2;
-    memset(&pic.blend, 0, sizeof pic.blend);
-    pic.blend.use_fixed = 1;
-    pic.sub_screen = 0;
-    /* the per-line tables first: the course menu's mask channel went off
-       before the race in the original; this screen's own windows stand (the
-       sprites shown only inside window 1, which the bands open) */
+    menu_window_screen(0);
+    /* the granite, a whole page of it, past the picture; the panels on it; the objects only on the rows the
+       panels' bands open (the row tables) */
+    menu_look.screen = LOOK_CHAMPION;
+    menu_look.pieces_everywhere = 0;
+    menu_look.car = 0;
     menu_lines_set(MENU_LINES_CHAMPION, 0);
-    memset(&pic.windows, 0, sizeof pic.windows);
-    pic.windows.mask_main[4] = 1;
-    pic.windows.layer_use[4] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
-    pic.windows.w[0].left = 0;
-    pic.windows.w[0].right = 0;
 
     sound_upload_begin();
     menu_sounds_upload(MENU_SOUNDS_CHAMPION);
@@ -1096,9 +1034,9 @@ static void champion_open(void)
     actors_reset();
     actors_spawn_list(0x0036);
     actors_run();
-    actors_build_sprites();
+    actors_build_pieces();
     menu_lines_set(MENU_LINES_CHAMPION, 0xF0);
-    pic.main_screen = 0;
+    menu_look.shows = 0;
 }
 
 /*
@@ -1116,7 +1054,7 @@ int ChampionScreenRun(void)
         champion_state = C_WAIT_SHOW;
         break;
     case C_WAIT_SHOW:
-        pic.main_screen = SHOW_BG1 | SHOW_BG2;
+        menu_look.shows = SHOWS_ART | SHOWS_SECOND;
         frame_state.brightness_target = 15;
         champion_state = C_RUN;
         break;
@@ -1146,9 +1084,9 @@ int ChampionScreenRun(void)
 
 void menu_video_more_init(void)
 {
-    tiles_8bpp = nshvc_tiles_create(8, 1024, 1);
-    tiles_menu = nshvc_tiles_create(4, 512, 1);
-    tiles_load = nshvc_tiles_create(4, 64, 1);
+    tiles_8bpp = art_tiles_create(8, 1024, 0);
+    tiles_menu = art_tiles_create(4, 512, 0);
+    tiles_load = art_tiles_create(4, 64, 0);
 }
 
 /* What the menu's stage does with the frame: which vblank stage is on. */
@@ -1159,7 +1097,7 @@ int menu_on_stage20(void)
 
 void session_start(void)
 {
-    video_between_menu_was_set(menu_tween);
+    video_between_menu_was_set(menu_between);
     state = S_SOUND_START;
     actors_load();
     menu_video_more_init();

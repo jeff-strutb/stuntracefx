@@ -14,6 +14,7 @@
 #include "nshvc/nshvc.h"
 #include "race/race.h"
 #include "system/state.h"
+#include "video/art.h"
 #include "video/between.h"
 #include "video/race_hud.h"
 #include "video/video.h"
@@ -147,11 +148,11 @@ static void queue_run(void)
         memcpy(&w, queue + at, sizeof w);
         switch (w.kind) {
         case WRITE_TILES:
-            nshvc_tiles_write(w.u.tiles.set, w.u.tiles.first, data, w.u.tiles.count, w.u.tiles.format);
+            art_tiles_write(w.u.tiles.set, w.u.tiles.first, data, w.u.tiles.count, w.u.tiles.format);
             break;
         case WRITE_MAP:
-            nshvc_map_write_snes(w.u.map.map, w.u.map.x, w.u.map.y, w.u.map.w, w.u.map.h,
-                                 (const uint16_t *)(const void *)data);
+            art_map_write(w.u.map.map, w.u.map.x, w.u.map.y, w.u.map.w, w.u.map.h,
+                          (const uint16_t *)(const void *)data);
             break;
         case WRITE_COPY:
             memcpy(w.u.copy.to, data, w.bytes);
@@ -175,7 +176,7 @@ void video_tiles_write(nshvc_tiles set, uint32_t first, const void *data, uint32
     Write w;
 
     if (!deferring) {
-        nshvc_tiles_write(set, first, data, count, format);
+        art_tiles_write(set, first, data, count, format);
         return;
     }
     memset(&w, 0, sizeof w);
@@ -193,7 +194,7 @@ void video_map_write(nshvc_map map, uint32_t x, uint32_t y, uint32_t w, uint32_t
     Write q;
 
     if (!deferring) {
-        nshvc_map_write_snes(map, x, y, w, h, words);
+        art_map_write(map, x, y, w, h, words);
         return;
     }
     memset(&q, 0, sizeof q);
@@ -278,6 +279,7 @@ static struct {
 void video_update_end(void)
 {
     deferring = 0;
+    race_screen_pieces_keep();
     if (!pic.race.on) {
         steps_sprites.kept = 0;
         race_hud_step_end();            /* forgets its steps off the race */
