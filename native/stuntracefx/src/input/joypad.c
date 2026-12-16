@@ -1,5 +1,5 @@
 /*
- * joypad.c: the joypads as the race reads them: the raster's accumulation
+ * joypad.c: the joypads as the race reads them: the picture update's accumulation
  * of the buttons between the steps. The menus' read is in frame.c.
  *
  * Not converted, no use on the engine: JoypadPortCheck and its inner entries
@@ -23,7 +23,7 @@ void JoypadAutoAccelerate(void)
 
 /*
  * @routine 7E:B1AE JoypadRead
- * WHAT IT DOES: Both pads as the course screen's raster reads them: the
+ * WHAT IT DOES: Both pads as the course screen's picture update reads them: the
  * buttons pressed since the last read, in the presses and their copy, and the
  * buttons held.
  */

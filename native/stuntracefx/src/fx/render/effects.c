@@ -108,9 +108,9 @@ void FxHazePlot(void)
 
     if (n == 0)
         return;
-    fx_cmode(1);
+    fx_pen_options(1);
     for (i = 0; i < n && i < sizeof haze / sizeof haze[0]; i++) {
-        fx_color((uint8_t)haze[i].colour);
+        fx_pen_colour((uint8_t)haze[i].colour);
         fx_plot(haze[i].x, haze[i].y);
     }
 }

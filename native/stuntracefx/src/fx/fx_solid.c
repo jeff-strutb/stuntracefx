@@ -332,14 +332,14 @@ int fx_solid_hiding(void)
 
 /* its material read (FxSpriteMaterial, COLOR and CMODE): its colour's high
    nibble, and its painting, which shapes a tree */
-void fx_solid_colour(uint8_t colr, uint8_t por)
+void fx_solid_colour(uint8_t colour, uint8_t options)
 {
     if (!armed)
         return;
-    hi = (uint8_t)(colr & 0xF0);
+    hi = (uint8_t)(colour & 0xF0);
     tex_bank = (uint8_t)fx_work.tex_bank;
     tex_base = fx_work.tex_base;
-    tex_nib = (por & 0x04) ? 1 : 0;     /* COLOR's: the high nibble, else the low */
+    tex_nib = (options & 0x04) ? 1 : 0;     /* COLOR's: the high nibble, else the low */
     coloured = 1;
 }
 

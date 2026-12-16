@@ -1071,7 +1071,7 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                     if (shade_class == 0) {
                         reject_status = (uint16_t)(material_entry & 0xFF);
                         fx_face_material(0, reject_status, 0, 0);
-                        fx_color((uint8_t)reject_status);
+                        fx_pen_colour((uint8_t)reject_status);
                         break;
                     } else {
                         shade_class_next = ((uint16_t)(shade_class + 1) & 0x003F);
@@ -1103,13 +1103,13 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                             fx_face_material(1, shade_index, shade_table, (uint16_t)((uint16_t)((uint16_t)((int8_t)face_normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)face_normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)face_normal_x * (int8_t)light_local_x)));
                             fx_romb(3);
                             reject_status = fx_rom_byte((uint16_t)((uint16_t)(shade_row_base + light_level) - 6));
-                            fx_color((uint8_t)reject_status);
+                            fx_pen_colour((uint8_t)reject_status);
                             break;
                         } else {
                             shade_at = fx_work.shade_at;
                             fx_face_material(2, (uint16_t)(material_entry & 0xFF), 0, 0);
                             reject_status = fx_rom_byte((uint16_t)((uint16_t)(material_entry & 0xFF) + shade_at));
-                            fx_color((uint8_t)reject_status);
+                            fx_pen_colour((uint8_t)reject_status);
                             break;
                         }
                     }
@@ -1155,7 +1155,7 @@ uint16_t FxModelMaterial(uint16_t rom_at)
         }
     } else {
         fx_work.face_word = 0;
-        fx_cmode(2);
+        fx_pen_options(2);
         reject_status = 9;
     }
     restored_rom_bank = fx_work.model_bank;
@@ -1260,8 +1260,8 @@ static uint16_t model_sprite_colour(uint16_t rom_at)
             material_index = fx_rom_read(fxs.rombr, at);
             return FxSpriteMaterial(material_index, rom_at, 0).rom_at;
         } else {
-            fx_cmode(0);
-            fx_color((uint8_t)9);
+            fx_pen_options(0);
+            fx_pen_colour((uint8_t)9);
             fx_work.colour = 0;
             fx_work.face_word = 0;
             saved_rom_bank = fx_work.model_bank;
@@ -1349,13 +1349,13 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                     shade_field_plus2 = ((uint16_t)(shade_field_plus1 + 1) & 0x003F);
                     if (shade_field_plus2 == 0) {
                         shade_at = fx_work.shade_at;
-                        fx_color(fx_rom_byte((uint16_t)((uint16_t)(material_word & 0xFF) + shade_at)));
+                        fx_pen_colour(fx_rom_byte((uint16_t)((uint16_t)(material_word & 0xFF) + shade_at)));
                         break;
                     } else {
                         material_word = ((uint16_t)(shade_field_plus2 - 2) & 0x003F);
                         flags = fx_work.model_flags;
                         if (!((uint16_t)(flags >> 8) >> 7 & 1)) {
-                            fx_color((uint8_t)(uint16_t)(material_word & 0xFF));
+                            fx_pen_colour((uint8_t)(uint16_t)(material_word & 0xFF));
                             break;
                         } else {
                             shade_table = fx_work.shade_table;
@@ -1382,12 +1382,12 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                                 light_level = 6;
                             }
                             fx_romb(3);
-                            fx_color(fx_rom_byte((uint16_t)((uint16_t)(sprite_scale_word + light_level) - 6)));
+                            fx_pen_colour(fx_rom_byte((uint16_t)((uint16_t)(sprite_scale_word + light_level) - 6)));
                             break;
                         }
                     }
                 } else {
-                    fx_color((uint8_t)(uint16_t)(material_word & 0xFF));
+                    fx_pen_colour((uint8_t)(uint16_t)(material_word & 0xFF));
                     break;
                 }
             } else {

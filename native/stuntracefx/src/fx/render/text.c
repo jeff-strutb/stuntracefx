@@ -140,7 +140,7 @@ static void text_draw(const uint8_t *text)
     const uint8_t *palette = fx_work.text_palettes[0];
     int small = 0;
 
-    fx_cmode(0);
+    fx_pen_options(0);
     if (!text)
         return;
     x = text_x;

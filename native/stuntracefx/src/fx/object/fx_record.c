@@ -512,10 +512,10 @@ uint16_t FxParticlesDraw(uint16_t key)
                         screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)rel_y * (int16_t)perspective_scale) >> 16) + screen_center_y);
                         screen_y_limit = fx_work.view_bottom;
                         if (screen_y < screen_y_limit) {
-                            fx_cmode(0);
+                            fx_pen_options(0);
                             particle_color = particle_ptr->frame;
-                            fx_color((uint8_t)particle_color);
-                            fx_cmode(8);
+                            fx_pen_colour((uint8_t)particle_color);
+                            fx_pen_options(8);
                             particle_draw_flags = particle_ptr->flags;
                             if ((particle_draw_flags & 4) != 0) {
                                 tail_view_offset_x = fx_work.turned[0];

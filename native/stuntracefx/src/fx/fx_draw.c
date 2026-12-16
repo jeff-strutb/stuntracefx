@@ -23,9 +23,9 @@
 #include "video/picture.h"
 #include "video/video.h"
 
-_Alignas(16) uint8_t fx_ram[0x20000];
 FxWork fx_work;
 FxState fxs;
+FxPen fx_pen;
 
 /*
  * A picture is kept as its list of shapes, so that what is on the screen
@@ -213,14 +213,12 @@ void fx_draw_set_palette_row(int row)
     palette_row = row;
 }
 
-/* The bits a pixel keeps at the screen's depth (the screen mode's low two
-   bits: 3 eight, 1 four, 0 two), and the palette entry they show. A pixel
-   whose kept bits are 0 is not plotted. */
+/* The bits a pixel keeps (all eight, or four where the 3D draws in 16
+   colours), and the palette entry they show. A pixel whose kept bits are 0
+   is not plotted. */
 static uint8_t depth_mask(void)
 {
-    int depth = g.fx_screen_mode & 3;
-
-    return depth == 3 ? 0xFF : depth == 1 ? 0x0F : 0x03;
+    return g.sixteen_colours ? 0x0F : 0xFF;
 }
 
 static uint8_t ink(uint8_t c)
@@ -1431,7 +1429,7 @@ static void quad(nshvc_image image, int x0, int x1, int y0, int y1, double u0, d
 void fx_flat_row(uint16_t x, uint16_t y, uint16_t n)
 {
     nshvc_vertex v[6];
-    uint8_t colour = ink(fxs.colr);
+    uint8_t colour = ink(fx_pen.colour);
     int i;
 
     if ((!target.id && !recording) || !colour)
@@ -1491,7 +1489,7 @@ uint16_t fx_sprite_magnify(uint16_t c8, uint16_t step, uint16_t left, uint16_t t
 
 static uint16_t sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask)
 {
-    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fxs.colr, fxs.por);
+    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fx_pen.colour, fx_pen.options);
     int x = (int16_t)left, y = (int16_t)top, count = size, skip = 0, bottom = fx_work.view_bottom;
     int clip_w = (int16_t)fx_work.sprite_clip_w, j0 = 0, j1 = size;
     double du = step / 256.0, u0;
@@ -1537,7 +1535,7 @@ static uint16_t sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_
    pixels. Returns the row error of the original's loop. */
 static uint16_t sprite_magnify(uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask)
 {
-    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fxs.colr, fxs.por);
+    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fx_pen.colour, fx_pen.options);
     int x = (int16_t)left, y = (int16_t)top, right = fx_work.view_right, bottom = fx_work.view_bottom;
     uint32_t visible = (uint32_t)((uint32_t)step * (uint32_t)(uint16_t)(right - x)) >> 16;
     int columns = c8 < visible ? c8 : (int)visible, skipped = 0, rows, j0 = 0, j1, width;
@@ -2828,19 +2826,19 @@ static void shape_draw_body(const FxShape *sh)
         uint16_t word = m->word, base = m->base, mask = m->mask;
 
         colour = (uint8_t)word;
-        fxs.por = (uint8_t)((word >> 8) & 0x1F);
-        fxs.colr = colour;
+        fx_pen.options = (uint8_t)((word >> 8) & 0x1F);
+        fx_pen.colour = colour;
         if (!target.id && !recording)
             return;
         u_off = (int16_t)fx_work.tex_u_off / 256.0;
         v_off = (int16_t)fx_work.tex_v_off / 256.0;
-        image = texture(bank, base, mask, colour, fxs.por).id;
+        image = texture(bank, base, mask, colour, fx_pen.options).id;
         colour = 1;
         lift = texture_lift(sh);
     } else {
         colour = m->colour;
-        fxs.por = 0;
-        fxs.colr = colour;
+        fx_pen.options = 0;
+        fx_pen.colour = colour;
         tinted = two_player_colour(sh, colour);
         colour = ink(colour);
         if ((!target.id && !recording) || !colour)
@@ -3066,7 +3064,7 @@ static void shape_draw(const FxShape *sh)
    state as it was (fx_ground.c: a tunnel piece's faces before its rock). */
 void fx_draw_queued(void)
 {
-    FxState keep = fxs;
+    FxPen keep = fx_pen;
     uint32_t i, n = fx_face_count();
 
     if (!n)
@@ -3075,7 +3073,7 @@ void fx_draw_queued(void)
     for (i = 0; i < n; i++)
         shape_draw(fx_face_at(i));
     fx_face_reset();
-    fxs = keep;
+    fx_pen = keep;
 }
 
 FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr, uint16_t rom_at)

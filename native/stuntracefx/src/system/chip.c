@@ -1,7 +1,6 @@
 /*
- * chip.c: running the Super FX's programs from the game's code: what the
- * main CPU put in the chip's RAM before a program ran, the call of its
- * function, what it read back after it stopped.
+ * chip.c: running the Super FX's programs from the game's code: their
+ * inputs put in fx_work, the call of the function, its results taken back.
  *
  * The chip's general registers kept their values between programs on the
  * hardware. A program's scratch that the generated functions take as
@@ -53,7 +52,7 @@ void GsuParamsFromDp(void)
 /*
  * @routine 02:DA34 GsuRecordsUpload
  * WHAT IT DOES: Copies the frame's records ($0CEE of them, 30 bytes each)
- * to the chip's RAM at $0AAA and stores the count.
+ * to the renderer's and stores the count.
  */
 void GsuRecordsUpload(void)
 {
@@ -68,7 +67,7 @@ void GsuRecordsUpload(void)
  * WHAT IT DOES: The length of an object's offset from a point
  * (FxVectorLength). Interim: the two words are still written where the
  * original put them, because other jobs read those words for their own
- * values (a new car's place in FxWork's vector_x, FX_FAR_LIFT and the rest, kept between programs);
+ * values (a new car's place in FxWork's vector_x, and the rest, kept between programs);
  * they go when the measurement shows no later job reads what these leave.
  */
 uint16_t VectorLength(uint16_t x, uint16_t z)
@@ -118,20 +117,6 @@ void ViewMatrixMake(void)
     FxMatrixFromAnglesProgram();
     for (int i = 0; i < 9; i++)
         g.view_matrix[i] = (int16_t)fx_work.object_matrix[i];
-}
-
-/*
- * @routine 03:FE8D GsuEE88Ramp
- * WHAT IT DOES: Writes the ramp $80, $90, ... $F0 to the chip's RAM and
- * runs program $07:EE88. The program no longer reads the ramp (the GPU's
- * noise image has its own); the writes stay, because $3C00 lies in the
- * unpack area and picture 0, until the chip's RAM images are settled.
- */
-void NoiseFillWithRamp(void)
-{
-    for (int i = 0; i < 8; i++)
-        fx16_set((uint16_t)(FXIN_RAMP + 2 * i), (uint16_t)(0x80 + 0x10 * i));
-    FxNoiseFill();
 }
 
 /*
@@ -234,18 +219,10 @@ void FramePicture(void)
     FxFrameProgram(0);
 }
 
-/* The chip's draw buffer: the two buffers are `$2C00` (screen base $0B) and
-   `$9400` ($25); the frame program reads the start from its RAM. */
-static void screen_start_set(uint16_t start)
-{
-    fx_work.screen_start = start;
-    g.screen_start = start;
-}
-
 /*
  * @routine 03:B83C GsuScreenFlip
- * WHAT IT DOES: Swaps the Super FX's draw buffer and resets its screen
- * base, for the course menu's staged upload (stage 0 or 8).
+ * WHAT IT DOES: Swaps the draw buffer, for the course menu's staged upload
+ * (stage 0 or 8).
  */
 void GsuScreenFlip(void)
 {
@@ -256,26 +233,18 @@ void GsuScreenFlip(void)
         g.fx_buffer = 1;
         g.fx_upload_stage = 0x0000;
     }
-    screen_start_set(FX_PICTURE_0);
 }
 
 /*
  * @routine 02:D8CD GsuScreenToggle
- * WHAT IT DOES: Swaps the draw buffer and points the chip at the matching
- * screen.
+ * WHAT IT DOES: Swaps the draw buffer.
  * @routine 0B:FC49 GsuScreenFlipMenu
  * WHAT IT DOES: The same, for the two-player screens: both are one routine
  * in the original's effect.
  */
 void GsuScreenToggle(void)
 {
-    if (g.fx_buffer) {
-        g.fx_buffer = 0;
-        screen_start_set(FX_PICTURE_0);
-    } else {
-        g.fx_buffer = 1;
-        screen_start_set(FX_PICTURE_1);
-    }
+    g.fx_buffer = !g.fx_buffer;
 }
 
 void GsuScreenFlipMenu(void)

@@ -1,10 +1,10 @@
 /*
  * flow.c: the race from the menus' hand-over to its end: the session's
- * states, the work the original's raster interrupt did each video frame, the
+ * states, the work of each video frame at the picture's update step, the
  * race's pacing, the waits the code did inside a step and the attract demos.
  *
  * Each update is one video frame. A step of the race runs every 6 updates
- * (race_pace); between steps only the raster's work runs.
+ * (race_pace); between steps only the picture's update runs.
  */
 #include <stdio.h>
 #include <string.h>
@@ -28,7 +28,7 @@
    of its layers left behind the next screen (video's race_screen_end). */
 static void screen_handed_back(void)
 {
-    g.raster_chain = RASTER_NONE;
+    g.picture_work = PICTURE_WORK_NONE;
     race_steps_end();
     race_screen_end();
 }
@@ -104,7 +104,7 @@ void RaceEndCountdown(void)
 
 /* The race's own video-frame work, one player: the chain $06, $04, $14 in
    the order the frame sees it, the blank lines before the picture first. */
-static void raster_one_player(void)
+static void update_one_player(void)
 {
     race_frame_upload();
     RaceVideoUpload1P();
@@ -124,7 +124,7 @@ static void raster_one_player(void)
 }
 
 /* Two players: $0E, $08, $0A, $0C. */
-static void raster_two_players(void)
+static void update_two_players(void)
 {
     race_frame_upload();
     JoypadAccumulate();
@@ -148,15 +148,15 @@ static void raster_two_players(void)
     WindowSplitAnimate();
 }
 
-/* One video frame of the raster's work. */
-static void raster_frame(void)
+/* One video frame's update of the picture. */
+static void picture_update(void)
 {
-    switch (g.raster_chain) {
-    case RASTER_ONE_PLAYER:
-        raster_one_player();
+    switch (g.picture_work) {
+    case PICTURE_WORK_ONE_PLAYER:
+        update_one_player();
         break;
-    case RASTER_TWO_PLAYERS:
-        raster_two_players();
+    case PICTURE_WORK_TWO_PLAYERS:
+        update_two_players();
         break;
     default:
         break;
@@ -190,7 +190,7 @@ static void split_picture(int half)
 }
 
 /*
- * @routine 7E:AA4B (the split screen's stages, NmiFrameUpload with $0D22 set)
+ * @routine 7E:AA4B (the split screen's stages of the picture's upload, with $0D22 set)
  * WHAT IT DOES: The results', championship's and pause's uploads by the stage
  * $0D23: the map rows, BG2's scroll and the palette; the results'
  * big picture; the turning picture; the menu's map; the car's picture.
@@ -210,7 +210,7 @@ static void split_upload(void)
         CgramUploadAll();
         break;
     case 0x04:
-        race_results_picture_write(fx_ram + FX_RESULTS_PICTURE);
+        race_results_picture_write(results_picture);
         g.split_stage = 0x00;
         break;
     case 0x0A:
@@ -238,7 +238,7 @@ static void split_upload(void)
 }
 
 /* The upload of the finished picture, three stages a picture: the race's
-   part of the vertical blank's frame upload (NmiFrameUpload); the split
+   part of the picture's update step; the split
    screen's stages instead while $0D22 is set. Stage $1C (CgramUploadAll)
    and $1E (stage 6's copy) are never set by the game. */
 void race_frame_upload(void)
@@ -475,7 +475,7 @@ static void race_load(void)
     if (launch_course >= 0) {
         launch_choose(launch_course);   /* again: the load clears Battle Trax's slot */
         launch_course = -1;
-        g.raster_chain = RASTER_NONE;
+        g.picture_work = PICTURE_WORK_NONE;
         flow.state = FLOW_VIDEO_INIT;
     }
 }
@@ -484,20 +484,20 @@ static void race_load(void)
    the work at line 55; once its fade out is done the race's video is set up. */
 static void course_update(void)
 {
-    CourseScreenRasterBlank();
+    CourseScreenPictureUpdate();
     if (flow.wait != WAIT_NONE) {
         wait_step();
     } else {
         flow.stopped = 0;
         if (CourseScreenUpdate()) {
-            g.raster_chain = RASTER_NONE;
+            g.picture_work = PICTURE_WORK_NONE;
             pic.blank = 1;
             flow.state = FLOW_VIDEO_INIT;
             return;
         }
     }
     if (flow.state == FLOW_COURSE && !flow.finished)
-        CourseScreenRasterLine55();
+        CourseScreenCountsUpdate();
 }
 
 void RaceRestart(void)
@@ -536,7 +536,7 @@ void SoftResetToBootWarm(void)
 }
 
 /* The champion's screen, a frame an update (ChampionScreenRun, the
-   menus'), then `after`; the race's raster work is off meanwhile. */
+   menus'), then `after`; the race's picture update is off meanwhile. */
 void race_champion_screen(void (*after)(void))
 {
     screen_handed_back();
@@ -645,7 +645,7 @@ int race_session_update(void)
     case FLOW_RACE_RUN:
         if (flow.wait == WAIT_NONE)
             JoypadAutoAccelerate();     /* the player drives: the race reads their pad */
-        raster_frame();
+        picture_update();
         if (flow.wait != WAIT_NONE) {
             wait_step();
         } else if (++flow.pace_count >= race_pace()) {
@@ -837,7 +837,7 @@ static int demo_step(void)
    ended it, -1 when it ran out. */
 static void demo_start(uint16_t offset)
 {
-    g.fx_screen_mode = 1;
+    g.sixteen_colours = 1;
     demo_setup(offset);
     flow.pace_count = 0;
     flow.wait = WAIT_NONE;
@@ -850,7 +850,7 @@ static void demo_start(uint16_t offset)
    -1 when it ran out, -2 when a soft reset left the game's session. */
 static int demo_frame(void)
 {
-    raster_frame();
+    picture_update();
     if (flow.wait != WAIT_NONE) {
         wait_step();
         if (flow.finished) {
