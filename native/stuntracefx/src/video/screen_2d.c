@@ -486,29 +486,57 @@ void s2d_granite_draw(MapPicture *mp, MapPicture *byp, int front, Box b, int x, 
         wrapped(img, how, l.tint, now.fade, p->w, p->h - 32, 32, o.x1, o.y0, b.x1, o.y1, mx, my);
 }
 
+/* A list drawn into an image is drawn at the window's own pixels, not the screen's (a 256-line screen stretched over
+   the window): the image is the screen's size times the window's pixels to a screen pixel, rounded up (at most 8). */
 static nshvc_image list_images[3];
-static int list_w[3], list_h[3];
+static int list_w[3], list_h[3], list_k[3];
+
+static int window_texels(void)
+{
+    nshvc_display d = nshvc_display_info();
+    int kw = now.sh->width > 0 ? (d.width + now.sh->width - 1) / now.sh->width : 1;
+    int kh = now.sh->height > 0 ? (d.height + now.sh->height - 1) / now.sh->height : 1;
+    int k = kw > kh ? kw : kh;
+
+    return k < 1 ? 1 : k > 8 ? 8 : k;
+}
 
 nshvc_image s2d_list_image(int k, nshvc_draw_list d)
 {
+    int t;
+
     if (k < 0 || k > 2 || !d.id)
         return (nshvc_image){ 0 };
-    if (!list_images[k].id || list_w[k] != now.sh->width || list_h[k] != now.sh->height) {
-        list_images[k] = nshvc_image_create((uint32_t)now.sh->width, (uint32_t)now.sh->height, NSHVC_IMAGE_RGBA);
+    t = window_texels();
+    if (!list_images[k].id || list_w[k] != now.sh->width || list_h[k] != now.sh->height || list_k[k] != t) {
+        list_images[k] = nshvc_image_create((uint32_t)(now.sh->width * t), (uint32_t)(now.sh->height * t), NSHVC_IMAGE_RGBA);
         list_w[k] = now.sh->width;
         list_h[k] = now.sh->height;
+        list_k[k] = t;
     }
     atlas_flush();
     nshvc_draw_list_to_image(d, list_images[k]);
     return list_images[k];
 }
 
+/* texels to a screen pixel: a list's image's own, else 1 */
+static float image_texels(nshvc_image image)
+{
+    for (int k = 0; k < 3; k++)
+        if (list_images[k].id && list_images[k].id == image.id)
+            return (float)list_k[k];
+    return 1;
+}
+
 void s2d_image_draw(nshvc_image image, Box b, Light l)
 {
+    float t;
+
     if (!image.id || empty(b))
         return;
-    quad(image, l.how, l.tint, now.fade, (float)b.x0, (float)b.y0, (float)b.x1, (float)b.y1, (float)b.x0, (float)b.y0,
-         (float)b.x1, (float)b.y1, 1);
+    t = image_texels(image);
+    quad(image, l.how, l.tint, now.fade, (float)b.x0, (float)b.y0, (float)b.x1, (float)b.y1, t * (float)b.x0, t * (float)b.y0,
+         t * (float)b.x1, t * (float)b.y1, 1);
 }
 
 void s2d_pieces(const Pieces *ps, int depth, Box b, Light l)
