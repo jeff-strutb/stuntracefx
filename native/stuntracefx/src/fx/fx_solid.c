@@ -535,7 +535,7 @@ typedef struct {
 
 static uint8_t texel(int u, int v)
 {
-    return (uint8_t)((fx_rom_read(tex_bank, (uint16_t)(tex_base + (v << 8) + u)) >> (4 * tex_nib)) & 15);
+    return (uint8_t)((fx_texture_sheet(tex_bank)[(tex_base + (v << 8) + u) & (FX_SHEET_BYTES - 1)] >> (4 * tex_nib)) & 15);
 }
 
 static void paint_measure(const Solid *s, Paint *p)

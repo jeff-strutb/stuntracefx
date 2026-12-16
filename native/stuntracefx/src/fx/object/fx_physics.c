@@ -55,7 +55,6 @@ void FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entr
     uint16_t current_record;
     uint16_t candidate_car_out;
 
-    fx_romb(0);
     view_246c = fx_work.physics_on;
     if (view_246c != 0) {
         touch_wait_now = fx_work.touch_wait;
@@ -493,7 +492,7 @@ FxContactsAnyTouchResult FxContactsAnyTouch(uint16_t place_x)
 
 /*
  * @routine 04:9C3D FxCollideModel
- * Collides the record with the model of model_record (its header's shape, FxCollideFace): the record's place
+ * Collides the record with the model of model_record (its shape's faces): the record's place
  * relative to the model's is turned into the model's axes (quarter turns, or FxTurn for other headings), then each
  * face of the shape is tested against it. A face the place lies behind (its plane's depth 0 or more) takes its
  * contact slot (twenty at $23A4, five words each: flags, depth, normal) when no deeper face has it; bit 7 of a
@@ -520,47 +519,19 @@ static uint16_t collide_abs(uint16_t v) { return v & 0x8000 ? (uint16_t)-v : v; 
 /* FMULT's high word */
 static uint16_t collide_high(uint16_t a, uint16_t b) { return (uint16_t)((uint32_t)((int32_t)(int16_t)a * (int16_t)b) >> 16); }
 
-/*
- * A collision shape (a model header's +$03, in the bank of its points): a byte, a count byte n, n three-byte
- * entries, then a tag byte. $3C opens a part of entries to pass over ($40 one byte, $28 five, $44 three) that ends
- * at another tag byte, 0 for a shape with no faces; any other tag is passed. Then the faces, each seven bytes and
- * its length more, until a negative length; the tag byte after that ends the shape when 0, else more faces follow.
- */
-typedef struct {
-    int8_t length;                      /* +0: its bytes after +7; negative ends a run of faces */
-    uint16_t flags;                     /* +1, signed: 0 for none; bits 0-4 its contact slot; bit 6 its normal from
-                                           its corners (with a model part); bit 7 only marks the slot */
-    uint8_t normal[3];                  /* +4: its normal, x, y, z, each the high byte of the negated word */
-    uint8_t corner[3];                  /* +7: its corners in the point table; the first is its plane's point */
-} FxCollideFace;
-
-static FxCollideFace collide_face(uint16_t at)
-{
-    FxCollideFace f;
-    int c;
-
-    f.length = (int8_t)fx_rom_byte(at);
-    f.flags = (uint16_t)(int16_t)(int8_t)fx_rom_byte((uint16_t)(at + 1));
-    for (c = 0; c < 3; c++) {
-        f.normal[c] = (uint8_t)fx_rom_byte((uint16_t)(at + 4 + c));
-        f.corner[c] = (uint8_t)fx_rom_byte((uint16_t)(at + 7 + c));
-    }
-    return f;
-}
-
 /* a face's normal from its corners: the edges a-b and b-c made unit (FxNormalize), their cross product by LMULT
    (bits 15-30); the first edge's unit is left at $0064, the normal at $006A, $00A2, $00A4 */
-static void collide_face_normal(const FxCollideFace *f, uint16_t n[3])
+static void collide_face_normal(const FxFace *f, uint16_t n[3])
 {
     int16_t e1[3], e2[3], u1[3] = {0, 0, 0}, u2[3] = {0, 0, 0};
     FxNormalized r;
     int c;
 
     for (c = 0; c < 3; c++) {
-        uint16_t b = collide_point(f->corner[1], c);
+        uint16_t b = collide_point(f->point[1], c);
 
-        e1[c] = (int16_t)(uint16_t)(collide_point(f->corner[0], c) - b);
-        e2[c] = (int16_t)(uint16_t)(b - collide_point(f->corner[2], c));
+        e1[c] = (int16_t)(uint16_t)(collide_point(f->point[0], c) - b);
+        e2[c] = (int16_t)(uint16_t)(b - collide_point(f->point[2], c));
     }
     if (FxNormalize((FxVec3){e1[0], e1[1], e1[2]}, &r)) {
         u1[0] = (int16_t)r.unit.x; u1[1] = (int16_t)r.unit.y; u1[2] = (int16_t)r.unit.z;
@@ -581,13 +552,11 @@ static void collide_face_normal(const FxCollideFace *f, uint16_t n[3])
 
 FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t rom_at)
 {
-    uint16_t script, part, d[3], turn, t, at, depth, plane, n[3], word, last = model_record;
+    uint16_t script, part, d[3], turn, t, depth, plane, n[3], word, flags, last = model_record;
     FxPush *slot;
     unsigned i, shift;
-    int c, faces, hit = 0;
-    uint8_t tag;
-    FxModelHeader h;
-    FxCollideFace f;
+    int c, hit = 0;
+    const FxModel *model;
 
     part = fx_rec(model_record)->child;
     fx_work.part_word = part;
@@ -595,13 +564,12 @@ FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t
         fx_work.push[i].flags = 0;
         fx_work.push[i].depth = 0x7D00;
     }
-    fx_romb(0);
     fx_table_bank = 0x00;
     script = fx_rec(model_record)->script;
     if (script == 0)
         return (FxCollideModelResult){0, place_x, place_y, last, caller_scratch, record, rom_at};
-    h = fx_model_header(script);
-    if (h.collides == 0)
+    model = fx_model(script);
+    if (!model->collides)
         return (FxCollideModelResult){0, place_x, place_y, last, caller_scratch, record, (uint16_t)(script + 0x0D)};
 
     /* the record's place from the model's, in the model's axes */
@@ -629,82 +597,53 @@ FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t
             last = 0x80;
             d[0] = (uint16_t)(4 * (uint16_t)r.z);
             d[2] = (uint16_t)(4 * (uint16_t)r.x);
-            fx_romb(0);
         }
     }
 
-    shift = (uint16_t)(int16_t)(int8_t)h.detail;        /* doubled shift times; 0 or past 15 leaves nothing */
+    shift = (uint16_t)(int16_t)(int8_t)model->detail;   /* doubled shift times; 0 or past 15 leaves nothing */
     fx_work.face_scale = shift >= 1 && shift <= 15 ? (uint16_t)(1u << shift) : 0;
-    fx_romb(h.bank);
-    fx_table_bank = (uint8_t)(h.bank & 0x7F);
+    fx_table_bank = model->bank;
     if (fx_work.points_model != script || fx_work.points_frame != part) {
         fx_work.points_model = script;
         fx_work.points_frame = part;
-        FxModelPoints(cart_ref((uint8_t)(h.bank & 0x7F), h.geometry), part);
-    }
-
-    /* the shape's opening */
-    at = (uint16_t)(h.points + 2 + 3 * (uint8_t)fx_rom_byte((uint16_t)(h.points + 1)));
-    tag = (uint8_t)fx_rom_byte(at);
-    at = (uint16_t)(at + 1);
-    faces = 1;
-    if (tag == 0x3C) {
-        last = 5;
-        for (;;) {
-            tag = (uint8_t)fx_rom_byte(at);
-            if (tag == 0x40)
-                at = (uint16_t)(at + 1);
-            else if (tag == 0x28)
-                at = (uint16_t)(at + 5);
-            else if (tag == 0x44)
-                at = (uint16_t)(at + 3);
-            else
-                break;
-        }
-        at = (uint16_t)(at + 1);
-        faces = tag != 0;
+        FxModelPoints(model, part);
     }
 
     /* its faces */
-    while (faces) {
-        f = collide_face(at);
-        if (f.length < 0) {
-            tag = (uint8_t)fx_rom_byte((uint16_t)(at + 1));
-            at = (uint16_t)(at + 2);
-            if (tag == 0)
-                break;
+    for (i = 0; i < model->shape.count; i++) {
+        const FxFace *f = &model->shape.faces[i];
+
+        flags = (uint16_t)(int16_t)(int8_t)f->flags;    /* bits 0-4 its contact slot; bit 6 its normal from its
+                                                           corners (with a model part); bit 7 only marks the slot */
+        if (flags == 0)
             continue;
-        }
-        at = (uint16_t)(at + 7 + f.length);
-        if (f.flags == 0)
-            continue;
-        fx_work.face_flags = f.flags;
-        slot = collide_slot(f.flags & 0x1F);
+        fx_work.face_flags = flags;
+        slot = collide_slot(flags & 0x1F);
         if (slot->flags >> 8)
             continue;
-        if (part != 0 && (f.flags & 0x40))
-            collide_face_normal(&f, n);
+        if (part != 0 && (flags & 0x40))
+            collide_face_normal(f, n);
         else
             for (c = 0; c < 3; c++)
-                n[c] = (uint16_t)-(uint16_t)(f.normal[c] << 8);
+                n[c] = (uint16_t)-(uint16_t)((uint8_t)f->normal[c] << 8);
         last = fx_work.face_scale;
         for (c = 0; c < 3; c++)
-            fx_work.face_normal[c] = (uint16_t)((int8_t)collide_point(f.corner[0], c) * (int8_t)fx_work.face_scale);
+            fx_work.face_normal[c] = (uint16_t)((int8_t)collide_point(f->point[0], c) * (int8_t)fx_work.face_scale);
         plane = (uint16_t)(collide_high(n[2], d[2]) + collide_high(n[0], d[0]) + collide_high(n[1], d[1]));
         fx_work.face_plane = plane;
         depth = (uint16_t)(collide_high(n[2], fx_work.face_normal[2]) + collide_high(n[0], fx_work.face_normal[0])
                            + collide_high(n[1], fx_work.face_normal[1]) - plane);
         if (depth & 0x8000) {               /* in front: the slot closed */
             last = 0xFF00;
-            slot->flags = (uint16_t)(((uint16_t)(f.flags << 8 | f.flags >> 8) | slot->flags) & 0xFF00);
-        } else if (f.flags & 0x80) {        /* behind, marking its slot */
-            last = (uint16_t)(f.flags & 0xFF);
+            slot->flags = (uint16_t)(((uint16_t)(flags << 8 | flags >> 8) | slot->flags) & 0xFF00);
+        } else if (flags & 0x80) {        /* behind, marking its slot */
+            last = (uint16_t)(flags & 0xFF);
             slot->flags = (uint16_t)(slot->flags | last);
         } else {                            /* behind: kept unless the slot holds a nearer face (04:A0B8) */
             last = collide_abs(slot->depth);
             if (!((uint16_t)(last - collide_abs(depth)) & 0x8000)) {
                 slot->depth = depth;
-                slot->flags = f.flags;
+                slot->flags = flags;
                 for (c = 0; c < 3; c++)
                     slot->normal[c] = n[c];
             }
@@ -722,7 +661,7 @@ FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t
             break;
         }
     }
-    return (FxCollideModelResult){(uint16_t)hit, d[0], d[1], last, caller_scratch, record, at};
+    return (FxCollideModelResult){(uint16_t)hit, d[0], d[1], last, caller_scratch, record, rom_at};
 }
 
 
@@ -981,7 +920,6 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             fxpart_3c = fx_rec(part)->part3c;
             parts_2 = fx_rec(part)->parts;
             flags40 = fx_rec(part)->flags40;
-            fx_romb(4);
             fx_table_bank = 0x04;
             param_push = fx_work.param_push;
             push_variant = fx_push_variant(param_push);
@@ -1035,7 +973,6 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             fxpart_3c_2 = fx_rec(part)->part3c;
             parts_4 = fx_rec(part)->parts;
             flags40_2 = fx_rec(part)->flags40;
-            fx_romb(4);
             fx_table_bank = 0x04;
             param_push_2 = fx_work.param_push;
             push_variant_car = fx_push_variant(param_push_2);
@@ -1509,7 +1446,6 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                         }
                     }
                 }
-                fx_romb(0);
                 fx_table_bank = 0x00;
                 pitch_3 = fx_rec(wheel)->heading;
                 pitch_4 = fx_rec(car)->heading;
@@ -1694,7 +1630,6 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                     flags40_3 = fx_rec(wheel)->flags40;
                     push_point_y_offset = fx_rec(car)->push_offset_y;
                     push_point_z_offset = fx_rec(car)->push_offset_z;
-                    fx_romb(4);
                     fx_table_bank = 0x04;
                     param_push = fx_work.param_push;
                     push_routine_addr = fx_push_variant(param_push);
@@ -1791,7 +1726,6 @@ FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint
     uint16_t contact_force_up;
     FxPush *contact_slot_addr;
 
-    fx_romb(0);
     fx_table_bank = 0x00;
     fx_work.push_flags = 0;
     hit_depth = fx_rec(car)->contact_flags;
@@ -2249,7 +2183,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
         flags1c_3 = fx_rec(car)->flags1c;
         fx_rec(car)->flags1c = (uint16_t)(flags1c_3 & ~2);
         fx_rec(car)->part_contacts = 0;
-        fx_romb(9);
         entry = fx_rec(car)->entry;
         fx_car_params(entry);
         rom_at_out = (uint16_t)(entry + FX_CAR_PARAMS_BYTES);
@@ -2495,7 +2428,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                 param_thrust = (uint16_t)(thrust_doubled + thrust_doubled);
             }
             fx_rec(car)->thrust = param_thrust;
-            fx_romb(9);
             fx_table_bank = 0x09;
             param_curve_a = fx_work.param_curve_a;
             curve_index = 1;
@@ -2503,7 +2435,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             speed_3 = fx_rec(car)->speed;
             if (!(speed_3 & 0x8000)) {
                 for (;;) {
-                    curve_speed_limit = fx_rom_word(param_curve_a);
+                    curve_speed_limit = fx_car_curve_word(param_curve_a);
                     param_curve_a = (uint16_t)(param_curve_a + 2);
                     if (curve_speed_limit == 0) {
                         curve_index = (uint16_t)(curve_index - 1);
@@ -2535,7 +2467,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                 param_curve_b = fx_work.param_curve_b;
                 gear_index = fx_rec(car)->part_offset_z;
                 curve_row_ptr = (uint16_t)(param_curve_b + (uint16_t)((int8_t)(uint16_t)(gear_index - 1) * (int8_t)0x0011));
-                curve_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(curve_row_ptr) << 8);
+                curve_scale = (uint16_t)((0 & 0xFF) | fx_car_curve_byte(curve_row_ptr) << 8);
                 curve_ptr_after_scale = (uint16_t)(curve_row_ptr + 1);
                 speed_4 = fx_rec(car)->speed;
                 speed_remaining = speed_4;
@@ -2551,7 +2483,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                 }
                 y_row = curve_entry_index;
                 param_curve_a = (uint16_t)(curve_ptr_after_scale + curve_entry_index);
-                thrust_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(param_curve_a) << 8);
+                thrust_scale = (uint16_t)((0 & 0xFF) | fx_car_curve_byte(param_curve_a) << 8);
                 param_thrust = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(param_thrust + param_thrust) * (int16_t)thrust_scale) >> 16);
             } else {
                 if ((0x0410 & sides) == 0) {
@@ -2573,7 +2505,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                     param_curve_b = fx_work.param_curve_b;
                     gear_index = fx_rec(car)->part_offset_z;
                     curve_row_ptr = (uint16_t)(param_curve_b + (uint16_t)((int8_t)(uint16_t)(gear_index - 1) * (int8_t)0x0011));
-                    curve_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(curve_row_ptr) << 8);
+                    curve_scale = (uint16_t)((0 & 0xFF) | fx_car_curve_byte(curve_row_ptr) << 8);
                     curve_ptr_after_scale = (uint16_t)(curve_row_ptr + 1);
                     speed_4 = fx_rec(car)->speed;
                     speed_remaining = speed_4;
@@ -2589,7 +2521,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                     }
                     y_row = curve_entry_index;
                     param_curve_a = (uint16_t)(curve_ptr_after_scale + curve_entry_index);
-                    thrust_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(param_curve_a) << 8);
+                    thrust_scale = (uint16_t)((0 & 0xFF) | fx_car_curve_byte(param_curve_a) << 8);
                     param_thrust = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(param_thrust + param_thrust) * (int16_t)thrust_scale) >> 16);
                 } else {
                     y_row = 0x000F;
@@ -2942,7 +2874,6 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint1
     object_matrix_8 = fx_work.object_matrix[8];
     speed_prod_z = (uint32_t)((int32_t)(int16_t)vel_z * (int16_t)object_matrix_8);
     fx_rec(car)->speed = fx_div2(fx_div2(fx_div2((uint16_t)((uint16_t)((uint16_t)((uint16_t)(speed_prod_z >> 16) << 1 | (int)(speed_prod_z >> 15 & 1)) + (uint16_t)((uint16_t)(speed_prod_x >> 16) << 1 | (int)(speed_prod_x >> 15 & 1))) + (uint16_t)((uint16_t)(speed_prod_y >> 16) << 1 | (int)(speed_prod_y >> 15 & 1))))));
-    fx_romb(4);
     fxpart_50 = fx_rec(car)->part50;
     count_word_44 = fx_rec(car)->flags44;
     if ((uint16_t)(count_word_44 - 4) & 0x8000) {
@@ -3126,7 +3057,6 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     object_matrix_8 = fx_work.object_matrix[8];
     speed_prod_z = (uint32_t)((int32_t)(int16_t)vel_z * (int16_t)object_matrix_8);
     fx_rec(car)->speed = fx_div2(fx_div2(fx_div2((uint16_t)((uint16_t)((uint16_t)((uint16_t)(speed_prod_z >> 16) << 1 | (int)(speed_prod_z >> 15 & 1)) + (uint16_t)((uint16_t)(speed_prod_x >> 16) << 1 | (int)(speed_prod_x >> 15 & 1))) + (uint16_t)((uint16_t)(speed_prod_y >> 16) << 1 | (int)(speed_prod_y >> 15 & 1))))));
-    fx_romb(4);
     fxpart_50 = fx_rec(car)->part50;
     contact_count = fx_rec(car)->flags44;
     if ((uint16_t)(contact_count - 4) & 0x8000) {

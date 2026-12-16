@@ -1266,7 +1266,7 @@ static nshvc_image texture(uint8_t bank, uint16_t base, uint16_t mask, uint8_t c
             return known[k].image;
     for (y = 0; y < 256; y++)
         for (x = 0; x < 256; x++) {
-            uint8_t v = fx_rom_read(bank, (uint16_t)(((uint16_t)(y << 8 | x) & mask) + base)), c = v;
+            uint8_t v = fx_texture_sheet(bank)[(((y << 8 | x) & mask) + base) & (FX_SHEET_BYTES - 1)], c = v;
 
             if (options & 0x04)
                 c = (uint8_t)((colour & 0xF0) | v >> 4);

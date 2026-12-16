@@ -532,9 +532,9 @@ void fx_face_material(int kind, uint16_t index, uint16_t table, uint16_t light)
         uint16_t set = table >= 0xA275 ? 0xA275 : 0xA1C5, at = (uint16_t)(set + 2 * index), own = (uint16_t)(table + 2 * index);
 
         tier = (uint16_t)(table - set) / 0x2Cu;
-        chosen.index = (uint16_t)(fx_rom_read(3, at) | fx_rom_read(3, (uint16_t)(at + 1)) << 8);
+        chosen.index = fx_material_word(at);
         chosen.light = (float)((int16_t)light / 1024.0);
-        chosen.row = (uint16_t)(fx_rom_read(3, own) | fx_rom_read(3, (uint16_t)(own + 1)) << 8);
+        chosen.row = fx_material_word(own);
         chosen.sum = (int16_t)light;
     }
     chosen.tier = (uint8_t)(tier > 3 ? 3 : tier);
@@ -984,7 +984,7 @@ static uint8_t colour_behind(Tint *t, uint8_t front)
     level = level < 6 ? 6 : level > 15 ? 15 : level;
     t->sum = sum;
     t->light = -t->light;
-    return fx_rom_read(3, (uint16_t)(t->row + level - 6));
+    return fx_material_byte((uint16_t)(t->row + level - 6));
 }
 
 /* walked face k's shape, queued and not drawn yet, left empty: 1 when it was */

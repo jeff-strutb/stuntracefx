@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "fx/fx.h"
+#include "fx/fx_models.h"
 #include "fx/fx_rt.h"
 
 /* A car's script in bank $09 (FxCarNew): the car's own words, its camera's points, then its parts' script
@@ -122,92 +123,45 @@ static inline FxCatchUp fx_catch_up(uint8_t level, uint16_t rank_gap)
 /* $04:C781: for each drive level, the factor a car's speed on a segment is scaled by */
 static inline uint16_t fx_drive_factor(uint8_t level) { return fx_rom_word((uint16_t)(0xC781 + 2 * level)); }
 
-/* The car tables in bank $09 (ROMBR = 9 chosen before). A car class's physics parameters (the car's +$6E): 25 words,
+/* The car tables in bank $09. A car class's physics parameters (the car's +$6E): 25 words,
    copied to FxWork's param_hit to param_jump as the car is stepped. */
 #define FX_CAR_PARAMS_BYTES 50
 
 static inline void fx_car_params(uint16_t at)
 {
-    fx_work.param_hit = fx_rom_word((uint16_t)(at + 0x00));
-    fx_work.param_push = fx_rom_word((uint16_t)(at + 0x02));
-    fx_work.param_bounce = fx_rom_word((uint16_t)(at + 0x04));
-    fx_work.param_thrust_boost = fx_rom_word((uint16_t)(at + 0x06));
-    fx_work.param_thrust = fx_rom_word((uint16_t)(at + 0x08));
-    fx_work.param_reverse = fx_rom_word((uint16_t)(at + 0x0A));
-    fx_work.param_wheel_drag = fx_rom_word((uint16_t)(at + 0x0C));
-    fx_work.param_turn_grip = fx_rom_word((uint16_t)(at + 0x0E));
-    fx_work.steer_rate = fx_rom_word((uint16_t)(at + 0x10));
-    fx_work.steer_rate2 = fx_rom_word((uint16_t)(at + 0x12));
-    fx_work.steer_max = fx_rom_word((uint16_t)(at + 0x14));
-    fx_work.steer_max2 = fx_rom_word((uint16_t)(at + 0x16));
-    fx_work.steer_back = fx_rom_word((uint16_t)(at + 0x18));
-    fx_work.param_grip_free = fx_rom_word((uint16_t)(at + 0x1A));
-    fx_work.param_grip_slide = fx_rom_word((uint16_t)(at + 0x1C));
-    fx_work.param_spin_damp = fx_rom_word((uint16_t)(at + 0x1E));
-    fx_work.param_lift = fx_rom_word((uint16_t)(at + 0x20));
-    fx_work.param_grip_side = fx_rom_word((uint16_t)(at + 0x22));
-    fx_work.param_grip_ahead = fx_rom_word((uint16_t)(at + 0x24));
-    fx_work.hit_scale = fx_rom_word((uint16_t)(at + 0x26));
-    fx_work.param_curve_a = fx_rom_word((uint16_t)(at + 0x28));
-    fx_work.param_curve_b = fx_rom_word((uint16_t)(at + 0x2A));
-    fx_work.param_speed_cap = fx_rom_word((uint16_t)(at + 0x2C));
-    fx_work.param_slide_limit = fx_rom_word((uint16_t)(at + 0x2E));
-    fx_work.param_jump = fx_rom_word((uint16_t)(at + 0x30));
+    fx_work.param_hit = fx_rom_word_in(9, (uint16_t)(at + 0x00));
+    fx_work.param_push = fx_rom_word_in(9, (uint16_t)(at + 0x02));
+    fx_work.param_bounce = fx_rom_word_in(9, (uint16_t)(at + 0x04));
+    fx_work.param_thrust_boost = fx_rom_word_in(9, (uint16_t)(at + 0x06));
+    fx_work.param_thrust = fx_rom_word_in(9, (uint16_t)(at + 0x08));
+    fx_work.param_reverse = fx_rom_word_in(9, (uint16_t)(at + 0x0A));
+    fx_work.param_wheel_drag = fx_rom_word_in(9, (uint16_t)(at + 0x0C));
+    fx_work.param_turn_grip = fx_rom_word_in(9, (uint16_t)(at + 0x0E));
+    fx_work.steer_rate = fx_rom_word_in(9, (uint16_t)(at + 0x10));
+    fx_work.steer_rate2 = fx_rom_word_in(9, (uint16_t)(at + 0x12));
+    fx_work.steer_max = fx_rom_word_in(9, (uint16_t)(at + 0x14));
+    fx_work.steer_max2 = fx_rom_word_in(9, (uint16_t)(at + 0x16));
+    fx_work.steer_back = fx_rom_word_in(9, (uint16_t)(at + 0x18));
+    fx_work.param_grip_free = fx_rom_word_in(9, (uint16_t)(at + 0x1A));
+    fx_work.param_grip_slide = fx_rom_word_in(9, (uint16_t)(at + 0x1C));
+    fx_work.param_spin_damp = fx_rom_word_in(9, (uint16_t)(at + 0x1E));
+    fx_work.param_lift = fx_rom_word_in(9, (uint16_t)(at + 0x20));
+    fx_work.param_grip_side = fx_rom_word_in(9, (uint16_t)(at + 0x22));
+    fx_work.param_grip_ahead = fx_rom_word_in(9, (uint16_t)(at + 0x24));
+    fx_work.hit_scale = fx_rom_word_in(9, (uint16_t)(at + 0x26));
+    fx_work.param_curve_a = fx_rom_word_in(9, (uint16_t)(at + 0x28));
+    fx_work.param_curve_b = fx_rom_word_in(9, (uint16_t)(at + 0x2A));
+    fx_work.param_speed_cap = fx_rom_word_in(9, (uint16_t)(at + 0x2C));
+    fx_work.param_slide_limit = fx_rom_word_in(9, (uint16_t)(at + 0x2E));
+    fx_work.param_jump = fx_rom_word_in(9, (uint16_t)(at + 0x30));
 }
 
 /* $04:9BC6: the push variants, by fx_work.param_push (a byte offset) */
-static inline uint16_t fx_push_variant(uint16_t param_push) { return fx_rom_word((uint16_t)(0x9BC6 + param_push)); }
-
-/* A model's header in bank $00 (a draw record's +$08), its geometry in its own bank */
-typedef struct {
-    uint16_t geometry;                  /* +$00: the model's commands */
-    uint8_t bank;                       /* +$02: their bank */
-    uint16_t points;                    /* +$03: its points; for a model things collide with, its shape */
-    uint8_t detail;                     /* +$07: its detail level; for a collision shape, its scale's shift */
-    uint16_t collides;                  /* +$0C: not 0 for a model things collide with */
-    uint16_t sprite_size;               /* +$10: a sprite's size */
-    uint16_t material_table;            /* +$12: its default materials ($8F91 a mark for $108A's) */
-    uint16_t lod[3];                    /* +$16, +$18, +$1A: the simpler models from 1,000, 2,000 and 3,000 away */
-} FxModelHeader;
-
-static inline FxModelHeader fx_model_header(uint16_t at)
-{
-    FxModelHeader h;
-
-    h.geometry = fx_rom_word_in(0, at);
-    h.bank = fx_rom_read(0, (uint16_t)(at + 2));
-    h.points = fx_rom_word_in(0, (uint16_t)(at + 3));
-    h.detail = fx_rom_read(0, (uint16_t)(at + 7));
-    h.collides = fx_rom_word_in(0, (uint16_t)(at + 0x0C));
-    h.sprite_size = fx_rom_word_in(0, (uint16_t)(at + 0x10));
-    h.material_table = fx_rom_word_in(0, (uint16_t)(at + 0x12));
-    h.lod[0] = fx_rom_word_in(0, (uint16_t)(at + 0x16));
-    h.lod[1] = fx_rom_word_in(0, (uint16_t)(at + 0x18));
-    h.lod[2] = fx_rom_word_in(0, (uint16_t)(at + 0x1A));
-    return h;
-}
+static inline uint16_t fx_push_variant(uint16_t param_push) { return fx_rom_word_in(4, (uint16_t)(0x9BC6 + param_push)); }
 
 /* $14:D0DC: a burst's particles' spreads, a signed x byte and y byte for each */
 static inline int8_t fx_spray_x(uint16_t n) { return (int8_t)fx_rom_read(0x14, (uint16_t)(0xD0DC + 2 * n)); }
 static inline int8_t fx_spray_y(uint16_t n) { return (int8_t)fx_rom_read(0x14, (uint16_t)(0xD0DD + 2 * n)); }
-
-/* $14:896C: the perspective scale for each depth step */
-static inline uint16_t fx_depth_scale(uint16_t i) { return fx_rom_word_in(0x14, (uint16_t)(0x896C + 2 * i)); }
-
-/* Bank $03, the materials a model's faces name: each material's colour row at $9FB1, its texture (a base word and a
-   bank byte, three bytes each) at $9D59, and the texture sets' mask records (their mask word, then the u/v list) by
-   pointer at $A079 */
-static inline uint8_t fx_material_colour(uint8_t material) { return fx_rom_read(3, (uint16_t)(0x9FB1 + material)); }
-typedef struct { uint16_t base; uint8_t bank; } FxTexture;
-static inline FxTexture fx_texture(uint8_t material)
-{
-    uint16_t at = (uint16_t)(0x9D59 + 3 * material);
-    return (FxTexture){fx_rom_word_in(3, at), fx_rom_read(3, (uint16_t)(at + 2))};
-}
-static inline uint16_t fx_texture_set(uint16_t set) { return fx_rom_word_in(3, (uint16_t)(0xA079 + 2 * set)); }
-
-/* $03:AE45: the course models' detail limits, four bytes each (by model number less one) */
-#define FX_COURSE_MODEL_LIMITS 0xAE45
 
 /* $08:F92E: the haze pattern for each step of time, its column list and its row list */
 typedef struct { uint16_t cols, rows; } FxHazePattern;

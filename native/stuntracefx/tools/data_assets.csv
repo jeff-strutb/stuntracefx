@@ -453,3 +453,15 @@ sound/songs/race,0F5E59,0F6049
 sound/songs/title,0F690D,0F73B5
 sound/songs/champion,0EF6B4,0EF884
 sound/songs/stunt_countdown,0EF884,0EF9B8
+models/materials,018000,020000
+models/depth_scale,0A096C,0A4D6C
+models/geometry_0a,050000,058000
+models/geometry_0c,060000,068000
+models/geometry_0e,070000,078000
+models/geometry_0f,078000,080000
+models/geometry_10,080000,088000
+models/geometry_11,088000,090000
+models/geometry_16,0B0000,0B8000
+models/sheet_06,030000,038000
+models/sheet_12,090000,098000
+models/sheet_13,098000,0A0000

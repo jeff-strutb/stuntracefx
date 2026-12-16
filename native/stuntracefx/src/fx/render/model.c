@@ -1,103 +1,91 @@
 /*
- * model.c: the Super FX code of asm/stuntracefx/render/model.asm, written from it by
- * the generator.
- *
- * model.asm: the Super FX's 3D model interpreter (01:8561), its command
- * code (the IWT R15 table at 01:8000 picks it, through the bank's mirror
- * at 01:00xx), the material lookups and the textured screen clip it uses.
- * C: src/stuntracefx/render/model.c, which describes the commands.
+ * model.c: the Super FX code of asm/stuntracefx/render/model.asm: the 3D
+ * models drawn, their command lists run (fx_models.c) and their materials.
  */
 
 #include <string.h>
 
 #include "fx/fx.h"
-#include "fx/fx_scripts.h"
 #include "fx/fx_face.h"
 #include "fx/fx_far.h"
 #include "fx/fx_view.h"
 
 
-
-
-
-
-
-
-
-/* A command handler's answer when its command returned from the list it was in */
-#define MODEL_RETURNED 0
-
-static void model_run(uint16_t at);
-static uint16_t model_points(uint16_t list, int bytes, int mirrored);
-static uint16_t model_project(uint16_t rom_at);
-static uint16_t model_project_rest(void);
-static uint16_t model_sprite(uint16_t rom_at);
-static uint16_t model_sprite_colour(uint16_t rom_at);
-static uint16_t model_faces(uint16_t rom_at);
-static uint16_t model_facing(uint16_t rom_at);
+static void model_run(const FxModelCmd *cmd);
+static void model_points(const FxModelCmd *cmd);
+static int model_project(void);
+static void model_sprite(const FxModelCmd *cmd);
+static void model_faces(const FxModelCmd *cmd);
+static void model_facing(const FxModelCmd *cmd);
 static void model_draw(uint16_t model_flags);
+
+static const FxModel *drawing;          /* the model being drawn (fx_models.h) */
 
 /*
  * @routine 01:8561 FxModelDraw
- * Draws a 3D model: the object's turn, light and point scale set up, then the model's commands run from ROM
- * ($0016, bank $001C) until they return, then its faces drawn. A zero $01B4 draws it with the model flags $8000
+ * Draws a 3D model: the object's turn, light and point scale set up, then the model's commands run until they
+ * return, then its faces drawn. A zero $01B4 draws it with the model flags $8000
  * (01:8584); otherwise the flags keep their bit 12 and get bit 13 (01:8576).
  */
-void FxModelDraw(void)
+void FxModelDraw(const FxModel *model)
 {
+    drawing = model;
     if ((fx_work.draw_mode & 0xFF) == 0)
         model_draw(0x8000);
     else
         model_draw((uint16_t)((fx_work.model_flags & 0x1000) | 0x2000));
 }
 
-/* the byte at a place in the model's bank */
-static uint8_t model_byte(uint16_t at) { return fx_rom_read(fxs.rombr, at); }
-static uint16_t model_word(uint16_t at) { return fx_rom_word_in(fxs.rombr, at); }
-
 /* a model flag ($07C6 + its number): its bit 7 */
 static int model_flag(uint8_t n) { return (fx_work.face_marks[n] & 0x80) != 0; }
 
-/* The sub-lists a model's commands queue to run after its main list ($0788 on, $0056 the next free entry); a queue
-   past its twenty entries keeps no more */
-static void model_queue(uint16_t at)
+/* The sub-lists a model's commands queue to run after its main list, in turn; a queue past its twenty entries keeps
+   no more */
+#define QUEUE_LIMIT 20
+static const FxModelCmd *queue[QUEUE_LIMIT];
+static unsigned queued;
+
+static void model_queue(const FxModelCmd *list)
 {
-    if (fx_work.model_return < 20)
-        fx_work.model_queue[fx_work.model_return] = at;
-    fx_work.model_return = (uint16_t)(fx_work.model_return + 1);
+    if (queued < QUEUE_LIMIT)
+        queue[queued] = list;
+    queued++;
 }
 
 /* Commands $58 and $3C: the list that follows runs; then each sub-list it queued (commands $60, $44, $28), in turn,
    until the queue's end; then the faces are drawn and the list returns (01:8D4D, 01:8E7D, 01:9243) */
-static void model_list_with_queue(uint16_t at)
+static void model_list_with_queue(const FxModelCmd *list)
 {
-    uint16_t next;
+    const FxModelCmd *next;
 
-    fx_work.model_return = 0;
-    model_run(at);
-    model_queue(0);
-    fx_work.model_return = 0;
+    queued = 0;
+    model_run(list);
+    model_queue(NULL);
+    queued = 0;
     for (;;) {
-        next = fx_work.model_return < 20 ? fx_work.model_queue[fx_work.model_return] : 0;
-        fx_work.model_return = (uint16_t)(fx_work.model_return + 1);
-        if (next == 0)
+        next = queued < QUEUE_LIMIT ? queue[queued] : NULL;
+        queued++;
+        if (!next)
             break;
         model_run(next);
     }
 }
 
-/* Command $10: n sub-lists run back to front. The depths of the n points the following bytes name go to the depth
-   slots ($07B0 on); then n times the deepest left is marked done ($8000) and its list (an address in the table after
-   the bytes) runs (01:8EA7). The count and table's place are FxWork's, as a list run here may sort again. */
-static void model_depth_sort(uint16_t at)
+/* Command $10: n sub-lists run back to front. The depths of the n points it names go to the depth slots; then n times
+   the deepest left is marked done ($8000) and its list runs (01:8EA7). The count and the lists stay the program's, as
+   a list run here may sort again. */
+static void model_depth_sort(const FxModelCmd *cmd)
 {
-    uint16_t n = model_byte(at), i, deepest, pick = 0;
+    static const FxModelCmd *const *lists;
+    uint16_t i, deepest, pick = 0;
 
-    fx_work.depth_lists = (uint16_t)(at + 1 + n);
-    fx_work.depth_left = n;
-    fx_work.depth_count = n;
-    for (i = 0; i < n && i < 11; i++)
-        fx_work.depth_slots[i] = fx_model_vertex(model_byte((uint16_t)(at + 1 + i)))->z;
+    if (!cmd->count)
+        return;
+    lists = cmd->targets;
+    fx_work.depth_left = cmd->count;
+    fx_work.depth_count = cmd->count;
+    for (i = 0; i < cmd->count; i++)
+        fx_work.depth_slots[i] = fx_model_vertex(cmd->indices[i])->z;
     do {
         deepest = 0x8000;
         for (i = 0; i < fx_work.depth_count && i < 11; i++) {
@@ -107,109 +95,92 @@ static void model_depth_sort(uint16_t at)
             }
         }
         fx_work.depth_slots[pick] = 0x8000;
-        model_run(model_word((uint16_t)(fx_work.depth_lists + 2 * pick)));
+        model_run(lists[pick]);
         fx_work.depth_left = (uint16_t)(fx_work.depth_left - 1);
     } while (fx_work.depth_left != 0);
 }
 
-/*
- * The model interpreter (01:8000's command table): runs the commands from at until one returns from the list. A
- * command is a byte (0, 4 ... $64) and its operands:
- *   $00  the faces queued so far drawn, then return
- *   $04 $08 $34 $38 $4C  points (model_points_*)        $0C  the points projected
- *   $10  sub-lists back to front by depth               $14  faces        $30  facing tests
- *   $18 $24 $2C $40 $48 $64  return
- *   $1C  one of n lists by the model frame ($0044)       $20  jump by the word that follows
- *   $28  a list run if a flag is set, else passed by its length; set, the place it names is queued
- *   $3C $58  a list and its queued sub-lists, then the faces drawn, then return
- *   $44  a place queued, then return                    $5C  two lists, in an order a flag picks
- *   $50  a sprite      $54  a sprite if a flag is set   $60  the place after it queued, and a jump
- */
-static void model_run(uint16_t at)
+/* A list of commands run until one returns from it (the commands: fx_models.c) */
+static void model_run(const FxModelCmd *cmd)
 {
-    uint16_t p, phase, n;
-    uint8_t command;
+    uint16_t phase;
 
-    for (;;) {
-        command = model_byte(at);
-        p = (uint16_t)(at + 1);                 /* the command's operands */
-        switch (command) {
-        case 0x00:
+    while (cmd) {
+        switch ((FxModelOp)cmd->op) {
+        case FXM_DRAW:
             fx_face_model_done();               /* its faces seen from behind, before its queue is drawn (fx_face.c) */
             FxDrawList(0, 0, 0);
             return;
-        case 0x18: case 0x24: case 0x2C: case 0x40: case 0x48: case 0x64:
+        case FXM_RETURN:
             return;
-        case 0x04: at = model_points(p, 1, 0); break;
-        case 0x08: case 0x4C: at = model_points(p, 0, 0); break;
-        case 0x34: at = model_points(p, 0, 1); break;
-        case 0x38: at = model_points(p, 1, 1); break;
-        case 0x0C: at = model_project(p); break;
-        case 0x14: at = model_faces(p); break;
-        case 0x30: at = model_facing(p); break;
-        case 0x50: at = model_sprite(p); break;
-        case 0x54:
-            at = model_flag(model_byte(p)) ? model_sprite((uint16_t)(p + 1)) : (uint16_t)(p + 4);
+        case FXM_POINTS:
+            model_points(cmd);
             break;
-        case 0x10:
-            model_depth_sort(p);
+        case FXM_PROJECT:
+            cmd = model_project() ? drawing->faces : NULL;
+            continue;
+        case FXM_FACES:
+            model_faces(cmd);
+            break;
+        case FXM_FACING:
+            model_facing(cmd);
+            break;
+        case FXM_SPRITE:
+            model_sprite(cmd);
+            break;
+        case FXM_SPRITE_IF:
+            if (model_flag(cmd->flag))
+                model_sprite(cmd);
+            break;
+        case FXM_SORT:
+            model_depth_sort(cmd);
             fx_face_model_done();
             FxDrawList(0, 0, 0);
             return;
-        case 0x1C:                              /* one of n lists, by the frame: their jumps follow the count */
-            n = model_byte(p);
+        case FXM_BY_FRAME:                      /* one of n lists, by the frame */
+            if (!cmd->count)
+                return;
             phase = fx_work.part_word & 0x3F;
-            while (phase >= n)
-                phase = (uint16_t)(phase - n);
-            p = (uint16_t)(p + 1 + 2 * phase);
-            at = (uint16_t)(p + 1 + model_word(p));
+            while (phase >= cmd->count)
+                phase = (uint16_t)(phase - cmd->count);
+            cmd = cmd->targets[phase];
+            continue;
+        case FXM_JUMP:
             break;
-        case 0x20:
-            at = (uint16_t)(p + 1 + model_word(p));
-            break;
-        case 0x28:                              /* set: the flag, the queued place's offset, a length, the list;
-                                                   clear: the flag, a byte, the length of what is passed */
-            if (model_flag(model_byte(p))) {
-                model_run((uint16_t)(p + 4));
-                model_queue((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))));
-                n = model_byte((uint16_t)(p + 3));
-                if (n == 0)
-                    return;
-                at = (uint16_t)(p + 3 + n);
-            } else {
-                n = model_byte((uint16_t)(p + 2));
-                if (n != 0)
-                    model_run((uint16_t)(p + 2 + n));
-                at = (uint16_t)(p + 3);
+        case FXM_IF:
+            if (model_flag(cmd->flag)) {
+                model_run(cmd->sub);
+                model_queue(cmd->queued);
+                cmd = cmd->next_set;
+                continue;
             }
+            model_run(cmd->other);
             break;
-        case 0x3C: case 0x58:
-            model_list_with_queue(p);
+        case FXM_LIST_DRAW:
+            model_list_with_queue(cmd->sub);
             fx_face_model_done();
             FxDrawList(0, 0, 0);
             return;
-        case 0x44:
-            model_queue((uint16_t)(p + 1 + model_word(p)));
+        case FXM_QUEUE_RETURN:
+            model_queue(cmd->queued);
             return;
-        case 0x5C:                              /* the flag, then two lists by their offsets */
-            if (model_flag(model_byte(p))) {
-                model_run((uint16_t)(p + 4 + model_word((uint16_t)(p + 3))));
-                model_run((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))));
+        case FXM_ORDER:
+            if (model_flag(cmd->flag)) {
+                model_run(cmd->other);
+                model_run(cmd->sub);
             } else {
-                model_run((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))));
-                model_run((uint16_t)(p + 4 + model_word((uint16_t)(p + 3))));
+                model_run(cmd->sub);
+                model_run(cmd->other);
             }
-            at = (uint16_t)(p + 5);
             break;
-        case 0x60:
-            model_queue((uint16_t)(p + 2));
-            at = (uint16_t)(p + 1 + model_word(p));
+        case FXM_QUEUE_JUMP:
+            model_queue(cmd->queued);
             break;
-        default:
-            fx_bad_dispatch(command);
-        }
-        if (at == MODEL_RETURNED)
+        case FXM_BAD:
+            fx_bad_dispatch(cmd->code);
             return;
+        }
+        cmd = cmd->next;
     }
 }
 
@@ -224,7 +195,6 @@ static void model_run(uint16_t at)
  */
 static void model_draw(uint16_t model_flags)
 {
-    uint16_t at = 0;                 /* the place in the cartridge being read */
     uint16_t count;
     uint16_t flags;
     uint16_t rom_at;
@@ -235,7 +205,6 @@ static void model_draw(uint16_t model_flags)
     uint16_t light_y;
     uint16_t light_z;
     uint16_t lod_bias;
-    uint16_t rom_at_2;
     uint16_t draw_look;
     uint16_t scale_bit;
     uint16_t shade_base;
@@ -267,8 +236,6 @@ static void model_draw(uint16_t model_flags)
     uint32_t light_z_by_m8;
     uint16_t lod_far_limit;
     uint16_t lod_mid_limit;
-    uint16_t lod_rom_ptr_1;
-    uint16_t lod_rom_ptr_2;
     uint16_t packed_high_0;
     uint16_t packed_high_1;
     uint16_t packed_high_2;
@@ -285,7 +252,6 @@ static void model_draw(uint16_t model_flags)
     uint16_t view_matrix_8;
     uint16_t lod_mode_flags;
     uint16_t lod_near_limit;
-    uint16_t model_rom_bank;
     uint16_t object_angle_x;
     uint16_t object_angle_y;
     uint16_t object_angle_z;
@@ -304,8 +270,6 @@ static void model_draw(uint16_t model_flags)
     uint16_t shade_offset_far;
     uint16_t lod_far_limit_far;
     uint16_t lod_mid_limit_far;
-    uint16_t lod_rom_ptr_far_1;
-    uint16_t lod_rom_ptr_far_2;
     uint16_t object_matrix_1_2;
     uint16_t object_matrix_2_2;
     uint16_t object_matrix_3_2;
@@ -320,32 +284,23 @@ static void model_draw(uint16_t model_flags)
 
     fx_work.model_flags = model_flags;
     fx_face_model(model_flags);         /* its turn made exactly from its angles (fx_face.c) */
-    fx_romb(3);
     fx_work.list_end = 0x08AA;
-    fx_romb(3);
     rom_at = fx_work.course_models;
-    at = rom_at;
     draw_look = fx_work.draw_look;
     model_index = (uint16_t)(draw_look & 0xFF);
     if (model_index == 0) {
     } else {
         model_index_minus_one = (uint16_t)(model_index - 1);
         rom_at = (uint16_t)(FX_COURSE_MODEL_LIMITS + 4 * model_index_minus_one);
-        at = rom_at;
     }
     lod_mode_flags = fx_work.not_menu;
     if ((uint16_t)(lod_mode_flags & 0xFF) == 0) {
         lod_bias = fx_far_depth(fx_work.turned[2]);     /* a far object's tier by its true depth (fx_far.c) */
-        lod_near_limit = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
-        lod_rom_ptr_1 = (uint16_t)(rom_at + 1);
-        at = lod_rom_ptr_1;
+        lod_near_limit = (uint16_t)(fx_material_byte((uint16_t)(rom_at + 0)) << 8);
         if (!((uint16_t)(lod_near_limit + lod_bias) & 0x8000)) {
-            lod_mid_limit = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
-            lod_rom_ptr_2 = (uint16_t)(lod_rom_ptr_1 + 1);
-            at = lod_rom_ptr_2;
+            lod_mid_limit = (uint16_t)(fx_material_byte((uint16_t)(rom_at + 1)) << 8);
             if (!((uint16_t)(lod_mid_limit + lod_bias) & 0x8000)) {
-                lod_far_limit = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
-                at = (uint16_t)(lod_rom_ptr_2 + 1);
+                lod_far_limit = (uint16_t)(fx_material_byte((uint16_t)(rom_at + 2)) << 8);
                 if (!((uint16_t)(lod_far_limit + lod_bias) & 0x8000)) {
                     shade_table = 0xA249;
                     shade_offset = 0x0198;
@@ -366,16 +321,11 @@ static void model_draw(uint16_t model_flags)
         fx_work.shade_at = (uint16_t)(shade_base + shade_offset);
     } else {
         lod_bias_far = fx_far_depth(fx_work.turned[2]);
-        lod_near_limit_far = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
-        lod_rom_ptr_far_1 = (uint16_t)(rom_at + 1);
-        at = lod_rom_ptr_far_1;
+        lod_near_limit_far = (uint16_t)(fx_material_byte((uint16_t)(rom_at + 0)) << 8);
         if (!((uint16_t)(lod_near_limit_far + lod_bias_far) & 0x8000)) {
-            lod_mid_limit_far = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
-            lod_rom_ptr_far_2 = (uint16_t)(lod_rom_ptr_far_1 + 1);
-            at = lod_rom_ptr_far_2;
+            lod_mid_limit_far = (uint16_t)(fx_material_byte((uint16_t)(rom_at + 1)) << 8);
             if (!((uint16_t)(lod_mid_limit_far + lod_bias_far) & 0x8000)) {
-                lod_far_limit_far = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
-                at = (uint16_t)(lod_rom_ptr_far_2 + 1);
+                lod_far_limit_far = (uint16_t)(fx_material_byte((uint16_t)(rom_at + 2)) << 8);
                 if (!((uint16_t)(lod_far_limit_far + lod_bias_far) & 0x8000)) {
                     shade_table_2 = 0xA2F9;
                     shade_offset_far = 0x0198;
@@ -559,50 +509,18 @@ static void model_draw(uint16_t model_flags)
     }
     fx_work.points_total = 0;
     fx_work.points_out = 0;
-    model_rom_bank = fx_work.model_bank;
-    fx_romb(model_rom_bank);
-    rom_at_2 = fx_work.geometry;
-    at = rom_at_2;
-    fx_work.model_at = rom_at_2;
-    model_run(rom_at_2);
+    model_run(drawing->commands);
     /* where the model's last return comes back to (01:9243): its faces drawn */
     fx_face_model_done();
     FxDrawList(0, 0, 0);
 }
 
 
-
-
-
-
-
-
 /*
- * The model's point lists (commands $04, $08, $34, $38 and $4C): a count byte, then that many points, of three
- * signed words or (commands $04 and $38) three signed bytes scaled by $0030. Each is turned into the view and
- * written as x, y, z words at $001E on; the mirrored lists ($34, $38) write each point and then its mirror in x.
- * $0144 counts the points written.
+ * The model's point lists (commands $04, $08, $34, $38 and $4C): points of three signed words or (commands $04 and
+ * $38) three signed bytes scaled by $0030. Each is turned into the view and written as x, y, z words at $001E on; the
+ * mirrored lists ($34, $38) write each point and then its mirror in x. $0144 counts the points written.
  */
-typedef struct { int16_t x, y, z; } FxModelPoint;
-
-static unsigned model_point_count(uint16_t list) { return model_byte(list); }
-
-static FxModelPoint model_point_words(uint16_t list, unsigned i)
-{
-    uint16_t at = (uint16_t)(list + 1 + 6 * i);
-
-    return (FxModelPoint){(int16_t)model_word(at), (int16_t)model_word((uint16_t)(at + 2)),
-                          (int16_t)model_word((uint16_t)(at + 4))};
-}
-
-static FxModelPoint model_point_bytes(uint16_t list, unsigned i)
-{
-    uint16_t at = (uint16_t)(list + 1 + 3 * i);
-
-    return (FxModelPoint){(int8_t)model_byte(at), (int8_t)model_byte((uint16_t)(at + 1)),
-                          (int8_t)model_byte((uint16_t)(at + 2))};
-}
-
 static void model_point_out(uint16_t out, const uint16_t v[3])
 {
     FxVertex *p = fx_model_vertex(out);
@@ -647,18 +565,19 @@ static void model_point_packed(FxModelPoint p, uint16_t v[3], uint16_t mirror[3]
     }
 }
 
-/* one list: of words or bytes, mirrored or not; the next command's place back */
-static uint16_t model_points(uint16_t list, int bytes, int mirrored)
+/* one list: of words or bytes, mirrored or not */
+static void model_points(const FxModelCmd *cmd)
 {
-    unsigned n = model_point_count(list), i;
+    unsigned n = cmd->count, i;
     uint16_t out = fx_work.points_out, v[3], other[3];
+    int bytes = cmd->bytes, mirrored = cmd->mirrored;
     int packed = bytes && ((uint16_t)(fx_work.detail_level - 3) & 0x8000);
     int8_t scale = (int8_t)fx_work.model_scale;
     int c;
 
     fx_work.points_total = (uint16_t)(fx_work.points_total + (mirrored ? 2 * n : n));
     for (i = 0; i < n; i++) {
-        FxModelPoint p = bytes ? model_point_bytes(list, i) : model_point_words(list, i);
+        FxModelPoint p = cmd->points[i];
 
         if (packed) {
             fx_face_source(out, p.x * scale, p.y * scale, p.z * scale);   /* the points exactly (fx_face.c) */
@@ -683,40 +602,39 @@ static uint16_t model_points(uint16_t list, int bytes, int mirrored)
         }
     }
     fx_work.points_out = out;
-    return (uint16_t)(list + 1 + (bytes ? 3 : 6) * n);
 }
 
 
+/* the projection's end: whether the faces are drawn; a model wholly on the screen is marked in its flags */
+static int model_projected(void)
+{
+    if ((fx_work.outcodes & 0x1F00) != 0x1F00)
+        return 0;
+    if (!(fx_work.outcodes & 0x001F))
+        fx_work.model_flags |= 0x4000;
+    return 1;
+}
+
 /*
  * @routine 01:8BAA FxModelProject
- * WHAT IT DOES: Command $0C: projects the points written so far
- * (FxProjectVertex, or FxProjectPoint for near ones) for the faces that
- * follow.
- * HOW: Its rest runs at 01:8C79 (FxModelProjectRest).
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
+ * Command $0C: projects the points written so far (FxProjectVertex, or FxProjectPoint for near ones) for the faces
+ * that follow. 1 when the model's faces list runs next, 0 when the points are all off one side of the screen.
  */
-static uint16_t model_project(uint16_t rom_at)
+static int model_project(void)
 {
     int point;
-    uint16_t flags;
     uint16_t view_y;
     uint16_t stack_2;
     uint16_t center_x;
     uint16_t center_y;
     uint16_t outcodes;
-    uint16_t rom_at_2;
-    uint16_t rom_at_5;
+    uint16_t outcode;
     uint16_t screen_x;
     uint16_t screen_y;
     uint16_t vertex_x;
     uint16_t vertex_y;
     uint16_t vertex_z;
     uint16_t outcodes_2;
-    uint16_t outcodes_3;
-    uint16_t outcodes_4;
     uint16_t screen_x_2;
     uint16_t screen_y_2;
     uint16_t view_depth;
@@ -737,12 +655,10 @@ static uint16_t model_project(uint16_t rom_at)
     uint16_t view_offset_y;
     uint16_t view_offset_z;
     uint16_t outcode_word_2;
-    uint16_t saved_rom_bank;
     uint16_t depth_minus_far;
     uint16_t depth_minus_near;
     uint16_t outcode_plus_one;
     uint16_t points_left_next;
-    uint16_t saved_rom_bank_end;
 
     screen_max_x = fx_work.view_right;
     screen_max_y = fx_work.view_bottom;
@@ -753,8 +669,6 @@ static uint16_t model_project(uint16_t rom_at)
     cam_offset_z = fx_work.turned[2];
     points_total = fx_work.points_total;
     stack_2 = 0;
-    fx_romb(0x0014);
-    fx_work.model_at = rom_at;
     point = 0;
     for (;;) {
         vertex_z_raw = fx_model_vertex(point)->z;
@@ -774,30 +688,30 @@ static uint16_t model_project(uint16_t rom_at)
             screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(vertex_x_raw + cam_offset_x) * (int16_t)recip_scale) >> 16) + center_x);
             fx_face_point(point, (uint16_t)(vertex_x_raw + cam_offset_x), view_y, view_depth);
             fx_model_vertex(FX_VIEW_POINTS + point)->x = screen_x;
-            rom_at_2 = 0;
+            outcode = 0;
             if (screen_x & 0x8000) {
-                outcode_plus_one = (uint16_t)(rom_at_2 + 1);
-                rom_at_2 = (uint16_t)((int8_t)outcode_plus_one * (int8_t)4);
+                outcode_plus_one = (uint16_t)(outcode + 1);
+                outcode = (uint16_t)((int8_t)outcode_plus_one * (int8_t)4);
             } else {
                 if ((uint16_t)(screen_x - screen_max_x) & 0x8000) {
                 } else {
-                    rom_at_2 = (uint16_t)(rom_at_2 + 1);
-                    outcode_plus_one = (uint16_t)(rom_at_2 + 1);
-                    rom_at_2 = (uint16_t)((int8_t)outcode_plus_one * (int8_t)4);
+                    outcode = (uint16_t)(outcode + 1);
+                    outcode_plus_one = (uint16_t)(outcode + 1);
+                    outcode = (uint16_t)((int8_t)outcode_plus_one * (int8_t)4);
                 }
             }
             screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)view_y * (int16_t)recip_scale) >> 16) + center_y);
             fx_model_vertex(FX_VIEW_POINTS + point)->y = screen_y;
             if (screen_y & 0x8000) {
-                rom_at_2 = (uint16_t)(rom_at_2 + 1);
+                outcode = (uint16_t)(outcode + 1);
             } else {
                 if ((uint16_t)(screen_y - screen_max_y) & 0x8000) {
                 } else {
-                    rom_at_2 = (uint16_t)(rom_at_2 + 1);
-                    rom_at_2 = (uint16_t)(rom_at_2 + 1);
+                    outcode = (uint16_t)(outcode + 1);
+                    outcode = (uint16_t)(outcode + 1);
                 }
             }
-            outcode_word = ((uint16_t)((0x001F ^ rom_at_2) << 8 | (0x001F ^ rom_at_2) >> 8) | rom_at_2);
+            outcode_word = ((uint16_t)((0x001F ^ outcode) << 8 | (0x001F ^ outcode) >> 8) | outcode);
             fx_model_vertex(FX_VIEW_POINTS + point)->z = outcode_word;
             stack_2 = (outcode_word | stack_2);
             points_left_next = (uint16_t)(points_total - 1);
@@ -834,374 +748,211 @@ static uint16_t model_project(uint16_t rom_at)
                     break;
                 }
             }
-            saved_rom_bank = fx_work.model_bank;
-            fx_romb(saved_rom_bank);
-            return model_project_rest();
+            return model_projected();
         }
     }
     fx_work.outcodes = stack_2;
-    saved_rom_bank_end = fx_work.model_bank;
-    fx_romb(saved_rom_bank_end);
-    outcodes_3 = fx_work.outcodes;
-    if ((outcodes_3 & 0x1F00) == 0x1F00) {
-        outcodes_4 = fx_work.outcodes;
-        if ((0x001F & outcodes_4) != 0) {
-        } else {
-            flags = fx_work.model_flags;
-            fx_work.model_flags = (flags | 0x4000);
-        }
-        rom_at_5 = fx_work.points;
-        fx_work.model_at = rom_at_5;
-        return rom_at_5;                     /* the next command */
-    } else {
-        return MODEL_RETURNED;
-    }
+    return model_projected();
 }
 
 
+/* a face's light: its normal against the light in the model's frame, the sum's quarter's high byte kept to 6-15 */
+static uint16_t face_light(const int8_t normal[3], uint16_t *sum)
+{
+    int level;
+
+    *sum = (uint16_t)((uint16_t)(normal[2] * (int8_t)fx_work.light_local[2])
+                      + (uint16_t)(normal[1] * (int8_t)fx_work.light_local[1])
+                      + (uint16_t)(normal[0] * (int8_t)fx_work.light_local[0]));
+    level = (int8_t)((uint16_t)((int16_t)*sum >> 2) >> 8);
+    return (uint16_t)(level < 6 ? 6 : level > 15 ? 15 : level);
+}
+
+/*
+ * The material table's word for material `index`. An animated material's word (bit 15 set, bit 14 clear) names a
+ * count and that many words, one picked by the draw record's material mask. Left: a shaded material (bit 15 clear,
+ * its low byte, bits 8-13 its shading), a textured one (bit 14 set) or a colour entry (bits 15 and 14 set).
+ */
+static uint16_t material_word(uint16_t index)
+{
+    uint16_t word = fx_material_word((uint16_t)(fx_work.material_table + 2 * index));
+
+    for (int step = 0; step < 16 && (word & 0xC000) == 0x8000; step++) {
+        uint16_t list = word & 0x1FFF;
+        uint16_t pick = (uint16_t)(fx_work.material_mask & (uint16_t)(fx_material_byte(list) - 1));
+
+        word = fx_material_word((uint16_t)(list + 2 * pick + 1));
+    }
+    return word;
+}
+
+/* a textured material: its colour's page, its texture, and its texture set's mask and u, v list */
+static void material_texture(uint16_t word, uint8_t colour_row)
+{
+    FxTexture texture = fx_texture((uint8_t)word);
+    uint16_t set = fx_texture_set((word >> 8) & 0x001F);
+
+    if (word & 0x2000)
+        fx_work.colour = (uint16_t)(colour_row + 0x0C00);
+    fx_work.tex_base = texture.base;
+    fx_work.tex_bank = texture.bank;
+    fx_work.tex_mask = fx_material_word(set);
+    fx_work.uv_at = (uint16_t)(set + 2);
+}
+
+/* a colour entry: its nibble as the colour and plot options word */
+static void material_entry_colour(uint16_t word)
+{
+    fx_work.face_word = 0xFFFE;
+    fx_work.colour = (uint16_t)(0x0800 | ((word >> 8) & 0x000F) << 4);
+}
+
+/*
+ * @routine 01:8F7D FxModelMaterial
+ * Sets the face colour (and for textured faces the texture's sheet, place and mask) from the face's material: a
+ * shade from the light for shaded materials. The colour byte of a flat face, else a word with bit 15 set.
+ */
+uint16_t FxModelMaterial(const FxFace *face)
+{
+    uint16_t word, colour, shade, index, sum, level;
+    uint8_t row;
+
+    if (fx_work.model_flags & 0x2000) {
+        fx_work.face_word = 0;
+        fx_cmode(2);
+        return 9;
+    }
+    word = material_word(face->material);
+    if (word & 0x8000) {
+        material_entry_colour(word);
+        return 0xFFFE;
+    }
+    row = fx_material_colour((uint8_t)word);
+    fx_work.colour = (uint16_t)(row + 0x0800);
+    if (word & 0x4000) {
+        fx_work.face_word = 0xFFFF;
+        material_texture(word, row);
+        return 0xFFFF;
+    }
+    fx_work.face_word = 0;
+    shade = (uint16_t)((uint16_t)(word >> 8) + 1) & 0x003F;
+    if (shade == 0) {
+        colour = word & 0xFF;
+        fx_face_material(0, colour, 0, 0);
+    } else if (((shade + 1) & 0x003F) == 0) {
+        fx_face_material(2, word & 0xFF, 0, 0);
+        colour = fx_material_byte((uint16_t)((word & 0xFF) + fx_work.shade_at));
+    } else {
+        index = (uint16_t)((shade - 1) & 0x003F);
+        level = face_light(face->normal, &sum);
+        fx_face_material(1, index, fx_work.shade_table, sum);
+        colour = fx_material_byte((uint16_t)(fx_material_word((uint16_t)(fx_work.shade_table + 2 * index)) + level - 6));
+    }
+    fx_color((uint8_t)colour);
+    return colour;
+}
 
 
 /*
- * @routine 01:8C79 FxModelProjectRest
- * WHAT IT DOES: The rest of command $0C's projection: each point's
- * screen position and outcode, then the next command.
- * HOW: Reached by jump from 01:8BFE.
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
+ * @routine 01:9276 FxSpriteMaterial
+ * Sets the colour of a sprite from its material: as FxModelMaterial, its lit shades from `normal`.
  */
-static uint16_t model_project_rest(void)
+void FxSpriteMaterial(uint16_t material_index, const int8_t normal[3])
 {
-    uint16_t flags;
-    uint16_t outcodes;
-    uint16_t rom_at_2;
-    uint16_t outcodes_2;
+    uint16_t word = material_word(material_index), shade, index, sum, level;
+    uint8_t row;
 
-    outcodes = fx_work.outcodes;
-    if ((outcodes & 0x1F00) == 0x1F00) {
-        outcodes_2 = fx_work.outcodes;
-        if ((0x001F & outcodes_2) != 0) {
-        } else {
-            flags = fx_work.model_flags;
-            fx_work.model_flags = (flags | 0x4000);
-        }
-        rom_at_2 = fx_work.points;
-        fx_work.model_at = rom_at_2;
-        return rom_at_2;                     /* the next command */
+    if (word & 0x8000) {
+        material_entry_colour(word);
+        return;
+    }
+    row = fx_material_colour((uint8_t)word);
+    fx_work.colour = (uint16_t)(row + 0x0800);
+    if (word & 0x4000) {
+        fx_work.face_word = 0xFFFF;
+        material_texture(word, row);
+        return;
+    }
+    fx_work.face_word = 0;
+    shade = (uint16_t)((uint16_t)(word >> 8) + 1) & 0x003F;
+    if (shade == 0) {
+        fx_color((uint8_t)word);
+    } else if (((shade + 1) & 0x003F) == 0) {
+        fx_color(fx_material_byte((uint16_t)((word & 0xFF) + fx_work.shade_at)));
     } else {
-        return MODEL_RETURNED;
+        index = (uint16_t)((shade - 1) & 0x003F);
+        if (!(fx_work.model_flags & 0x8000)) {
+            fx_color((uint8_t)index);
+            return;
+        }
+        level = face_light(normal, &sum);
+        fx_color(fx_material_byte((uint16_t)(fx_material_word((uint16_t)(fx_work.shade_table + 2 * index)) + level - 6)));
     }
 }
 
 
+/* The sprite's colour: its material's, or with the model flags' bit 13 alone the flat 9 */
+static void model_sprite_colour(const FxModelCmd *cmd)
+{
+    uint16_t flags = fx_work.model_flags;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    if (!(flags & 0x2000) || (flags & 0x1000)) {
+        FxSpriteMaterial(cmd->sprite_material, cmd->sprite_normal);
+        return;
+    }
+    fx_cmode(0);
+    fx_color(9);
+    fx_work.colour = 0;
+    fx_work.face_word = 0;
+}
 
 
 /*
  * @routine 01:8F18 FxModelSprite
- * WHAT IT DOES: Command $50: a shape at the projected point ($04E4 + 6
- * * the next byte) whose depth, against $002A, sets its size; its
- * colour from FxModelSpriteColour (01:9250) and a LINK to 01:AB11 (not
- * reached in the traces so far).
- * HOW: $00BA-$00D2 set for it; ROMB and R14 back from $001C and $001A.
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
+ * Command $50: a shape at a projected point, whose depth sets its size. Its place, depth, colour and texture size are
+ * set up; nothing is drawn.
  */
-static uint16_t model_sprite(uint16_t rom_at)
+static void model_sprite(const FxModelCmd *cmd)
 {
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t ba;
-    uint16_t bc;
-    uint16_t ce;
-    uint16_t next_ptr;
-    uint16_t rom_at_2;
-    uint16_t tex_mask;
-    uint16_t depth_bias;
-    uint16_t model_bank;
-    uint16_t skip_ptr_1;
-    uint16_t skip_ptr_2;
-    uint16_t rom_at_out_2;
-    uint16_t sprite_depth;
-    uint16_t sprite_index;
-    uint16_t texture_size;
-    uint16_t after_flags_ptr;
-    uint16_t after_colour_ptr;
-    uint16_t sprite_depth_base;
+    uint16_t depth, size, step = 0x0100;
 
-    sprite_index = fx_rom_read(fxs.rombr, at);
-    next_ptr = (uint16_t)(rom_at + 1);
-    at = next_ptr;
-    ba = fx_model_vertex(FX_VIEW_POINTS + (uint8_t)sprite_index)->x;
-    fx_work.sprite_screen_x = ba;
-    bc = fx_model_vertex(FX_VIEW_POINTS + (uint8_t)sprite_index)->y;
-    fx_work.sprite_screen_y = bc;
-    sprite_depth_base = fx_model_vertex((uint8_t)sprite_index)->z;
-    depth_bias = fx_work.turned[2];
-    sprite_depth = (uint16_t)(sprite_depth_base + depth_bias);
-    fx_work.sprite_depth = sprite_depth;
-    if ((uint16_t)(sprite_depth - 0x0020) & 0x8000) {
-        skip_ptr_1 = (uint16_t)(next_ptr + 1);
-        at = skip_ptr_1;
-        skip_ptr_2 = (uint16_t)(skip_ptr_1 + 1);
-        return skip_ptr_2;                     /* the next command */
-    } else {
-        rom_at_out_2 = model_sprite_colour(next_ptr);
-        after_colour_ptr = (uint16_t)(rom_at_out_2 + 1);
-        after_flags_ptr = (uint16_t)(after_colour_ptr + 1);
-        at = after_flags_ptr;
-        tex_mask = fx_work.tex_mask;
-        texture_size = (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1);
-        fx_work.sprite_texture_size = texture_size;
-        ce = 0x0100;
-        if (!((uint16_t)((uint16_t)(texture_size + texture_size) << 8 | (uint16_t)(texture_size + texture_size) >> 8) & 0x8000)) {
-        } else {
-            ce = (uint16_t)(ce >> 1);
-        }
-        fx_work.sprite_scale = ce;
-        fx_work.model_at = after_flags_ptr;
-        fx_work.sprite_spare = 0;
-        model_bank = fx_work.model_bank;
-        fx_romb(model_bank);
-        rom_at_2 = fx_work.model_at;
-        return rom_at_2;                     /* the next command */
-    }
-}
-
-
-/*
- * @routine 01:8F7D FxModelMaterial
- * WHAT IT DOES: Sets the face colour (and for textured faces the
- * texture's bank, address and mask) from the face's material word in
- * ROM: a shade from the light ($0106-$010A) for shaded materials.
- * HOW: R2 keeps R14; ROMB $03; the material table at $004A, looked up
- * through $0046 for animated ones; the shade table at $004C; ROMB and
- * R14 back. Returns with JMP R11.
- * Entry: R14 at the face's material word; R11 = return address.
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
- */
-uint16_t FxModelMaterial(uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t flags;
-    uint16_t mask_ptr;
-    uint16_t rom_at_2;
-    uint16_t shade_at;
-    uint16_t tex_mask;
-    uint16_t entry_slot;
-    uint16_t mask_index;
-    uint16_t jump_offset;
-    uint16_t light_level;
-    uint16_t shade_class;
-    uint16_t shade_index;
-    uint16_t shade_table;
-    uint16_t normal_x_ptr;
-    uint16_t normal_y_ptr;
-    uint16_t repeat_count;
-    uint16_t entry_slot_x2;
-    uint16_t entry_slot_x4;
-    uint16_t entry_slot_x8;
-    uint16_t face_normal_x;
-    uint16_t face_normal_y;
-    uint16_t face_normal_z;
-    uint16_t light_local_x;
-    uint16_t light_local_y;
-    uint16_t light_local_z;
-    uint16_t masked_repeat;
-    uint16_t material_byte;
-    uint16_t material_mask;
-    uint16_t reject_status;
-    uint16_t entry_low_byte;
-    uint16_t material_entry;
-    uint16_t material_index;
-    uint16_t saved_rom_bank;
-    uint16_t shade_row_base;
-    int is_shaded_color;
-    uint16_t shade_entry_ptr;
-    uint16_t untextured_flag;
-    uint16_t shade_class_next;
-    uint16_t restored_rom_bank;
-    uint16_t material_table_base;
-    uint16_t untextured_flag_dec;
-
-    flags = fx_work.model_flags;
-    if ((flags & 0x2000) == 0) {
-        material_index = fx_rom_read(fxs.rombr, at);
-        fx_romb(3);
-        material_table_base = fx_work.material_table;
-        rom_at_2 = (uint16_t)((uint16_t)(material_index + material_index) + material_table_base);
-        at = rom_at_2;
-        for (;;) {
-            entry_low_byte = fx_rom_read(fxs.rombr, at);
-            material_entry = (uint16_t)((entry_low_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
-            if (!(material_entry & 0x8000)) {
-                material_byte = fx_material_colour((uint8_t)material_entry);
-                fx_work.colour = (uint16_t)(material_byte + 0x0800);
-                is_shaded_color = 1;
-                untextured_flag = 0;
-                if (!((uint16_t)(material_entry + material_entry) & 0x8000)) {
-                } else {
-                    untextured_flag_dec = (uint16_t)(untextured_flag - 1);
-                    is_shaded_color = (untextured_flag_dec == 0);
-                    untextured_flag = untextured_flag_dec;
-                }
-                fx_work.face_word = untextured_flag;
-                if (is_shaded_color) {
-                    shade_class = ((uint16_t)((uint16_t)(material_entry >> 8) + 1) & 0x003F);
-                    if (shade_class == 0) {
-                        reject_status = (uint16_t)(material_entry & 0xFF);
-                        fx_face_material(0, reject_status, 0, 0);
-                        fx_color((uint8_t)reject_status);
-                        break;
-                    } else {
-                        shade_class_next = ((uint16_t)(shade_class + 1) & 0x003F);
-                        if (shade_class_next != 0) {
-                            shade_index = ((uint16_t)(shade_class_next - 2) & 0x003F);
-                            shade_table = fx_work.shade_table;
-                            shade_entry_ptr = (uint16_t)((uint16_t)(shade_table + shade_index) + shade_index);
-                            shade_row_base = fx_rom_word(shade_entry_ptr);
-                            saved_rom_bank = fx_work.model_bank;
-                            fx_romb(saved_rom_bank);
-                            at = rom_at;
-                            normal_x_ptr = (uint16_t)(rom_at + 1);
-                            face_normal_x = fx_rom_byte(normal_x_ptr);
-                            normal_y_ptr = (uint16_t)(normal_x_ptr + 1);
-                            light_local_x = fx_work.light_local[0];
-                            face_normal_y = fx_rom_byte(normal_y_ptr);
-                            light_local_y = fx_work.light_local[1];
-                            face_normal_z = fx_rom_byte((uint16_t)(normal_y_ptr + 1));
-                            light_local_z = fx_work.light_local[2];
-                            light_level = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((int16_t)(uint16_t)((int16_t)(uint16_t)((uint16_t)((uint16_t)((int8_t)face_normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)face_normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)face_normal_x * (int8_t)light_local_x)) >> 1) >> 1) >> 8);
-                            if (((((uint16_t)(light_level - 6) & 0x8000) != 0) == (((light_level ^ 6) & (light_level ^ (uint16_t)(light_level - 6 - 0)) & 0x8000) != 0))) {
-                                if (((((uint16_t)(light_level - 0x0010) & 0x8000) != 0) != (((light_level ^ 0x0010) & (light_level ^ (uint16_t)(light_level - 0x0010 - 0)) & 0x8000) != 0))) {
-                                } else {
-                                    light_level = 0x000F;
-                                }
-                            } else {
-                                light_level = 6;
-                            }
-                            fx_face_material(1, shade_index, shade_table, (uint16_t)((uint16_t)((uint16_t)((int8_t)face_normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)face_normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)face_normal_x * (int8_t)light_local_x)));
-                            fx_romb(3);
-                            reject_status = fx_rom_byte((uint16_t)((uint16_t)(shade_row_base + light_level) - 6));
-                            fx_color((uint8_t)reject_status);
-                            break;
-                        } else {
-                            shade_at = fx_work.shade_at;
-                            fx_face_material(2, (uint16_t)(material_entry & 0xFF), 0, 0);
-                            reject_status = fx_rom_byte((uint16_t)((uint16_t)(material_entry & 0xFF) + shade_at));
-                            fx_color((uint8_t)reject_status);
-                            break;
-                        }
-                    }
-                } else {
-                    if ((0x2000 & material_entry) == 0) {
-                    } else {
-                        fx_work.colour = (uint16_t)(material_byte + 0x0C00);
-                    }
-                    fx_work.tex_base = fx_texture((uint8_t)material_entry).base;
-                    fx_work.tex_bank = fx_texture((uint8_t)material_entry).bank;
-                    mask_index = ((uint16_t)(material_entry >> 8) & 0x001F);
-                    mask_ptr = fx_texture_set(mask_index);
-                    tex_mask = fx_rom_word(mask_ptr);
-                    fx_work.tex_mask = tex_mask;
-                    fx_work.uv_at = (uint16_t)(mask_ptr + 2);
-                    reject_status = 0xFFFF;
-                    break;
-                }
-                restored_rom_bank = fx_work.model_bank;
-                fx_romb(restored_rom_bank);
-                at = rom_at;
-                return reject_status;
-            } else {
-                if (!((uint16_t)(material_entry + material_entry) & 0x8000)) {
-                    jump_offset = (0x1FFF & material_entry);
-                    material_mask = fx_work.material_mask;
-                    repeat_count = fx_rom_byte(jump_offset);
-                    masked_repeat = (material_mask & (uint16_t)(repeat_count - 1));
-                    rom_at_2 = (uint16_t)((uint16_t)((uint16_t)(masked_repeat + masked_repeat) + jump_offset) + 1);
-                    at = rom_at_2;
-                    continue;
-                } else {
-                    fx_work.face_word = 0xFFFE;
-                    entry_slot = ((uint16_t)(material_entry >> 8) & 0x000F);
-                    entry_slot_x2 = (uint16_t)(entry_slot + entry_slot);
-                    entry_slot_x4 = (uint16_t)(entry_slot_x2 + entry_slot_x2);
-                    entry_slot_x8 = (uint16_t)(entry_slot_x4 + entry_slot_x4);
-                    fx_work.colour = (uint16_t)(((uint16_t)((uint16_t)(entry_slot_x8 + entry_slot_x8) << 8 | (uint16_t)(entry_slot_x8 + entry_slot_x8) >> 8) | 8) << 8 | ((uint16_t)((uint16_t)(entry_slot_x8 + entry_slot_x8) << 8 | (uint16_t)(entry_slot_x8 + entry_slot_x8) >> 8) | 8) >> 8);
-                    reject_status = 0xFFFE;
-                    break;
-                }
-            }
-        }
-    } else {
-        fx_work.face_word = 0;
-        fx_cmode(2);
-        reject_status = 9;
-    }
-    restored_rom_bank = fx_work.model_bank;
-    fx_romb(restored_rom_bank);
-    at = rom_at;
-    return reject_status;
+    fx_work.sprite_screen_x = fx_model_vertex(FX_VIEW_POINTS + cmd->sprite_point)->x;
+    fx_work.sprite_screen_y = fx_model_vertex(FX_VIEW_POINTS + cmd->sprite_point)->y;
+    depth = (uint16_t)(fx_model_vertex(cmd->sprite_point)->z + fx_work.turned[2]);
+    fx_work.sprite_depth = depth;
+    if ((uint16_t)(depth - 0x0020) & 0x8000)
+        return;
+    model_sprite_colour(cmd);
+    size = (uint16_t)((fx_work.tex_mask & 0xFF) + 1);
+    fx_work.sprite_texture_size = size;
+    if (size & 0x0040)                  /* a large texture, drawn at half the step */
+        step >>= 1;
+    fx_work.sprite_scale = step;
+    fx_work.sprite_spare = 0;
 }
 
 
 /*
  * @routine 01:90CD FxModelFaces
- * Command $14: the faces that follow, each FxModelFace, until a count of $80 or more ($FF returns, the others go on
- * to the next command). A face whose facing flag's bit 7 is clear faces away and is held for its model's closing
+ * Command $14: its faces. A face whose facing flag's bit 7 is clear faces away and is held for its model's closing
  * (a line, c = 2, is always drawn). A face is its points and texels handed to fx_face with its material, which
  * clips and projects it in floats and keeps its shape in order for FxDrawList; the chip's queue, its screen
  * corners and its fixed-point clips are not used. When fx_face has no room for another face, what it holds is drawn
- * first, as the chip drew its queue when it was nearly full. A textured face's texels come from a stream in bank 3
- * ($0088), two bytes a point.
+ * first, as the chip drew its queue when it was nearly full. A textured face's texels are its texture set's u, v list.
  */
-typedef struct {
-    uint8_t count;                      /* its points; $80 or more ends the list */
-    uint8_t flag;                       /* the index of its facing flag at $07C6 (the byte before is not read) */
-    uint16_t material;                  /* the place of its four material bytes (FxModelMaterial) */
-    uint16_t points;                    /* the place of its point indices, a byte each */
-} FxModelFace;
-
-static FxModelFace model_face(uint16_t at)
+static void model_faces(const FxModelCmd *cmd)
 {
-    return (FxModelFace){model_byte(at), model_byte((uint16_t)(at + 2)), (uint16_t)(at + 3), (uint16_t)(at + 7)};
-}
-
-static uint16_t model_faces(uint16_t at)
-{
-    for (;;) {
-        FxModelFace face = model_face(at);
+    for (unsigned f = 0; f < cmd->count; f++) {
+        const FxFace *face = &cmd->faces[f];
         FxMaterial material;
         uint16_t material_result, uv_at;
         uint8_t point;
         unsigned i;
 
-        if (face.count & 0x80)
-            return face.count == 0xFF ? MODEL_RETURNED : (uint16_t)(at + 1);
-        fx_work.point_count = face.count;
+        fx_work.point_count = face->count;
         if (fx_face_full())
             FxDrawList(0, 0, 0);
-        material_result = FxModelMaterial(face.material);
+        material_result = FxModelMaterial(face);
         memset(&material, 0, sizeof material);
         material.textured = (material_result & 0x8000) != 0;
         if (material.textured) {
@@ -1212,240 +963,36 @@ static uint16_t model_faces(uint16_t at)
         } else {
             material.colour = (uint8_t)material_result;
         }
-        if (face.count != 2 && !model_flag(face.flag))
+        if (face->count != 2 && !model_flag(face->mark))
             fx_face_begin_back(material.textured);   /* held for its model's closing (fx_face.c) */
         else
             fx_face_begin(material.textured);
-        for (i = 0; i < face.count; i++) {
-            point = model_byte((uint16_t)(face.points + i));
+        for (i = 0; i < face->count; i++) {
+            point = face->point[i];
             if (!material.textured) {
                 fx_face_vertex(point, 0, 0);
                 continue;
             }
-            fx_work.model_at = (uint16_t)(face.points + i + 1);
-            fx_romb(3);
             uv_at = fx_work.uv_at;
-            fx_face_vertex(point, (uint8_t)fx_rom_byte(uv_at), (uint8_t)fx_rom_byte((uint16_t)(uv_at + 1)));
+            fx_face_vertex(point, fx_material_byte(uv_at), fx_material_byte((uint16_t)(uv_at + 1)));
             fx_work.uv_at = (uint16_t)(uv_at + 2);
-            fx_romb(fx_work.model_bank);
         }
         fx_face_end(&material);
-        at = (uint16_t)(face.points + face.count);
     }
-}
-
-
-/*
- * @routine 01:9250 FxModelSpriteColour
- * WHAT IT DOES: The sprite's colour: as FxModelMaterial for the flat
- * case (not reached in the traces so far).
- * HOW: Shares FxSpriteMaterial's ending (01:939E).
- * Entry: R14 at the sprite's bytes; R11 = return address.
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
- */
-static uint16_t model_sprite_colour(uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t flags;
-    uint16_t material_index;
-    uint16_t saved_rom_bank;
-
-    flags = fx_work.model_flags;
-    if ((flags & 0x2000) == 0) {
-        material_index = fx_rom_read(fxs.rombr, at);
-        return FxSpriteMaterial(material_index, rom_at, 0).rom_at;
-    } else {
-        if ((flags & 0x1000) != 0) {
-            material_index = fx_rom_read(fxs.rombr, at);
-            return FxSpriteMaterial(material_index, rom_at, 0).rom_at;
-        } else {
-            fx_cmode(0);
-            fx_color((uint8_t)9);
-            fx_work.colour = 0;
-            fx_work.face_word = 0;
-            saved_rom_bank = fx_work.model_bank;
-            fx_romb(saved_rom_bank);
-            at = rom_at;
-            return rom_at;
-        }
-    }
-}
-
-
-/*
- * @routine 01:9276 FxSpriteMaterial
- * WHAT IT DOES: Sets the colour of a sprite from its material word: as
- * FxModelMaterial without the textured faces.
- * HOW: R2 keeps R14; ends at 939E: ROMB from $001C, R14 = R2, JMP R11.
- * Entry: R0 = the material index; R11 = return address.
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
- */
-FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_stream_ptr, uint16_t sprite_scale_word)
-{
-    uint16_t at = 0;                 /* the place in the cartridge being read */
-    uint16_t flags;
-    uint16_t normal_x;
-    uint16_t normal_y;
-    uint16_t normal_z;
-    uint16_t rom_at_2;
-    uint16_t shade_at;
-    uint16_t tex_mask;
-    uint16_t light_level;
-    uint16_t shade_table;
-    uint16_t color_nibble;
-    uint16_t normal_y_ptr;
-    uint16_t normal_z_ptr;
-    uint16_t indirect_pick;
-    uint16_t light_local_x;
-    uint16_t light_local_y;
-    uint16_t light_local_z;
-    uint16_t material_mask;
-    uint16_t material_word;
-    uint16_t shade_counter;
-    uint16_t shade_row_ptr;
-    uint16_t indirect_count;
-    uint16_t mask_table_ptr;
-    uint16_t saved_rom_bank;
-    uint16_t color_base_byte;
-    uint16_t color_nibble_x2;
-    uint16_t color_nibble_x4;
-    uint16_t color_nibble_x8;
-    uint16_t indirect_offset;
-    uint16_t material_lo_byte;
-    uint16_t shade_counter_dec;
-    uint16_t shade_field_plus1;
-    uint16_t shade_field_plus2;
-    uint16_t texture_set_index;
-    uint16_t material_word_read;
-    uint16_t saved_rom_bank_lit;
-    int shade_counter_zero;
-    uint16_t material_table_base;
-
-    fx_romb(3);
-    material_table_base = fx_work.material_table;
-    rom_at_2 = (uint16_t)((uint16_t)(material_index + material_index) + material_table_base);
-    at = rom_at_2;
-    for (;;) {
-        material_lo_byte = fx_rom_read(fxs.rombr, at);
-        material_word_read = (uint16_t)((material_lo_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
-        material_word = material_word_read;
-        if (!(material_word_read & 0x8000)) {
-            color_base_byte = fx_material_colour((uint8_t)material_word);
-            fx_work.colour = (uint16_t)(color_base_byte + 0x0800);
-            shade_counter_zero = 1;
-            shade_counter = 0;
-            if (!((uint16_t)(material_word + material_word) & 0x8000)) {
-            } else {
-                shade_counter_dec = (uint16_t)(shade_counter - 1);
-                shade_counter_zero = (shade_counter_dec == 0);
-                shade_counter = shade_counter_dec;
-            }
-            fx_work.face_word = shade_counter;
-            if (shade_counter_zero) {
-                shade_field_plus1 = ((uint16_t)((uint16_t)(material_word >> 8) + 1) & 0x003F);
-                if (shade_field_plus1 != 0) {
-                    shade_field_plus2 = ((uint16_t)(shade_field_plus1 + 1) & 0x003F);
-                    if (shade_field_plus2 == 0) {
-                        shade_at = fx_work.shade_at;
-                        fx_color(fx_rom_byte((uint16_t)((uint16_t)(material_word & 0xFF) + shade_at)));
-                        break;
-                    } else {
-                        material_word = ((uint16_t)(shade_field_plus2 - 2) & 0x003F);
-                        flags = fx_work.model_flags;
-                        if (!((uint16_t)(flags >> 8) >> 7 & 1)) {
-                            fx_color((uint8_t)(uint16_t)(material_word & 0xFF));
-                            break;
-                        } else {
-                            shade_table = fx_work.shade_table;
-                            shade_row_ptr = (uint16_t)((uint16_t)(shade_table + material_word) + material_word);
-                            sprite_scale_word = fx_rom_word(shade_row_ptr);
-                            saved_rom_bank_lit = fx_work.model_bank;
-                            fx_romb(saved_rom_bank_lit);
-                            at = model_stream_ptr;
-                            normal_y_ptr = (uint16_t)(model_stream_ptr + 1);
-                            normal_x = fx_rom_byte(normal_y_ptr);
-                            normal_z_ptr = (uint16_t)(normal_y_ptr + 1);
-                            light_local_x = fx_work.light_local[0];
-                            normal_y = fx_rom_byte(normal_z_ptr);
-                            light_local_y = fx_work.light_local[1];
-                            normal_z = fx_rom_byte((uint16_t)(normal_z_ptr + 1));
-                            light_local_z = fx_work.light_local[2];
-                            light_level = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((int16_t)(uint16_t)((int16_t)(uint16_t)((uint16_t)((uint16_t)((int8_t)normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)normal_x * (int8_t)light_local_x)) >> 1) >> 1) >> 8);
-                            if (((((uint16_t)(light_level - 6) & 0x8000) != 0) == (((light_level ^ 6) & (light_level ^ (uint16_t)(light_level - 6 - 0)) & 0x8000) != 0))) {
-                                if (((((uint16_t)(light_level - 0x0010) & 0x8000) != 0) != (((light_level ^ 0x0010) & (light_level ^ (uint16_t)(light_level - 0x0010 - 0)) & 0x8000) != 0))) {
-                                } else {
-                                    light_level = 0x000F;
-                                }
-                            } else {
-                                light_level = 6;
-                            }
-                            fx_romb(3);
-                            fx_color(fx_rom_byte((uint16_t)((uint16_t)(sprite_scale_word + light_level) - 6)));
-                            break;
-                        }
-                    }
-                } else {
-                    fx_color((uint8_t)(uint16_t)(material_word & 0xFF));
-                    break;
-                }
-            } else {
-                if ((0x2000 & material_word) == 0) {
-                } else {
-                    fx_work.colour = (uint16_t)(color_base_byte + 0x0C00);
-                }
-                fx_work.tex_base = fx_texture((uint8_t)material_word).base;
-                fx_work.tex_bank = fx_texture((uint8_t)material_word).bank;
-                texture_set_index = ((uint16_t)(material_word >> 8) & 0x001F);
-                mask_table_ptr = fx_texture_set(texture_set_index);
-                tex_mask = fx_rom_word(mask_table_ptr);
-                fx_work.tex_mask = tex_mask;
-                fx_work.uv_at = (uint16_t)(mask_table_ptr + 2);
-                break;
-            }
-            saved_rom_bank = fx_work.model_bank;
-            fx_romb(saved_rom_bank);
-            at = model_stream_ptr;
-            return (FxSpriteMaterialResult){model_stream_ptr};
-        } else {
-            if (!((uint16_t)(material_word + material_word) & 0x8000)) {
-                indirect_offset = (0x1FFF & material_word);
-                material_mask = fx_work.material_mask;
-                indirect_count = fx_rom_byte(indirect_offset);
-                indirect_pick = (material_mask & (uint16_t)(indirect_count - 1));
-                rom_at_2 = (uint16_t)((uint16_t)((uint16_t)(indirect_pick + indirect_pick) + indirect_offset) + 1);
-                at = rom_at_2;
-                continue;
-            } else {
-                fx_work.face_word = 0xFFFE;
-                color_nibble = ((uint16_t)(material_word >> 8) & 0x000F);
-                color_nibble_x2 = (uint16_t)(color_nibble + color_nibble);
-                color_nibble_x4 = (uint16_t)(color_nibble_x2 + color_nibble_x2);
-                color_nibble_x8 = (uint16_t)(color_nibble_x4 + color_nibble_x4);
-                fx_work.colour = (uint16_t)(((uint16_t)((uint16_t)(color_nibble_x8 + color_nibble_x8) << 8 | (uint16_t)(color_nibble_x8 + color_nibble_x8) >> 8) | 8) << 8 | ((uint16_t)((uint16_t)(color_nibble_x8 + color_nibble_x8) << 8 | (uint16_t)(color_nibble_x8 + color_nibble_x8) >> 8) | 8) >> 8);
-                break;
-            }
-        }
-    }
-    saved_rom_bank = fx_work.model_bank;
-    fx_romb(saved_rom_bank);
-    at = model_stream_ptr;
-    return (FxSpriteMaterialResult){model_stream_ptr};
 }
 
 
 /*
  * @routine 01:93A7 FxModelFacing
- * Command $30: a count byte, then that many triangles of three point indices. Each triangle's facing flag goes to
+ * Command $30: triangles of three point indices. Each triangle's facing flag goes to
  * $07C6 on: the sign of its turn on the screen, from its projected points at $04E4 (x, y words and a clip byte, six
  * bytes a point), XORed with the three clip bytes times 8. With bit 14 of $0054 set the indices are unsigned and the
  * points' low bytes alone are used, without the clip bytes. fx_face_facing gives the flag from the points as fx_face
  * projected them, the chip's for a point it did not keep.
  */
-static uint16_t model_facing(uint16_t list)
+static void model_facing(const FxModelCmd *cmd)
 {
-    unsigned n = model_byte(list), i, k;
+    unsigned n = cmd->count, i, k;
     int bytes = (fx_work.model_flags & 0x4000) != 0;
 
     for (i = 0; i < n; i++) {
@@ -1456,7 +1003,7 @@ static uint16_t model_facing(uint16_t list)
         uint32_t across, down;
 
         for (k = 0; k < 3; k++) {
-            index = model_byte((uint16_t)(list + 1 + 3 * i + k));
+            index = cmd->indices[3 * i + k];
             point[k] = bytes ? index : (int8_t)index;
             at = fx_model_vertex(FX_VIEW_POINTS + point[k]);
             x[k] = bytes ? (at->x & 0xFF) : at->x;
@@ -1469,10 +1016,6 @@ static uint16_t model_facing(uint16_t list)
         turn = (uint16_t)((down - across) >> 16);
         fx_work.face_marks[i] = fx_face_facing(point[0], point[1], point[2], (uint8_t)(((clip * 8) & 0xFF) ^ (turn >> 8)));
     }
-    return (uint16_t)(list + 1 + 3 * n);
 }
-
-
-
 
 

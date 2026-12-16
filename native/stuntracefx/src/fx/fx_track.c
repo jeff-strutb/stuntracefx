@@ -65,7 +65,6 @@ enum {
     FACE_WALK = 4096            /* a list's commands and faces walked at most */
 };
 
-enum { POINTS_CMD = 0x04, MIRRORED_POINTS_CMD = 0x38, JUMP_BY_FRAME_CMD = 0x1C, JUMP_CMD = 0x20 };
 
 #define GROUND_ABOVE 100.0      /* a tyre's ground: no more than this over its middle */
 #define GROUND_BELOW 100.0      /* and no more than this under it */
@@ -90,46 +89,6 @@ void fx_track_picture(void)
     npieces = nplanes = 0;
 }
 
-static int8_t sbyte(uint8_t bank, uint16_t at) { return (int8_t)cart8(bank, at); }
-
-/* FxModelPoints' table, made here: the points script's points, in the
-   order the chip writes them at $2488 */
-static int points_of(CartRef script, uint16_t frame, int16_t (*out)[3])
-{
-    uint16_t at = 0;
-    int n = 0, walk;
-
-    for (walk = 0; walk < FACE_WALK; walk++) {
-        int8_t command = (int8_t)model_points_byte(script, at);
-
-        at = (uint16_t)(at + 1);
-        if (command == POINTS_CMD || command == MIRRORED_POINTS_CMD) {
-            unsigned count = model_points_byte(script, at), i;
-
-            at = (uint16_t)(at + 1);
-            for (i = 0; i < (count ? count : 256u); i++) {
-                int8_t x = (int8_t)model_points_byte(script, at);
-                int8_t y = (int8_t)model_points_byte(script, (uint16_t)(at + 1));
-                int8_t z = (int8_t)model_points_byte(script, (uint16_t)(at + 2));
-
-                at = (uint16_t)(at + 3);
-                if (n < POINTS)
-                    out[n][0] = x, out[n][1] = y, out[n][2] = z, n++;
-                if (command == MIRRORED_POINTS_CMD && n < POINTS)
-                    out[n][0] = (int16_t)-x, out[n][1] = y, out[n][2] = z, n++;
-            }
-        } else if (command == JUMP_BY_FRAME_CMD) {
-            at = (uint16_t)(at + 1 + 2 * frame);
-            at = (uint16_t)(at + 1 + model_points_word(script, at));
-        } else if (command == JUMP_CMD) {
-            at = (uint16_t)(at + 1 + model_points_word(script, at));
-        } else {
-            break;
-        }
-    }
-    return n;
-}
-
 /* model vector v in view space by the piece's turn */
 static void turned(const double turn[3][3], const double v[3], double out[3])
 {
@@ -140,17 +99,18 @@ static void turned(const double turn[3][3], const double v[3], double out[3])
 }
 
 /* one face of the list: its cell's plane in view space */
-static void face_plane(uint8_t bank, uint16_t after_flags, int corners, uint8_t flag, uint16_t frame,
+static void face_plane(const FxFace *face, uint16_t frame,
                        const int16_t (*pt)[3], int npt, double scale, const double place[3], const double turn[3][3])
 {
     double c[FACE_CORNERS][3], game[3], n[3] = { 0, 0, 0 }, len, m[3], a[3];
-    int i, k, nc = 0;
+    int i, k, nc = 0, corners = face->count;
+    uint8_t flag = face->flags;
     Plane *pl;
 
     if (nplanes == PLANES || corners < 1)
         return;
     for (i = 0; i < corners && i < FACE_CORNERS; i++) {
-        unsigned idx = cart8(bank, (uint16_t)(after_flags + 5 + i));
+        unsigned idx = face->point[i];
 
         if ((int)idx >= npt)
             return;                     /* a point the script does not make */
@@ -168,7 +128,7 @@ static void face_plane(uint8_t bank, uint16_t after_flags, int corners, uint8_t 
         game[2] = e1[0] * e2[1] - e1[1] * e2[0];
     } else {
         for (k = 0; k < 3; k++)
-            game[k] = -(double)sbyte(bank, (uint16_t)(after_flags + 2 + k));
+            game[k] = -(double)face->normal[k];
     }
     if (nc >= 3) {
         for (i = 0; i < nc; i++) {      /* Newell's normal of its corners */
@@ -203,12 +163,11 @@ static void face_plane(uint8_t bank, uint16_t after_flags, int corners, uint8_t 
 void fx_track_piece(uint16_t object, const double place[3], const double turn[3][3])
 {
     const Object *o;
-    uint16_t record, model, list, frame, r, after_len = 0;
-    uint8_t bank;
+    const FxModel *model;
+    uint16_t record, script, frame;
     int16_t pt[POINTS][3];
-    int npt, walk = 0, again = 0, shift, k;
+    int npt, shift, k;
     double scale = 1;
-    int8_t tag;
     uint32_t i, first = nplanes;
 
     if (!object || object > OBJECT_COUNT || npieces == PIECES)
@@ -220,60 +179,20 @@ void fx_track_piece(uint16_t object, const double place[3], const double turn[3]
     record = o->record;
     if (!record)
         return;                         /* no record: the game collides nothing with it */
-    model = fx_rec(record)->script;
-    if (!model || !cart16(0, (uint16_t)(model + 0x0C)))
+    script = fx_rec(record)->script;
+    model = fx_model(script);
+    if (!script || !model->collides)
         return;                         /* FxCollideModel: no list */
     frame = fx_rec(record)->frame;
-    bank = cart8(0, (uint16_t)(model + 2)) & 0x7F;
-    shift = sbyte(0, (uint16_t)(model + 7));
+    shift = (int8_t)model->detail;
     if (shift <= 0 || shift > 15)
         return;                         /* every collision model's is 5 */
     for (k = 0; k < shift; k++)
         scale *= 2;
-    npt = points_of(cart_ref(bank, cart16(0, model)), frame, pt);
-    list = cart16(0, (uint16_t)(model + 3));
-    /* FxCollideModel's walk: the facing command's triangles passed, then
-       its faces (a count byte, the cell byte, then five, then the
-       corners), lists ending at a negative count, until a command 0 */
-    r = (uint16_t)(list + 2 + 3 * cart8(bank, (uint16_t)(list + 1)));
-    tag = sbyte(bank, r);
-    r = (uint16_t)(r + 1);
-    while (walk++ < FACE_WALK) {
-        if (again || tag != 0x3C) {
-            for (; walk < FACE_WALK; walk++) {
-                int8_t count = sbyte(bank, r);
-                uint16_t after_flags;
-                uint8_t flag;
-
-                after_len = (uint16_t)(r + 1);
-                if (count < 0)
-                    break;
-                flag = cart8(bank, after_len);
-                after_flags = (uint16_t)(after_len + 1);
-                if (flag)
-                    face_plane(bank, after_flags, count, flag, frame, (const int16_t (*)[3])pt, npt, scale, place, turn);
-                r = (uint16_t)(after_flags + 5 + count);
-            }
-            tag = sbyte(bank, after_len);
-            r = (uint16_t)(after_len + 1);
-        } else {
-            for (; walk < FACE_WALK; walk++) {
-                tag = sbyte(bank, r);
-                if (tag == 0x40)
-                    r = (uint16_t)(r + 1);
-                else if (tag == 0x28)
-                    r = (uint16_t)(r + 5);
-                else if (tag == 0x44)
-                    r = (uint16_t)(r + 3);
-                else
-                    break;
-            }
-            r = (uint16_t)(r + 1);
-        }
-        if (tag == 0)
-            break;
-        again = 1;
-    }
+    npt = fx_model_points(model, frame, pt, POINTS);
+    for (k = 0; k < model->shape.count; k++)    /* FxCollideModel's faces */
+        if (model->shape.faces[k].flags)
+            face_plane(&model->shape.faces[k], frame, (const int16_t (*)[3])pt, npt, scale, place, turn);
     if (nplanes == first)
         return;
     piece[npieces].object = object;

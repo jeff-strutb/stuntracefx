@@ -9,7 +9,6 @@
  */
 
 #include "fx/fx.h"
-#include "fx/fx_scripts.h"
 
 /*
  * @routine 01:947A FxProjectPoint
@@ -249,7 +248,6 @@ FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_pos
     uint16_t screen_center_x;
     uint16_t screen_center_y;
 
-    fx_romb(0x0014);
     for (;;) {
         if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x4400) & 0x8000)) {
             break;
@@ -272,7 +270,7 @@ FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_pos
             continue;
         }
     }
-        scale_factor = fx_depth_scale((uint16_t)(depth_positive >> 1));
+    scale_factor = fx_depth_scale((uint16_t)(depth_positive >> 1));
     screen_center_x = fx_work.view_centre_x;
     screen_center_y = fx_work.view_centre_y;
     return (FxProjectScaledResult){(uint16_t)(screen_center_x + (uint16_t)((uint32_t)((int32_t)(int16_t)x * (int16_t)scale_factor) >> 16)), (uint16_t)(screen_center_y + (uint16_t)((uint32_t)((int32_t)(int16_t)y * (int16_t)scale_factor) >> 16)), (uint16_t)((uint32_t)((int32_t)(int16_t)size * (int16_t)scale_factor) >> 16), scale_factor};
@@ -339,7 +337,7 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
         reloaded_aux_c = fx_work.turned[2];
         return (FxProjectVertexResult){xor, screen_position_x, screen_position_y, reloaded_aux_a, reloaded_aux_c, reloaded_aux_b};
     } else {
-                scale_factor = fx_depth_scale((uint16_t)(depth >> 1));
+        scale_factor = fx_depth_scale((uint16_t)(depth >> 1));
         center_x = fx_work.view_centre_x;
         screen_x_far = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)x * (int16_t)scale_factor) >> 16) + center_x);
         center_y = fx_work.view_centre_y;
