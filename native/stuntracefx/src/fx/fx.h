@@ -55,7 +55,6 @@ typedef enum {
 } FxHandler;
 
 
-#define FX_ATAN_TABLE 0x9E40
 #define FX_CLIP_END1_ATTR2 0x008E
 #define FX_CLIP_END2_ATTR1 0x008C
 #define FX_CLIP_KEPT_X 0x009A
@@ -119,7 +118,6 @@ typedef enum {
 #define FX_RIGHT_V 0x007E
 #define FX_SHADE_AT 0x0052
 #define FX_SHADE_TABLE 0x004C
-#define FX_SINE_TABLE 0x983E
 #define FX_SPRITE_CLIP_W 0x00B4
 #define FX_SPRITE_CLIP_X 0x00B2
 #define FX_SPRITE_COLOUR 0x00AC

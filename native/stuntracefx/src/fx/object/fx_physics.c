@@ -7,7 +7,9 @@
  * C: src/stuntracefx/object/fx_physics.c.
  */
 
+#include "data/race_tables.h"
 #include "fx/fx.h"
+#include "fx/math/fx_tables.h"
 
 /*
  * @routine 04:8FCA FxPhysicsProgram
@@ -3000,9 +3002,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                 pitch_3 = fx_rec(wheel)->heading;
                 pitch_4 = fx_rec(car)->heading;
                 pitch_diff_index = (uint16_t)((uint16_t)(pitch_3 - pitch_4) >> 8);
-                fx_r14(0x96FE);
-                fx_r14((uint16_t)((uint16_t)(pitch_diff_index & 0xFF) - 0x6902));
-                curve_cross_entry = fx_getb();
+                curve_cross_entry = trig_sine((uint8_t)pitch_diff_index);
                 cross_factor_raw = fx_div2(fx_div2((uint16_t)(curve_cross_entry << 8 | curve_cross_entry >> 8)));
                 view_matrix_2 = cross_factor_raw;
                 if (cross_factor_raw & 0x8000) {
@@ -3017,10 +3017,8 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                     }
                 }
                 fx_work.view_matrix[2] = view_matrix_2;
-                fx_r14(0x973E);
-                rom_at = (uint16_t)((uint16_t)(pitch_diff_index & 0xFF) - 0x68C2);
-                fx_r14(rom_at);
-                curve_ahead_entry = fx_getb();
+                rom_at = (uint16_t)((uint16_t)(pitch_diff_index & 0xFF) - 0x68C2); /* R14, which the caller is given back */
+                curve_ahead_entry = trig_cosine((uint8_t)pitch_diff_index);
                 ahead_factor_raw = (uint16_t)(curve_ahead_entry << 8 | curve_ahead_entry >> 8);
                 view_matrix_8 = ahead_factor_raw;
                 if (!(ahead_factor_raw & 0x8000)) {
@@ -3522,9 +3520,7 @@ FxWheelUpdateNoSlotResult FxWheelUpdateNoSlot(uint16_t entry_product_lo, uint16_
         pitch = fx_rec(wheel)->heading;
         pitch_2 = fx_rec(car)->heading;
         pitch_diff_index = (uint16_t)((uint16_t)(pitch - pitch_2) >> 8);
-        fx_r14(0x96FE);
-        fx_r14((uint16_t)((uint16_t)(pitch_diff_index & 0xFF) - 0x6902));
-        curve_cross_entry = fx_getb();
+        curve_cross_entry = trig_sine((uint8_t)pitch_diff_index);
         cross_factor_raw = fx_div2(fx_div2((uint16_t)(curve_cross_entry << 8 | curve_cross_entry >> 8)));
         view_matrix_2 = cross_factor_raw;
         if (cross_factor_raw & 0x8000) {
@@ -3539,9 +3535,7 @@ FxWheelUpdateNoSlotResult FxWheelUpdateNoSlot(uint16_t entry_product_lo, uint16_
             }
         }
         fx_work.view_matrix[2] = view_matrix_2;
-        fx_r14(0x973E);
-        fx_r14((uint16_t)((uint16_t)(pitch_diff_index & 0xFF) - 0x68C2));
-        curve_ahead_entry = fx_getb();
+        curve_ahead_entry = trig_cosine((uint8_t)pitch_diff_index);
         ahead_factor_raw = (uint16_t)(curve_ahead_entry << 8 | curve_ahead_entry >> 8);
         view_matrix_8 = ahead_factor_raw;
         if (!(ahead_factor_raw & 0x8000)) {

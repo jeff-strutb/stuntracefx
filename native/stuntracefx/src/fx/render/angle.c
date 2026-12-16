@@ -10,6 +10,7 @@
  */
 
 #include "fx/fx.h"
+#include "fx/math/fx_tables.h"
 
 /*
  * @routine 01:81E3 FxAngleProgram
@@ -76,8 +77,6 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
     uint16_t larger_side;
     uint16_t abs_y_negated;
     int diff_overflow;
-    uint16_t table_low_byte;
-    uint16_t atan_table_addr;
 
     fx_spill(stack);
     fx_push(stack, rom_at);
@@ -110,11 +109,7 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
             y_halved = (uint16_t)(abs_y >> 1);
             quotient = FxDivide32By16((uint16_t)(y_halved >> 1), (uint16_t)((uint16_t)(0 >> 1 | (abs_y & 1) << 15) >> 1 | (y_halved & 1) << 15), divisor);
             fx_romb(0);
-            atan_table_addr = (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(quotient >> 1) >> 1) >> 1) >> 1) >> 1) & ~1) + FX_ATAN_TABLE);
-            fx_r14(atan_table_addr);
-            table_low_byte = fx_getb();
-            fx_r14((uint16_t)(atan_table_addr + 1));
-            angle_2 = (uint16_t)((table_low_byte & 0xFF) | fx_getb() << 8);
+            angle_2 = fx_arctangent((uint8_t)(quotient >> 6));
             if (larger_side & 0x8000) {
             } else {
                 angle_2 = (uint16_t)((uint16_t)~angle_2 + 0x4001);

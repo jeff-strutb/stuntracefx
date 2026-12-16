@@ -176,8 +176,6 @@ static void records_take_fractions(void)
     }
 }
 
-static uint16_t rd(const uint8_t *m, uint16_t a) { return (uint16_t)(m[a] | m[(uint16_t)(a + 1)] << 8); }
-
 /* The places and angles are set from the last two kept step ends, not
    from the state as it stands: while a pause holds a step, the state has
    gone on into the held step (its physics, objects and frame program have

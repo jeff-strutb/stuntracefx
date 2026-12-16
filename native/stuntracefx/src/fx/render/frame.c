@@ -8,6 +8,7 @@
  */
 
 #include "fx/fx.h"
+#include "fx/math/fx_tables.h"
 #include "fx/fx_far.h"
 #include "fx/fx_draw.h"
 #include "fx/fx_ground.h"
@@ -549,7 +550,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t sprite_left_x;
     uint16_t depth_positive;
     uint16_t mirror_start_x;
-    uint16_t scale_low_byte;
     uint16_t sprite_visible;
     uint16_t width_overflow;
     uint16_t plot_x_mirrored;
@@ -558,7 +558,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t mirror_col_accum;
     uint16_t mirror_rows_left;
     uint16_t projection_scale;
-    uint16_t scale_table_addr;
     uint16_t source_col_accum;
     uint16_t source_row_accum;
     int start_x_negative;
@@ -702,11 +701,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                     c8 = fx_ldw(FX_MODEL_C8);
                     if (ce_3 < c8) {
                         fx_romb(0);
-                        scale_table_addr = (uint16_t)((uint16_t)(ce_3 + ce_3) - 0x6B60);
-                        fx_r14(scale_table_addr);
-                        scale_low_byte = fx_getb();
-                        fx_r14((uint16_t)(scale_table_addr + 1));
-                        scale_word = (uint16_t)((scale_low_byte & 0xFF) | fx_getb() << 8);
+                        scale_word = fx_reciprocal(ce_3);
                         scale_product = (uint32_t)((int32_t)(int16_t)(uint16_t)(c8 << 8 | c8 >> 8) * (int16_t)scale_word);
                         texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
                         bc_2 = fx_ldw(FX_MODEL_BC);
@@ -794,13 +789,11 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
     uint16_t sprite_clip_w;
     uint16_t sprite_clip_x;
     uint16_t sprite_left_x;
-    uint16_t scale_low_byte;
     uint16_t screen_width_2;
     uint16_t sprite_start_x;
     uint16_t clipped_start_x;
     uint16_t plot_x_mirrored;
     uint16_t right_overshoot;
-    uint16_t scale_table_ptr;
     uint16_t sprite_clip_w_2;
     uint16_t source_col_accum;
     uint16_t source_row_accum;
@@ -834,11 +827,7 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
             c8 = fx_ldw(FX_MODEL_C8);
             if (sprite_width < c8) {
                 fx_romb(0);
-                scale_table_ptr = (uint16_t)((uint16_t)(sprite_width + sprite_width) - 0x6B60);
-                fx_r14(scale_table_ptr);
-                scale_low_byte = fx_getb();
-                fx_r14((uint16_t)(scale_table_ptr + 1));
-                scale_factor = (uint16_t)((scale_low_byte & 0xFF) | fx_getb() << 8);
+                scale_factor = fx_reciprocal(sprite_width);
                 scale_product = (uint32_t)((int32_t)(int16_t)(uint16_t)(c8 << 8 | c8 >> 8) * (int16_t)scale_factor);
                 texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
                 bc_2 = fx_ldw(FX_MODEL_BC);

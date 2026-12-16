@@ -23,6 +23,15 @@
 #include "video/video.h"
 
 _Alignas(16) uint8_t fx_ram[0x20000];
+#ifdef FX_CHECK_ROM
+#include <stdio.h>
+int fx_cursor_passed;
+void fx_cursor_stale(void)
+{
+    fprintf(stderr, "the ROM cursor read after a table read by name\n");
+    abort();
+}
+#endif
 FxState fxs;
 
 /*

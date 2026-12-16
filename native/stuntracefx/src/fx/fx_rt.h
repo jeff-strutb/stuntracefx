@@ -46,11 +46,25 @@ static inline uint8_t fx_rom_read(uint8_t bank, uint16_t a)
     return cart[(bank < 0x40 ? (uint32_t)bank << 15 | (a & 0x7FFFu) : (uint32_t)(bank - 0x40) << 16 | a) & (CART_SIZE - 1)];
 }
 
+/* A table read by name (fx_tables.h) leaves the cursor where it was, not on the table's last byte as the chip did:
+   a check build marks the cursor passed there and asserts that no GETB reads it before it is set again. */
+#ifdef FX_CHECK_ROM
+extern int fx_cursor_passed;
+void fx_cursor_stale(void);             /* says so and stops */
+#define FX_CURSOR_PASSED() (fx_cursor_passed = 1)
+#define FX_CURSOR_SET() (fx_cursor_passed = 0)
+#define FX_CURSOR_READ() (fx_cursor_passed ? fx_cursor_stale() : (void)0)
+#else
+#define FX_CURSOR_PASSED() ((void)0)
+#define FX_CURSOR_SET() ((void)0)
+#define FX_CURSOR_READ() ((void)0)
+#endif
+
 /* R14: the ROM cursor; each write fetches its byte. */
-static inline void fx_r14(uint16_t v) { fxs.romdr = fx_rom_read(fxs.rombr, v); }
-static inline uint8_t fx_getb(void) { return fxs.romdr; }
-static inline uint16_t fx_getbs(void) { return (uint16_t)(int16_t)(int8_t)fxs.romdr; }
-static inline uint16_t fx_getbh(uint16_t a) { return (uint16_t)(fxs.romdr << 8 | (a & 0xFF)); }
+static inline void fx_r14(uint16_t v) { FX_CURSOR_SET(); fxs.romdr = fx_rom_read(fxs.rombr, v); }
+static inline uint8_t fx_getb(void) { FX_CURSOR_READ(); return fxs.romdr; }
+static inline uint16_t fx_getbs(void) { FX_CURSOR_READ(); return (uint16_t)(int16_t)(int8_t)fxs.romdr; }
+static inline uint16_t fx_getbh(uint16_t a) { FX_CURSOR_READ(); return (uint16_t)(fxs.romdr << 8 | (a & 0xFF)); }
 static inline void fx_romb(uint16_t a) { fxs.rombr = (uint8_t)(a & 0x7F); }
 
 static inline void fx_push(uint16_t *sp, uint16_t v) { fx_stw(*sp, v); *sp = (uint16_t)(*sp + 2); }
