@@ -6,6 +6,7 @@
 
 #include "nshvc/nshvc.h"
 #include "data/cart.h"
+#include "data/menu_tables.h"
 #include "data/object_tables.h"
 #include "data/race_tables.h"
 #include "data/tables.h"
@@ -75,6 +76,7 @@ void data_load(void)
     race_tables_load();
     video_tables_load();
     object_tables_load();
+    menu_tables_load();
 }
 
 uint8_t ram_table_byte(uint16_t address) { return data_byte(&data_ram_tables, (uint32_t)address - RAM_TABLES_ORIGIN); }
