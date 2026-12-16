@@ -26,7 +26,6 @@ enum { BANK_BYTES = 0x8000, FACE_LIMIT = 1024 };
 static DataTable MODEL_RECORDS = DATA_TABLE("objects/models");     /* bank $00 from $8000: the model table */
 static DataTable MATERIALS = DATA_TABLE("models/materials");
 static DataTable DEPTH_SCALE = DATA_TABLE("models/depth_scale");
-static DataTable OBJECT_DATA = DATA_TABLE("objects/data");          /* from $09:8000: the cars' curves among it */
 
 static struct Geometry {
     uint8_t bank;
@@ -354,9 +353,8 @@ static void model_read(FxModel *m, unsigned place)
 
 void fx_models_load(void)
 {
-    static DataTable *tables[4 + COUNT(GEOMETRY) + COUNT(SHEETS)] = {&MODEL_RECORDS, &MATERIALS, &DEPTH_SCALE,
-                                                                     &OBJECT_DATA};
-    int n = 4, i;
+    static DataTable *tables[3 + COUNT(GEOMETRY) + COUNT(SHEETS)] = {&MODEL_RECORDS, &MATERIALS, &DEPTH_SCALE};
+    int n = 3, i;
 
     for (i = 0; i < COUNT(GEOMETRY); i++)
         tables[n++] = &GEOMETRY[i].table;
@@ -405,10 +403,3 @@ const uint8_t *fx_texture_sheet(uint8_t bank)
 }
 
 uint16_t fx_depth_scale(uint16_t i) { return data_word(&DEPTH_SCALE, 2u * i); }
-
-uint8_t fx_car_curve_byte(uint16_t at) { return data_byte(&OBJECT_DATA, at - 0x8000u); }
-
-uint16_t fx_car_curve_word(uint16_t at)
-{
-    return (uint16_t)(fx_car_curve_byte(at) | fx_car_curve_byte((uint16_t)(at + 1)) << 8);
-}

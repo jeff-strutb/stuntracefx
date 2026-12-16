@@ -116,8 +116,4 @@ const uint8_t *fx_texture_sheet(uint8_t bank);
 /* the perspective scale for each depth step */
 uint16_t fx_depth_scale(uint16_t i);
 
-/* a car's speed steps and thrust rows, by the places its parameters name */
-uint8_t fx_car_curve_byte(uint16_t at);
-uint16_t fx_car_curve_word(uint16_t at);
-
 #endif
