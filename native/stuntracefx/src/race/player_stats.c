@@ -10,7 +10,7 @@
 #include <stdlib.h>
 
 #include "audio/sound.h"
-#include "data/cart.h"
+#include "data/object_tables.h"
 #include "data/race_tables.h"
 #include "hud/hud.h"
 #include "object/object.h"
@@ -94,12 +94,15 @@ double PlayerRaceProgress(int player)
         return 0;
     if (table != made_table || bank != made_bank) {
         made_table = table, made_bank = bank;
-        n = cart16(bank, table);
+        n = track_table_last(cart_ref(bank, table));
         if (n > RACE_SEGMENTS)
             n = RACE_SEGMENTS;
         for (i = 1; i <= n; i++) {
-            sx[i] = (int16_t)cart16(bank, (uint16_t)(table + 2 + (i - 1) * 8));
-            sz[i] = (int16_t)cart16(bank, (uint16_t)(table + 2 + (i - 1) * 8 + 4));
+            uint16_t place[3];
+
+            track_table_place(cart_ref(bank, table), (uint16_t)i, place);
+            sx[i] = (int16_t)place[0];
+            sz[i] = (int16_t)place[2];
         }
         start[1] = 0;
         for (i = 1; i <= n; i++) {

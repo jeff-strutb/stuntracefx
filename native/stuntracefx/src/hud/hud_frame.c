@@ -185,7 +185,7 @@ static void map_marker_sprites(uint8_t origin_x, uint8_t origin_y, int step, int
         sx = (uint8_t)(((uint16_t)(v >> 8 | v << 8) + origin_x) & 0xFF);
         v = asr3((uint16_t)-o->z);
         v = (uint16_t)((uint16_t)(v + (uint16_t)(origin_y << 8)) & 0xFF00);
-        look = ram_code_7f16((uint16_t)(0x0B46 + 2 * (o->list_kind & 0x07)));
+        look = map_marker_look(o->list_kind & 0x07);
         if (one && g.hud_dots < sizeof g.hud_dot_x) {
             g.hud_dot_x[g.hud_dots] = (uint8_t)sx;
             g.hud_dot_y[g.hud_dots] = (uint8_t)(v >> 8);

@@ -133,6 +133,9 @@ uint8_t sound_race_start_command(uint8_t car);          /* SoundFromTableD89's *
 uint8_t sound_course_screen_command(uint8_t car);       /* SoundPairFromTable's */
 uint8_t sound_flag_command(uint8_t car);                /* SoundIfFlag40's */
 
+/* a map marker's tile (low byte) and attributes (high) by its object's list kind (0-7) */
+uint16_t map_marker_look(int kind);
+
 /* a block's transfer length: its transfer record's, by the record's number among them */
 uint16_t block_transfer_length(int record);
 

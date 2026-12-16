@@ -272,6 +272,10 @@ static unsigned message(uint16_t index) { return (uint16_t)(data_word(&MESSAGES,
 uint16_t hud_message_letters(uint16_t index) { return (uint16_t)(data_word(&MESSAGES, message(index)) & 0x00FF); }
 uint16_t hud_message_glyph(uint16_t index, uint16_t k) { return data_word(&MESSAGES, message(index) + 1u + 2u * k); }
 
+/* the map markers' looks, in the objects' block */
+enum { MAP_MARKER_LOOKS = 0x0B46 };
+uint16_t map_marker_look(int kind) { return object_block_word((uint16_t)(MAP_MARKER_LOOKS + 2 * kind)); }
+
 uint8_t sound_race_start_command(uint8_t car) { return data_byte(&SOUND_RACE_START, car); }
 uint8_t sound_course_screen_command(uint8_t car) { return data_byte(&SOUND_COURSE_SCREEN, car); }
 uint8_t sound_flag_command(uint8_t car) { return data_byte(&SOUND_FLAG, car); }
