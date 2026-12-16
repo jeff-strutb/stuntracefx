@@ -5,7 +5,6 @@
  */
 #include <stdint.h>
 
-#include "data/cart.h"
 #include "data/unpack.h"
 
 typedef struct {
@@ -113,13 +112,6 @@ static uint32_t unpack_from(Bits s, uint8_t *out, uint32_t room)
         }
     }
     return size;
-}
-
-uint32_t unpack(uint32_t end, uint8_t *out, uint32_t room)
-{
-    Bits s = {cart, cart_offset((uint8_t)(end >> 16), (uint16_t)end), 0};
-
-    return unpack_from(s, out, room);
 }
 
 uint32_t unpack_table(DataTable *pack, uint8_t *out, uint32_t room)

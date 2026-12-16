@@ -148,6 +148,7 @@ static void records_wait(uint8_t next, const uint16_t *rows, int count, uint8_t 
     if (pressed(0x9000)) {
         sound_play(SND_SELECT);
         g.results_step = next;
+        g.results_cars_shown = 0;
         sprite_high_set(0x4C, 0x55);
         sprite_high_set(0x50, 0x55);
         sprite_high_set(0x54, 0x55);
@@ -161,6 +162,7 @@ static void records_wait(uint8_t next, const uint16_t *rows, int count, uint8_t 
     g.piece_palette = 0x3E;
     g.piece_x = x;
     g.piece_tile = 0xF4;
+    g.results_cars_shown = 1;
     record_cars(x, empty);
 }
 
@@ -367,6 +369,7 @@ static void ResultsMenu(void)
         }
         g.race_again = 0;
         sound_play(SND_SELECT);
+        g.results_arrows.shown = 0;
         sprite_high_set(0x34, 0x55);
         rows_retry();
         return;
@@ -422,8 +425,12 @@ static void ResultsMenu(void)
         sprite_attributes_set(52, 0x76);
         sprite_attributes_set(53, 0x36);
         sprite_high_set(52, 0x50);
+        g.results_arrows.shown = 1;
+        g.results_arrows.x = (uint8_t)g.overlay_x;
+        g.results_arrows.y = y;
     } else {
         sprite_high_set(52, 0x55);
+        g.results_arrows.shown = 0;
     }
     if (pressed(0x0100))
         car_change(1);
@@ -475,6 +482,7 @@ static void total_line(void)
     g.line_effects.results_bg1_off = 1;
     g.line_effects.course_wipe = g.line_effects.course_scroll = g.line_effects.sky = 0;
     OamTextLine(0x60, 0xC0, 0x67, 0x2F, 0x38);
+    g.results_name_shown = 1;
 }
 
 static void total_line_end(uint16_t at)
@@ -504,6 +512,7 @@ static void OamWordRow5(void)
         sprite_tile_set(n, (uint8_t)(results_totals_word_letter((int)i) + 0xC0));
         sprite_attributes_set(n, 0x38);
     }
+    g.results_word_shown = 1;
 }
 
 /* @routine 07:CFE8 ResultsTotalLineWords */

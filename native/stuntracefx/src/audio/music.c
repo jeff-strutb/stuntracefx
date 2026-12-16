@@ -250,13 +250,14 @@ static SoundBank banks[2];
 static int bank_in_use = -1;
 
 
-void music_bank_set(const uint8_t image[0x10000], int battle)
+void music_bank_set(const SoundBank *loaded, int battle)
 {
     int next = bank_in_use == 0 ? 1 : 0;
     SoundBank *b = &banks[next];
     Message m;
 
-    music_bank_fill(b, image);
+    *b = *loaded;
+    bank_finish(b);
     memset(&m, 0, sizeof m);
     m.kind = MESSAGE_BANK;
     m.battle = (uint8_t)battle;

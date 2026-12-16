@@ -11,6 +11,8 @@
 
 /* the panel row's boxes and the readouts, placed for the window, in a draw list of the screen's size, over the 3D */
 nshvc_draw_list race_hud_draw(void);
+/* the readouts alone, placed as race_hud_draw places them (the results' page: its own boxes under its pieces) */
+nshvc_draw_list race_hud_readouts_draw(void);
 /* at the end of an update that ran a race step: the readouts as it left them, to ease the next step's pictures */
 void race_hud_step_end(void);
 /* two players: the readouts (race_two_readouts), eased between updates as the one player's are, in the original's

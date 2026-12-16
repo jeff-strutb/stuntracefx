@@ -103,6 +103,9 @@ void s2d_parts(Box b, const Shape *s, void (*draw)(Box part, int inside, void *c
    grew from (course_wipe.c); forget: the wipe is over */
 int course_wipe_boxes(const int32_t left[224], const int32_t right[224], Box *out, int max);
 void course_wipe_forget(void);
+/* the course screen's and the results' page's pieces, from what their routines drew (screen_pieces.c) */
+void course_pieces(Pieces *out);
+void results_pieces(Pieces *out);
 /* the race's bands (window 1's rows over the view) stretched over the screen */
 int bands_boxes(const int32_t left[224], const int32_t right[224], Box *out, int max);
 

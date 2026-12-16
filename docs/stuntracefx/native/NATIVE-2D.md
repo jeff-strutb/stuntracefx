@@ -41,7 +41,7 @@ The game's logic (what the original computed) stays. What changes is how its res
 | race, two players | backdrop and panels, frame, sprites, boxes, lighting | **done**: two lists, the HUD (`race_two_boxes_list`: boxes and readouts from the race's state, `hud/race_two_readouts.c`) over the 3D lit by player (`race_light.c`); no sprite table, tile layers, windows, colour maths or line changes |
 | race | the view from above | nothing to do: a camera of the 3D, no 2D of its own (`race/overhead.c`) |
 | race | the ending | on the one-player full window (its three demos), so drawn as the race is; no 2D of its own |
-| race | results page after a race (and the championship's pages between races, the same page) | **drawn from its own state** (`picture.c results_page_draw`), its bands as black rectangles; pieces still from the race's slot table (`sprites_place_results`), its fades still from `pic.blend` |
+| race | results page after a race (and the championship's pages between races, the same page) | **drawn from its own state** (`picture.c results_page_draw`): its pieces from what their routines drew (`screen_pieces.c`), the readouts from the race's state, window 1 by the window setup, its bands as black rectangles |
 | course screen | static, cards, records' box, wipe | **drawn from its own state** (`course_screen_draw`): the wipe's rows and level, the cards' bands; the wipe out as rectangles, no overlays; pieces still from the race's slot table |
 | menus | logo, title, loader, selects, records, between-screens, the championship's close | **drawn from their own state** (`menu/menu_draw.c`, `menu_look.h`), pieces their own (`menu_pieces`); not yet seen in a run |
 | pause | its own screen (already its own drawing, over the blurred picture) | **checked**: images, overlays and shaders of its own, no `pic` |
@@ -257,16 +257,29 @@ screen drawing itself. It was compiled on macOS and not run.
 - **The old ending branch** in `draw_picture` (HUD sprites hidden from line 161) is gone: the ending runs on the
   full window, which never reached it.
 
+Then (2026-12-16, later still), from main at 6bfc7cba:
+- **The pieces** of the course screen and the results' page are made from what their routines drew, not from the
+  sprite table (`video/screen_pieces.c`). Each routine records it in the game's state (`state.h`): the course screen's
+  flashing group (`FlashingMetaspriteDraw`: set, place, colour phase), the page's car (`OverlaySpritesStep`: place,
+  bob, frame, colours), the car choice's arrows (`ResultsMenu`), the records' cars (`records_wait`), the word over
+  the totals (`OamWordRow5`) and the course's name (`total_line`), each cleared where the original hid its sprites
+  (`OamBufferClear`, `OamBufferHideLarge`, `ChampionshipSpritesHide`, `HudSpritesHide`, `OamHideForHudMode`, the
+  page's end). The page's panel readouts are the race's (`race_hud_readouts_draw`, `race_readouts`).
+  `sprites_place_results` and the slot copies are gone.
+- **The results' window 1**: by the window setup the frame chose (`windows.setup_shown`), read as `race_light.c`
+  reads it. Setup 0 keeps the boxes and the page out where window 2 is open. Setup 8 keeps everything out where
+  window 1 is open. Every setup does its maths (`windows.setup_maths`) where window 1 is open, with the fixed colour
+  by row or the frame's one colour.
+- **The course screen's `pic`** (layers, windows, colour maths, scrolls, mode, the sprite upload) is no longer set:
+  `RaceScreenSetup` and `RaceCourseUpload` keep only what the draw reads.
+
 Still left:
-- The course screen's and the results' pieces come from the race's own table as each upload left it
-  (`sprites.c race_pieces_uploaded`), the last two updates kept and eased in `picture.c`, not from `pic.sprites`.
-  The table's writers are still the race's slot routines (`sprites.c`); the results' anchoring is
-  `sprites_place_results`.
-- The results' fades take the window setups' own maths (`windows.setup_maths`) and the fixed colour from the race's
-  colour bytes (`windows.colours`), not `pic.blend`. Its window 1 outside the bands is not drawn.
 - Colours stay in `pic.palette` and the fade in `pic.brightness` (the 3D's indexed images need the palette).
-  `pic.fills_window` still tells `fx_draw.c` a menu fills the window.
-- Nothing of this step has been run: every screen it touches is to be looked at.
+  `pic.fills_window` still tells `fx_draw.c` a menu fills the window. The page's place is `results_bg2`'s
+  (`g.backdrop_x/y[0]`).
+- The course screen's and the results' pieces are not eased between updates: a picture between shows the update
+  before's.
+- Nothing of these steps has been run: every screen they touch is to be looked at.
 
 ## The race's lighting in the whole window (one player)
 

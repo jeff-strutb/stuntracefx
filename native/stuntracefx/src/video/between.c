@@ -279,7 +279,6 @@ static struct {
 void video_update_end(void)
 {
     deferring = 0;
-    race_screen_pieces_keep();
     if (!pic.race.on) {
         steps_sprites.kept = 0;
         race_hud_step_end();            /* forgets its steps off the race */
@@ -346,7 +345,7 @@ static int same_screen(const Picture *a, const Picture *b)
 
 /* With one player, a sprite in the lines the original blanked: parked above
    the top (Y $F0 on), wholly above line 16, or from line 208, as the full
-   window left them out (the results' page still does: sprites_place_results). Moved from there it is
+   window left them out. Moved from there it is
    placed anew, not eased: the original showed it at once where it went
    (the start's lights, set from line 0 to 40 in one step, dropped into
    their housing over the step; Jeff, 2026-11-30: "the colors seem to drop

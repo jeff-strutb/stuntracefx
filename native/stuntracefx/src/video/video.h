@@ -91,7 +91,6 @@ uint16_t race_ground_colour(int panel, float row);   /* colour 1 shown on a scre
 uint16_t race_full_sky_colour(int row);             /* one player's full window: colour 1 on a screen row, by the 3D's horizon */
 uint16_t race_two_sky_colour(int player, int row);  /* two players' colour 1 on a screen row */
 int race_underwater_cells(uint8_t texels[80][64], uint16_t colours[16]); /* Aqua Tunnel's ripple cells; 0 if not loaded */
-void sprites_place_results(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count); /* the results' page's */
 unsigned sprite_name_of(const nshvc_sprite *s);  /* a sprite's 9-bit character name, as the original's table holds it */
 
 /* The race screen's engine objects, by role. */
@@ -382,8 +381,8 @@ uint8_t sprite_high_get(int first);
 typedef enum { SPRITE_X, SPRITE_Y, SPRITE_TILE, SPRITE_ATTRIBUTES } SpriteField;
 void sprite_field_set(int n, SpriteField field, uint8_t v);  /* for tables of sprites' fields */
 void OamDmaAll(void);
-const nshvc_sprite *race_pieces_uploaded(void); /* the race's table as its last upload took it (128) */
-void race_screen_pieces_keep(void);            /* an update's end: the course screen's and results' pieces kept */
+nshvc_tiles sprites_art(void);                  /* the art the race's sprites count in */
+uint16_t sprite_art_name(uint8_t tile, uint8_t attr); /* a sprite's character from its tile and attribute bytes */
 void OamDirectStage(void);
 void OamHideRange(int first, int count);
 void OamBufferClear(void);

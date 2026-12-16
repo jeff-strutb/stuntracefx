@@ -14,8 +14,15 @@ void music_request(int queue, uint8_t value);   /* 0: a sound or song (bit 7: pl
 void music_requests_reset(void);                /* both queues emptied, the speeds 0 */
 void music_song_start(uint8_t song);            /* a song at the next tick, ahead of the queue */
 void music_frame(int hold, uint8_t speed2, uint8_t speed3);   /* a frame's end */
-void music_bank_set(const uint8_t image[0x10000], int battle);  /* a sound memory image, samples and all */
-void music_bank_fill(SoundBank *b, const uint8_t image[0x10000]);       /* the same, into a bank of the caller's */
+void music_bank_set(const SoundBank *loaded, int battle);      /* the driver starts on a copy of what is loaded */
+
+/* game thread: a bank filled part by part (bank.c) */
+void bank_instruments(SoundBank *b, int first, const uint8_t *records, uint32_t size);
+void bank_notes(SoundBank *b, const uint8_t *notes, uint32_t size);
+void bank_samples(SoundBank *b, int first, const uint8_t *directory, uint32_t directory_size,
+                  const uint8_t *samples, uint32_t size, uint16_t start);      /* `start`: samples[0] in the directory */
+void bank_sequences(SoundBank *b, uint16_t at, const uint8_t *data, uint32_t size);
+void bank_finish(SoundBank *b);         /* after the parts: what comes from them as a whole */
 void music_stop(void);                          /* the driver leaves, and waits for its next bank */
 void music_pause(int on);                       /* the pause screen: the sound silent and the driver held, or on again */
 
