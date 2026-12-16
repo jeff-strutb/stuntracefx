@@ -25,12 +25,11 @@
  * R3 past the last push; R13 = $14; R11 = $943F; CY, OV from the last count
  * compare; S, Z from R10; the last RAM address R10.
  */
-FxPushesApplyResult FxPushesApply(uint16_t push_x, uint16_t push_y, uint16_t push_amount, uint16_t *stack, uint16_t rom_at)
+FxPushesApplyResult FxPushesApply(uint16_t push_x, uint16_t push_y, uint16_t push_amount, uint16_t rom_at)
 {
     uint16_t push_out;
     uint16_t slot_counter;
 
-    fx_spill(stack);
     fx_romb(0);
     fx_table_bank = 0x00;
     fx_work.push_flags = 0;
@@ -39,13 +38,12 @@ FxPushesApplyResult FxPushesApply(uint16_t push_x, uint16_t push_y, uint16_t pus
     for (;;) {
         slot_counter = (uint16_t)(slot_counter + 1);
         if ((uint16_t)((uint16_t)(0 - slot_counter) + 0x0014) != 0) {
-            { FxPushApplyResult r_ = FxPushApply(push_out, push_x, push_y, push_amount, stack, rom_at); push_out = r_.push_out; push_x = r_.place_x; push_y = r_.place_y; push_amount = r_.push_flags_high_out; rom_at = r_.rom_at_out; };
+            { FxPushApplyResult r_ = FxPushApply(push_out, push_x, push_y, push_amount, rom_at); push_out = r_.push_out; push_x = r_.place_x; push_y = r_.place_y; push_amount = r_.push_flags_high_out; rom_at = r_.rom_at_out; };
             continue;
         } else {
             break;
         }
     }
-    fx_unspill(stack);
     return (FxPushesApplyResult){push_x, push_y, push_amount, rom_at};
 }
 
@@ -69,7 +67,7 @@ FxPushesApplyResult FxPushesApply(uint16_t push_x, uint16_t push_y, uint16_t pus
  * FxSumsPushWorld leaves them, R11 = $955E; S, Z from R10; the last RAM
  * address R10 (applied) or the push's last word read.
  */
-FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, uint16_t prior_flags_high, uint16_t *stack, uint16_t rom_at)
+FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, uint16_t prior_flags_high, uint16_t rom_at)
 {
     uint16_t x;
     uint16_t z;
@@ -104,7 +102,6 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
     if (push_flags_word != 0) {
         push_flags_high = (uint16_t)(push_flags_word >> 8);
         if (push_flags_high == 0) {
-            fx_spill(stack);
             push_amount_raw = fx_ldw(push_amount_ptr);
             push_normal_ptr = (uint16_t)(push_amount_ptr + 2);
             if (!(push_amount_raw & 0x8000)) {
@@ -124,10 +121,6 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
                         if (push_turn != 0x0040) {
                             if (push_turn != 0x00C0) {
                                 if (push_turn != 0x0080) {
-                                    fx_spill(stack);
-                                    fx_spill(stack);
-                                    fx_spill(stack);
-                                    fx_spill(stack);
                                     x = sizes;
                                     z = normal_z;
                                     if ((x | z) == 0) {
@@ -138,12 +131,8 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
                                         turned_z_x2 = (uint16_t)(new_z + new_z);
                                         z = (uint16_t)(turned_z_x2 + turned_z_x2);
                                     }
-                                    fx_unspill(stack);
                                     sizes = z;
                                     normal_z = x;
-                                    fx_unspill(stack);
-                                    fx_unspill(stack);
-                                    fx_unspill(stack);
                                 } else {
                                     sizes = (uint16_t)((uint16_t)~sizes + 1);
                                     normal_z = (uint16_t)((uint16_t)~normal_z + 1);
@@ -166,15 +155,12 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
                     sizes_2 = fx_work.slot_normal[0];
                     normal_y_ram = fx_work.slot_normal[1];
                     normal_z_ram = fx_work.slot_normal[2];
-                    { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)sizes_2) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)normal_y_ram) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)normal_z_ram) >> 16), stack); push_x_out = r_.push_x_out; push_y_out = r_.push_y_out; };
-                    fx_unspill(stack);
+                    { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)sizes_2) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)normal_y_ram) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)normal_z_ram) >> 16)); push_x_out = r_.push_x_out; push_y_out = r_.push_y_out; };
                     return (FxPushApplyResult){1, push_out_2, push_x_out, push_y_out, push_amount, rom_at};
                 } else {
-                    fx_unspill(stack);
                     return (FxPushApplyResult){6, (uint16_t)(push_normal_ptr + 6), push_x, push_y, push_amount_raw, rom_at};
                 }
             } else {
-                fx_unspill(stack);
                 return (FxPushApplyResult){6, (uint16_t)(push_normal_ptr + 6), push_x, push_y, push_amount_raw, rom_at};
             }
         } else {
@@ -216,7 +202,7 @@ void FxSumsClear(void)
  * R4-R6 clamped; R0 = the new world z; R1, R2 as on entry; OV, S, CY, Z
  * from the last ADD; the last RAM address $2344.
  */
-FxSumsPushWorldResult FxSumsPushWorld(uint16_t push_x, uint16_t push_y, uint16_t push_z, uint16_t *stack)
+FxSumsPushWorldResult FxSumsPushWorld(uint16_t push_x, uint16_t push_y, uint16_t push_z)
 {
     uint16_t world_sum;
     uint16_t world_sum_y;
@@ -225,8 +211,6 @@ FxSumsPushWorldResult FxSumsPushWorld(uint16_t push_x, uint16_t push_y, uint16_t
     uint16_t clamped_push_y;
     uint16_t clamped_push_z;
 
-    fx_spill(stack);
-    fx_spill(stack);
     clamped_push_x = push_x;
     if (push_x & 0x8000) {
         if (!((uint16_t)(clamped_push_x + 0x1388) & 0x8000)) {
@@ -263,8 +247,6 @@ FxSumsPushWorldResult FxSumsPushWorld(uint16_t push_x, uint16_t push_y, uint16_t
             clamped_push_z = 0x1388;
         }
     }
-    fx_unspill(stack);
-    fx_unspill(stack);
     world_sum = fx_work.world_sum[0];
     fx_work.world_sum[0] = (uint16_t)(world_sum + clamped_push_x);
     world_sum_y = fx_work.world_sum[1];
@@ -282,7 +264,7 @@ FxSumsPushWorldResult FxSumsPushWorld(uint16_t push_x, uint16_t push_y, uint16_t
  * Entry: as FxSumsPushWorld. Exit: as FxSumsPushWorld; R0 = the new
  * own-axes z; the last RAM address $234A.
  */
-void FxSumsPushLocal(uint16_t push_x, uint16_t push_y, uint16_t push_z, uint16_t *stack)
+void FxSumsPushLocal(uint16_t push_x, uint16_t push_y, uint16_t push_z)
 {
     uint16_t local_sum;
     uint16_t local_sum_y;
@@ -291,8 +273,6 @@ void FxSumsPushLocal(uint16_t push_x, uint16_t push_y, uint16_t push_z, uint16_t
     uint16_t clamped_push_y;
     uint16_t clamped_push_z;
 
-    fx_spill(stack);
-    fx_spill(stack);
     clamped_push_x = push_x;
     if (push_x & 0x8000) {
         if (!((uint16_t)(clamped_push_x + 0x1388) & 0x8000)) {
@@ -329,8 +309,6 @@ void FxSumsPushLocal(uint16_t push_x, uint16_t push_y, uint16_t push_z, uint16_t
             clamped_push_z = 0x1388;
         }
     }
-    fx_unspill(stack);
-    fx_unspill(stack);
     local_sum = fx_work.local_sum[0];
     fx_work.local_sum[0] = (uint16_t)(local_sum + clamped_push_x);
     local_sum_y = fx_work.local_sum[1];
@@ -478,7 +456,7 @@ FxSumsApplyResult FxSumsApply(uint16_t record)
  * world z; R4 the last low product; R8, R9 restored; S, Z from R10; the
  * last RAM address R10.
  */
-uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t entry_product_lo, uint16_t scale, uint16_t *stack)
+uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t entry_product_lo, uint16_t scale)
 {
     uint16_t hit;
     uint16_t hit_y;
@@ -493,9 +471,6 @@ uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z,
     uint16_t abs_scaled_z;
     uint16_t scaled_z_copy;
 
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
     if (((vector_x | vector_y) | vector_z) != 0) {
         scaled_x = (uint16_t)(uint32_t)((int32_t)(int16_t)vector_x * (int16_t)scale);
         scaled_y = (uint16_t)(uint32_t)((int32_t)(int16_t)vector_y * (int16_t)scale);
@@ -530,9 +505,6 @@ uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z,
     world_sum_z = fx_work.world_sum[2];
     hit_z = fx_work.hit[2];
     fx_work.hit[2] = (uint16_t)(hit_z + (uint16_t)((uint32_t)((int32_t)(int16_t)abs_scaled_z * (int16_t)fx_div2(world_sum_z)) >> 16));
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return entry_product_lo;
 }
 
@@ -545,7 +517,7 @@ uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z,
  * Entry: R1-R3 = the vector; R10 = stack; R11 = return address. Exit: as
  * FxHitAddScaled, the rest as FxNormalize leaves them.
  */
-FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t owner_record, uint16_t *stack)
+FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t owner_record)
 {
     uint16_t hit;
     uint16_t sum_y;
@@ -560,9 +532,6 @@ FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t v
     uint16_t scaled_vector_y;
     uint16_t scaled_vector_z;
 
-    fx_spill(stack);
-    fx_push(stack, owner_record);
-    fx_spill(stack);
     if (((vector_x | vector_y) | vector_z) != 0) {
         { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x, (int16_t)vector_y, (int16_t)vector_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; place_x = (uint16_t)n_.z_low; place_y = 0; model_record = (uint16_t)n_.x_high; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; place_x = 0; place_y = 0; } };
         abs_unit_x = scaled_vector_x;
@@ -594,9 +563,6 @@ FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t v
     sum_z = fx_work.world_sum[2];
     hit_z_total = fx_work.hit[2];
     fx_work.hit[2] = (uint16_t)(hit_z_total + (uint16_t)((uint32_t)((int32_t)(int16_t)abs_unit_z * (int16_t)fx_div2(sum_z)) >> 16));
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxHitAddUnitResult){place_x, place_y, model_record};
 }
 
@@ -607,7 +573,7 @@ FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t v
  * HOW: As FxPushAt4, one ADD per word. Not reached in the traces so far.
  * Entry: as FxPushAt4. Exit: as FxPushAt4.
  */
-FxPushAt2Result FxPushAt2(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t *stack)
+FxPushAt2Result FxPushAt2(uint16_t point_x, uint16_t point_y, uint16_t point_z)
 {
     uint16_t me_z;
     uint16_t spin;
@@ -676,9 +642,6 @@ FxPushAt2Result FxPushAt2(uint16_t point_x, uint16_t point_y, uint16_t point_z, 
     uint16_t view_matrix_8_2;
     uint16_t view_matrix_8_3;
 
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
     world_sum = fx_work.world_sum[0];
     fx_work.view_matrix[0] = (uint16_t)(world_sum + world_sum);
     sum_y = fx_work.world_sum[1];
@@ -761,9 +724,6 @@ FxPushAt2Result FxPushAt2(uint16_t point_x, uint16_t point_y, uint16_t point_z, 
     spin = fx_work.spin[0];
     torque_b_2x = (uint16_t)(torque_b + torque_b);
     fx_work.spin[0] = (uint16_t)((uint16_t)(torque_b_2x + torque_b_2x) + spin);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxPushAt2Result){turn_sum_a, turn_sum_b, (uint16_t)(torque_c_diff + torque_c_diff)};
 }
 
@@ -775,7 +735,7 @@ FxPushAt2Result FxPushAt2(uint16_t point_x, uint16_t point_y, uint16_t point_z, 
  * far.
  * Entry: as FxPushAt4. Exit: as FxPushAt4.
  */
-FxPushAt1Result FxPushAt1(uint16_t push_x, uint16_t push_y, uint16_t push_z, uint16_t *stack)
+FxPushAt1Result FxPushAt1(uint16_t push_x, uint16_t push_y, uint16_t push_z)
 {
     uint16_t me_z;
     uint16_t spin;
@@ -844,9 +804,6 @@ FxPushAt1Result FxPushAt1(uint16_t push_x, uint16_t push_y, uint16_t push_z, uin
     uint16_t cross_c_prod1_lo;
     uint16_t cross_c_prod2_lo;
 
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
     world_sum = fx_work.world_sum[0];
     fx_work.view_matrix[0] = world_sum;
     view_matrix_4 = fx_work.world_sum[1];
@@ -929,9 +886,6 @@ FxPushAt1Result FxPushAt1(uint16_t push_x, uint16_t push_y, uint16_t push_z, uin
     spin = fx_work.spin[0];
     cross_b_x2 = (uint16_t)(cross_b_reload + cross_b_reload);
     fx_work.spin[0] = (uint16_t)((uint16_t)(cross_b_x2 + cross_b_x2) + spin);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxPushAt1Result){spin_a, spin_c, (uint16_t)(cross_c_lo_diff + cross_c_lo_diff)};
 }
 
@@ -942,7 +896,7 @@ FxPushAt1Result FxPushAt1(uint16_t push_x, uint16_t push_y, uint16_t push_z, uin
  * HOW: As FxPushAt4, one DIV2 per word.
  * Entry: as FxPushAt4. Exit: as FxPushAt4.
  */
-FxPushAtHalfResult FxPushAtHalf(uint16_t offset_x, uint16_t offset_y, uint16_t offset_z, uint16_t *stack)
+FxPushAtHalfResult FxPushAtHalf(uint16_t offset_x, uint16_t offset_y, uint16_t offset_z)
 {
     uint16_t me_z;
     uint16_t spin;
@@ -1011,9 +965,6 @@ FxPushAtHalfResult FxPushAtHalf(uint16_t offset_x, uint16_t offset_y, uint16_t o
     uint16_t cross_z_low_diff;
     uint16_t object_matrix_word_0;
 
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
     world_sum = fx_work.world_sum[0];
     fx_work.view_matrix[0] = fx_div2(world_sum);
     world_sum_y = fx_work.world_sum[1];
@@ -1096,9 +1047,6 @@ FxPushAtHalfResult FxPushAtHalf(uint16_t offset_x, uint16_t offset_y, uint16_t o
     spin = fx_work.spin[0];
     cross_y_x2 = (uint16_t)(cross_y_word + cross_y_word);
     fx_work.spin[0] = (uint16_t)((uint16_t)(cross_y_x2 + cross_y_x2) + spin);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxPushAtHalfResult){twist_base_x, twist_base_y, (uint16_t)(cross_z_low_diff + cross_z_low_diff)};
 }
 
@@ -1109,7 +1057,7 @@ FxPushAtHalfResult FxPushAtHalf(uint16_t offset_x, uint16_t offset_y, uint16_t o
  * HOW: As FxPushAt4, two DIV2s per word. Not reached in the traces so far.
  * Entry: as FxPushAt4. Exit: as FxPushAt4.
  */
-FxPushAtQuarterResult FxPushAtQuarter(uint16_t arm_x, uint16_t arm_y, uint16_t arm_z, uint16_t *stack)
+FxPushAtQuarterResult FxPushAtQuarter(uint16_t arm_x, uint16_t arm_y, uint16_t arm_z)
 {
     uint16_t me_z;
     uint16_t spin;
@@ -1178,9 +1126,6 @@ FxPushAtQuarterResult FxPushAtQuarter(uint16_t arm_x, uint16_t arm_y, uint16_t a
     uint32_t arm_z_force_x_prod;
     uint32_t arm_z_force_y_prod;
 
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
     world_sum = fx_work.world_sum[0];
     fx_work.view_matrix[0] = fx_div2(fx_div2(world_sum));
     world_sum_y = fx_work.world_sum[1];
@@ -1263,9 +1208,6 @@ FxPushAtQuarterResult FxPushAtQuarter(uint16_t arm_x, uint16_t arm_y, uint16_t a
     spin = fx_work.spin[0];
     torque_y_x2 = (uint16_t)(torque_y + torque_y);
     fx_work.spin[0] = (uint16_t)((uint16_t)(torque_y_x2 + torque_y_x2) + spin);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxPushAtQuarterResult){turn_x_base, turn_z_base, (uint16_t)(torque_z_diff + torque_z_diff)};
 }
 
@@ -1279,7 +1221,7 @@ FxPushAtQuarterResult FxPushAtQuarter(uint16_t arm_x, uint16_t arm_y, uint16_t a
  * Entry: as FxPushAt4. Exit: as FxPushAt4, R4 = the old spin sum, R11 =
  * $9A53; S, Z from R10.
  */
-FxPushAt4TwistResult FxPushAt4Twist(uint16_t offset_x, uint16_t offset_y, uint16_t offset_z, uint16_t *stack)
+FxPushAt4TwistResult FxPushAt4Twist(uint16_t offset_x, uint16_t offset_y, uint16_t offset_z)
 {
     uint16_t place_y;
     uint16_t cross_x_x2;
@@ -1288,14 +1230,12 @@ FxPushAt4TwistResult FxPushAt4Twist(uint16_t offset_x, uint16_t offset_y, uint16
     uint16_t twist_base_x;
     uint16_t model_record_2;
 
-    fx_spill(stack);
-    { FxPushAt4Result r_ = FxPushAt4(offset_x, offset_y, offset_z, stack); place_y = r_.place_y; model_record_2 = r_.model_record; };
+    { FxPushAt4Result r_ = FxPushAt4(offset_x, offset_y, offset_z); place_y = r_.place_y; model_record_2 = r_.model_record; };
     cross_x_word = fx_work.vector_x;
     twist_base_x = fx_work.spin[1];
     cross_x_x2 = (uint16_t)(cross_x_word + cross_x_word);
     cross_x_x4 = (uint16_t)(cross_x_x2 + cross_x_x2);
     fx_work.spin[1] = (uint16_t)((uint16_t)(cross_x_x4 + cross_x_x4) + twist_base_x);
-    fx_unspill(stack);
     return (FxPushAt4TwistResult){twist_base_x, place_y, model_record_2};
 }
 
@@ -1317,7 +1257,7 @@ FxPushAt4TwistResult FxPushAt4Twist(uint16_t offset_x, uint16_t offset_y, uint16
  * R10; the last RAM address R10. Its variants are picked by $2654
  * through the table at $04:9BC6.
  */
-FxPushAt4Result FxPushAt4(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t *stack)
+FxPushAt4Result FxPushAt4(uint16_t point_x, uint16_t point_y, uint16_t point_z)
 {
     uint16_t me_z;
     uint16_t spin;
@@ -1389,9 +1329,6 @@ FxPushAt4Result FxPushAt4(uint16_t point_x, uint16_t point_y, uint16_t point_z, 
     uint16_t cross_y_low_diff;
     uint16_t cross_z_low_diff;
 
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
     world_sum = fx_work.world_sum[0];
     world_x_doubled = (uint16_t)(world_sum + world_sum);
     fx_work.view_matrix[0] = (uint16_t)(world_x_doubled + world_x_doubled);
@@ -1477,9 +1414,6 @@ FxPushAt4Result FxPushAt4(uint16_t point_x, uint16_t point_y, uint16_t point_z, 
     spin = fx_work.spin[0];
     push_y_doubled = (uint16_t)(push_y + push_y);
     fx_work.spin[0] = (uint16_t)((uint16_t)(push_y_doubled + push_y_doubled) + spin);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxPushAt4Result){sum_x, sum_z, (uint16_t)(cross_z_low_diff + cross_z_low_diff)};
 }
 

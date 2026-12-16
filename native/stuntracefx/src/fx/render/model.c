@@ -27,18 +27,18 @@
 /* A command handler's answer when its command returned from the list it was in */
 #define MODEL_RETURNED 0
 
-static void model_run(uint16_t at, uint16_t *stack);
+static void model_run(uint16_t at);
 static uint16_t model_points_full(uint16_t rom_at);
 static uint16_t model_points_scaled(uint16_t rom_at);
 static uint16_t model_points_bytes(uint16_t rom_at);
 static uint16_t model_points_mirrored(uint16_t rom_at);
-static uint16_t model_project(uint16_t *stack, uint16_t rom_at);
+static uint16_t model_project(uint16_t rom_at);
 static uint16_t model_project_rest(void);
 static uint16_t model_sprite(uint16_t rom_at);
 static uint16_t model_sprite_colour(uint16_t rom_at);
-static uint16_t model_faces(uint16_t *stack, uint16_t rom_at);
+static uint16_t model_faces(uint16_t rom_at);
 static uint16_t model_facing(uint16_t rom_at);
-static void model_draw(uint16_t model_flags, uint16_t *stack);
+static void model_draw(uint16_t model_flags);
 
 /*
  * @routine 01:8561 FxModelDraw
@@ -46,12 +46,12 @@ static void model_draw(uint16_t model_flags, uint16_t *stack);
  * ($0016, bank $001C) until they return, then its faces drawn. A zero $01B4 draws it with the model flags $8000
  * (01:8584); otherwise the flags keep their bit 12 and get bit 13 (01:8576).
  */
-void FxModelDraw(uint16_t *stack)
+void FxModelDraw(void)
 {
     if ((fx_work.model_1b4 & 0xFF) == 0)
-        model_draw(0x8000, stack);
+        model_draw(0x8000);
     else
-        model_draw((uint16_t)((fx_work.model_flags & 0x1000) | 0x2000), stack);
+        model_draw((uint16_t)((fx_work.model_flags & 0x1000) | 0x2000));
 }
 
 /* the byte at a place in the model's bank */
@@ -70,12 +70,12 @@ static void model_queue(uint16_t at)
 
 /* Commands $58 and $3C: the list that follows runs; then each sub-list it queued (commands $60, $44, $28), in turn,
    until the queue's end; then the faces are drawn and the list returns (01:8D4D, 01:8E7D, 01:9243) */
-static void model_list_with_queue(uint16_t at, uint16_t *stack)
+static void model_list_with_queue(uint16_t at)
 {
     uint16_t next;
 
     fx_work.model_return = 0x0788;
-    model_run(at, stack);
+    model_run(at);
     fx_stw(fx_work.model_return, 0);
     fx_work.model_return = 0x0788;
     for (;;) {
@@ -83,14 +83,14 @@ static void model_list_with_queue(uint16_t at, uint16_t *stack)
         fx_work.model_return = (uint16_t)(fx_work.model_return + 2);
         if (next == 0)
             break;
-        model_run(next, stack);
+        model_run(next);
     }
 }
 
 /* Command $10: n sub-lists run back to front. The depths of the n points the following bytes name ($0344 + 6 each)
    go to $07B0 on; then n times the deepest left is marked done ($8000) and its list (an address in the table after
    the bytes) runs (01:8EA7) */
-static void model_depth_sort(uint16_t at, uint16_t *stack)
+static void model_depth_sort(uint16_t at)
 {
     uint16_t n = model_byte(at), i, deepest, pick = 0, slot;
 
@@ -109,7 +109,7 @@ static void model_depth_sort(uint16_t at, uint16_t *stack)
             }
         }
         fx_stw(pick, 0x8000);
-        model_run(model_word((uint16_t)(fx_work.model_150 + pick)), stack);
+        model_run(model_word((uint16_t)(fx_work.model_150 + pick)));
         fx_work.model_14e = (uint16_t)(fx_work.model_14e - 1);
     } while (fx_work.model_14e != 0);
 }
@@ -127,7 +127,7 @@ static void model_depth_sort(uint16_t at, uint16_t *stack)
  *   $44  a place queued, then return                    $5C  two lists, in an order a flag picks
  *   $50  a sprite      $54  a sprite if a flag is set   $60  the place after it queued, and a jump
  */
-static void model_run(uint16_t at, uint16_t *stack)
+static void model_run(uint16_t at)
 {
     uint16_t p, phase, n;
     uint8_t command;
@@ -138,7 +138,7 @@ static void model_run(uint16_t at, uint16_t *stack)
         switch (command) {
         case 0x00:
             fx_face_model_done();               /* its faces seen from behind, before its queue is drawn (fx_face.c) */
-            FxDrawList(0, 0, stack, 0);
+            FxDrawList(0, 0, 0);
             return;
         case 0x18: case 0x24: case 0x2C: case 0x40: case 0x48: case 0x64:
             return;
@@ -146,17 +146,17 @@ static void model_run(uint16_t at, uint16_t *stack)
         case 0x08: case 0x4C: at = model_points_full(p); break;
         case 0x34: at = model_points_scaled(p); break;
         case 0x38: at = model_points_mirrored(p); break;
-        case 0x0C: at = model_project(stack, p); break;
-        case 0x14: at = model_faces(stack, p); break;
+        case 0x0C: at = model_project(p); break;
+        case 0x14: at = model_faces(p); break;
         case 0x30: at = model_facing(p); break;
         case 0x50: at = model_sprite(p); break;
         case 0x54:
             at = model_flag(model_byte(p)) ? model_sprite((uint16_t)(p + 1)) : (uint16_t)(p + 4);
             break;
         case 0x10:
-            model_depth_sort(p, stack);
+            model_depth_sort(p);
             fx_face_model_done();
-            FxDrawList(0, 0, stack, 0);
+            FxDrawList(0, 0, 0);
             return;
         case 0x1C:                              /* one of n lists, by the frame: their jumps follow the count */
             n = model_byte(p);
@@ -172,7 +172,7 @@ static void model_run(uint16_t at, uint16_t *stack)
         case 0x28:                              /* set: the flag, the queued place's offset, a length, the list;
                                                    clear: the flag, a byte, the length of what is passed */
             if (model_flag(model_byte(p))) {
-                model_run((uint16_t)(p + 4), stack);
+                model_run((uint16_t)(p + 4));
                 model_queue((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))));
                 n = model_byte((uint16_t)(p + 3));
                 if (n == 0)
@@ -181,25 +181,25 @@ static void model_run(uint16_t at, uint16_t *stack)
             } else {
                 n = model_byte((uint16_t)(p + 2));
                 if (n != 0)
-                    model_run((uint16_t)(p + 2 + n), stack);
+                    model_run((uint16_t)(p + 2 + n));
                 at = (uint16_t)(p + 3);
             }
             break;
         case 0x3C: case 0x58:
-            model_list_with_queue(p, stack);
+            model_list_with_queue(p);
             fx_face_model_done();
-            FxDrawList(0, 0, stack, 0);
+            FxDrawList(0, 0, 0);
             return;
         case 0x44:
             model_queue((uint16_t)(p + 1 + model_word(p)));
             return;
         case 0x5C:                              /* the flag, then two lists by their offsets */
             if (model_flag(model_byte(p))) {
-                model_run((uint16_t)(p + 4 + model_word((uint16_t)(p + 3))), stack);
-                model_run((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))), stack);
+                model_run((uint16_t)(p + 4 + model_word((uint16_t)(p + 3))));
+                model_run((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))));
             } else {
-                model_run((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))), stack);
-                model_run((uint16_t)(p + 4 + model_word((uint16_t)(p + 3))), stack);
+                model_run((uint16_t)(p + 2 + model_word((uint16_t)(p + 1))));
+                model_run((uint16_t)(p + 4 + model_word((uint16_t)(p + 3))));
             }
             at = (uint16_t)(p + 5);
             break;
@@ -224,7 +224,7 @@ static void model_run(uint16_t at, uint16_t *stack)
  * Entry: R0 = the model flags; otherwise as FxModelDrawFlagged. Exit: as
  * FxModelDrawFlagged.
  */
-static void model_draw(uint16_t model_flags, uint16_t *stack)
+static void model_draw(uint16_t model_flags)
 {
     uint16_t at = 0;                 /* the place in the cartridge being read */
     uint16_t count;
@@ -583,11 +583,10 @@ static void model_draw(uint16_t model_flags, uint16_t *stack)
     rom_at_2 = fx_work.geometry;
     at = rom_at_2;
     fx_work.model_at = rom_at_2;
-    model_run(rom_at_2, stack);
+    model_run(rom_at_2);
     /* where the model's last return comes back to (01:9243): its faces drawn */
     fx_face_model_done();
-    FxDrawList(0, 0, stack, 0);
-    fx_unspill(stack);
+    FxDrawList(0, 0, 0);
 }
 
 
@@ -1244,7 +1243,7 @@ static uint16_t model_points_mirrored(uint16_t rom_at)
  * Exit: as the code leaves the registers, flags and RAM; R14 and the
  * ROM buffer move as on the Super FX.
  */
-static uint16_t model_project(uint16_t *stack, uint16_t rom_at)
+static uint16_t model_project(uint16_t rom_at)
 {
     uint16_t flags;
     uint16_t view_y;
@@ -1385,7 +1384,7 @@ static uint16_t model_project(uint16_t *stack, uint16_t rom_at)
                 vertex_z = fx_ldw(vertex_z_addr);
                 next_vertex_ptr = (uint16_t)(vertex_z_addr + 2);
                 fx_face_point(next_out_ptr, (uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), (uint16_t)(vertex_z + view_offset_z));
-                { FxProjectVertexResult r_ = FxProjectVertex((uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), view_offset_x, (uint16_t)(vertex_z + view_offset_z), view_offset_z, stack, points_total, view_offset_y); outcode_word_2 = r_.outcode_word; screen_x_2 = r_.screen_x; screen_y_2 = r_.screen_y; view_offset_x = r_.exit_aux_a; view_offset_z = r_.exit_aux_c; view_offset_y = r_.exit_aux_b; };
+                { FxProjectVertexResult r_ = FxProjectVertex((uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), view_offset_x, (uint16_t)(vertex_z + view_offset_z), view_offset_z, points_total, view_offset_y); outcode_word_2 = r_.outcode_word; screen_x_2 = r_.screen_x; screen_y_2 = r_.screen_y; view_offset_x = r_.exit_aux_a; view_offset_z = r_.exit_aux_c; view_offset_y = r_.exit_aux_b; };
                 fx_stw(next_out_ptr, screen_x_2);
                 screen_y_addr = (uint16_t)(next_out_ptr + 2);
                 fx_stw(screen_y_addr, screen_y_2);
@@ -1753,7 +1752,7 @@ uint16_t FxModelMaterial(uint16_t rom_at)
  * drew its queue when it was nearly full.
  * Entry: R14 at the command's bytes (bank $001C).
  */
-static uint16_t model_faces(uint16_t *stack, uint16_t rom_at)
+static uint16_t model_faces(uint16_t rom_at)
 {
     uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t face_cmd, rom_ptr_after_cmd, material_result, uv_at;
@@ -1773,7 +1772,7 @@ static uint16_t model_faces(uint16_t *stack, uint16_t rom_at)
         facing_away = face_cmd != 2 && !(fx_ldb((uint16_t)(flag_index + 0x07C6)) & 0x80);
         fx_work.point_count = face_cmd;
         if (fx_face_full()) {
-            FxDrawList(0, 0, stack, 0);
+            FxDrawList(0, 0, 0);
             at = (uint16_t)(rom_at + 3);
         }
         material_result = FxModelMaterial((uint16_t)(rom_at + 3));

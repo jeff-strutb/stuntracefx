@@ -34,7 +34,7 @@
  * before halving; R6 = the share; R11 = $93B3; R12 = 0; R13 = $C14B; S, Z
  * from R10, OV, CY from the SUB setting R0; the last RAM address R10.
  */
-FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record, uint16_t record, uint16_t *stack)
+FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record, uint16_t record)
 {
     uint16_t mass;
     uint16_t push;
@@ -67,9 +67,6 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
     uint16_t closing_speed_pulled;
     uint16_t closing_speed_clamped;
 
-    fx_spill(stack);
-    fx_push(stack, contact_words);
-    fx_spill(stack);
     half_x = fx_rec(record)->pos_x;
     fxhit_x = fx_contact(contact_words)->other_pos_x;
     offset_x = (uint16_t)(half_x - fxhit_x);
@@ -104,14 +101,10 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
         }
     }
     fx_work.turned_point[0] = closing_speed_clamped;
-    fx_push(stack, other_ptr);
-    fx_push(stack, record_ptr);
     mass = fx_rec(other_ptr)->mass;
     mass_2 = fx_rec(record_ptr)->mass;
     quotient = FxDivideHalvedIfLarge((uint32_t)mass << 16, (uint16_t)(mass_2 + mass));
     closing_speed_pulled = closing_speed_clamped;
-    fx_unspill(stack);
-    fx_unspill(stack);
     push_amount = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(closing_speed_pulled + closing_speed_pulled) * (int16_t)(uint16_t)(quotient >> 1)) >> 16);
     normal_x_saved = fx_work.vector_x;
     normal_z_saved = fx_work.vector_z;
@@ -125,9 +118,6 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
     fx_work.push[2] = normal_x_saved;
     fx_work.push[3] = 0;
     fx_work.push[4] = normal_z_saved;
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxCollidePushResult){quotient, contact_ptr};
 }
 
@@ -149,7 +139,7 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
  * FxNormalize leaves them; S, Z from R10; OV, CY from the CMP (R0 = 1) or
  * SUB R0 (R0 = 0); the last RAM address R10.
  */
-FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint16_t normalize_aux_in, uint16_t *stack)
+FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint16_t normalize_aux_in)
 {
     uint16_t k;
     uint16_t size;
@@ -175,12 +165,6 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
     uint16_t scaled_vector_z;
     uint16_t touch_distance_raw;
 
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
     half_x = fx_rec(records_1)->pos_x;
     half_x_2 = fx_rec(records_2)->pos_x;
     delta_x = (uint16_t)(half_x - half_x_2);
@@ -211,20 +195,8 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
     closing_speed = fx_work.vector_b_x;
     separation = fx_work.vector_x;
     if ((uint16_t)((uint16_t)(touch_distance + closing_speed) - separation) & 0x8000) {
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
         return (FxRecordsApartResult){1, k};
     } else {
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
-        fx_unspill(stack);
         return (FxRecordsApartResult){0, k};
     }
 }
@@ -250,7 +222,7 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
  * the OR; the last RAM address the contact + $10. Bit 7 set: R0 = R6's
  * +$16 and $80; R9 = $80.
  */
-FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint16_t other, uint16_t *stack)
+FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint16_t other)
 {
     uint16_t list;
     uint16_t next;
@@ -264,20 +236,9 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
     uint16_t flags10_2;
     uint16_t fxcon_other;
     uint16_t contact_flag;
-    uint16_t size_surplus;
-    uint16_t contact_bytes;
-    uint16_t leftover_size;
-    uint16_t pool_block_ptr;
     uint16_t pool_size_addr;
-    uint16_t pool_size_word;
-    uint16_t free_block_size;
     uint16_t new_contact_ptr;
-    uint16_t next_free_block;
-    uint16_t next_pool_block;
     uint16_t contact_ptr_copy;
-    uint16_t split_block_addr;
-    uint16_t leftover_after_split;
-    uint16_t surplus_minus_header;
 
     flags16 = fx_rec(record)->flags16;
     contact_flag = 0x0080;
@@ -316,62 +277,8 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
                 }
             }
         }
-        fx_push(stack, other);
-        pool_block_ptr = FX_AT(pool_first);
-        contact_bytes = FX_CONTACT_BYTES;
-        fx_push(stack, pool_block_ptr);
-        for (;;) {
-            next_pool_block = fx_ldw(pool_block_ptr);
-            pool_size_addr = (uint16_t)(pool_block_ptr + 2);
-            pool_size_word = fx_ldw(pool_size_addr);
-            if (pool_size_word == contact_bytes) {
-                fx_unspill(stack);
-                contact_bytes = (uint16_t)((uint16_t)~contact_bytes + 1);
-                leftover_size = 0;
-                split_block_addr = (uint16_t)(pool_size_addr + leftover_size);
-                fx_stw(split_block_addr, contact_bytes);
-                new_contact_ptr = (uint16_t)(split_block_addr - 2);
-                break;
-            } else {
-                pool_block_ptr = next_pool_block;
-                if (next_pool_block != 0) {
-                    continue;
-                } else {
-                    pool_size_addr = fx_pull(stack);
-                    for (;;) {
-                        next_free_block = fx_ldw(pool_size_addr);
-                        pool_size_addr = (uint16_t)(pool_size_addr + 2);
-                        free_block_size = fx_ldw(pool_size_addr);
-                        size_surplus = (uint16_t)(free_block_size - contact_bytes);
-                        if (!(size_surplus & 0x8000)) {
-                            surplus_minus_header = (uint16_t)(size_surplus - 4);
-                            leftover_after_split = surplus_minus_header;
-                            if (!(surplus_minus_header & 0x8000)) {
-                            } else {
-                                contact_bytes = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(contact_bytes + leftover_after_split) + 4) + 1);
-                                leftover_after_split = 0xFFFC;
-                            }
-                            leftover_size = (uint16_t)(leftover_after_split + 4);
-                            fx_stw(pool_size_addr, leftover_size);
-                            split_block_addr = (uint16_t)(pool_size_addr + leftover_size);
-                            fx_stw(split_block_addr, contact_bytes);
-                            new_contact_ptr = (uint16_t)(split_block_addr - 2);
-                            break;
-                        } else {
-                            pool_size_addr = next_free_block;
-                            if (next_free_block != 0) {
-                                continue;
-                            } else {
-                                new_contact_ptr = 0;
-                                break;
-                            }
-                        }
-                    }
-                    break;
-                }
-            }
-        }
-        other = fx_pull(stack);
+        new_contact_ptr = fx_pool_block(FX_AT(pool_first), FX_CONTACT_BYTES);
+        pool_size_addr = 0;
         contact_ptr_copy = new_contact_ptr;
         contact_ptr_in = contact_ptr_copy;
         if (contact_ptr_copy != 0) {
@@ -415,24 +322,22 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
  * Entry: R10 = stack; R11 = return address. Exit: R0 = R1 = 0; the others
  * from the last FxRecordTouches; S, Z from R10; the last RAM address R10.
  */
-FxAllTouchesResult FxAllTouches(uint16_t touch_pos_scratch, uint16_t prior_record_z, uint16_t last_contact_ptr, uint16_t last_contact_flags, uint16_t *stack)
+FxAllTouchesResult FxAllTouches(uint16_t touch_pos_scratch, uint16_t prior_record_z, uint16_t last_contact_ptr, uint16_t last_contact_flags)
 {
     uint16_t records;
     uint16_t current_record_ptr;
 
-    fx_spill(stack);
     records = fx_work.records;
     for (;;) {
         current_record_ptr = records;
         if (current_record_ptr == 0) {
             break;
         } else {
-            { FxRecordTouchesResult r_ = FxRecordTouches(current_record_ptr, last_contact_ptr, last_contact_flags, stack); touch_pos_scratch = r_.record_y; prior_record_z = r_.record_z_out; last_contact_ptr = r_.last_contact_result; last_contact_flags = r_.last_contact_aux; };
+            { FxRecordTouchesResult r_ = FxRecordTouches(current_record_ptr, last_contact_ptr, last_contact_flags); touch_pos_scratch = r_.record_y; prior_record_z = r_.record_z_out; last_contact_ptr = r_.last_contact_result; last_contact_flags = r_.last_contact_aux; };
             records = fx_rec(current_record_ptr)->all_next;
             continue;
         }
     }
-    fx_unspill(stack);
     return (FxAllTouchesResult){touch_pos_scratch, prior_record_z, last_contact_ptr, last_contact_flags};
 }
 
@@ -453,7 +358,7 @@ FxAllTouchesResult FxAllTouches(uint16_t touch_pos_scratch, uint16_t prior_recor
  * R1, R3-R5 as above; the others from the last test or call; S, Z from
  * R10; the last RAM address R10.
  */
-FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a, uint16_t entry_scratch_b, uint16_t *stack)
+FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a, uint16_t entry_scratch_b)
 {
     uint16_t y;
     uint16_t y_2;
@@ -490,7 +395,6 @@ FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a,
     uint16_t record_z_size;
     uint16_t records_apart;
 
-    fx_spill(stack);
     half_x = fx_rec(record)->pos_x;
     y = fx_rec(record)->pos_y;
     record_z = fx_rec(record)->pos_z;
@@ -549,30 +453,30 @@ FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a,
                             flags16_3 = fx_rec(other_record)->flags16;
                             if ((mode & flags16_3) != 0) {
                             } else {
-                                { FxContactNoteResult r_ = FxContactNote(record, entry_scratch_a, other_record, stack); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
+                                { FxContactNoteResult r_ = FxContactNote(record, entry_scratch_a, other_record); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
                             }
                             mode_2 = fx_rec(other_record)->mode;
                             flags16_4 = fx_rec(record)->flags16;
                             if ((mode_2 & flags16_4) != 0) {
                             } else {
-                                { FxContactNoteResult r_ = FxContactNote(other_record, entry_scratch_a, record, stack); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
+                                { FxContactNoteResult r_ = FxContactNote(other_record, entry_scratch_a, record); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
                             }
                         } else {
                             entry_scratch_a = record;
-                            { FxRecordsApartResult r_ = FxRecordsApart(entry_scratch_a, other_record, entry_scratch_b, stack); records_apart = r_.records_apart; entry_scratch_b = r_.normalize_aux_out; };
+                            { FxRecordsApartResult r_ = FxRecordsApart(entry_scratch_a, other_record, entry_scratch_b); records_apart = r_.records_apart; entry_scratch_b = r_.normalize_aux_out; };
                             if (records_apart != 0) {
                             } else {
                                 mode = fx_rec(record)->mode;
                                 flags16_3 = fx_rec(other_record)->flags16;
                                 if ((mode & flags16_3) != 0) {
                                 } else {
-                                    { FxContactNoteResult r_ = FxContactNote(record, entry_scratch_a, other_record, stack); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
+                                    { FxContactNoteResult r_ = FxContactNote(record, entry_scratch_a, other_record); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
                                 }
                                 mode_2 = fx_rec(other_record)->mode;
                                 flags16_4 = fx_rec(record)->flags16;
                                 if ((mode_2 & flags16_4) != 0) {
                                 } else {
-                                    { FxContactNoteResult r_ = FxContactNote(other_record, entry_scratch_a, record, stack); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
+                                    { FxContactNoteResult r_ = FxContactNote(other_record, entry_scratch_a, record); entry_scratch_a = r_.contact; entry_scratch_b = r_.contact_flag_out; };
                                 }
                             }
                         }
@@ -589,9 +493,8 @@ FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a,
     list = fx_rec(record)->contacts;
     if (list == 0) {
     } else {
-        { FxListSweepResult r_ = FxListSweep(record, entry_scratch_a, entry_scratch_b, stack); entry_scratch_a = r_.last_next_rec; entry_scratch_b = r_.last_size_addr; };
+        { FxListSweepResult r_ = FxListSweep(record, entry_scratch_a, entry_scratch_b); entry_scratch_a = r_.last_next_rec; entry_scratch_b = r_.last_size_addr; };
     }
-    fx_unspill(stack);
     return (FxRecordTouchesResult){y, record_z, entry_scratch_a, entry_scratch_b};
 }
 

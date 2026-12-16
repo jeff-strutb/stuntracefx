@@ -878,7 +878,7 @@ static void wrap_keep(int c)
 }
 
 /* one record (30 bytes) in the first slot, its place in the world `at` */
-static void survey_record(const uint8_t *record, double at[3], uint16_t *stack)
+static void survey_record(const uint8_t *record, double at[3])
 {
     uint8_t flags = record[0x07];
 
@@ -898,8 +898,7 @@ static void survey_record(const uint8_t *record, double at[3], uint16_t *stack)
         memset(rec_area, 0, sizeof rec_area);
         nrec_face = 0;
         fx_face_survey(survey_sink, survey_face, at);
-        *stack = 0x0240;
-        (void)FxObjectsDraw(0, stack);
+        (void)FxObjectsDraw(0);
         fx_face_survey(NULL, NULL, NULL);
         if (survey_points > from && ncand < CANDIDATES) {
             int q;
@@ -1423,7 +1422,6 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     static float next[GRID_MOST * GRID_MOST];
     static int queue[GRID_MOST * GRID_MOST];
     FxState state = fxs;
-    uint16_t stack_top = 0x0240;
     unsigned n = (uint8_t)fx_work.frame_record_count, far_n = (uint16_t)(fx_ram[FX_FAR_BANK + FX_FAR_COUNT] | fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] << 8);
     unsigned i, k;
     double xmin = 1e9, xmax = -1e9, zmin = 1e9, zmax = -1e9;
@@ -1451,7 +1449,7 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
 
         for (k = 0; k < 3; k++)
             at[k] = eye[k] + m[3 * k] * v[0] + m[3 * k + 1] * v[1] + m[3 * k + 2] * v[2];
-        survey_record(r, at, &stack_top);
+        survey_record(r, at);
     }
     if (far_n > FX_FAR_MAX)
         far_n = FX_FAR_MAX;
@@ -1463,7 +1461,7 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
         for (k = 0; k < 3; k++)
             at[k] = eye[k] + (int32_t)((uint32_t)(r[FX_FAR_PLACE + 4 * k] | r[FX_FAR_PLACE + 4 * k + 1] << 8)
                                        | (uint32_t)(r[FX_FAR_PLACE + 4 * k + 2] | r[FX_FAR_PLACE + 4 * k + 3] << 8) << 16);
-        survey_record(r, at, &stack_top);
+        survey_record(r, at);
     }
     fx_draw_hold(0);
     surveying = 0;

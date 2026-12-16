@@ -123,7 +123,7 @@ void FxRecordHoldY(uint16_t record)
  * difference; R4-R6, R11-R14 as FxAngleOf leaves them (R11 = $CBFF when it
  * did not divide); S, Z from R10; the last RAM address R10.
  */
-FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16_t record, uint16_t *stack, uint16_t rom_at)
+FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16_t record, uint16_t rom_at)
 {
     uint16_t half_x;
     uint16_t angle_2;
@@ -131,11 +131,9 @@ FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16
     uint16_t xor_negative;
     uint16_t swap_marker_out;
 
-    fx_spill(stack);
     half_x = fx_rec(record)->pos_x;
     record_z = fx_rec(record)->pos_z;
-    { FxAngleOfResult r_ = FxAngleOf((uint16_t)(x - half_x), (uint16_t)(z - record_z), swap_mark, stack, rom_at); angle_2 = r_.angle; xor_negative = r_.xor_negative; swap_marker_out = r_.swap_marker_out; };
-    fx_unspill(stack);
+    { FxAngleOfResult r_ = FxAngleOf((uint16_t)(x - half_x), (uint16_t)(z - record_z), swap_mark, rom_at); angle_2 = r_.angle; xor_negative = r_.xor_negative; swap_marker_out = r_.swap_marker_out; };
     return (FxBearingToResult){(uint16_t)((uint16_t)~angle_2 + 1), xor_negative, swap_marker_out};
 }
 
@@ -156,7 +154,7 @@ FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16
  * = $C0E3 ($BCD9 for a zero velocity); S, Z from R10, OV, CY from the add
  * for +$6C; the last RAM address R10.
  */
-FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, uint16_t normalize_work_reg, uint16_t *stack)
+FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, uint16_t normalize_work_reg)
 {
     uint16_t k;
     uint16_t align;
@@ -183,7 +181,6 @@ FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, ui
     uint16_t dot_low_sum_doubled;
     uint16_t restored_record_ptr;
 
-    fx_spill(stack);
     velocity = fx_rec(record)->vel_x;
     vector_y = fx_rec(record)->vel_y;
     vector_z = fx_rec(record)->vel_z;
@@ -214,7 +211,6 @@ FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, ui
         align = 0x7FFF;
     }
     fx_rec(restored_record_ptr)->align = align;
-    fx_unspill(stack);
     return (FxRecordAlignmentResult){last_product_hi_2, dot_z_high, dot_low_sum_doubled, k};
 }
 
@@ -388,7 +384,7 @@ void FxTimersProgram(void)
  * key; R12 = 0; R11 past the last record + 12; the plot registers as the
  * last particle left them; S, Z from R10; the last RAM address R10.
  */
-uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
+uint16_t FxParticlesDraw(uint16_t key)
 {
     int in_front = 0;
     int tail_in_front = 0;
@@ -457,7 +453,6 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
     int x_major_error_settled;
     int y_major_error_settled;
 
-    fx_spill(stack);
     fx_romb(0x0014);
     particle_key_ptr = 0x274A;
     count = 0x0014;
@@ -647,7 +642,6 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
             break;
         }
     }
-    fx_unspill(stack);
     return key;
 }
 

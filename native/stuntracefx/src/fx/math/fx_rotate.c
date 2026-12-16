@@ -211,7 +211,7 @@ uint16_t FxMatrixTranspose04(uint16_t matrix)
  * $C33E; R12 = 0; R13 = $C14B; R14 kept; S, Z from R10; the last RAM
  * address R10.
  */
-FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_swap_marker, uint16_t *stack, uint16_t rom_at)
+FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_swap_marker, uint16_t rom_at)
 {
     uint16_t abs_y;
     uint16_t neg_y;
@@ -228,7 +228,6 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
     uint16_t xor_negative_2;
     uint16_t swap_marker_copy;
 
-    fx_spill(stack);
     divisor = vector_x;
     if (!(vector_x & 0x8000)) {
     } else {
@@ -282,7 +281,6 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
         xor_negative_2 = 0x8000;
         angle_2 = (uint16_t)(angle_2 + xor_negative_2);
     }
-    fx_unspill(stack);
     return (FxAngleOfResult){angle_2, xor_negative_2, prior_swap_marker};
 }
 

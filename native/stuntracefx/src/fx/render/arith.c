@@ -164,7 +164,7 @@ uint16_t FxDivide32By16(uint16_t dividend_hi, uint16_t dividend_lo, uint16_t div
  * last FxDivideHalving leaves them; S and Z from R10; the last RAM address
  * R10.
  */
-FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divisor, uint16_t *stack)
+FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divisor)
 {
     uint16_t half_x;
     uint16_t half_y;
@@ -176,7 +176,6 @@ FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divis
     uint16_t half_x_hi_byte;
     uint16_t half_y_quarter;
 
-    fx_spill(stack);
     half_x = (uint16_t)((int16_t)pair_x >> 1);
     half_y = (uint16_t)((int16_t)pair_y >> 1);
     half_x_hi_byte = (uint16_t)(half_x >> 8);
@@ -184,7 +183,6 @@ FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divis
         half_y_quarter = (uint16_t)(half_y >> 1);
         half_y_eighth = (uint16_t)((uint16_t)(0 >> 1 | (half_y & 1) << 15) >> 1 | (half_y_quarter & 1) << 15);
         quotient = FxDivideHalving((uint16_t)((uint16_t)(half_y_quarter >> 1) - 0 - !(half_y_eighth >= half_y)), (uint16_t)(half_y_eighth - half_y), half_x);
-        fx_unspill(stack);
         return (FxRatioClampResult){0x3FFF, quotient};
     } else {
         quotient_2 = FxDivideHalving(half_x_hi_byte, (uint16_t)((uint16_t)(half_x & 0xFF) << 8 | (uint16_t)(half_x & 0xFF) >> 8), divisor);
@@ -195,11 +193,9 @@ FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divis
             half_y_quarter = (uint16_t)(half_y >> 1);
             half_y_eighth = (uint16_t)((uint16_t)(0 >> 1 | (half_y & 1) << 15) >> 1 | (half_y_quarter & 1) << 15);
             quotient = FxDivideHalving((uint16_t)((uint16_t)(half_y_quarter >> 1) - 0 - !(half_y_eighth >= half_y)), (uint16_t)(half_y_eighth - half_y), half_x);
-            fx_unspill(stack);
             return (FxRatioClampResult){0x3FFF, quotient};
         } else {
             quotient_4 = FxDivideHalving((uint16_t)(half_y >> 8), (uint16_t)((uint16_t)(half_y & 0xFF) << 8 | (uint16_t)(half_y & 0xFF) >> 8), divisor);
-            fx_unspill(stack);
             return (FxRatioClampResult){quotient_2, quotient_4};
         }
     }

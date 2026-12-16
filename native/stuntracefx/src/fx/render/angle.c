@@ -24,16 +24,13 @@
  */
 void FxAngleProgram(uint16_t rom_at)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t angle;
     uint16_t vector_x;
     uint16_t vector_y;
 
-    *stack = 0x0240;
     vector_x = fx_work.vector_x;
     vector_y = fx_work.vector_y;
-    angle = FxAtan2(vector_x, vector_y, stack, rom_at);
+    angle = FxAtan2(vector_x, vector_y, rom_at);
     fx_work.vertex_count = angle;
     return;
 }
@@ -62,7 +59,7 @@ void FxAngleProgram(uint16_t rom_at)
  * negative, else OV = bit 7 of R2 and CY from the last ADD before (kept
  * when R2 = 0, set when the sides are equal).
  */
-uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t rom_at)
+uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t rom_at)
 {
     uint16_t abs_y;
     uint16_t angle_2;
@@ -77,7 +74,6 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
     uint16_t abs_y_negated;
     int diff_overflow;
 
-    fx_spill(stack);
     divisor = vector_x;
     if (!(vector_x & 0x8000)) {
     } else {
@@ -126,7 +122,6 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
     } else {
         angle_2 = (uint16_t)(angle_2 - 0x8000);
     }
-    fx_unspill(stack);
     return angle_2;
 }
 

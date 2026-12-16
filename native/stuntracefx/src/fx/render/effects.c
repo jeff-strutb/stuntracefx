@@ -136,7 +136,7 @@ uint16_t FxEffectsAge(uint16_t entry_y)
  * with the bit clear R0 = 0, R1 = $2736, Z set by the AND then S and Z
  * from R10; the last RAM address R10.
  */
-uint16_t FxEffectsRun(uint16_t entry_plot_result, uint16_t *stack)
+uint16_t FxEffectsRun(uint16_t entry_plot_result)
 {
     int rC;
     uint16_t speed;
@@ -147,7 +147,6 @@ uint16_t FxEffectsRun(uint16_t entry_plot_result, uint16_t *stack)
     uint16_t spawn_count_copy;
     uint16_t player_car_record;
 
-    fx_spill(stack);
     effects_flags = fx_work.camera_flags;
     if ((0x4000 & effects_flags) == 0) {
     } else {
@@ -171,9 +170,8 @@ uint16_t FxEffectsRun(uint16_t entry_plot_result, uint16_t *stack)
             spawn_count = FxEffectsSpawn(spawn_count_copy, spawn_count, rC);
         }
         last_effect_y = FxEffectsAge(spawn_count);
-        entry_plot_result = FxEffectsDraw(last_effect_y, stack);
+        entry_plot_result = FxEffectsDraw(last_effect_y);
     }
-    fx_unspill(stack);
     return entry_plot_result;
 }
 
@@ -199,7 +197,7 @@ uint16_t FxEffectsRun(uint16_t entry_plot_result, uint16_t *stack)
  * ROM bank 8; S and Z from R10; the last RAM address R10. R14 and the ROM
  * buffer move as on the Super FX.
  */
-uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
+uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y)
 {
     uint16_t at = 0;                 /* the place in the cartridge being read */
     uint16_t count;
@@ -221,7 +219,6 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
     uint16_t sample_out_ptr;
     uint16_t sample_row_slot;
 
-    fx_spill(stack);
     fx_work.turned_point[0] = x;
     fx_work.turned_point[1] = (uint16_t)(x - 8);
     sample_row_y = (uint16_t)(y - 8);
@@ -274,7 +271,6 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
     }
     old_value_2 = fx_work.haze_count;
     fx_work.haze_count = (uint16_t)(fx_div2(fx_div2((uint16_t)(sample_out_ptr - 0x0342))) + old_value_2);
-    fx_unspill(stack);
     return old_value_2;
 }
 
@@ -419,7 +415,7 @@ uint16_t FxEffectsSpawn(uint16_t number_records, uint16_t incoming_x, int rC)
  * the rest as the last effect drawn leaves them; S and Z from R10; the
  * last RAM address R10.
  */
-uint16_t FxEffectsDraw(uint16_t entry_plot_result, uint16_t *stack)
+uint16_t FxEffectsDraw(uint16_t entry_plot_result)
 {
     uint16_t x;
     uint16_t y;
@@ -433,7 +429,6 @@ uint16_t FxEffectsDraw(uint16_t entry_plot_result, uint16_t *stack)
     uint16_t effect_ptr_restored;
     uint16_t effects_left_restored;
 
-    fx_spill(stack);
     effect_ptr = 0x2688;
     effects_left = 0x0010;
     for (;;) {
@@ -445,7 +440,7 @@ uint16_t FxEffectsDraw(uint16_t entry_plot_result, uint16_t *stack)
             effect_x_addr = (uint16_t)(effect_ptr + 2);
             x = fx_ldw(effect_x_addr);
             y = fx_ldw((uint16_t)(effect_x_addr + 2));
-            old_value = FxHazeSample(effect_kind, x, y, stack);
+            old_value = FxHazeSample(effect_kind, x, y);
             entry_plot_result = FxHazePlot(old_value);
         }
         effect_ptr_restored = effect_ptr;
@@ -459,7 +454,6 @@ uint16_t FxEffectsDraw(uint16_t entry_plot_result, uint16_t *stack)
             break;
         }
     }
-    fx_unspill(stack);
     return entry_plot_result;
 }
 

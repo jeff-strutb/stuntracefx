@@ -18,157 +18,59 @@
 
 /*
  * @routine 04:893A FxPoolTake
- * WHAT IT DOES: Takes a block of R4 bytes from the pool whose chain head is
- * at R3 ($1098 or $1D70) for a new record: R1 = the record, or 0 when no
- * block is big enough. The record's bytes from +4 to its end are cleared,
- * +$08 = the pool, it goes on the front of the list of all records at
- * $2332 (+$04 next, +$06 previous) and bit 2 of +$1C is set.
- * HOW: A first walk looks for a free block of exactly R4 bytes: it stays
- * on the chain, its size made -R4 (in use). Failing that, a second walk
- * takes the first block with more: the record is cut from its end, the
- * block keeping the rest (its size lowered), and the record's size word
- * is R4. A block with less than 4 bytes to spare is taken whole instead,
- * its size negated (decoded from the ROM bytes and not reached in the
- * traces so far). R4, R3 and the walk's start are kept on the R10 stack.
- * The clearing is STB of 0 under LOOP. Two compares of R3 with the pool
- * heads change nothing. The routine runs under CACHE (the code cache only;
- * nothing the C has to do).
- * Entry: R3 = the pool's chain head; R4 = bytes; R10 = stack; R11 =
- * return address. Exit: R1 = the record or 0; R3, R4 as on entry; with a
- * record: R0 = 4 | the old +$1C; R2 = that old word; R12 = 0 (when there
- * was anything to clear); R13 = $89CB; OV, S, Z from the OR; the last RAM
- * address the record + $1C. Without: S, Z from R1 (set), the last RAM
- * address R10.
+ * The record pool's first-fit allocator, over the pools at $1098 and $1D70 (a free block's +$00 its next, +$02 its
+ * size).
  */
-uint16_t FxPoolTake(uint16_t pool_chain, uint16_t bytes, uint16_t *stack)
+/* A block of the pool whose head is at pool: first a free block of exactly the size wanted, else the end of the first
+   one big enough (all of it, if what would be left is under 4 bytes). Its size word says what it holds: the size
+   negated for an exact or whole block, the size for a block cut from a bigger one. 0 when none is big enough. */
+uint16_t fx_pool_block(uint16_t pool, uint16_t bytes)
 {
-    uint16_t pool;
-    uint16_t count;
-    uint16_t flags1c;
-    uint16_t records;
-    uint16_t clear_ptr;
-    uint16_t no_record;
-    uint16_t block_size;
-    uint16_t next_block;
-    uint16_t record_ptr;
-    uint16_t chain_start;
-    uint16_t clear_bytes;
-    uint16_t spare_bytes;
-    uint16_t block_size_2;
-    uint16_t bytes_wanted;
-    uint16_t next_block_2;
-    uint16_t leftover_size;
-    uint16_t block_size_ptr;
-    uint16_t new_block_size;
-    uint16_t abs_record_size;
-    uint16_t record_size_ptr;
-    uint16_t record_size_word;
-    uint16_t leftover_size_used;
-    uint16_t record_size_ptr_taken;
+    uint16_t block, size, spare;
 
-    fx_push(stack, pool_chain);
-    bytes_wanted = bytes;
-    fx_push(stack, pool_chain);
-    for (;;) {
-        next_block = fx_ldw(pool_chain);
-        block_size_ptr = (uint16_t)(pool_chain + 2);
-        block_size = fx_ldw(block_size_ptr);
-        if (block_size == bytes_wanted) {
-            fx_unspill(stack);
-            bytes_wanted = (uint16_t)((uint16_t)~bytes_wanted + 1);
-            new_block_size = 0;
-            record_size_ptr_taken = (uint16_t)(block_size_ptr + new_block_size);
-            fx_stw(record_size_ptr_taken, bytes_wanted);
-            no_record = (uint16_t)(record_size_ptr_taken - 2);
-            break;
-        } else {
-            pool_chain = next_block;
-            if (next_block != 0) {
-                continue;
-            } else {
-                chain_start = fx_pull(stack);
-                for (;;) {
-                    next_block_2 = fx_ldw(chain_start);
-                    block_size_ptr = (uint16_t)(chain_start + 2);
-                    block_size_2 = fx_ldw(block_size_ptr);
-                    spare_bytes = (uint16_t)(block_size_2 - bytes_wanted);
-                    if (!(spare_bytes & 0x8000)) {
-                        leftover_size = (uint16_t)(spare_bytes - 4);
-                        leftover_size_used = leftover_size;
-                        if (!(leftover_size & 0x8000)) {
-                        } else {
-                            bytes_wanted = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(bytes_wanted + leftover_size_used) + 4) + 1);
-                            leftover_size_used = 0xFFFC;
-                        }
-                        new_block_size = (uint16_t)(leftover_size_used + 4);
-                        fx_stw(block_size_ptr, new_block_size);
-                        record_size_ptr_taken = (uint16_t)(block_size_ptr + new_block_size);
-                        fx_stw(record_size_ptr_taken, bytes_wanted);
-                        no_record = (uint16_t)(record_size_ptr_taken - 2);
-                        break;
-                    } else {
-                        chain_start = next_block_2;
-                        if (next_block_2 != 0) {
-                            continue;
-                        } else {
-                            no_record = 0;
-                            break;
-                        }
-                    }
-                }
-                break;
-            }
+    for (block = pool; block != 0; block = fx_ldw(block))
+        if (fx_ldw((uint16_t)(block + 2)) == bytes) {
+            fx_stw((uint16_t)(block + 2), (uint16_t)-bytes);
+            return block;
         }
+    for (block = pool; block != 0; block = fx_ldw(block)) {
+        size = fx_ldw((uint16_t)(block + 2));
+        spare = (uint16_t)(size - bytes);
+        if (spare & 0x8000)
+            continue;
+        if ((uint16_t)(spare - 4) & 0x8000) {
+            fx_stw((uint16_t)(block + 2), (uint16_t)-size);
+            return block;
+        }
+        fx_stw((uint16_t)(block + 2), spare);
+        fx_stw((uint16_t)(block + 2 + spare), bytes);
+        return (uint16_t)(block + spare);
     }
-    pool = bytes;
-    fx_unspill(stack);
-    record_ptr = no_record;
-    if (record_ptr == 0) {
-    } else {
-        if (FX_AT(pool_first) != pool) {
-        } else {
-        }
-        if (FX_AT(pool_second) != pool) {
-        } else {
-        }
-        record_size_ptr = (uint16_t)(record_ptr + 2);
-        record_size_word = fx_ldw(record_size_ptr);
-        clear_ptr = (uint16_t)(record_size_ptr + 2);
-        abs_record_size = record_size_word;
-        if (!(record_size_word & 0x8000)) {
-        } else {
-            abs_record_size = (uint16_t)((uint16_t)~abs_record_size + 1);
-        }
-        clear_bytes = (uint16_t)(abs_record_size - 4);
-        if (clear_bytes == 0) {
-        } else {
-            if (clear_bytes & 0x8000) {
-            } else {
-                count = clear_bytes;
-                for (;;) {
-                    fx_stb(clear_ptr, (uint8_t)0);
-                    clear_ptr = (uint16_t)(clear_ptr + 1);
-                    count = (uint16_t)(count - 1);
-                    if (count != 0) {
-                        continue;
-                    } else {
-                        break;
-                    }
-                }
-            }
-        }
-        fx_rec(record_ptr)->pool = pool;
-        records = fx_work.records;
-        fx_rec(record_ptr)->all_next = records;
-        fx_work.records = record_ptr;
-        if (records == 0) {
-        } else {
-            fx_rec(records)->all_prev = record_ptr;
-        }
-        flags1c = fx_rec(record_ptr)->flags1c;
-        fx_rec(record_ptr)->flags1c = (4 | flags1c);
-    }
-    return record_ptr;
+    return 0;
+}
+
+/* A record from a pool: the block (fx_pool_block) cleared past its header, its pool noted, put at the head of the
+   list of all records, and flags1c's bit 2 set */
+uint16_t FxPoolTake(uint16_t pool, uint16_t bytes)
+{
+    uint16_t record = fx_pool_block(pool, bytes), size, i, records;
+
+    if (record == 0)
+        return 0;
+    size = fx_ldw((uint16_t)(record + 2));
+    if (size & 0x8000)
+        size = (uint16_t)-size;
+    if (!((uint16_t)(size - 4) & 0x8000))
+        for (i = 4; i < size; i++)
+            fx_stb((uint16_t)(record + i), 0);
+    fx_rec(record)->pool = pool;
+    records = fx_work.records;
+    fx_rec(record)->all_next = records;
+    fx_work.records = record;
+    if (records != 0)
+        fx_rec(records)->all_prev = record;
+    fx_rec(record)->flags1c |= 4;
+    return record;
 }
 
 
@@ -311,7 +213,7 @@ void FxPoolsMerge(void)
  * record kept or 0, R9 and R7 from the last record seen; OV, S clear, Z
  * set; the last RAM address the last word read or written.
  */
-FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, uint16_t prior_keep_bit, uint16_t *stack)
+FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, uint16_t prior_keep_bit)
 {
     uint16_t list;
     uint16_t next;
@@ -393,12 +295,9 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
  */
 void FxRecordNew426(void)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t record;
 
-    *stack = 0x0240;
-    record = FxPoolTake(FX_AT(pool_first), 0x0034, stack);
+    record = FxPoolTake(FX_AT(pool_first), 0x0034);
     fx_work.record_arg = record;
     if (record == 0) {
     } else {
@@ -425,15 +324,12 @@ void FxRecordNew426(void)
  */
 void FxRecordNew422(void)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t record;
     uint16_t flags16;
     uint16_t list_422;
     uint16_t pool_fail_count;
 
-    *stack = 0x0240;
-    record = FxPoolTake(FX_AT(pool_second), 0x002A, stack);
+    record = FxPoolTake(FX_AT(pool_second), 0x002A);
     fx_work.record_arg = record;
     if (record == 0) {
     } else {
@@ -463,12 +359,9 @@ void FxRecordNew422(void)
  */
 void FxRecordNew424(void)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t record;
 
-    *stack = 0x0240;
-    record = FxPoolTake(FX_AT(pool_first), 0x0034, stack);
+    record = FxPoolTake(FX_AT(pool_first), 0x0034);
     fx_work.record_arg = record;
     if (record == 0) {
     } else {
@@ -493,12 +386,9 @@ void FxRecordNew424(void)
  */
 void FxRecordNewCamera(void)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t record;
 
-    *stack = 0x0240;
-    record = FxPoolTake(FX_AT(pool_first), 0x0034, stack);
+    record = FxPoolTake(FX_AT(pool_first), 0x0034);
     fx_work.record_arg = record;
     if (record == 0) {
     } else {
@@ -519,12 +409,9 @@ void FxRecordNewCamera(void)
  */
 void FxRecordNew42D(void)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t record;
 
-    *stack = 0x0240;
-    record = FxPoolTake(FX_AT(pool_first), 0x0034, stack);
+    record = FxPoolTake(FX_AT(pool_first), 0x0034);
     fx_work.record_arg = record;
     if (record == 0) {
     } else {
@@ -553,7 +440,7 @@ void FxRecordNew42D(void)
  * with R0 its new +$02; CY from the $1D70 compare; S, Z from R10; the
  * last RAM address R10.
  */
-FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t in_scratch_7, uint16_t in_scratch_9, uint16_t *stack)
+FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t in_scratch_7, uint16_t in_scratch_9)
 {
     uint16_t list;
     uint16_t pool;
@@ -568,19 +455,16 @@ FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t
     uint16_t block_size_ptr;
     uint16_t block_size_word;
 
-    fx_spill(stack);
     list = fx_rec(object)->contacts;
     if (list == 0) {
     } else {
-        fx_spill(stack);
         FxListClearBit0(object);
-        { FxListSweepResult r_ = FxListSweep(object, in_scratch_7, in_scratch_9, stack); in_scratch_7 = r_.last_next_rec; in_scratch_9 = r_.last_size_addr; };
-        fx_unspill(stack);
+        { FxListSweepResult r_ = FxListSweep(object, in_scratch_7, in_scratch_9); in_scratch_7 = r_.last_next_rec; in_scratch_9 = r_.last_size_addr; };
     }
     flags16 = fx_rec(object)->flags16;
     if ((flags16 & 2) == 0) {
     } else {
-        { FxObjectFreeChildrenResult r_ = FxObjectFreeChildren(object, in_scratch_7, in_scratch_9, stack); in_scratch_4 = r_.last_child_ptr; in_scratch_7 = r_.last_swept_record_out; in_scratch_9 = r_.last_swept_value_out; };
+        { FxObjectFreeChildrenResult r_ = FxObjectFreeChildren(object, in_scratch_7, in_scratch_9); in_scratch_4 = r_.last_child_ptr; in_scratch_7 = r_.last_swept_record_out; in_scratch_9 = r_.last_swept_value_out; };
     }
     all_prev = fx_rec(object)->all_prev;
     all_next = fx_rec(object)->all_next;
@@ -616,7 +500,6 @@ FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t
     } else {
         fx_stw(block_size_ptr, (uint16_t)((uint16_t)~block_size_word + 1));
     }
-    fx_unspill(stack);
     return (FxObjectFreeResult){in_scratch_4, in_scratch_7, in_scratch_9};
 }
 
@@ -632,14 +515,12 @@ FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t
  * on entry; R4 = 0; R11 = $8AC2 when any was freed; S, Z from R10; the
  * last RAM address R10.
  */
-FxObjectFreeChildrenResult FxObjectFreeChildren(uint16_t object, uint16_t last_swept_record, uint16_t last_swept_value, uint16_t *stack)
+FxObjectFreeChildrenResult FxObjectFreeChildren(uint16_t object, uint16_t last_swept_record, uint16_t last_swept_value)
 {
     uint16_t child_ptr;
     uint16_t next_child_ptr;
     uint16_t children_result;
 
-    fx_spill(stack);
-    fx_push(stack, object);
     children_result = fx_rec(object)->parts;
     for (;;) {
         child_ptr = children_result;
@@ -647,12 +528,10 @@ FxObjectFreeChildrenResult FxObjectFreeChildren(uint16_t object, uint16_t last_s
             break;
         } else {
             next_child_ptr = fx_rec(child_ptr)->part_next;
-            { FxObjectFreeResult r_ = FxObjectFree(child_ptr, next_child_ptr, last_swept_record, last_swept_value, stack); children_result = r_.children_result; last_swept_record = r_.sweep_result_7; last_swept_value = r_.sweep_result_9; };
+            { FxObjectFreeResult r_ = FxObjectFree(child_ptr, next_child_ptr, last_swept_record, last_swept_value); children_result = r_.children_result; last_swept_record = r_.sweep_result_7; last_swept_value = r_.sweep_result_9; };
             continue;
         }
     }
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxObjectFreeChildrenResult){child_ptr, last_swept_record, last_swept_value};
 }
 

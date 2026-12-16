@@ -50,8 +50,6 @@ FxFrameProgramResult FxFrameProgram(uint16_t draw_list_end)
 
 static FxFrameProgramResult frame_program(uint16_t draw_list_end)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t weather;
     uint16_t word_1c4;
     uint16_t notice_car;
@@ -67,7 +65,6 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
     } else {
         FxScreenClear();
     }
-    *stack = 0x0240;
     fx_work.model_1b4 = 0;
     if (race_full_window() || race_two_full_window()) {
         nshvc_profile_begin(perf_ground);
@@ -77,13 +74,11 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
     nshvc_profile_begin(perf_far);
     fx_far_pass();                      /* the objects past the near list's block, in view (fx_far.c) */
     nshvc_profile_end();
-    *stack = 0x0240;
     nshvc_profile_begin(perf_near);
-    fx_far_parked(stack);               /* every object, near and far, in one order by depth (fx_far.c) */
+    fx_far_parked();               /* every object, near and far, in one order by depth (fx_far.c) */
     nshvc_profile_end();
     fx_draw_held_by_view(0);
     fx_draw_water();                    /* with the depth test the see-through water after the solid 3D (fx_draw.c) */
-    *stack = 0x0240;
     fx_cmode(0);
     weather_record = fx_work.view_record;
     weather_record_ptr = weather_record;
@@ -96,15 +91,15 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
                 fx_work.weather = 0;
             } else {
                 weather = 2;
-                weather_record_ptr = FxWeatherDraw(weather, 0x0050, weather_record_ptr, stack);
+                weather_record_ptr = FxWeatherDraw(weather, 0x0050, weather_record_ptr);
             }
         } else {
             fx_work.effect_max = 0x0010;
             weather = 1;
-            weather_record_ptr = FxWeatherDraw(weather, 0x0050, weather_record_ptr, stack);
+            weather_record_ptr = FxWeatherDraw(weather, 0x0050, weather_record_ptr);
         }
     }
-    last_plot_result = FxEffectsRun(weather_record_ptr, stack);
+    last_plot_result = FxEffectsRun(weather_record_ptr);
     fx_draw_world_end();                /* the text is on the screen, not in the world (fx_draw.c) */
     fx_work.effect_max = 0;
     /* The nearest car's label (its arrow, when it is behind the player's) is
@@ -114,7 +109,7 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
        2026-11-30: "Hide the green arrows indicating cars behind you when
        you're in isometric mode, since those don't make sense to show then"). */
     if (!fx_view_on()) {
-        { FxTextNoticeResult r_ = FxTextNotice(last_plot_result, stack); text_draw_result = r_.text_draw_result; notice_car = r_.notice_car; };
+        { FxTextNoticeResult r_ = FxTextNotice(last_plot_result); text_draw_result = r_.text_draw_result; notice_car = r_.notice_car; };
         fx_rpix((uint8_t)text_draw_result, (uint8_t)notice_car);
     }
     return (FxFrameProgramResult){};
@@ -137,7 +132,7 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
  * Exit: as the last object leaves the registers, flags and RAM; R14 and
  * the ROM buffer move as on the Super FX.
  */
-FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
+FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end)
 {
     uint16_t restored_model_ptr_kept;
     uint16_t draw_list;
@@ -204,7 +199,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     draw_list = fx_work.draw_list;
     object_ptr = draw_list;
     if (draw_list != 0) {
-        fx_spill(stack);
         for (;;) {
             fx_romb(0);
             fx_cmode(0);
@@ -313,7 +307,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                         model_points_check = fx_work.points;
                         if (model_points_check == 0) {
                         } else {
-                            FxModelDraw(stack);
+                            FxModelDraw();
                         }
                     } else {
                         model_1b4 = fx_work.model_1b4;
@@ -328,7 +322,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             model_points_check = fx_work.points;
                             if (model_points_check == 0) {
                             } else {
-                                FxModelDraw(stack);
+                                FxModelDraw();
                             }
                         } else {
                             fx_romb(0);
@@ -341,7 +335,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             sprite_geometry_ptr = fx_work.geometry;
                             if (sprite_geometry_ptr == 0) {
                             } else {
-                                { FxObjectSpriteResult r_ = FxObjectSprite(8, draw_list_end, stack); draw_list_end = r_.source_row_accum_out; };
+                                { FxObjectSpriteResult r_ = FxObjectSprite(8, draw_list_end); draw_list_end = r_.source_row_accum_out; };
                             }
                         }
                     }
@@ -371,10 +365,10 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             model_150 = fx_work.model_150;
                             model_148_2 = fx_work.model_148;
                             model_14e = fx_work.model_14e;
-                            FxEffectsAdd(points_total_2, model_150, model_148_2, model_14e, stack);
+                            FxEffectsAdd(points_total_2, model_150, model_148_2, model_14e);
                         }
                         model_148_3 = fx_work.model_148;
-                        draw_list_end = FxParticlesDraw(model_148_3, stack);
+                        draw_list_end = FxParticlesDraw(model_148_3);
                     }
                 }
             }
@@ -388,7 +382,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                 continue;
             }
         }
-        fx_unspill(stack);
         return (FxObjectsDrawResult){};
     } else {
         return (FxObjectsDrawResult){};
@@ -410,18 +403,18 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
  * Exit: as the code leaves the registers, flags and RAM; R14 and the
  * ROM buffer move as on the Super FX.
  */
-static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_list_end, uint16_t *stack);
+static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_list_end);
 
 /* The sprite, or a solid in its place (fx_solid.c), drawn as it returns. */
-FxObjectSpriteResult FxObjectSprite(uint16_t sprite_scale, uint16_t draw_list_end, uint16_t *stack)
+FxObjectSpriteResult FxObjectSprite(uint16_t sprite_scale, uint16_t draw_list_end)
 {
-    FxObjectSpriteResult r = object_sprite(sprite_scale, draw_list_end, stack);
+    FxObjectSpriteResult r = object_sprite(sprite_scale, draw_list_end);
 
     fx_solid_end();
     return r;
 }
 
-static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_list_end, uint16_t *stack)
+static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_list_end)
 {
     uint16_t place_x = 0, place_y = 0, place_size = 0;  /* the place projected, for fx_sprite_place */
     uint16_t x;
@@ -469,10 +462,8 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t clip_width_recheck;
     uint16_t screen_position_x_2;
 
-    fx_spill(stack);
     depth_positive = fx_work.turned[2];
     if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x0080) & 0x8000) && !fx_solid_tree_now()) {
-        fx_unspill(stack);
         return (FxObjectSpriteResult){draw_list_end};
     } else {
         /* A tree drawn in 3D (fx_solid.c) is drawn whatever its middle's
@@ -498,7 +489,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             ce_2 = size_negated;
             if (size_negated != 0) {
             } else {
-                fx_unspill(stack);
                 return (FxObjectSpriteResult){draw_list_end};
             }
         } else {
@@ -550,7 +540,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             ce_2 = size_1;
             if (size_1 != 0) {
             } else {
-                fx_unspill(stack);
                 return (FxObjectSpriteResult){draw_list_end};
             }
         }
@@ -566,7 +555,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
         FxSpriteMaterial(sprite_material, screen_position_y, scale);
         sprite_visible = fx_work.face_word;
         if (sprite_visible == 0) {
-            fx_unspill(stack);
             return (FxObjectSpriteResult){draw_list_end};
         } else {
             ce_3 = fx_work.model_ce;
@@ -586,7 +574,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             if (!((uint16_t)((uint16_t)(sprite_left_x - sprite_clip_x) - 1) & 0x8000)) {
                 clip_width_recheck = fx_work.view_right;
                 if (!((uint16_t)(sprite_left_x - clip_width_recheck) & 0x8000)) {
-                    fx_unspill(stack);
                     return (FxObjectSpriteResult){draw_list_end};
                 } else {
                     bc = fx_work.model_bc;
@@ -607,15 +594,13 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                         {
                             uint16_t accum = fx_sprite_shrink(ce_4, c8, texel_step, ba_2, bc_2, tex_bank, tex_base, tex_mask_2);
 
-                            fx_unspill(stack);
                             return (FxObjectSpriteResult){accum};
                         }
                     } else {
-                        { FxObjectSpriteRowsResult tr_ = FxObjectSpriteRows(ce_3, c8, stack); return (FxObjectSpriteResult){tr_.row_error_out}; }
+                        { FxObjectSpriteRowsResult tr_ = FxObjectSpriteRows(ce_3, c8); return (FxObjectSpriteResult){tr_.row_error_out}; }
                     }
                 }
             } else {
-                fx_unspill(stack);
                 return (FxObjectSpriteResult){draw_list_end};
             }
         }
@@ -639,7 +624,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
  * Exit: as the code leaves the registers, flags and RAM; R14 and the
  * ROM buffer move as on the Super FX.
  */
-FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale, uint16_t *stack)
+FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale)
 {
     uint16_t ba;
     uint16_t bc;
@@ -672,7 +657,6 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     {
         uint16_t error = fx_sprite_magnify(c8, texel_step_even, ba, bc, tex_bank, tex_base, tex_mask);
 
-        fx_unspill(stack);
         return (FxObjectSpriteRowsResult){0, 0, error};
     }
 }
@@ -691,7 +675,7 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
  * Exit: R0-R9 as the last slot left them; $01D0 = the seed; R12, R13
  * the loop; the rest as the code leaves them.
  */
-void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t count, uint16_t *stack)
+void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t count)
 {
     uint16_t count_2;
     uint16_t all_next;
@@ -747,7 +731,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
     uint16_t kind7_count_less_one;
     uint16_t particles_left_after;
 
-    fx_spill(stack);
     particles_left = count;
     fx_romb(0x0014);
     slot_ptr = 0x273E;
@@ -900,7 +883,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
         }
     }
     fx_work.effects_seed = random_seed;
-    fx_unspill(stack);
     return;
 }
 
@@ -918,7 +900,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
  * Exit: R0 = 0; R1 past the words at $2688; R2 = 0; R12 = 0; R13 the
  * last loop; S and Z from R10; the last RAM address R10.
  */
-uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
+uint16_t FxWeatherReset(uint16_t weather)
 {
     uint16_t count;
     uint16_t count_2;
@@ -929,7 +911,6 @@ uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
     uint16_t drops_left;
 
     fx_work.weather = weather;
-    fx_spill(stack);
     drop_count = 0x0050;
     drop_ptr = 0x2864;
     drop_phase = 0;
@@ -970,7 +951,6 @@ uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
             break;
         }
     }
-    fx_unspill(stack);
     return drop_count;
 }
 
@@ -987,7 +967,7 @@ uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
  * address.
  * Exit: $01D0 = the seed; the rest as the code leaves them.
  */
-uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16_t *stack)
+uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y)
 {
     int drop_x_in_box = 0;
     int drop_y_in_box = 0;
@@ -1091,7 +1071,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
 
     init_2b94 = fx_work.weather;
     if (weather != init_2b94) {
-        return FxWeatherReset(weather, stack);
+        return FxWeatherReset(weather);
     }
     if (weather == 1) {
     } else {
@@ -1100,7 +1080,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
             return plot_y;
         }
     }
-    fx_spill(stack);
     fx_weather_begin(weather);          /* the drops drawn at the window's pixels and across the view (fx_weather.c) */
     effect_seed = fx_work.effects_seed;
     count = drops;
@@ -1422,7 +1401,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
     }
     fx_weather_end();
     fx_work.effects_seed = effect_seed;
-    fx_unspill(stack);
     return plot_y;
 }
 

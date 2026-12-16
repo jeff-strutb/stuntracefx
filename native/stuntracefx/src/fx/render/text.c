@@ -25,7 +25,7 @@
  * or, when nothing is drawn, R0 and R1 as the last test left them; S and
  * Z from R10; the last RAM address R10.
  */
-FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
+FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg)
 {
     uint16_t end_x;
     uint16_t near_x;
@@ -38,7 +38,6 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
     uint16_t notice_flags;
     uint16_t view_center_x;
 
-    fx_spill(stack);
     notice_flags = fx_work.replay_flags;
     end_x = 1;
     if ((notice_flags & end_x) != 0) {
@@ -71,7 +70,7 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
                         fx_romb(1);
                         /* $01:D1CB: each car's message, by its number */
                         fx_work.text_notice = fx_rom_word_in(1, (uint16_t)(0xD1CB + 2 * fx_rec(prev_text_arg)->car_number));
-                        { FxTextDrawResult r_ = FxTextDraw(text_x_max, stack); end_x = r_.end_x; prev_text_arg = r_.end_y; };
+                        { FxTextDrawResult r_ = FxTextDraw(text_x_max); end_x = r_.end_x; prev_text_arg = r_.end_y; };
                         fx_work.text_notice = 0;
                     } else {
                     }
@@ -83,7 +82,6 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
         }
     } else {
     }
-    fx_unspill(stack);
     return (FxTextNoticeResult){end_x, prev_text_arg};
 }
 
@@ -97,11 +95,8 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
  */
 void FxTextProgram(uint16_t text_ptr)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
 
-    *stack = 0x0240;
-    FxTextDraw(text_ptr, stack);
+    FxTextDraw(text_ptr);
     return;
 }
 
@@ -149,13 +144,12 @@ static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint1
     }
 }
 
-FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
+FxTextDrawResult FxTextDraw(uint16_t entry_x)
 {
     uint16_t text_x = fx_work.text_x, y = fx_work.text_y, x, at = fx_work.text_notice;
     uint16_t line_height = 0x0020, palette = 0x2702;
     int small = 0;
 
-    fx_spill(stack);
     fx_cmode(0);
     if (at != 0) {
         x = text_x;
@@ -239,7 +233,6 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
         }
     }
     fx_rpix((uint8_t)entry_x, (uint8_t)y);
-    fx_unspill(stack);
     return (FxTextDrawResult){entry_x, y};
 }
 

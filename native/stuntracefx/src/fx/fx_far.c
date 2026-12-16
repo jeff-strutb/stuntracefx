@@ -205,7 +205,7 @@ static int merged_order(const void *a, const void *b)
     return x->seq < y->seq ? -1 : x->seq > y->seq;
 }
 
-static void merged_pass(uint16_t *stack)
+static void merged_pass(void)
 {
     static Merged e[SLOTS + FX_FAR_MAX];
     static uint8_t by_slot[SLOTS][SLOT_SIZE];
@@ -296,9 +296,8 @@ static void merged_pass(uint16_t *stack)
             slot_original[k] = (uint16_t)(SLOT_FIRST + e[b + k].at * SLOT_SIZE);
         }
         fx_work.draw_list = SLOT_FIRST;
-        *stack = 0x0240;
         fx_work.model_1b4 = 0;
-        (void)FxObjectsDraw(0, stack);
+        (void)FxObjectsDraw(0);
         fx_ground_object_end();
     }
     fx_draw_flush();
@@ -309,9 +308,9 @@ static void merged_pass(uint16_t *stack)
     fxs = state;
 }
 
-void fx_far_parked(uint16_t *stack)
+void fx_far_parked(void)
 {
-    merged_pass(stack);
+    merged_pass();
 }
 
 uint16_t fx_far_original(uint16_t record)

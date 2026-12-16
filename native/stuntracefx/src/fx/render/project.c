@@ -32,7 +32,7 @@
  * R12, R13 as FxRatioClamp leaves them; R10 as at entry; the last RAM
  * address R10; S and Z from R10; OV and CY from the last SUB R2.
  */
-FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t depth, uint16_t *stack)
+FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t depth)
 {
     uint16_t divisor;
     uint16_t clip_top;
@@ -80,7 +80,6 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
     uint16_t screen_center_x;
     uint16_t screen_center_y;
 
-    fx_spill(stack);
     depth_is_zero = (depth == 0);
     divisor = depth;
     if (!(depth & 0x8000)) {
@@ -94,21 +93,21 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             if (point_y & 0x8000) {
                 abs_point_y_2 = (uint16_t)((uint16_t)~point_y + 1);
                 if (abs_point_x < abs_point_y_2) {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y_2, abs_point_x, divisor, stack); results_x = r_.results_x; results_y = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y_2, abs_point_x, divisor); results_x = r_.results_x; results_y = r_.results_y; };
                     results_y_2 = (uint16_t)((uint16_t)~results_x + 1);
                     results_x_2 = (uint16_t)((uint16_t)~results_y + 1);
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x, abs_point_y_2, divisor, stack); results_x_3 = r_.results_x; results_y_3 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x, abs_point_y_2, divisor); results_x_3 = r_.results_x; results_y_3 = r_.results_y; };
                     results_y_2 = (uint16_t)((uint16_t)~results_y_3 + 1);
                     results_x_2 = (uint16_t)((uint16_t)~results_x_3 + 1);
                 }
             } else {
                 if (abs_point_x < point_y) {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_y, abs_point_x, divisor, stack); results_x_4 = r_.results_x; results_y_4 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_y, abs_point_x, divisor); results_x_4 = r_.results_x; results_y_4 = r_.results_y; };
                     results_y_2 = results_x_4;
                     results_x_2 = (uint16_t)((uint16_t)~results_y_4 + 1);
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x, point_y, divisor, stack); results_x_5 = r_.results_x; results_y_2 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x, point_y, divisor); results_x_5 = r_.results_x; results_y_2 = r_.results_y; };
                     results_x_2 = (uint16_t)((uint16_t)~results_x_5 + 1);
                 }
             }
@@ -116,20 +115,20 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             if (point_y & 0x8000) {
                 abs_point_y = (uint16_t)((uint16_t)~point_y + 1);
                 if (point_x < abs_point_y) {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y, point_x, divisor, stack); results_x_6 = r_.results_x; results_y_5 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y, point_x, divisor); results_x_6 = r_.results_x; results_y_5 = r_.results_y; };
                     results_x_2 = results_y_5;
                     results_y_2 = (uint16_t)((uint16_t)~results_x_6 + 1);
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_x, abs_point_y, divisor, stack); results_x_2 = r_.results_x; results_y_6 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_x, abs_point_y, divisor); results_x_2 = r_.results_x; results_y_6 = r_.results_y; };
                     results_y_2 = (uint16_t)((uint16_t)~results_y_6 + 1);
                 }
             } else {
                 if (point_x < point_y) {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_y, point_x, divisor, stack); results_x_7 = r_.results_x; results_y_7 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_y, point_x, divisor); results_x_7 = r_.results_x; results_y_7 = r_.results_y; };
                     results_x_2 = results_y_7;
                     results_y_2 = results_x_7;
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_x, point_y, divisor, stack); results_x_2 = r_.results_x; results_y_2 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_x, point_y, divisor); results_x_2 = r_.results_x; results_y_2 = r_.results_y; };
                 }
             }
         }
@@ -141,19 +140,19 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             if (point_y & 0x8000) {
                 abs_point_y_4 = (uint16_t)((uint16_t)~point_y + 1);
                 if (abs_point_x_2 < abs_point_y_4) {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y_4, abs_point_x_2, abs_depth, stack); results_x_8 = r_.results_x; results_y_8 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y_4, abs_point_x_2, abs_depth); results_x_8 = r_.results_x; results_y_8 = r_.results_y; };
                     results_x_2 = results_y_8;
                     results_y_2 = results_x_8;
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x_2, abs_point_y_4, abs_depth, stack); results_x_2 = r_.results_x; results_y_2 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x_2, abs_point_y_4, abs_depth); results_x_2 = r_.results_x; results_y_2 = r_.results_y; };
                 }
             } else {
                 if (abs_point_x_2 < point_y) {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_y, abs_point_x_2, abs_depth, stack); results_x_9 = r_.results_x; results_y_9 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_y, abs_point_x_2, abs_depth); results_x_9 = r_.results_x; results_y_9 = r_.results_y; };
                     results_x_2 = results_y_9;
                     results_y_2 = (uint16_t)((uint16_t)~results_x_9 + 1);
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x_2, point_y, abs_depth, stack); results_x_2 = r_.results_x; results_y_10 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_x_2, point_y, abs_depth); results_x_2 = r_.results_x; results_y_10 = r_.results_y; };
                     results_y_2 = (uint16_t)((uint16_t)~results_y_10 + 1);
                 }
             }
@@ -161,20 +160,20 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             if (point_y & 0x8000) {
                 abs_point_y_3 = (uint16_t)((uint16_t)~point_y + 1);
                 if (point_x < abs_point_y_3) {
-                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y_3, point_x, abs_depth, stack); results_x_10 = r_.results_x; results_y_11 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(abs_point_y_3, point_x, abs_depth); results_x_10 = r_.results_x; results_y_11 = r_.results_y; };
                     results_y_2 = results_x_10;
                     results_x_2 = (uint16_t)((uint16_t)~results_y_11 + 1);
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_x, abs_point_y_3, abs_depth, stack); results_x_11 = r_.results_x; results_y_2 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_x, abs_point_y_3, abs_depth); results_x_11 = r_.results_x; results_y_2 = r_.results_y; };
                     results_x_2 = (uint16_t)((uint16_t)~results_x_11 + 1);
                 }
             } else {
                 if (point_x < point_y) {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_y, point_x, abs_depth, stack); results_x_12 = r_.results_x; results_y_12 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_y, point_x, abs_depth); results_x_12 = r_.results_x; results_y_12 = r_.results_y; };
                     results_x_2 = (uint16_t)((uint16_t)~results_y_12 + 1);
                     results_y_2 = (uint16_t)((uint16_t)~results_x_12 + 1);
                 } else {
-                    { FxRatioClampResult r_ = FxRatioClamp(point_x, point_y, abs_depth, stack); results_x_13 = r_.results_x; results_y_13 = r_.results_y; };
+                    { FxRatioClampResult r_ = FxRatioClamp(point_x, point_y, abs_depth); results_x_13 = r_.results_x; results_y_13 = r_.results_y; };
                     results_x_2 = (uint16_t)((uint16_t)~results_x_13 + 1);
                     results_y_2 = (uint16_t)((uint16_t)~results_y_13 + 1);
                 }
@@ -224,7 +223,6 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             }
         }
     }
-    fx_unspill(stack);
     return (FxProjectPointResult){((uint16_t)((0x001F ^ outcode_xy) << 8 | (0x001F ^ outcode_xy) >> 8) | outcode_xy), screen_x, screen_y};
 }
 
@@ -307,7 +305,7 @@ FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_pos
  * the last RAM address R10. R14 and the ROM buffer move as on the Super
  * FX.
  */
-FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux_a, uint16_t depth, uint16_t entry_aux_c, uint16_t *stack, uint16_t count, uint16_t entry_aux_b)
+FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux_a, uint16_t depth, uint16_t entry_aux_c, uint16_t count, uint16_t entry_aux_b)
 {
     uint16_t xor;
     uint16_t center_x;
@@ -335,12 +333,10 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
         }
     }
     if (!((uint16_t)((uint16_t)(0 - depth) + 0x0100) & 0x8000)) {
-        fx_spill(stack);
-        { FxProjectPointResult r_ = FxProjectPoint(x, y, depth, stack); xor = r_.xor; screen_position_x = r_.screen_position_x; screen_position_y = r_.screen_position_y; };
+        { FxProjectPointResult r_ = FxProjectPoint(x, y, depth); xor = r_.xor; screen_position_x = r_.screen_position_x; screen_position_y = r_.screen_position_y; };
         reloaded_aux_a = fx_work.turned[0];
         reloaded_aux_b = fx_work.turned[1];
         reloaded_aux_c = fx_work.turned[2];
-        fx_unspill(stack);
         return (FxProjectVertexResult){xor, screen_position_x, screen_position_y, reloaded_aux_a, reloaded_aux_c, reloaded_aux_b};
     } else {
                 scale_factor = fx_depth_scale((uint16_t)(depth >> 1));

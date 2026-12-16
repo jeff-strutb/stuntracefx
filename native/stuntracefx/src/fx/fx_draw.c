@@ -23,7 +23,6 @@
 #include "video/video.h"
 
 _Alignas(16) uint8_t fx_ram[0x20000];
-uint16_t fx_stack_words[0x8000];
 FxState fxs;
 
 /*
@@ -3100,11 +3099,10 @@ void fx_draw_queued(void)
     fxs = keep;
 }
 
-FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr, uint16_t *stack, uint16_t rom_at)
+FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr, uint16_t rom_at)
 {
     uint32_t i, n = fx_face_count();
 
-    (void)stack;
     if (n) {
         blocks_flush();
         for (i = 0; i < n; i++)

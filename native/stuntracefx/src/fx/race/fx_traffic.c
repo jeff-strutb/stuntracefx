@@ -32,7 +32,7 @@
  * R7 = 0; R9 = the old +$42; the other registers from the last car tested;
  * S, Z from R10; the last RAM address R10.
  */
-FxTrafficSidesResult FxTrafficSides(uint16_t entry_scratch_b, uint16_t car_record, uint16_t *stack)
+FxTrafficSidesResult FxTrafficSides(uint16_t entry_scratch_b, uint16_t car_record)
 {
     uint16_t cars;
     uint16_t me_x;
@@ -78,7 +78,6 @@ FxTrafficSidesResult FxTrafficSides(uint16_t entry_scratch_b, uint16_t car_recor
     uint16_t stored_dy_again;
     uint16_t stored_dz_again;
 
-    fx_spill(stack);
     sides = fx_rec(car_record)->sides;
     half_x = fx_rec(car_record)->pos_x;
     fx_work.turned_point[0] = half_x;
@@ -187,7 +186,6 @@ FxTrafficSidesResult FxTrafficSides(uint16_t entry_scratch_b, uint16_t car_recor
             break;
         }
     }
-    fx_unspill(stack);
     return (FxTrafficSidesResult){entry_scratch_b, other_car, sides};
 }
 
@@ -210,7 +208,7 @@ FxTrafficSidesResult FxTrafficSides(uint16_t entry_scratch_b, uint16_t car_recor
  * R9 = 0; R8, R6, R5, R7, R2 as set up; the others from the last car; S,
  * Z from R10; the last RAM address R10.
  */
-FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, uint16_t *stack)
+FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record)
 {
     uint16_t push_strength_kept;
     uint16_t y;
@@ -243,8 +241,6 @@ FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, ui
     uint16_t push_strength_x2;
     uint16_t distance_minus_radius;
 
-    fx_spill(stack);
-    fx_push(stack, car_record);
     half_x = fx_rec(car_record)->pos_x;
     y = fx_rec(car_record)->pos_y;
     car_z = fx_rec(car_record)->pos_z;
@@ -314,8 +310,6 @@ FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, ui
             break;
         }
     }
-    fx_unspill(stack);
-    fx_unspill(stack);
     return (FxSpreadCarsResult){entry_distance, y, car_z, other_car};
 }
 
@@ -341,7 +335,7 @@ FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record, ui
  * 0; R7 = the nearest car; R11 = $D002 when it got that far; S, Z from
  * R10; the last RAM address R10.
  */
-void FxNearestCar(uint16_t prev_nearest_car, uint16_t *stack)
+void FxNearestCar(uint16_t prev_nearest_car)
 {
     uint16_t cars;
     uint16_t new_z;
@@ -376,7 +370,6 @@ void FxNearestCar(uint16_t prev_nearest_car, uint16_t *stack)
     uint16_t smoothed_gap_check;
     uint16_t smoothed_gap_stored;
 
-    fx_spill(stack);
     me_car_raw = fx_work.player1;
     me_car = me_car_raw;
     if (me_car_raw != 0) {
@@ -478,24 +471,20 @@ void FxNearestCar(uint16_t prev_nearest_car, uint16_t *stack)
                     near_side = 0x000F;
                 }
                 fx_work.near_side = near_side;
-                fx_unspill(stack);
                 return;
             } else {
                 fx_work.smoothed_gap = 0xFFFF;
                 fx_work.near_car = 0;
-                fx_unspill(stack);
                 return;
             }
         } else {
             fx_work.smoothed_gap = 0xFFFF;
             fx_work.near_car = 0;
-            fx_unspill(stack);
             return;
         }
     } else {
         fx_work.smoothed_gap = 0xFFFF;
         fx_work.near_car = 0;
-        fx_unspill(stack);
         return;
     }
 }

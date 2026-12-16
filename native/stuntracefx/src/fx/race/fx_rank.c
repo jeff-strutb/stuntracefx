@@ -25,7 +25,7 @@
  * with cars: R9 = their number + 1, R1-R7 from the last FxRankNext, R11 =
  * $CE54; S, Z from R10; the last RAM address R10.
  */
-uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
+uint16_t FxRankCars(uint16_t candidate_car_in)
 {
     uint16_t cars;
     uint16_t rank;
@@ -35,7 +35,6 @@ uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
     uint16_t clear_car;
     uint16_t pulled_car;
 
-    fx_spill(stack);
     cars = fx_work.cars;
     next_car = cars;
     if (cars == 0) {
@@ -65,7 +64,6 @@ uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
             }
         }
     }
-    fx_unspill(stack);
     return candidate_car_in;
 }
 
