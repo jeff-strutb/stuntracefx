@@ -55,86 +55,13 @@ typedef enum {
 } FxHandler;
 
 
-#define FX_CLIP_END1_ATTR2 0x008E
-#define FX_CLIP_END2_ATTR1 0x008C
-#define FX_CLIP_KEPT_X 0x009A
-#define FX_CLIP_KEPT_Y 0x009C
-#define FX_CLIP_KEPT_Z 0x009E
-#define FX_CLIP_STACK 0x00A0
 #define FX_CONTACT_BYTES 0x0012
-#define FX_GAUGE_LEFT 0x01CA
-#define FX_GAUGE_RIGHT 0x01CE
-#define FX_GAUGE_TOP 0x01AC
-#define FX_GAUGE_TOP_INNER 0x01AE
-#define FX_LEFT_DU 0x0078
-#define FX_LEFT_DV 0x0084
-#define FX_LEFT_U_PREV 0x0074
-#define FX_LEFT_V 0x007C
-#define FX_LEFT_V_PREV 0x0080
-#define FX_LIGHT_LOCAL_X 0x0106
-#define FX_LIGHT_LOCAL_Y 0x0108
-#define FX_LIGHT_LOCAL_Z 0x010A
-#define FX_LIGHT_X 0x0100
-#define FX_LIGHT_Y 0x0102
-#define FX_LIGHT_Z 0x0104
-#define FX_LIST_END 0x005C
-#define FX_MATERIAL_MASK 0x0046
-#define FX_MATRIX_PACKED_0 0x0128
-#define FX_MATRIX_PACKED_1 0x012A
-#define FX_MATRIX_PACKED_2 0x012C
-#define FX_MATRIX_PACKED_3 0x012E
-#define FX_MATRIX_PACKED_4 0x0130
-#define FX_MATRIX_W 0x00E4
-#define FX_MODEL_118 0x0118
-#define FX_MODEL_11E 0x011E
-#define FX_MODEL_124 0x0124
-#define FX_MODEL_148 0x0148
-#define FX_MODEL_14E 0x014E
-#define FX_MODEL_150 0x0150
-#define FX_MODEL_1B4 0x01B4
-#define FX_MODEL_1B6 0x01B6
-#define FX_MODEL_96 0x0096
-#define FX_MODEL_BA 0x00BA
-#define FX_MODEL_BC 0x00BC
-#define FX_MODEL_BE 0x00BE
-#define FX_MODEL_C8 0x00C8
-#define FX_MODEL_CE 0x00CE
-#define FX_MODEL_D2 0x00D2
-#define FX_MODEL_FLAGS 0x0054
-#define FX_MODEL_RETURN_AT 0x0056
 #define FX_NEAR_BAND 0x2646
 #define FX_NEAR_CAR 0x2648
 #define FX_NEAR_SIDE 0x2644
-#define FX_OBJECT_KIND 0x0048
-#define FX_OUTCODES 0x014A
 #define FX_PART_BYTES 0x0052
-#define FX_POINTS_TOTAL 0x0144
 #define FX_POINTS_W 0x2488
-#define FX_POINT_COUNT 0x0146
-#define FX_RIGHT_DV 0x0086
-#define FX_RIGHT_SLOPE 0x006E
-#define FX_RIGHT_U 0x0072
-#define FX_RIGHT_U_PREV 0x0076
-#define FX_RIGHT_V 0x007E
-#define FX_SHADE_AT 0x0052
-#define FX_SHADE_TABLE 0x004C
-#define FX_SPRITE_CLIP_W 0x00B4
-#define FX_SPRITE_CLIP_X 0x00B2
-#define FX_SPRITE_COLOUR 0x00AC
-#define FX_SPRITE_MATERIAL 0x00D6
-#define FX_SPRITE_SIZE 0x00AA
-#define FX_SPRITE_X 0x01D2
-#define FX_SPRITE_Y 0x01D4
 #define FX_STACK 0x0240
-#define FX_TEX_BANK 0x00A6
-#define FX_TEX_BASE 0x00A8
-#define FX_TEX_MASK 0x00D4
-#define FX_TEX_U_OFF 0x00C0
-#define FX_TEX_V_OFF 0x00C2
-#define FX_VERTEX_COUNT_SAVE 0x0098
-#define GSU_IN_A2 0x00A2
-#define GSU_IN_A4 0x00A4
-#define GSU_VECTORS 0x0116
 #define ROT_COS_TABLE 0x973E
 #define ROT_SIN_TABLE 0x96FE
 
@@ -278,47 +205,141 @@ static inline FxContact *fx_contact(uint16_t h) { return (FxContact *)(void *)&f
  * from step to step ($1080-$2BFF), as fields. Like the records, they are still laid over the chip's RAM at the
  * original's places ($xxxx in the comments), because code still reaches some by a computed place (FX_AT names a
  * field's place for it) and the pictures between steps copy the RAM whole; they leave it, as the plan's FxShared,
- * once nothing does. The renderer's own scratch in $0000-$03FF is not here: it becomes locals when the drawing is
- * converted.
+ * once nothing does. The renderer's scratch in $0000-$03FF is here too, under the names its code gives it.
  */
 typedef struct __attribute__((may_alias)) FxWork {
-    uint8_t pad_0000[0x0020];
+    uint8_t pad_0000[0x0012];
+    uint16_t saved_stack;                   /* $0012: the stack pointer, kept while a model draws */
+    uint8_t pad_0014[0x0002];
+    uint16_t geometry;                      /* $0016: a model's or sprite's geometry in the cartridge */
+    uint16_t points;                        /* $0018: a model's points in the cartridge */
+    uint16_t model_at;                      /* $001A: the model's next command in the cartridge */
+    uint16_t model_bank;                    /* $001C: the cartridge bank the model is in */
+    uint16_t points_out;                    /* $001E: where the turned points go */
     uint16_t angles[3];                     /* $0020-$0024: the angles a matrix is made from (FXIN_ANGLES): x, y, z */
     uint16_t turned[3];                     /* $0026-$002A: a vector turned by the view (FXIN_ROTATED), the view's offset for the particles */
     uint16_t vector_y;                      /* $002C: a vector's y (FXIN_VECTOR_Y), a new car's y */
     uint16_t vector_z;                      /* $002E: its z (FXIN_VECTOR_Z), a new car's z */
-    uint8_t pad_0030[0x0004];
+    uint16_t model_scale;                   /* $0030: the model's scale */
+    uint16_t detail_level;                  /* $0032: the model's detail level, the points' count */
     uint16_t view_centre_x;                 /* $0034 */
     uint16_t view_centre_y;                 /* $0036 */
     uint16_t view_left;                     /* $0038-$003E: the view's edges */
     uint16_t view_right;
     uint16_t view_top;
     uint16_t view_bottom;
-    uint8_t pad_0040[0x000E];
+    union {
+        uint16_t vertex_count;              /* $0040: the polygon's vertices */
+        uint16_t angle_result;              /* the angle FxAngleOf gives the main CPU (FXIN_ANGLE_RESULT) */
+    };
+    uint16_t face_word;                     /* $0042: the face's word: untextured, its sign, a sprite seen */
+    uint16_t part_word;                     /* $0044: the model part's word */
+    uint16_t material_mask;                 /* $0046 */
+    uint16_t object_kind;                   /* $0048 */
+    uint16_t material_table;                /* $004A */
+    uint16_t shade_table;                   /* $004C */
     uint16_t shade_base;                    /* $004E: the faces' colour tables' base */
     uint16_t course_models;                 /* $0050: the course's model table in bank 3 */
-    uint8_t pad_0052[0x0016];
+    uint16_t shade_at;                      /* $0052 */
+    uint16_t model_flags;                   /* $0054 */
+    uint16_t model_return;                  /* $0056: where the model's program goes back to */
+    uint16_t colour;                        /* $0058: the face's or sprite's colour */
+    uint16_t poly_list;                     /* $005A: the polygon's vertex list */
+    uint16_t list_end;                      /* $005C */
+    uint8_t pad_005E[0x0002];
+    uint16_t clip_in;                       /* $0060: the clipper's vertex list in */
+    uint16_t clip_out;                      /* $0062: and out */
+    uint8_t pad_0064[0x0004];
     uint16_t vector_x;                      /* $0068: a vector's x (FXIN_VECTOR_X), a new car's x */
-    uint8_t pad_006A[0x0028];
+    uint16_t vector_b_x;                    /* $006A: a second vector's x (a normal, a corner) */
+    uint8_t pad_006C[0x0002];
+    uint16_t right_slope;                   /* $006E-$0088: the edges' steps across the polygon */
+    uint8_t pad_0070[0x0002];
+    uint16_t right_u;
+    uint16_t left_u_prev;
+    uint16_t right_u_prev;
+    uint16_t left_du;
+    uint8_t pad_007A[0x0002];
+    uint16_t left_v;
+    uint16_t right_v;
+    uint16_t left_v_prev;
+    uint8_t pad_0082[0x0002];
+    uint16_t left_dv;
+    uint16_t right_dv;
+    uint16_t uv_at;
+    uint16_t clip_start_attr1;              /* $008A-$0090: the clipped edge's ends' attributes */
+    uint16_t clip_end2_attr1;
+    uint16_t clip_end1_attr2;
+    uint16_t clip_end2_attr2;
     uint16_t view_scale_a;                  /* $0092, $0094: the view's scales */
     uint16_t view_scale_b;
-    uint8_t pad_0096[0x0042];
+    uint16_t model_96;                      /* $0096 */
+    uint16_t vertex_count_save;             /* $0098 */
+    uint16_t clip_kept[3];                  /* $009A-$009E: the clipper's kept point */
+    uint16_t clip_stack;                    /* $00A0 */
+    uint16_t in_a2;                         /* $00A2, $00A4: the drawing's arguments */
+    uint16_t in_a4;
+    uint16_t tex_bank;                      /* $00A6-$00A8: the texture's bank and place */
+    uint16_t tex_base;
+    uint16_t sprite_size;                   /* $00AA */
+    uint16_t sprite_colour;                 /* $00AC */
+    uint8_t pad_00AE[0x0004];
+    uint16_t sprite_clip_x;                 /* $00B2 */
+    uint16_t sprite_clip_w;                 /* $00B4 */
+    uint8_t pad_00B6[0x0004];
+    uint16_t model_ba;                      /* $00BA-$00BE */
+    uint16_t model_bc;
+    uint16_t model_be;
+    uint16_t tex_u_off;                     /* $00C0 */
+    uint16_t tex_v_off;                     /* $00C2 */
+    uint8_t pad_00C4[0x0004];
+    uint16_t model_c8;                      /* $00C8 */
+    uint8_t pad_00CA[0x0004];
+    uint16_t model_ce;                      /* $00CE */
+    uint8_t pad_00D0[0x0002];
+    uint16_t model_d2;                      /* $00D2 */
+    uint16_t tex_mask;                      /* $00D4 */
+    uint16_t sprite_material;               /* $00D6 */
     uint16_t view_pos[3];                   /* $00D8-$00DC: the view's place */
     uint16_t view_angles[3];                /* $00DE-$00E2: the view's angles */
-    uint16_t object_matrix[9];              /* $00E4-$00F4: the object matrix (FX_MATRIX_W) */
-    uint8_t pad_00F6[0x003C];
+    uint16_t object_matrix[9];              /* $00E4-$00F4: the object matrix */
+    uint8_t pad_00F6[0x000A];
+    uint16_t light[3];                      /* $0100-$0104: the light's direction */
+    uint16_t light_local[3];                /* $0106-$010A: and in the model's frame */
+    uint8_t pad_010C[0x000A];
+    uint16_t vectors[9];                    /* $0116-$0126: three vectors (x, y, z) for the matrix code */
+    uint16_t matrix_packed[5];              /* $0128-$0130: the object matrix packed */
     uint16_t view_matrix[9];                /* $0132-$0142: the view matrix */
-    uint8_t pad_0144[0x0080];
+    uint16_t points_total;                  /* $0144 */
+    uint16_t point_count;                   /* $0146 */
+    uint16_t model_148;                     /* $0148 */
+    uint16_t outcodes;                      /* $014A: the polygon's clip outcodes */
+    uint8_t pad_014C[0x0002];
+    uint16_t model_14e;                     /* $014E */
+    uint16_t model_150;                     /* $0150 */
+    uint8_t pad_0152[0x005A];
+    uint16_t gauge_top;                     /* $01AC-$01CE: the gauge's edges */
+    uint16_t gauge_top_inner;
+    uint8_t pad_01B0[0x0004];
+    uint16_t model_1b4;                     /* $01B4 */
+    uint16_t model_1b6;                     /* $01B6 */
+    uint8_t pad_01B8[0x000C];
     uint16_t screen_clear;                  /* $01C4: the low byte not 0, the frame program clears the screen first */
     uint8_t pad_01C6[0x0002];
     uint16_t frame_record_count;            /* $01C8: the frame's draw records at $0AAA (GSU_RECORDS_N) */
-    uint8_t pad_01CA[0x0006];
+    uint16_t gauge_left;
+    uint8_t pad_01CC[0x0002];
+    uint16_t gauge_right;
     uint16_t effects_seed;                  /* $01D0: the effects' random seed */
-    uint8_t pad_01D2[0x0048];
+    uint16_t sprite_x;                      /* $01D2, $01D4 */
+    uint16_t sprite_y;
+    uint8_t pad_01D6[0x0044];
     uint16_t screen_start;                  /* $021A: the picture buffer drawn into */
     uint8_t pad_021C[0x0020];
     uint16_t draw_list;                     /* $023C: the first draw record by depth */
-    uint8_t pad_023E[0x0E4C];
+    uint8_t pad_023E[0x0102];
+    uint16_t haze_count;                    /* $0340: the haze's count */
+    uint8_t pad_0342[0x0D48];
     uint16_t material_override;             /* $108A: a material table used for the default one when not 0 (nothing writes it) */
     uint16_t not_menu;                      /* $108C: 0 for the course menu's view, else the players' */
     uint16_t step_frames;                   /* $108E: the frames of the last step */
@@ -452,18 +473,25 @@ typedef struct __attribute__((may_alias)) FxWork {
 #define fx_work (*(FxWork *)(void *)fx_ram)
 /* a field's place in the chip's RAM, for the code that still walks to it */
 #define FX_AT(field) ((uint16_t)offsetof(FxWork, field))
-_Static_assert(offsetof(FxWork, angles) == 0x0020
-               && offsetof(FxWork, vector_x) == 0x0068
-               && offsetof(FxWork, material_override) == 0x108A
-               && offsetof(FxWork, local_sum) == 0x2346
-               && offsetof(FxWork, face_flags) == 0x237C
-               && offsetof(FxWork, stills) == 0x2398
-               && offsetof(FxWork, view_record) == 0x247A
-               && offsetof(FxWork, wheel_contact) == 0x2640
-               && offsetof(FxWork, param_thrust) == 0x265A
-               && offsetof(FxWork, param_lift) == 0x2672
-               && offsetof(FxWork, ram_fault) == 0x26F0
-               && offsetof(FxWork, replay_flags) == 0x273C
+_Static_assert(offsetof(FxWork, saved_stack) == 0x0012
+               && offsetof(FxWork, view_centre_x) == 0x0034
+               && offsetof(FxWork, shade_table) == 0x004C
+               && offsetof(FxWork, vector_b_x) == 0x006A
+               && offsetof(FxWork, clip_start_attr1) == 0x008A
+               && offsetof(FxWork, tex_bank) == 0x00A6
+               && offsetof(FxWork, model_ce) == 0x00CE
+               && offsetof(FxWork, points_total) == 0x0144
+               && offsetof(FxWork, gauge_left) == 0x01CA
+               && offsetof(FxWork, track_table) == 0x1092
+               && offsetof(FxWork, part_z_speed) == 0x235E
+               && offsetof(FxWork, face_scale) == 0x2384
+               && offsetof(FxWork, push) == 0x23A4
+               && offsetof(FxWork, wheel_flags) == 0x2484
+               && offsetof(FxWork, near_car) == 0x2648
+               && offsetof(FxWork, steer_rate) == 0x2662
+               && offsetof(FxWork, param_curve_a) == 0x267A
+               && offsetof(FxWork, me_velocity) == 0x26FC
+               && offsetof(FxWork, weather) == 0x2B94
                && offsetof(FxWork, weather) == 0x2B94, "FxWork's places");
 
 typedef struct { uint16_t touch_pos_result; uint16_t record_z_out; uint16_t last_contact_ptr_out; uint16_t last_contact_flags_out; } FxAllTouchesResult;

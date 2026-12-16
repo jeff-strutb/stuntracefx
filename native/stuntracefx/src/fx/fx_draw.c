@@ -1500,7 +1500,7 @@ static uint16_t sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_
 {
     nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fxs.colr, fxs.por);
     int x = (int16_t)left, y = (int16_t)top, count = size, skip = 0, bottom = fx_work.view_bottom;
-    int clip_w = (int16_t)fx_ldw(FX_SPRITE_CLIP_W), j0 = 0, j1 = size;
+    int clip_w = (int16_t)fx_work.sprite_clip_w, j0 = 0, j1 = size;
     double du = step / 256.0, u0;
     uint16_t skipped_accum = 0;
     int mirror = (mask & 0x8000) != 0;
@@ -3118,7 +3118,7 @@ FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr,
         for (i = 0; i < n; i++)
             shape_draw(fx_face_at(i));
         fx_face_reset();
-        fx_romb(fx_ldw(0x001C));        /* the model's bank, as the chip's walk left it */
+        fx_romb(fx_work.model_bank);        /* the model's bank, as the chip's walk left it */
     }
     return (FxDrawListResult){caller_list_end, caller_write_ptr, rom_at};
 }

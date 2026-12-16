@@ -222,7 +222,7 @@ static void turn(void)
     int i, j, k;
 
     for (i = 0; i < 3; i++) {
-        uint16_t w = (uint16_t)-(int)((word((uint16_t)(0x0020 + 2 * i)) & 0xFF) << 8 | fx_angle_fraction(i));
+        uint16_t w = (uint16_t)-(int)((fx_work.angles[i] & 0xFF) << 8 | fx_angle_fraction(i));
 
         a[i] = (float)w / 65536.0f * 2 * PI_F;
         s[i] = sinf(a[i]);
@@ -237,7 +237,7 @@ static void turn(void)
     }
     for (i = 0; i < 3; i++)
         for (j = 0; j < 3; j++)
-            e[i][j] = exact_view ? (float)exact_turn[i][j] : (int16_t)word((uint16_t)(0x00E4 + 6 * i + 2 * j)) / 32768.0f;
+            e[i][j] = exact_view ? (float)exact_turn[i][j] : (int16_t)fx_work.object_matrix[3 * i + j] / 32768.0f;
     for (i = 0; i < 3; i++)
         for (j = 0; j < 3; j++)
             for (view[i][j] = 0, k = 0; k < 3; k++)
@@ -284,9 +284,9 @@ void fx_solid_begin(void)
         view[1][0] = 0, view[1][1] = 1, view[1][2] = 0;             /* down: the view's */
         view[2][0] = d[0], view[2][1] = d[1], view[2][2] = d[2];    /* the lens */
     }
-    pos[0] = (int16_t)word(0x0026);
-    pos[1] = (int16_t)word(0x0028);
-    pos[2] = (int16_t)word(0x002A);
+    pos[0] = (int16_t)fx_work.turned[0];
+    pos[1] = (int16_t)fx_work.turned[1];
+    pos[2] = (int16_t)fx_work.turned[2];
     {                                   /* the place made exactly, whole (fx_face.c) */
         double place[3];
 
@@ -298,8 +298,8 @@ void fx_solid_begin(void)
     halving = exact_view ? 0 : fx_far_shift();
     /* the sprite's size (01:B100, B128): a negative own size alone, else
        the shape's twice and the own shifted by $0032; 0 as 1 */
-    own = (int16_t)word(FX_MODEL_CE);
-    size = own < 0 ? -own : 2 * word(FX_SPRITE_SIZE) + (own << (word(0x0032) & 15));
+    own = (int16_t)fx_work.model_ce;
+    size = own < 0 ? -own : 2 * fx_work.sprite_size + (own << (fx_work.detail_level & 15));
     size_halved = own >= 0 && halving;
     if (size_halved)                    /* a far object's, halved with its place (fx_far.c) */
         size >>= halving;
@@ -318,7 +318,7 @@ void fx_solid_begin(void)
 
         for (i = 0; i < 3; i++)
             for (j = 0; j < 3; j++)
-                view[i][j] = exact_view ? (float)exact_turn[i][j] : (int16_t)word((uint16_t)(0x00E4 + 6 * i + 2 * j)) / 32768.0f;
+                view[i][j] = exact_view ? (float)exact_turn[i][j] : (int16_t)fx_work.object_matrix[3 * i + j] / 32768.0f;
     } else {
         turn();
     }
@@ -342,8 +342,8 @@ void fx_solid_colour(uint8_t colr, uint8_t por)
     if (!armed)
         return;
     hi = (uint8_t)(colr & 0xF0);
-    tex_bank = (uint8_t)word(FX_TEX_BANK);
-    tex_base = word(FX_TEX_BASE);
+    tex_bank = (uint8_t)fx_work.tex_bank;
+    tex_base = fx_work.tex_base;
     tex_nib = (por & 0x04) ? 1 : 0;     /* COLOR's: the high nibble, else the low */
     coloured = 1;
 }

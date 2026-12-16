@@ -205,7 +205,7 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
     velocity_2 = fx_rec(record2_ptr)->vel_x;
     record1_word_32 = fx_rec(record1_ptr)->vel_z;
     record2_word_32 = fx_rec(record2_ptr)->vel_z;
-    fx_stw(0x006A, (uint16_t)((uint16_t)~(uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)fx_div2((uint16_t)(record1_word_32 - record2_word_32)) * (int16_t)scaled_vector_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)fx_div2((uint16_t)(velocity - velocity_2)) * (int16_t)scaled_vector_x) >> 16)) + 1));
+    fx_work.vector_b_x = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)fx_div2((uint16_t)(record1_word_32 - record2_word_32)) * (int16_t)scaled_vector_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)fx_div2((uint16_t)(velocity - velocity_2)) * (int16_t)scaled_vector_x) >> 16)) + 1);
     size = fx_rec(record1_ptr)->touch_x;
     size_2 = fx_rec(record2_ptr)->touch_x;
     touch_distance_raw = (uint16_t)((uint16_t)(size + size_2) - 0x0294);
@@ -214,7 +214,7 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
     } else {
         touch_distance = 0;
     }
-    closing_speed = fx_ldw(0x006A);
+    closing_speed = fx_work.vector_b_x;
     separation = fx_work.vector_x;
     if ((uint16_t)((uint16_t)(touch_distance + closing_speed) - separation) & 0x8000) {
         fx_unspill(stack);

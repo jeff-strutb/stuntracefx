@@ -297,7 +297,7 @@ static void merged_pass(uint16_t *stack)
         }
         fx_work.draw_list = SLOT_FIRST;
         *stack = 0x0240;
-        fx_stw(FX_MODEL_1B4, 0);
+        fx_work.model_1b4 = 0;
         (void)FxObjectsDraw(0, stack);
         fx_ground_object_end();
     }

@@ -34,7 +34,7 @@ void FxAngleProgram(uint16_t rom_at)
     vector_x = fx_work.vector_x;
     vector_y = fx_work.vector_y;
     angle = FxAtan2(vector_x, vector_y, stack, rom_at);
-    fx_stw(0x0040, angle);
+    fx_work.vertex_count = angle;
     return;
 }
 

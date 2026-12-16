@@ -86,7 +86,7 @@ uint16_t VectorAngle(uint16_t x, uint16_t y)
     fx_work.vector_x = x;
     fx_work.vector_y = y;
     FxAngleProgram(0);
-    return fx16(FXIN_ANGLE_RESULT);
+    return fx_work.angle_result;
 }
 
 /*

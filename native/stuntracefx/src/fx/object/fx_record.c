@@ -570,7 +570,7 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                                         tail_screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)tail_rel_y * (int16_t)tail_scale) >> 16) + tail_center_y);
                                         tail_y_limit = fx_work.view_bottom;
                                         if (tail_screen_y < tail_y_limit) {
-                                            fx_stw(0x0040, count);
+                                            fx_work.vertex_count = count;
                                             line_x_step = 1;
                                             line_dx = (uint16_t)(tail_screen_x - screen_x);
                                             line_abs_dx = line_dx;
@@ -612,7 +612,7 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                                                         break;
                                                     }
                                                 }
-                                                count = fx_ldw(0x0040);
+                                                count = fx_work.vertex_count;
                                             } else {
                                                 count_3 = (uint16_t)(line_abs_dx + 1);
                                                 x_major_half_gap = (uint16_t)(dx_minus_dy >> 1);
@@ -636,7 +636,7 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                                                         break;
                                                     }
                                                 }
-                                                count = fx_ldw(0x0040);
+                                                count = fx_work.vertex_count;
                                             }
                                         } else {
                                         }

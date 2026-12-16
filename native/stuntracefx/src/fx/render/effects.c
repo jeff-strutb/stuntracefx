@@ -291,8 +291,8 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
             break;
         }
     }
-    old_value_2 = fx_ldw(0x0340);
-    fx_stw(0x0340, (uint16_t)(fx_div2(fx_div2((uint16_t)(sample_out_ptr - 0x0342))) + old_value_2));
+    old_value_2 = fx_work.haze_count;
+    fx_work.haze_count = (uint16_t)(fx_div2(fx_div2((uint16_t)(sample_out_ptr - 0x0342))) + old_value_2);
     fx_unspill(stack);
     return old_value_2;
 }
@@ -322,7 +322,7 @@ uint16_t FxHazePlot(uint16_t entry_plot_y)
     uint16_t haze_y_addr;
     uint16_t haze_table_ptr;
 
-    haze_count = fx_ldw(0x0340);
+    haze_count = fx_work.haze_count;
     haze_table_ptr = (uint16_t)(0 + 0x0342);
     count = haze_count;
     if (haze_count == 0) {
@@ -462,7 +462,7 @@ uint16_t FxEffectsDraw(uint16_t entry_plot_result, uint16_t *stack)
         effect_kind = (uint16_t)(effect_kind_byte & 0xFF);
         if (effect_kind == 0) {
         } else {
-            fx_stw(0x0340, 0);
+            fx_work.haze_count = 0;
             effect_x_addr = (uint16_t)(effect_ptr + 2);
             x = fx_ldw(effect_x_addr);
             y = fx_ldw((uint16_t)(effect_x_addr + 2));

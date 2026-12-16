@@ -61,7 +61,7 @@ typedef uint16_t ObjRef;
     uint8_t unused4[2];                 /* +34 */                                          \
     uint8_t timer;                      /* +36 $FF runs the far handler, 1 clears the record, 0 stopped */ \
     C                                   /* +37-+39 */                                      \
-    uint8_t material;                   /* +3A its draw record's +$1B: a sprite's material (its colour), a model's FX_MODEL_1B6 byte */ \
+    uint8_t material;                   /* +3A its draw record's +$1B: a sprite's material (its colour), a model's fx_work.model_1b6 byte */ \
     uint8_t unused5;                    /* +3B */                                          \
     ObjRef bucket_next, bucket_prev;    /* +3C */                                          \
     uint16_t bucket;                    /* +40 the map cell's bucket key, doubled */       \

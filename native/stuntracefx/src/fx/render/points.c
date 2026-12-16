@@ -53,7 +53,7 @@ FxPointsGatherResult FxPointsGather(uint16_t count, uint16_t rom_at)
     uint16_t entry_word_b_ptr;
     uint16_t record_word_b_ptr;
 
-    entry_table_ptr = fx_ldw(0x005A);
+    entry_table_ptr = fx_work.poly_list;
     entry = (uint16_t)((uint16_t)((uint16_t)((uint8_t)count * (uint8_t)8) + entry_table_ptr) - 4);
     record = (uint16_t)((uint16_t)((uint8_t)count * (uint8_t)0x000A) + 0x0826);
     count_2 = count;
