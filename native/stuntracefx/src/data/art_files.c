@@ -5,12 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "nshvc/nshvc.h"
 #include "data/art_files.h"
 #include "data/formats/art.h"
-#include "data/tables.h"
-
-static DataTable
-    SHEETS = DATA_TABLE("art/sheets"), PICTURES = DATA_TABLE("art/pictures"), MAPS = DATA_TABLE("art/maps");
 
 typedef struct {
     const uint8_t *entries, *data;
@@ -22,8 +19,35 @@ static ArtImage *pieces;                /* the atlas's, by entry */
 
 static void bad(const char *what, const char *name)
 {
-    fprintf(stderr, "stuntracefx: data/%s: %s\n", name, what);
+    fprintf(stderr, "Stunt Race FX: data/%s: %s\n", name, what);
     exit(1);
+}
+
+/* data/<name> read whole, kept for the run */
+static const uint8_t *file_read(const char *name, uint32_t *size_out)
+{
+    char path[64];
+    nshvc_asset a;
+    uint8_t *bytes = NULL;
+    uint32_t size = 0, room = 0, n;
+
+    snprintf(path, sizeof path, "data/%s", name);
+    a = nshvc_asset_open(path);
+    if (!a.id)
+        bad("missing: build the game with Stunt Race FX Builder", name);
+    for (;;) {
+        if (size == room) {
+            room = room ? room * 2 : 1u << 16;
+            if (!(bytes = (uint8_t *)realloc(bytes, room)))
+                bad("no memory to load it", name);
+        }
+        if (!(n = nshvc_asset_read(a, bytes + size, room - size)))
+            break;
+        size += n;
+    }
+    nshvc_asset_close(a);
+    *size_out = size;
+    return bytes;
 }
 
 static SrfxArtEntry entry(const File *f, uint32_t i)
@@ -34,40 +58,39 @@ static SrfxArtEntry entry(const File *f, uint32_t i)
     return e;
 }
 
-static void file_open(File *f, const DataTable *t, const char *magic)
+static void file_open(File *f, const char *name, const char *magic)
 {
     SrfxFileHeader head;
-    uint32_t i;
+    uint32_t i, size = 0;
+    const uint8_t *bytes = file_read(name, &size);
 
-    if (t->size < sizeof head)
-        bad("not converted art", t->name);
-    memcpy(&head, t->bytes, sizeof head);
-    if (memcmp(head.magic, magic, 4) || head.version != SRFX_ART_VERSION || head.size != t->size
-        || head.count > (t->size - sizeof head) / sizeof(SrfxArtEntry))
-        bad("not this game's converted art: build it again", t->name);
+    if (size < sizeof head)
+        bad("not converted art", name);
+    memcpy(&head, bytes, sizeof head);
+    if (memcmp(head.magic, magic, 4) || head.version != SRFX_ART_VERSION || head.size != size
+        || head.count > (size - sizeof head) / sizeof(SrfxArtEntry))
+        bad("not this game's converted art: build it again", name);
     f->count = head.count;
-    f->entries = t->bytes + sizeof head;
+    f->entries = bytes + sizeof head;
     f->data = f->entries + (size_t)head.count * sizeof(SrfxArtEntry);
-    f->bytes = t->size - (uint32_t)(f->data - t->bytes);
+    f->bytes = size - (uint32_t)(f->data - bytes);
     for (i = 0; i < f->count; i++) {
         SrfxArtEntry e = entry(f, i);
 
         if (e.offset > f->bytes || e.size > f->bytes - e.offset)
-            bad("an entry past its end", t->name);
+            bad("an entry past its end", name);
     }
 }
 
 static void load(void)
 {
-    static DataTable *const tables[] = { &SHEETS, &PICTURES, &MAPS };
     uint32_t i;
 
     if (pieces)
         return;
-    DATA_TABLES_LOAD(tables);
-    file_open(&sheets, &SHEETS, SRFX_SHEETS_MAGIC);
-    file_open(&pictures, &PICTURES, SRFX_PICTURES_MAGIC);
-    file_open(&maps, &MAPS, SRFX_MAPS_MAGIC);
+    file_open(&sheets, "art/sheets", SRFX_SHEETS_MAGIC);
+    file_open(&pictures, "art/pictures", SRFX_PICTURES_MAGIC);
+    file_open(&maps, "art/maps", SRFX_MAPS_MAGIC);
     pieces = (ArtImage *)calloc(sheets.count ? sheets.count : 1u, sizeof *pieces);
     if (!pieces)
         abort();
@@ -81,7 +104,7 @@ static void load(void)
         a->px = (uint8_t *)(uintptr_t)(sheets.data + e.offset);
         a->stamp = (uint32_t *)calloc((size_t)a->places, sizeof *a->stamp);
         if (e.w != ART_WIDTH || e.size != (uint32_t)e.h * ART_WIDTH || !a->places)
-            bad("a piece of the wrong size", SHEETS.name);
+            bad("a piece of the wrong size", "art/sheets");
         if (!a->stamp)
             abort();
     }
