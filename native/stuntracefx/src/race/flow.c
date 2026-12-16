@@ -691,11 +691,11 @@ static void demo_setup(uint16_t offset)
     flow.demo_frame = 0;
     ObjectsRunHandlers();
     {
-        uint16_t rec = fx16(FXIN_PLAYER1_RECORD);
+        uint16_t rec = fx_work.player1;
 
-        rec_or(rec, FXREC_FLAGS64, 0x0008);
+        fx_rec(rec)->flags64 |= 0x0008;
     }
-    fx16_set(FXIN_TEXT_NOTICE, 0);
+    fx_work.text_notice = 0;
     flow.demo_at = (uint16_t)(at + 3);
 }
 
@@ -725,8 +725,8 @@ static int demo_commands(void)
         case 0x02:
             /* the text's address and its bank (the original's second word
                store, at $2733, puts the bank at $2734) */
-            fx16_set(FXIN_TEXT_NOTICE, demo_script_word((uint16_t)(at + 1)));
-            fx8_set(FX_TEXT_BANK, demo_script_byte((uint16_t)(at + 3)));
+            fx_work.text_notice = demo_script_word((uint16_t)(at + 1));
+            fx_work.text_bank = (uint16_t)((fx_work.text_bank & 0xFF00) | demo_script_byte((uint16_t)(at + 3)));
             flow.demo_at = (uint16_t)(at + 4);
             continue;
         case 0x03:

@@ -64,24 +64,23 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
     uint16_t pulled_wanted_speed;
 
     fx_spill(stack);
-    direction = fx_ldw((uint16_t)(FXREC_DIRECTION + car_record));
+    direction = fx_rec(car_record)->direction;
     if ((direction & 0x0020) == 0) {
     } else {
         wanted_speed_half = fx_div2(speed_wanted);
         speed_wanted = (uint16_t)(wanted_speed_half + fx_div2(wanted_speed_half));
     }
-    fx_push(stack, speed_wanted);
     { FxBearingToResult r_ = FxBearingTo(point_x, point_z, 0x0020, car_record, stack, rom_at); angle = r_.angle; swap_mark_out = r_.swap_mark_out; };
-    pitch = fx_ldw((uint16_t)(FXREC_HEADING + car_record));
+    pitch = fx_rec(car_record)->heading;
     bearing_error = (uint16_t)(angle - pitch);
-    flags40 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
+    flags40 = fx_rec(car_record)->flags40;
     if ((flags40 & 0x0100) == 0) {
     } else {
-        yaw = fx_ldw((uint16_t)(FXREC_PITCH + car_record));
-        fx_sbk((uint16_t)(yaw - fx_div2(fx_div2(yaw))));
+        yaw = fx_rec(car_record)->pitch;
+        fx_rec(car_record)->pitch = (uint16_t)(yaw - fx_div2(fx_div2(yaw)));
     }
-    pulled_wanted_speed = fx_pull(stack);
-    speed = fx_ldw((uint16_t)(FXREC_SPEED + car_record));
+    pulled_wanted_speed = speed_wanted;
+    speed = fx_rec(car_record)->speed;
     if (!((uint16_t)(speed - pulled_wanted_speed) & 0x8000)) {
         sides = 0x0040;
     } else {
@@ -91,7 +90,7 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
             sides = 0x0400;
         }
     }
-    steer_bias = fx_ldw((uint16_t)(FXCAR_STEER_BIAS + car_record));
+    steer_bias = fx_rec(car_record)->steer_bias;
     steer_error = (uint16_t)(bearing_error - steer_bias);
     if (!(steer_error & 0x8000)) {
         if ((uint16_t)(steer_error - 0x038E) & 0x8000) {
@@ -101,7 +100,7 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
                 sides = (0xFFEF & sides);
             }
             sides = (1 | sides);
-            flags40_2 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
+            flags40_2 = fx_rec(car_record)->flags40;
             if ((flags40_2 & 0x4000) == 0) {
             } else {
                 sides = (4 | sides);
@@ -115,62 +114,62 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
                 sides = (0xFFEF & sides);
             }
             sides = (2 | sides);
-            flags40_3 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
+            flags40_3 = fx_rec(car_record)->flags40;
             if ((flags40_3 & 0x4000) == 0) {
             } else {
                 sides = (8 | sides);
             }
         }
     }
-    speed_2 = fx_ldw((uint16_t)(FXREC_SPEED + car_record));
+    speed_2 = fx_rec(car_record)->speed;
     if (!((uint16_t)(speed_2 - 0x00C8) & 0x8000)) {
     } else {
         sides = (0x0010 | sides);
     }
-    spread = fx_ldw((uint16_t)(FXREC_SPREAD + car_record));
+    spread = fx_rec(car_record)->spread;
     if (spread == 0) {
     } else {
-        fx_sbk((uint16_t)(spread - 1));
+        fx_rec(car_record)->spread = (uint16_t)(spread - 1);
         sides = (0xFBEF & sides);
     }
-    stuck = fx_ldw((uint16_t)(FXCAR_STUCK + car_record));
+    stuck = fx_rec(car_record)->stuck;
     stuck_counter = stuck;
     if (stuck & 0x8000) {
         next_stuck_counter = (uint16_t)(stuck_counter + 1);
-        fx_sbk(next_stuck_counter);
+        fx_rec(car_record)->stuck = next_stuck_counter;
         if (!((uint16_t)(next_stuck_counter + 0x0014) & 0x8000)) {
         } else {
             sides = (3 ^ (0x0020 | (0xFBAF & sides)));
         }
     } else {
         if ((uint16_t)(stuck_counter - 0x0014) & 0x8000) {
-            speed_3 = fx_ldw((uint16_t)(FXREC_SPEED + car_record));
+            speed_3 = fx_rec(car_record)->speed;
             if (!((uint16_t)(speed_3 - 0x000A) & 0x8000)) {
-                stuck_2 = fx_ldw((uint16_t)(FXCAR_STUCK + car_record));
+                stuck_2 = fx_rec(car_record)->stuck;
                 if (stuck_2 == 0) {
                 } else {
-                    fx_sbk((uint16_t)(stuck_2 - 1));
+                    fx_rec(car_record)->stuck = (uint16_t)(stuck_2 - 1);
                 }
             } else {
-                stuck_3 = fx_ldw((uint16_t)(FXCAR_STUCK + car_record));
-                fx_sbk((uint16_t)(stuck_3 + 1));
+                stuck_3 = fx_rec(car_record)->stuck;
+                fx_rec(car_record)->stuck = (uint16_t)(stuck_3 + 1);
             }
         } else {
             stuck_counter = 0xFFD8;
             next_stuck_counter = (uint16_t)(stuck_counter + 1);
-            fx_sbk(next_stuck_counter);
+            fx_rec(car_record)->stuck = next_stuck_counter;
             if (!((uint16_t)(next_stuck_counter + 0x0014) & 0x8000)) {
             } else {
                 sides = (3 ^ (0x0020 | (0xFBAF & sides)));
             }
         }
     }
-    fxcar_44 = fx_ldw((uint16_t)(FXCAR_44 + car_record));
+    fxcar_44 = fx_rec(car_record)->flags44;
     if (fxcar_44 == 0) {
     } else {
         sides = (0xFBEF & sides);
     }
-    fx_stw((uint16_t)(FXREC_SIDES + car_record), sides);
+    fx_rec(car_record)->sides = sides;
     fx_unspill(stack);
     return (FxDriveDecideResult){pulled_wanted_speed, swap_mark_out};
 }
@@ -197,7 +196,7 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
  */
 /*
  * Modern controls: the car's steer value toward the steer value asked for in its analogue word
- * (FXCAR_ANALOG_STEER), by the car's own words, as the Original's Left and Right and L and R
+ * (FxRecord's analog_steer), by the car's own words, as the Original's Left and Right and L and R
  * are by them. m, from 0 to FX_ANALOG_ONE, is how far the stick or wheel is over: the target is
  * MAX at the knee (half way, where the Original's Left and Right end, in proportion up to it)
  * and MAX + MAX2 at the end (where its L and R end, in proportion from the knee); so the
@@ -210,8 +209,8 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
 static uint16_t steer_analog(uint16_t analog, uint16_t control_bits, uint16_t steer_bias)
 {
     int32_t m = (int32_t)(analog & 0x7FFF) - FX_ANALOG_MIDDLE, limit, v, d = (control_bits & 1) ? 1 : -1;
-    int32_t rate = fx_ldw(FX_STEER_RATE), rate2 = fx_ldw(FX_STEER_RATE2);
-    int32_t max = fx_ldw(FX_STEER_MAX), max2 = fx_ldw(FX_STEER_MAX2);
+    int32_t rate = fx_work.steer_rate, rate2 = fx_work.steer_rate2;
+    int32_t max = fx_work.steer_max, max2 = fx_work.steer_max2;
 
     m = m < 0 ? -m : m;
     if (m > FX_ANALOG_ONE)
@@ -259,13 +258,13 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
     uint16_t speed_scaled_steer;
     uint16_t right_bias_snapshot;
 
-    steer_rate = fx_ldw(FX_STEER_RATE);
+    steer_rate = fx_work.steer_rate;
     speed_scaled_steer = 0;
-    flags40 = fx_ldw((uint16_t)(FXREC_FLAGS40 + car_record));
+    flags40 = fx_rec(car_record)->flags40;
     if ((0x0400 & flags40) == 0) {
     } else {
         speed_scaled_steer = 1;
-        speed = fx_ldw((uint16_t)(FXREC_SPEED + car_record));
+        speed = fx_rec(car_record)->speed;
         abs_speed = speed;
         if (!(speed & 0x8000)) {
         } else {
@@ -277,11 +276,11 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
         }
         steer_rate = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(steer_rate + steer_rate) * (int16_t)(uint16_t)(abs_speed << 8 | abs_speed >> 8)) >> 16);
     }
-    steer_bias = fx_ldw((uint16_t)(FXCAR_STEER_BIAS + car_record));
+    steer_bias = fx_rec(car_record)->steer_bias;
     neg_steer_rate = (uint16_t)((uint16_t)~steer_rate + 1);
     {
-        uint16_t driven = fx_ldw((uint16_t)(FXCAR_64 + car_record)) & 0x0008;
-        uint16_t analog = fx_ldw((uint16_t)(FXCAR_ANALOG_STEER + car_record));   /* read last, as ever: the RAM address after */
+        uint16_t driven = fx_rec(car_record)->flags64 & 0x0008;
+        uint16_t analog = fx_rec(car_record)->analog_steer;   /* read last, as ever: the RAM address after */
 
         /* not while the computer drives the car (+$64 bit 3: a player's car after its finish,
            a split-screen player left idle, a demo): its turns are the bits FxDriveDecide sets,
@@ -296,7 +295,7 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
         steer_max = 0;
         if ((3 & control_bits) == 0) {
         } else {
-            steer_max = fx_ldw(FX_STEER_MAX);
+            steer_max = fx_work.steer_max;
             if ((1 & control_bits) == 0) {
                 if ((2 & control_bits) == 0) {
                 } else {
@@ -340,9 +339,9 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
         }
         if ((0x000C & control_bits) == 0) {
         } else {
-            steer_max2 = fx_ldw(FX_STEER_MAX2);
+            steer_max2 = fx_work.steer_max2;
             steer_max = (uint16_t)(steer_max + steer_max2);
-            steer_rate2 = fx_ldw(FX_STEER_RATE2);
+            steer_rate2 = fx_work.steer_rate2;
             neg_steer_rate2 = (uint16_t)((uint16_t)~steer_rate2 + 1);
             if ((4 & control_bits) == 0) {
             } else {
@@ -371,7 +370,7 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
         r_t_23 = speed_scaled_steer;
         speed_scaled_steer = r_t_23;
         if (r_t_23 == 0) {
-            steer_back = fx_ldw(FX_STEER_BACK);
+            steer_back = fx_work.steer_back;
             bias_before_decay = steer_bias;
             bias_is_negative = ((bias_before_decay & 0x8000) != 0);
             steer_bias = bias_before_decay;
@@ -439,55 +438,55 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
     uint16_t segment_scratch_b_out;
 
     fx_spill(stack);
-    flags16 = fx_ldw((uint16_t)(car_record + FXREC_FLAGS16));
+    flags16 = fx_rec(car_record)->flags16;
     if ((0x0400 & flags16) != 0) {
-        list = fx_ldw((uint16_t)(car_record + FXREC_LIST));
+        list = fx_rec(car_record)->contacts;
         if (list == 0) {
         } else {
-            flags1c = fx_ldw((uint16_t)(car_record + FXREC_FLAGS1C));
-            fx_sbk((flags1c | 0x0040));
+            flags1c = fx_rec(car_record)->flags1c;
+            fx_rec(car_record)->flags1c = (flags1c | 0x0040);
         }
-        flags1c_2 = fx_ldw((uint16_t)(car_record + FXREC_FLAGS1C));
+        flags1c_2 = fx_rec(car_record)->flags1c;
         if ((flags1c_2 & 0x0010) != 0) {
         } else {
-            fx_sbk((flags1c_2 | 0x0010));
-            fx_stw((uint16_t)(car_record + 0x0072), 0xFFFF);
-            fx_stw((uint16_t)(car_record + 0x002E), 0);
-            fx_stw((uint16_t)(car_record + 0x0030), 0);
-            fx_stw((uint16_t)(car_record + 0x0032), 0);
+            fx_rec(car_record)->flags1c = (flags1c_2 | 0x0010);
+            fx_rec(car_record)->catch_up = 0xFFFF;
+            fx_rec(car_record)->vel_x = 0;
+            fx_rec(car_record)->vel_y = 0;
+            fx_rec(car_record)->vel_z = 0;
         }
-        direction = fx_ldw((uint16_t)(car_record + FXREC_DIRECTION));
+        direction = fx_rec(car_record)->direction;
         if ((4 & direction) == 0) {
             { FxCarCatchUpResult r_ = FxCarCatchUp(entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b, stack); words_4 = r_.words_4; entry_out = r_.entry_out; segment_scratch_a_out = r_.segment_scratch_a_out; segment_scratch_b_out = r_.segment_scratch_b_out; rom_at_2 = r_.rom_at; };
             fx_unspill(stack);
             return (FxCarFollowCourseResult){0, words_4, entry_out, segment_scratch_a_out, car_record, segment_scratch_b_out, rom_at_2, 0};
         } else {
             { FxRecordSegmentResult r_ = FxRecordSegment(entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b, stack); segment_number = r_.segment_number; segment_count = r_.segment_count; entry_ptr = r_.entry_ptr; last_dist_sum = r_.last_dist_sum; rom_at_3 = r_.rom_at; };
-            fx_stw((uint16_t)(car_record + FXREC_SEGMENT), segment_number);
+            fx_rec(car_record)->segment = segment_number;
             fx_unspill(stack);
             return (FxCarFollowCourseResult){1, segment_count, entry_ptr, segment_number, car_record, last_dist_sum, rom_at_3, 0};
         }
     } else {
-        flags1c_3 = fx_ldw((uint16_t)(car_record + FXREC_FLAGS1C));
+        flags1c_3 = fx_rec(car_record)->flags1c;
         if ((flags1c_3 & 0x0010) == 0) {
         } else {
-            fx_sbk((uint16_t)(flags1c_3 & ~0x0010));
+            fx_rec(car_record)->flags1c = (uint16_t)(flags1c_3 & ~0x0010);
             { FxCarPoseResult r_ = FxCarPose(car_record, stack); last_change_low_2 = r_.last_change_low; last_change_high_2 = r_.last_change_high; segment_scratch_a = r_.pose_aux; segment_scratch_b = r_.last_part_ptr; rom_at_4 = r_.rom_at; };
             { FxCarVelocityFromSegmentResult r_ = FxCarVelocityFromSegment(last_change_low_2, last_change_high_2, segment_scratch_a, car_record, segment_scratch_b, stack, rom_at_4); up_ = r_.up; course_followed_2 = r_.course_followed; entry_scratch_a = r_.result_speed; entry_scratch_b = r_.segment_entry_ptr; rom_at = r_.rom_at_out; };
             if (up_) {                       /* it returned past us */
                 return (FxCarFollowCourseResult){course_followed_2, entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b, rom_at, up_ == 1 ? 0 : up_ - 1};
             }
         }
-        direction_2 = fx_ldw((uint16_t)(car_record + FXREC_DIRECTION));
+        direction_2 = fx_rec(car_record)->direction;
         if ((4 & direction_2) == 0) {
-            car_flags_2c = fx_ldw((uint16_t)(car_record + 0x002C));
+            car_flags_2c = fx_rec(car_record)->contact_flags;
             if ((0x0040 & car_flags_2c) == 0) {
-                half_x = fx_ldw((uint16_t)(car_record + FXREC_HALF_X));
-                y = fx_ldw((uint16_t)(car_record + FXREC_Y));
-                point_z = fx_ldw((uint16_t)(car_record + 0x0022));
+                half_x = fx_rec(car_record)->pos_x;
+                y = fx_rec(car_record)->pos_y;
+                point_z = fx_rec(car_record)->pos_z;
                 { FxCourseNearestResult r_ = FxCourseNearest(half_x, y, point_z, entry_scratch_a, entry_scratch_b, segment_scratch_a, segment_scratch_b); number_1 = r_.number_1; entry_words_z = r_.entry_words_z; entry_scratch_a = r_.count; entry_scratch_b = r_.entry; rom_at = r_.rom_at; };
                 if (number_1 != 0) {
-                    fx_stw((uint16_t)(car_record + FXREC_SEGMENT), number_1);
+                    fx_rec(car_record)->segment = number_1;
                     { FxCourseNextEntryResult r_ = FxCourseNextEntry(number_1, entry_words_z, entry_scratch_a, entry_scratch_b, car_record, rom_at); words_1 = r_.words_1; words_3 = r_.words_3; words_4_2 = r_.words_4; rom_at = r_.rom_at_out; };
                     { FxDriveDecideResult r_ = FxDriveDecide(words_1, words_3, words_4_2, car_record, stack, rom_at); entry_scratch_a = r_.angle_sign_xor; entry_scratch_b = r_.swap_mark; };
                 } else {
@@ -499,7 +498,7 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
             return (FxCarFollowCourseResult){1, entry_scratch_a, entry_scratch_b_out, last_other_car, car_record, old, rom_at, 0};
         } else {
             { FxRecordSegmentResult r_ = FxRecordSegment(entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b, stack); segment_number = r_.segment_number; segment_count = r_.segment_count; entry_ptr = r_.entry_ptr; last_dist_sum = r_.last_dist_sum; rom_at_3 = r_.rom_at; };
-            fx_stw((uint16_t)(car_record + FXREC_SEGMENT), segment_number);
+            fx_rec(car_record)->segment = segment_number;
             fx_unspill(stack);
             return (FxCarFollowCourseResult){1, segment_count, entry_ptr, segment_number, car_record, last_dist_sum, rom_at_3, 0};
         }

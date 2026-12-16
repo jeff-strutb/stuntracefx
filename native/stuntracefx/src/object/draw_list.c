@@ -191,8 +191,8 @@ static const Object *child_car(const Object *o)
 /* record r on record cr's place, as FxCarCatchUp puts a car's parts */
 static int on_place_of(uint16_t r, uint16_t cr)
 {
-    return rec_get(r, FXREC_POS_X) == rec_get(cr, FXREC_POS_X) && rec_get(r, FXREC_POS_Y) == rec_get(cr, FXREC_POS_Y)
-           && rec_get(r, FXREC_POS_Z) == rec_get(cr, FXREC_POS_Z);
+    return fx_rec(r)->pos_x == fx_rec(cr)->pos_x && fx_rec(r)->pos_y == fx_rec(cr)->pos_y
+           && fx_rec(r)->pos_z == fx_rec(cr)->pos_z;
 }
 
 void ObjectChildPlaced(const Object *o)
@@ -209,21 +209,21 @@ void ObjectChildPlaced(const Object *o)
     r = o->record;
     if (on_place_of(r, cr)) {
         /* placed from a record the course left on its car's place, not yet seated */
-        child_seat[k].unseated = (rec_get(cr, FXREC_FLAGS1C) & 0x0010) != 0;
+        child_seat[k].unseated = (fx_rec(cr)->flags1c & 0x0010) != 0;
         return;
     }
-    if (rec_get(cr, FXREC_FLAGS16) & 0x0400)
+    if (fx_rec(cr)->flags16 & 0x0400)
         return;
-    h = rec_get(cr, FXREC_HEADING) * (2 * M_PI / 65536);
+    h = fx_rec(cr)->heading * (2 * M_PI / 65536);
     c = cos(h), s = sin(h);
-    x = (int16_t)(uint16_t)(rec_get(r, FXREC_POS_X) + rec_get(r, FXPART_OFFSET_X) - rec_get(cr, FXREC_POS_X));
-    z = (int16_t)(uint16_t)(rec_get(r, FXREC_POS_Z) + rec_get(r, FXPART_OFFSET_Z) - rec_get(cr, FXREC_POS_Z));
+    x = (int16_t)(uint16_t)(fx_rec(r)->pos_x + fx_rec(r)->part_offset_x - fx_rec(cr)->pos_x);
+    z = (int16_t)(uint16_t)(fx_rec(r)->pos_z + fx_rec(r)->part_offset_z - fx_rec(cr)->pos_z);
     child_seat[k].at[0] = (int16_t)lround(x * c + z * s);
-    child_seat[k].at[1] = (int16_t)(uint16_t)(rec_get(r, FXREC_POS_Y) + rec_get(r, FXPART_OFFSET_Y) - o->size - 0x0014
-                                              - rec_get(cr, FXREC_POS_Y));
+    child_seat[k].at[1] = (int16_t)(uint16_t)(fx_rec(r)->pos_y + fx_rec(r)->part_offset_y - o->size - 0x0014
+                                              - fx_rec(cr)->pos_y);
     child_seat[k].at[2] = (int16_t)lround(z * c - x * s);
     child_seat[k].a14 = o->pitch;
-    child_seat[k].steer = (uint8_t)(fx_ram[(uint16_t)(r + FXREC_HEADING + 1)] - fx_ram[(uint16_t)(cr + FXREC_HEADING + 1)]);
+    child_seat[k].steer = (uint8_t)((uint8_t)(fx_rec(r)->heading >> 8) - (uint8_t)(fx_rec(cr)->heading >> 8));
     child_seat[k].a16 = o->roll;
     child_seat[k].car = o->parent;
     child_seat[k].rec = r;
@@ -240,7 +240,7 @@ static int seat_place(const Object *o, uint16_t at[3], uint8_t turn[3])
 
     if (!car || !child_seat[k].known || child_seat[k].car != o->parent || child_seat[k].rec != o->record)
         return 0;
-    if ((o->draw_flags & 0x20) ? !(rec_get(car->record, FXREC_FLAGS16) & 0x0400) : !child_seat[k].unseated)
+    if ((o->draw_flags & 0x20) ? !(fx_rec(car->record)->flags16 & 0x0400) : !child_seat[k].unseated)
         return 0;
     h = car->heading * (2 * M_PI / 256);
     c = cos(h), s = sin(h);

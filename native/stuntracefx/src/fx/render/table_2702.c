@@ -70,7 +70,6 @@ FxTable2702ProgramResult FxTable2702Program(void)
     uint16_t table_byte_ptr_45;
     uint16_t table_byte_ptr_46;
 
-    fx_ramb(0);
     fx_stb(0x2702, (uint8_t)0);
     table_byte_ptr_1 = (uint16_t)(0 + 0x2703);
     fx_stb(table_byte_ptr_1, (uint8_t)0x001F);

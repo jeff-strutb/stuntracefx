@@ -64,7 +64,7 @@ static void to_view_space(uint16_t record)
     uint16_t m[9];
 
     for (int i = 0; i < 9; i++)
-        m[i] = ram_word((uint16_t)(FX_MATRIX_W + 2 * i));
+        m[i] = fx_work.object_matrix[i];
     set_field(record, RECORD_X, (uint16_t)(times(x, m[0]) + times(y, m[3]) + times(z, m[6])));
     set_field(record, RECORD_Y, (uint16_t)(times(x, m[1]) + times(y, m[4]) + times(z, m[7])));
     set_field(record, RECORD_Z, (uint16_t)(times(x, m[2]) + times(y, m[5]) + times(z, m[8])));
@@ -112,7 +112,7 @@ static int in_view(uint16_t x, uint16_t z, uint16_t radius, int32_t half_width)
    them (the sign of the 16-bit difference less one). */
 static void link_by_depth(uint16_t record, uint16_t key)
 {
-    uint16_t before = 0, at = ram_word(GSU_DRAW_LIST);
+    uint16_t before = 0, at = fx_work.draw_list;
 
     while (at && (int16_t)(uint16_t)(field(at, RECORD_KEY) - key - 1) >= 0) {
         before = at;
@@ -121,7 +121,7 @@ static void link_by_depth(uint16_t record, uint16_t key)
     if (before)
         set_field(before, RECORD_NEXT, record);
     else
-        ram_put(GSU_DRAW_LIST, record);
+        fx_work.draw_list = record;
     set_field(record, RECORD_KEY, key);
     set_field(record, RECORD_NEXT, at);
 }
@@ -144,8 +144,8 @@ void FxSortObjectsProgram(void)
     int32_t half_width = view_half_width();
     uint16_t record = RECORDS_FIRST;
 
-    ram_put(GSU_DRAW_LIST, 0);
-    for (unsigned n = fx_ram[GSU_RECORDS_N]; n; n--, record = (uint16_t)(record + RECORD_SIZE)) {
+    fx_work.draw_list = 0;
+    for (unsigned n = (uint8_t)fx_work.frame_record_count; n; n--, record = (uint16_t)(record + RECORD_SIZE)) {
         uint16_t model, z;
 
         if (!(fx_ram[(uint16_t)(record + RECORD_FLAGS)] & IN_VIEW_SPACE))

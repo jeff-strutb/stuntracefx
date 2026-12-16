@@ -10,6 +10,7 @@
  */
 
 #include "fx/fx.h"
+#include "fx/math/fx_tables.h"
 
 /*
  * @routine 01:81E3 FxAngleProgram
@@ -30,10 +31,10 @@ void FxAngleProgram(uint16_t rom_at)
     uint16_t vector_y;
 
     *stack = 0x0240;
-    vector_x = fx_ldw(0x0068);
-    vector_y = fx_ldw(0x002C);
+    vector_x = fx_work.vector_x;
+    vector_y = fx_work.vector_y;
     angle = FxAtan2(vector_x, vector_y, stack, rom_at);
-    fx_stw(0x0040, angle);
+    fx_work.vertex_count = angle;
     return;
 }
 
@@ -67,7 +68,6 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
     uint16_t angle_2;
     uint16_t divisor;
     uint16_t quotient;
-    uint16_t rom_at_2;
     uint16_t y_halved;
     uint16_t swap_temp;
     int y_below_x;
@@ -76,11 +76,8 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
     uint16_t larger_side;
     uint16_t abs_y_negated;
     int diff_overflow;
-    uint16_t table_low_byte;
-    uint16_t atan_table_addr;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
     divisor = vector_x;
     if (!(vector_x & 0x8000)) {
     } else {
@@ -110,11 +107,7 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
             y_halved = (uint16_t)(abs_y >> 1);
             quotient = FxDivide32By16((uint16_t)(y_halved >> 1), (uint16_t)((uint16_t)(0 >> 1 | (abs_y & 1) << 15) >> 1 | (y_halved & 1) << 15), divisor);
             fx_romb(0);
-            atan_table_addr = (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(quotient >> 1) >> 1) >> 1) >> 1) >> 1) & ~1) + FX_ATAN_TABLE);
-            fx_r14(atan_table_addr);
-            table_low_byte = fx_getb();
-            fx_r14((uint16_t)(atan_table_addr + 1));
-            angle_2 = (uint16_t)((table_low_byte & 0xFF) | fx_getb() << 8);
+            angle_2 = fx_arctangent((uint8_t)(quotient >> 6));
             if (larger_side & 0x8000) {
             } else {
                 angle_2 = (uint16_t)((uint16_t)~angle_2 + 0x4001);
@@ -133,8 +126,6 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
     } else {
         angle_2 = (uint16_t)(angle_2 - 0x8000);
     }
-    rom_at_2 = fx_pull(stack);
-    fx_r14(rom_at_2);
     fx_unspill(stack);
     return angle_2;
 }

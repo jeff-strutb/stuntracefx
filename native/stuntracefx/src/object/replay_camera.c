@@ -80,9 +80,9 @@ void CameraOverheadStep(Object *o)
 
     if (o->director.frames) {
         o->director.frames--;
-        rec_or(rec, FXREC_SIDES, 0x1010);
+        fx_rec(rec)->sides |= 0x1010;
     } else {
-        rec_and(rec, FXREC_SIDES, 0xEFFF);
+        fx_rec(rec)->sides &= 0xEFFF;
     }
     if (o->director.state & DIRECTOR_CUE) {
         uint8_t v;
@@ -137,7 +137,7 @@ void CameraOverhead(Object *o)
 void CameraPathStep(Object *o)
 {
     if (CameraApproachTarget(o)) {
-        fxram_put(FX_REPLAY_FLAGS, (uint16_t)(fxram_get(FX_REPLAY_FLAGS) | 0x0001));
+        fx_work.replay_flags = (uint16_t)(fx_work.replay_flags | 0x0001);
         CameraDirectorTableStart(o);
         return;
     }
@@ -279,7 +279,7 @@ void CameraOrbit(Object *o)
     ObjectSetHandler(o, H_CAMERA_ORBIT_STEP);
     set_mode(o, 0x0655);
     ObjectPathStart(o, PATH_ORBIT);
-    rec_or(car_of(o)->record, FXREC_FLAGS40, 0x0004);
+    fx_rec(car_of(o)->record)->flags40 |= 0x0004;
     CameraOrbitStep(o);
 }
 
@@ -290,7 +290,7 @@ void CameraEndStep(Object *o) { tail(o); }
 void CameraEnd(Object *o)
 {
     ObjectSetHandler(o, H_CAMERA_END_STEP);
-    rec_put(car_of(o)->record, FXREC_FLAGS1C, 0x0010);
+    fx_rec(car_of(o)->record)->flags1c = 0x0010;
     tail(o);
 }
 
@@ -301,7 +301,7 @@ void CameraEnd(Object *o)
  */
 void CameraStillStep(Object *o)
 {
-    rec_put(car_of(o)->record, FXREC_SIDES, 0x0410);
+    fx_rec(car_of(o)->record)->sides = 0x0410;
     if (!o->director.frames) {
         CameraEnd(o);
         return;

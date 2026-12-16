@@ -72,7 +72,7 @@ void ViewFromRecord(const Camera *cam)
     g.view_angles[0] = cam->pitch;
     g.view_angles[1] = cam->turn;
     g.view_angles[2] = cam->roll;
-    fxram_put(FXIN_VIEW_RECORD, o->record);
+    fx_work.view_record = o->record;
     area_origin(g.view_area_origin, cam->x, cam->z);
     if (cam->mode & 0x2000) {
         g.view_fixed_origin[0] = g.view_area_origin[0];

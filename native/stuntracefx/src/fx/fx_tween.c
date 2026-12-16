@@ -33,7 +33,7 @@
 typedef struct {
     ObjectTable objects;
     Camera cameras[2];
-    uint8_t fx[sizeof fx_ram];
+    _Alignas(16) uint8_t fx[sizeof fx_ram];
 } Ends;
 
 static Ends ends[2];                    /* the last two steps' ends */
@@ -44,7 +44,7 @@ static struct {
     Game g;
     ObjectTable objects;
     Camera cameras[2];
-    uint8_t fx[sizeof fx_ram];
+    _Alignas(16) uint8_t fx[sizeof fx_ram];
     FxState fxs;
 } kept;
 static int drawing;
@@ -176,14 +176,6 @@ static void records_take_fractions(void)
     }
 }
 
-static uint16_t rd(const uint8_t *m, uint16_t a) { return (uint16_t)(m[a] | m[(uint16_t)(a + 1)] << 8); }
-
-static void wr(uint8_t *m, uint16_t a, uint16_t v)
-{
-    m[a] = (uint8_t)v;
-    m[(uint16_t)(a + 1)] = (uint8_t)(v >> 8);
-}
-
 /* The places and angles are set from the last two kept step ends, not
    from the state as it stands: while a pause holds a step, the state has
    gone on into the held step (its physics, objects and frame program have
@@ -193,28 +185,33 @@ static void wr(uint8_t *m, uint16_t a, uint16_t v)
 /* The Super FX records (the list at $2332, by +$04) and a car's parts (+$3E,
    by +$34): places +$1E-$22, a record's angles +$24-$28. A record is the
    same thing at both ends when it is in the list at the same address. */
+static const FxRecord *rec_in(const uint8_t *ram, uint16_t h) { return (const FxRecord *)(const void *)(ram + h); }
+
 static void records_between(const uint8_t *was, const uint8_t *end, float t)
 {
     uint16_t rec;
     int n;
 
-    for (rec = rd(end, FX_RECORDS), n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rd(end, (uint16_t)(rec + FXREC_ALL_NEXT)), n++) {
+    for (rec = ((const FxWork *)(const void *)end)->records, n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rec_in(end, rec)->all_next, n++) {
+        const FxRecord *w = rec_in(was, rec), *e = rec_in(end, rec);
+        FxRecord *r = fx_rec(rec);
         uint16_t part;
-        int i, m;
+        int m;
 
-        for (i = 0; i < 3; i++) {
-            uint16_t a = (uint16_t)(rec + FXREC_HALF_X + 2 * i), b = (uint16_t)(rec + FXREC_HEADING + 2 * i);
+        r->pos_x = place_between(w->pos_x, e->pos_x, t);
+        r->pos_y = place_between(w->pos_y, e->pos_y, t);
+        r->pos_z = place_between(w->pos_z, e->pos_z, t);
+        r->heading = angle_between(w->heading, e->heading, t);
+        r->pitch = angle_between(w->pitch, e->pitch, t);
+        r->roll = angle_between(w->roll, e->roll, t);
+        for (part = e->parts, m = 0; part >= 0x1000 && part < 0x2400 && m < 8; part = rec_in(end, part)->part_next, m++) {
+            const FxRecord *pw = rec_in(was, part), *pe = rec_in(end, part);
+            FxRecord *p = fx_rec(part);
 
-            wr(fx_ram, a, place_between(rd(was, a), rd(end, a), t));
-            wr(fx_ram, b, angle_between(rd(was, b), rd(end, b), t));
+            p->pos_x = place_between(pw->pos_x, pe->pos_x, t);
+            p->pos_y = place_between(pw->pos_y, pe->pos_y, t);
+            p->pos_z = place_between(pw->pos_z, pe->pos_z, t);
         }
-        for (part = rd(end, (uint16_t)(rec + FXCAR_PARTS)), m = 0; part >= 0x1000 && part < 0x2400 && m < 8;
-             part = rd(end, (uint16_t)(part + FXPART_NEXT)), m++)
-            for (i = 0; i < 3; i++) {
-                uint16_t a = (uint16_t)(part + FXREC_HALF_X + 2 * i);
-
-                wr(fx_ram, a, place_between(rd(was, a), rd(end, a), t));
-            }
     }
 }
 

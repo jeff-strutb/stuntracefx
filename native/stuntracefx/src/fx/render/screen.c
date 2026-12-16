@@ -27,7 +27,7 @@ void FxScreenClear(void)
     uint16_t screen_start;
 
     fx_op_clear();
-    screen_start = fx_ldw(GSU_SCREEN_START);
+    screen_start = fx_work.screen_start;
     count = 0x3400;
     for (;;) {
         fx_stw(screen_start, 0);

@@ -49,7 +49,7 @@ enum {
 /* A word of the chip's RAM, read without moving its last RAM address. */
 static uint16_t word(uint16_t a)
 {
-    return (uint16_t)(fx_ram[fx_ram_at(a)] | fx_ram[fx_ram_at((uint16_t)(a ^ 1))] << 8);
+    return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
 }
 
 /* ---- the points, as the frame program projected them ---- */

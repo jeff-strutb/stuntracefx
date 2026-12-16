@@ -41,7 +41,6 @@ void FxTiles2bppTo4bppHigh(void)
 
     tile_src_ptr = 0xC000;
     tile_dst_ptr = 0xD000;
-    fx_ramb(0);
     byte_count = 0x0060;
     for (;;) {
         count = 8;
@@ -102,7 +101,6 @@ void FxTiles2bppTo4bppLow(void)
 
     src_ptr = 0x3000;
     dst_ptr = 0x4000;
-    fx_ramb(0);
     tiles_left = 0x0060;
     for (;;) {
         count = 8;

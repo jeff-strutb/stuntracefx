@@ -145,7 +145,7 @@ void BackdropPitchForCameraMode(void)
  */
 void PlayerStartleIfRecord(uint16_t value)
 {
-    if (value == fxram_get(FXIN_PLAYER1_RECORD))
+    if (value == fx_work.player1)
         obj_at(g.player_car)->car.state |= CAR_STARTLED;
 }
 
@@ -255,8 +255,8 @@ void ObjectVelocityFromRecord(Object *o)
 {
     uint16_t rec = obj_at(o->break_off.car)->record;
 
-    o->vx = asr1(asr1(asr1(rec_get(rec, FXREC_VEL_X))));
-    o->vz = asr1(asr1(asr1(rec_get(rec, FXREC_VEL_Z))));
+    o->vx = asr1(asr1(asr1(fx_rec(rec)->vel_x)));
+    o->vz = asr1(asr1(asr1(fx_rec(rec)->vel_z)));
 }
 
 /*
@@ -363,9 +363,9 @@ void ObjectRecordHoldWhileFrozen(Object *o)
     if (!o->record)
         CrashWhite();
     if (g.freeze)
-        rec_or(o->record, FXREC_DIRECTION, 0x0004);
+        fx_rec(o->record)->direction |= 0x0004;
     else
-        rec_and(o->record, FXREC_DIRECTION, 0xFFFB);
+        fx_rec(o->record)->direction &= 0xFFFB;
 }
 
 /*
@@ -381,15 +381,15 @@ void ObjectLinkedHandlerByState(Object *o, uint8_t state)
     if (o->car.state & CAR_EVENT_TAKEN)
         return;
     if (state == 0x08) {
-        rec_or(o->record, FXREC_FLAGS64, 0x0008);
-        rec_or(o->record, FXREC_DIRECTION, 0x0020);
-        switch ((uint8_t)rec_get(o->record, FXREC_RANK)) {
+        fx_rec(o->record)->flags64 |= 0x0008;
+        fx_rec(o->record)->direction |= 0x0020;
+        switch ((uint8_t)fx_rec(o->record)->rank) {
         case 0x01: handler = H_CAMERA_DRIFT; break;
         case 0x04: handler = H_CAMERA_RISE; break;
         default: handler = H_CAMERA_DRIFT_LONG; break;
         }
     } else if (state == 0x0C || state == 0x0A) {
-        rec_and(o->record, FXREC_SIDES, 0xFBCF);
+        fx_rec(o->record)->sides &= 0xFBCF;
         if (!g.time_up_shown)
             return;
         handler = H_CAMERA_ORBIT;
@@ -414,7 +414,7 @@ void ObjectLinkedHandlerByState(Object *o, uint8_t state)
 void ObjectAttachLinked(Object *o, Object *other)
 {
     Camera *cam = camera_of(other->link);
-    uint16_t t = fxram_get(FX_CAR_CAMERA_POINTS);
+    uint16_t t = fx_work.car_camera_points;
 
     o->link = obj_ref(other);
     other->parent = obj_ref(o);
@@ -909,7 +909,7 @@ Vec16 ObjectTurnVector(const Object *o, int8_t x, int8_t y, int8_t z)
  */
 void ObjectMoveForward(Object *o)
 {
-    uint8_t speed = jump_rise(rec_get(o->record, FXCAR_JUMP_TIMER));
+    uint8_t speed = jump_rise(fx_rec(o->record)->jump_timer);
     Vec16 v = ObjectTurnVector(o, 0, (int8_t)speed, 0);
 
     o->x = (uint16_t)(o->x + (uint16_t)(v.x * 4));
@@ -1064,7 +1064,7 @@ void ObjectPlaceOnParent(Object *parent, Object *o)
         o->sprite_turn[0] = o->sprite_turn[1] = 0x8C;
         objects.gaze[obj_slot(o)][0] = objects.gaze[obj_slot(o)][1] = 0;
     } else {
-        uint16_t lift = parent->record ? (uint16_t)(rec_get(parent->record, FXCAR_STEER_BIAS) << 2) : 0;
+        uint16_t lift = parent->record ? (uint16_t)(fx_rec(parent->record)->steer_bias << 2) : 0;
         uint8_t base = (uint8_t)((uint8_t)(lift >> 8) + o->eye.turn);
 
         for (int i = 0; i < 2; i++) {
@@ -1233,8 +1233,8 @@ void ObjectSpawnPuff(Object *o)
  */
 void ObjectCarFrame(Object *o)
 {
-    if ((obj_at(g.player_car)->car.state & CAR_EVENT_TAKEN) && (rec_get(o->record, FXREC_FLAGS1C) & 0x0010)) {
-        rec_or(o->record, FXREC_FLAGS16, 0x0420);
+    if ((obj_at(g.player_car)->car.state & CAR_EVENT_TAKEN) && (fx_rec(o->record)->flags1c & 0x0010)) {
+        fx_rec(o->record)->flags16 |= 0x0420;
         o->timer = 3;
         o->draw_flags |= 0x20;
         return;
@@ -1254,8 +1254,8 @@ static void ObjectCarSpawnPlace(Object *o)
 {
     if (!o->record)
         CrashWhite();
-    rec_or(o->record, FXREC_FLAGS64, 0x0008);
-    rec_or(o->record, FXREC_FLAGS40, 0x0200);
+    fx_rec(o->record)->flags64 |= 0x0008;
+    fx_rec(o->record)->flags40 |= 0x0200;
     ObjectSetHandler(o, H_CAR_FRAME);
     ObjectCarLookByKind(o, o->car.kind);
     ObjectCarFrame(o);
@@ -1280,13 +1280,13 @@ void ObjectCarSpawn(Object *o)
  */
 static void ObjectCarRecordTake(Object *o)
 {
-    uint16_t rec = fxram_get(GSU_RECORD_ARG);
+    uint16_t rec = fx_work.record_arg;
 
     if (!rec)
         return;
     o->record = rec;
-    o->model = fxram_get(GSU_IN_AMOUNT);
-    o->sprite_turn[0] = (uint8_t)(fx_ram[FX_CAR_FRAME] | 0x80);
+    o->model = fx_work.amount;
+    o->sprite_turn[0] = (uint8_t)(fx_work.car_frame | 0x80);
     o->draw_flags |= 0x10;
     ObjectChildrenSpawn(o);
     ObjectAttachSpawn(o);
@@ -1302,13 +1302,13 @@ static void ObjectCarRecordTake(Object *o)
  */
 void ObjectCarRecordNew(Object *o, uint16_t amount)
 {
-    fxram_put(GSU_IN_AMOUNT, amount);
-    fxram_put(FX_NEW_CAR_X, o->x);
-    fxram_put(FX_NEW_CAR_Y, o->y);
-    fxram_put(FX_NEW_CAR_Z, o->z);
-    fxram_put(FX_NEW_CAR_HEADING, (uint16_t)(o->heading << 8));
-    fxram_put(FX_CAR_ATTACHMENTS, o->car.attachments);
-    fxram_put(GSU_RECORD_ARG, o->car.car_script);
+    fx_work.amount = amount;
+    fx_work.vector_x = o->x;
+    fx_work.vector_y = o->y;
+    fx_work.vector_z = o->z;
+    fx_work.angles[1] = (uint16_t)(o->heading << 8);
+    fx_work.car_attachments = o->car.attachments;
+    fx_work.record_arg = o->car.car_script;
     FxCarNew();
     ObjectCarRecordTake(o);
 }

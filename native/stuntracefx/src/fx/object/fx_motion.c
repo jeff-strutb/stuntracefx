@@ -76,9 +76,9 @@ uint16_t FxRecordMove(uint16_t object_kind, uint16_t record)
     uint16_t sixteenth_spin_dest_y_ptr;
     uint16_t sixteenth_spin_dest_z_ptr;
 
-    velocity_ptr = (uint16_t)(FXREC_VELOCITY + record);
-    position_ptr = (uint16_t)(FXREC_HALF_X + record);
-    flags1c = fx_ldw((uint16_t)(FXREC_FLAGS1C + record));
+    velocity_ptr = (uint16_t)(offsetof(FxRecord, vel_x) + record);
+    position_ptr = (uint16_t)(offsetof(FxRecord, pos_x) + record);
+    flags1c = fx_rec(record)->flags1c;
     if ((8 & flags1c) == 0) {
         eighth_vel_x = fx_ldw(velocity_ptr);
         eighth_vel_y_ptr = (uint16_t)(velocity_ptr + 2);

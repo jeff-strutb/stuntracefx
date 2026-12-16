@@ -29,17 +29,15 @@ void FxInit(void)
     uint16_t clear_ptr;
     uint16_t ram_test_w;
 
-    fx_ramb(0);
-    fx_stw(0x2732, 0);
-    fx_stw(0x26F0, 0);
-    fx_stw(FX_RAM_TEST_W, 0x1234);
-    fx_ldw(FX_RAM_TEST_W);
-    ram_test_w = fx_ldw(FX_RAM_TEST_W);
+    fx_work.text_notice = 0;
+    fx_work.ram_fault = 0;
+    fx_work.ram_test = 0x1234;
+    ram_test_w = fx_work.ram_test;
     if (ram_test_w == 0x1234) {
     } else {
-        fx_stw(0x26F0, 0x000F);
+        fx_work.ram_fault = 0x000F;
     }
-    clear_ptr = FX_POOL_FIRST;
+    clear_ptr = FX_AT(pool_first);
     count = 0x0B2C;
     for (;;) {
         fx_stw(clear_ptr, 0);
@@ -51,23 +49,23 @@ void FxInit(void)
             break;
         }
     }
-    fx_stw(FX_INIT_2636, 0x0100);
-    fx_stw(FX_INIT_2382, 0xFFFF);
-    fx_stw(FX_INIT_2380, 0xFFFF);
-    fx_stw(0x2642, 0xFFFF);
-    fx_stw(FX_POOL_FIRST, 0);
-    fx_stw((uint16_t)(FX_POOL_FIRST + 2), 0x0CD8);
-    fx_stw(FX_POOL_SECOND, 0);
-    fx_stw((uint16_t)(FX_POOL_SECOND + 2), 0x05BE);
-    fx_stw(FX_INIT_2B94, 0);
-    fx_stw(FX_INIT_2B92, 0);
-    fx_stw(FX_INIT_2684, 0);
-    fx_stw(FX_INIT_2686, 0);
-    fx_stw(0x1090, 0);
-    fx_stw(FX_INIT_2470, 0);
-    fx_stw(0x273C, 0);
-    fx_stw(FX_INIT_2472, 3);
-    fx_stw(FX_RAM_TEST, 0);
+    fx_work.init_2636 = 0x0100;
+    fx_work.points_frame = 0xFFFF;
+    fx_work.points_model = 0xFFFF;
+    fx_work.smoothed_gap = 0xFFFF;
+    fx_work.pool_first[0] = 0;
+    fx_work.pool_first[1] = 0x0CD8;
+    fx_work.pool_second[0] = 0;
+    fx_work.pool_second[1] = 0x05BE;
+    fx_work.weather = 0;
+    fx_work.weather_2b92 = 0;
+    fx_work.init_2684 = 0;
+    fx_work.init_2686 = 0;
+    fx_work.init_1090 = 0;
+    fx_work.steps = 0;
+    fx_work.replay_flags = 0;
+    fx_work.touch_wait = 3;
+    fx_work.ram_test = 0;
     return;
 }
 
@@ -88,8 +86,8 @@ void FxInitRamBad(void)
     uint16_t count;
     uint16_t clear_ptr;
 
-    fx_stw(0x26F0, 0x000F);
-    clear_ptr = FX_POOL_FIRST;
+    fx_work.ram_fault = 0x000F;
+    clear_ptr = FX_AT(pool_first);
     count = 0x0B2C;
     for (;;) {
         fx_stw(clear_ptr, 0);
@@ -101,23 +99,23 @@ void FxInitRamBad(void)
             break;
         }
     }
-    fx_stw(FX_INIT_2636, 0x0100);
-    fx_stw(FX_INIT_2382, 0xFFFF);
-    fx_stw(FX_INIT_2380, 0xFFFF);
-    fx_stw(0x2642, 0xFFFF);
-    fx_stw(FX_POOL_FIRST, 0);
-    fx_stw((uint16_t)(FX_POOL_FIRST + 2), 0x0CD8);
-    fx_stw(FX_POOL_SECOND, 0);
-    fx_stw((uint16_t)(FX_POOL_SECOND + 2), 0x05BE);
-    fx_stw(FX_INIT_2B94, 0);
-    fx_stw(FX_INIT_2B92, 0);
-    fx_stw(FX_INIT_2684, 0);
-    fx_stw(FX_INIT_2686, 0);
-    fx_stw(0x1090, 0);
-    fx_stw(FX_INIT_2470, 0);
-    fx_stw(0x273C, 0);
-    fx_stw(FX_INIT_2472, 3);
-    fx_stw(FX_RAM_TEST, 0);
+    fx_work.init_2636 = 0x0100;
+    fx_work.points_frame = 0xFFFF;
+    fx_work.points_model = 0xFFFF;
+    fx_work.smoothed_gap = 0xFFFF;
+    fx_work.pool_first[0] = 0;
+    fx_work.pool_first[1] = 0x0CD8;
+    fx_work.pool_second[0] = 0;
+    fx_work.pool_second[1] = 0x05BE;
+    fx_work.weather = 0;
+    fx_work.weather_2b92 = 0;
+    fx_work.init_2684 = 0;
+    fx_work.init_2686 = 0;
+    fx_work.init_1090 = 0;
+    fx_work.steps = 0;
+    fx_work.replay_flags = 0;
+    fx_work.touch_wait = 3;
+    fx_work.ram_test = 0;
     return;
 }
 

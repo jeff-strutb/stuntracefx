@@ -9,6 +9,7 @@
  */
 
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
 
 /*
  * @routine 01:947A FxProjectPoint
@@ -180,11 +181,11 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             }
         }
     }
-    screen_center_x = fx_ldw(0x0034);
+    screen_center_x = fx_work.view_centre_x;
     screen_x = (uint16_t)(results_x_2 + screen_center_x);
-    screen_center_y = fx_ldw(0x0036);
+    screen_center_y = fx_work.view_centre_y;
     screen_y = (uint16_t)(results_y_2 + screen_center_y);
-    clip_left = fx_ldw(0x0038);
+    clip_left = fx_work.view_left;
     if (((((uint16_t)(clip_left - screen_x) & 0x8000) != 0) == (((clip_left ^ screen_x) & (clip_left ^ (uint16_t)(clip_left - screen_x - 0)) & 0x8000) != 0))) {
         outcode_x = (uint16_t)(outcode_x + 1);
         if ((4 & outcode_x) == 0) {
@@ -192,7 +193,7 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             outcode_x = (outcode_x ^ 3);
         }
     } else {
-        clip_right = fx_ldw(0x003A);
+        clip_right = fx_work.view_right;
         if (((((uint16_t)(clip_right - screen_x) & 0x8000) != 0) == (((clip_right ^ screen_x) & (clip_right ^ (uint16_t)(clip_right - screen_x - 0)) & 0x8000) != 0))) {
         } else {
             outcode_x = (uint16_t)(outcode_x + 1);
@@ -204,7 +205,7 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
         }
     }
     outcode_xy = (uint16_t)((int8_t)outcode_x * (int8_t)4);
-    clip_top = fx_ldw(0x003C);
+    clip_top = fx_work.view_top;
     if (((((uint16_t)(clip_top - screen_y) & 0x8000) != 0) == (((clip_top ^ screen_y) & (clip_top ^ (uint16_t)(clip_top - screen_y - 0)) & 0x8000) != 0))) {
         outcode_xy = (uint16_t)(outcode_xy + 1);
         if ((0x0010 & outcode_xy) == 0) {
@@ -212,7 +213,7 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
             outcode_xy = (outcode_xy ^ 3);
         }
     } else {
-        clip_bottom = fx_ldw(0x003E);
+        clip_bottom = fx_work.view_bottom;
         if (((((uint16_t)(clip_bottom - screen_y) & 0x8000) != 0) == (((clip_bottom ^ screen_y) & (clip_bottom ^ (uint16_t)(clip_bottom - screen_y - 0)) & 0x8000) != 0))) {
         } else {
             outcode_xy = (uint16_t)(outcode_xy + 1);
@@ -247,10 +248,8 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
 FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_positive, uint16_t size)
 {
     uint16_t scale_factor;
-    uint16_t scale_low_byte;
     uint16_t screen_center_x;
     uint16_t screen_center_y;
-    uint16_t scale_table_addr;
 
     fx_romb(0x0014);
     for (;;) {
@@ -275,13 +274,9 @@ FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_pos
             continue;
         }
     }
-    scale_table_addr = (uint16_t)((uint16_t)(depth_positive & ~1) - 0x7694);
-    fx_r14(scale_table_addr);
-    scale_low_byte = fx_getb();
-    fx_r14((uint16_t)(scale_table_addr + 1));
-    scale_factor = (uint16_t)((scale_low_byte & 0xFF) | fx_getb() << 8);
-    screen_center_x = fx_ldw(0x0034);
-    screen_center_y = fx_ldw(0x0036);
+        scale_factor = fx_depth_scale((uint16_t)(depth_positive >> 1));
+    screen_center_x = fx_work.view_centre_x;
+    screen_center_y = fx_work.view_centre_y;
     return (FxProjectScaledResult){(uint16_t)(screen_center_x + (uint16_t)((uint32_t)((int32_t)(int16_t)x * (int16_t)scale_factor) >> 16)), (uint16_t)(screen_center_y + (uint16_t)((uint32_t)((int32_t)(int16_t)y * (int16_t)scale_factor) >> 16)), (uint16_t)((uint32_t)((int32_t)(int16_t)size * (int16_t)scale_factor) >> 16), scale_factor};
 }
 
@@ -317,7 +312,6 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
     uint16_t xor;
     uint16_t center_x;
     uint16_t center_y;
-    uint16_t scale_lo;
     uint16_t right_edge;
     uint16_t bottom_edge;
     uint16_t scale_factor;
@@ -327,7 +321,6 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
     uint16_t reloaded_aux_a;
     uint16_t reloaded_aux_b;
     uint16_t reloaded_aux_c;
-    uint16_t scale_table_addr;
     uint16_t screen_position_x;
     uint16_t screen_position_y;
 
@@ -342,29 +335,24 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
         }
     }
     if (!((uint16_t)((uint16_t)(0 - depth) + 0x0100) & 0x8000)) {
-        fx_r14(count);
         fx_spill(stack);
         { FxProjectPointResult r_ = FxProjectPoint(x, y, depth, stack); xor = r_.xor; screen_position_x = r_.screen_position_x; screen_position_y = r_.screen_position_y; };
-        reloaded_aux_a = fx_ldw(0x0026);
-        reloaded_aux_b = fx_ldw(0x0028);
-        reloaded_aux_c = fx_ldw(0x002A);
+        reloaded_aux_a = fx_work.turned[0];
+        reloaded_aux_b = fx_work.turned[1];
+        reloaded_aux_c = fx_work.turned[2];
         fx_unspill(stack);
         return (FxProjectVertexResult){xor, screen_position_x, screen_position_y, reloaded_aux_a, reloaded_aux_c, reloaded_aux_b};
     } else {
-        scale_table_addr = (uint16_t)((uint16_t)(depth & ~1) - 0x7694);
-        fx_r14(scale_table_addr);
-        scale_lo = fx_getb();
-        fx_r14((uint16_t)(scale_table_addr + 1));
-        scale_factor = (uint16_t)((scale_lo & 0xFF) | fx_getb() << 8);
-        center_x = fx_ldw(0x0034);
+                scale_factor = fx_depth_scale((uint16_t)(depth >> 1));
+        center_x = fx_work.view_centre_x;
         screen_x_far = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)x * (int16_t)scale_factor) >> 16) + center_x);
-        center_y = fx_ldw(0x0036);
+        center_y = fx_work.view_centre_y;
         screen_y_far = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)y * (int16_t)scale_factor) >> 16) + center_y);
         outcode_start = 0;
         if (screen_x_far & 0x8000) {
             outcode_start = (uint16_t)((int8_t)(uint16_t)(outcode_start + 1) * (int8_t)4);
         } else {
-            right_edge = fx_ldw(0x003A);
+            right_edge = fx_work.view_right;
             if ((uint16_t)(screen_x_far - right_edge) & 0x8000) {
             } else {
                 outcode_start = (uint16_t)(outcode_start + 1);
@@ -374,7 +362,7 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
         if (screen_y_far & 0x8000) {
             outcode_start = (uint16_t)(outcode_start + 1);
         } else {
-            bottom_edge = fx_ldw(0x003E);
+            bottom_edge = fx_work.view_bottom;
             if ((uint16_t)(screen_y_far - bottom_edge) & 0x8000) {
             } else {
                 outcode_start = (uint16_t)(outcode_start + 1);

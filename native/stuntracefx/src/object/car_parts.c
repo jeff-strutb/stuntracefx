@@ -222,7 +222,7 @@ void PartKnockOff(Object *o)
         return;
     }
     if (!(part_life(o) & 0x80))
-        rec_or(o->record, FXREC_FLAGS16, 0x0080);
+        fx_rec(o->record)->flags16 |= 0x0080;
     o->vx = (uint16_t)(o->vx + (uint16_t)v.x);
     o->vy = (uint16_t)(o->vy + (uint16_t)((uint16_t)v.y << 1));
     o->vz = (uint16_t)(o->vz + (uint16_t)v.z);
@@ -266,18 +266,18 @@ void PlayerCar1Step(Object *o)
     g.current_player = 0;
     player_drive(o);
     o->draw_flags &= 0xFD;
-    if (rec_get(o->record, FXREC_FLAGS1C) & 0x0002)
+    if (fx_rec(o->record)->flags1c & 0x0002)
         o->draw_flags |= 0x02;
 }
 
-/* A player car's record; with one, it is the record at `match` and gets
+/* A player car's record; with one, it is the player's (`match`) and gets
    bit 3 of +$1C. */
-static void player_record(Object *o, uint16_t n, uint16_t match)
+static void player_record(Object *o, uint16_t n, uint16_t *match)
 {
     ObjectCarRecordNew(o, n);
     if (o->record) {
-        fxram_put(match, o->record);
-        rec_or(o->record, FXREC_FLAGS1C, 0x0008);
+        *match = o->record;
+        fx_rec(o->record)->flags1c |= 0x0008;
     }
 }
 
@@ -304,7 +304,7 @@ void PlayerCar1(Object *o)
     o->y = (uint16_t)(o->y + 0xFF60);
     if (g.hud_mode == 0 && obj_at(g.director[0])->handler == object_handler_word(H_DIRECTOR_PATH_START))
         o->car.car_script = car_script_word(CAR_BONUS_TRUCK);
-    player_record(o, 0x0001, FXIN_PLAYER1_RECORD);
+    player_record(o, 0x0001, &fx_work.player1);
     player_attach(o, H_PLAYER_CAR_1_STEP, g.director[0]);
     PlayerCar1Step(o);
 }
@@ -332,7 +332,7 @@ void PlayerCar2(Object *o)
     o->list_kind = 0x02;
     ObjectListAppend(o);
     o->y = (uint16_t)(o->y + 0xFF60);
-    player_record(o, 0x0002, FXIN_PLAYER2_RECORD);
+    player_record(o, 0x0002, &fx_work.player2);
     player_attach(o, H_PLAYER_CAR_2_STEP, g.director[1]);
     PlayerCar2Step(o);
 }
@@ -461,19 +461,19 @@ void ObjectRivalCarStep(Object *o)
     if (g.course_flags & 0x0400) {
         if (o->timer == 0x01) {
             o->timer = 0x02;
-            rec_or(rec, FXREC_FLAGS1C, 0x0020);
+            fx_rec(rec)->flags1c |= 0x0020;
         } else {
-            rec_and(rec, FXREC_FLAGS1C, 0xFFDF);
+            fx_rec(rec)->flags1c &= 0xFFDF;
         }
     }
     if (RandomStep() >= 0xF2)
-        rec_put(rec, FXREC_DIRECTION, (uint16_t)(rec_get(rec, FXREC_DIRECTION) ^ 0x0002));
-    if (rec_get(rec, FXREC_CONTACT_FLAGS) & 0x0004) {
+        fx_rec(rec)->direction = (uint16_t)(fx_rec(rec)->direction ^ 0x0002);
+    if (fx_rec(rec)->contact_flags & 0x0004) {
         o->car.state |= CAR_WRECKED;
         if (!CarCrashParts(o, 0x03)) {
             g.rivals_left--;
-            rec_or(rec, FXREC_FLAGS16, 0x0020);
-            rec_or(rec, FXREC_FLAGS1C, 0x0010);
+            fx_rec(rec)->flags16 |= 0x0020;
+            fx_rec(rec)->flags1c |= 0x0010;
         }
     }
     if (o->car.state & CAR_LOOSE)
@@ -492,7 +492,7 @@ void ObjectRivalCar(Object *o)
     o->car.wait = 0;
     o->list_kind = 0;
     ObjectCarSpawnListed(o);
-    rec_or(o->record, FXREC_FLAGS64, 0x0010);
+    fx_rec(o->record)->flags64 |= 0x0010;
     ObjectSetHandler(o, H_RIVAL_CAR_STEP);
     ObjectRivalCarStep(o);
 }

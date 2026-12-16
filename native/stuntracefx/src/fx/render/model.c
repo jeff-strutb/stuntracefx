@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
 #include "fx/fx_face.h"
 #include "fx/fx_far.h"
 #include "fx/fx_view.h"
@@ -60,7 +61,7 @@ FxModelDrawResult FxModelDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t model_1b4;
     uint16_t draw_list_end_out_2;
 
-    model_1b4 = fx_ldw(FX_MODEL_1B4);
+    model_1b4 = fx_work.model_1b4;
     if ((uint16_t)(model_1b4 & 0xFF) == 0) {
         { FxModelDrawFlags8000Result tr_ = FxModelDrawFlags8000(draw_list_end, stack); return (FxModelDrawResult){tr_.draw_list_end_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
@@ -90,7 +91,7 @@ FxModelDrawFlaggedResult FxModelDrawFlagged(uint16_t draw_list_end, uint16_t *st
 {
     uint16_t flags;
 
-    flags = fx_ldw(FX_MODEL_FLAGS);
+    flags = fx_work.model_flags;
     { FxModelDrawWithFlagsResult tr_ = FxModelDrawWithFlags(((flags & 0x1000) | 0x2000), draw_list_end, stack); return (FxModelDrawFlaggedResult){tr_.draw_list_end_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -124,6 +125,7 @@ FxModelDrawFlags8000Result FxModelDrawFlags8000(uint16_t draw_list_end, uint16_t
  */
 FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t draw_list_end, uint16_t *stack)
 {
+    uint16_t at = 0;                 /* the place in the cartridge being read */
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t count;
     uint16_t flags;
@@ -221,40 +223,38 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
     uint16_t lod_near_limit_far;
     uint16_t draw_list_end_out_2;
     uint16_t caller_write_ptr_out;
-    uint16_t model_offset_doubled;
     uint16_t angle_y_minus_quarter;
     uint16_t model_index_minus_one;
 
-    fx_stw(FX_MODEL_FLAGS, model_flags);
+    fx_work.model_flags = model_flags;
     fx_face_model(model_flags);         /* its turn made exactly from its angles (fx_face.c) */
     fx_spill(stack);
     fx_romb(3);
-    fx_stw(FX_LIST_END, 0x08AA);
+    fx_work.list_end = 0x08AA;
     fx_romb(3);
-    rom_at = fx_ldw(0x0050);
-    fx_r14(rom_at);
-    model_1b6 = fx_ldw(FX_MODEL_1B6);
+    rom_at = fx_work.course_models;
+    at = rom_at;
+    model_1b6 = fx_work.model_1b6;
     model_index = (uint16_t)(model_1b6 & 0xFF);
     if (model_index == 0) {
     } else {
         model_index_minus_one = (uint16_t)(model_index - 1);
-        model_offset_doubled = (uint16_t)(model_index_minus_one + model_index_minus_one);
-        rom_at = (uint16_t)((uint16_t)(model_offset_doubled + model_offset_doubled) - 0x51BB);
-        fx_r14(rom_at);
+        rom_at = (uint16_t)(FX_COURSE_MODEL_LIMITS + 4 * model_index_minus_one);
+        at = rom_at;
     }
-    lod_mode_flags = fx_ldw(0x108C);
+    lod_mode_flags = fx_work.not_menu;
     if ((uint16_t)(lod_mode_flags & 0xFF) == 0) {
-        lod_bias = fx_far_depth(fx_ldw(0x002A));     /* a far object's tier by its true depth (fx_far.c) */
-        lod_near_limit = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
+        lod_bias = fx_far_depth(fx_work.turned[2]);     /* a far object's tier by its true depth (fx_far.c) */
+        lod_near_limit = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
         lod_rom_ptr_1 = (uint16_t)(rom_at + 1);
-        fx_r14(lod_rom_ptr_1);
+        at = lod_rom_ptr_1;
         if (!((uint16_t)(lod_near_limit + lod_bias) & 0x8000)) {
-            lod_mid_limit = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
+            lod_mid_limit = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
             lod_rom_ptr_2 = (uint16_t)(lod_rom_ptr_1 + 1);
-            fx_r14(lod_rom_ptr_2);
+            at = lod_rom_ptr_2;
             if (!((uint16_t)(lod_mid_limit + lod_bias) & 0x8000)) {
-                lod_far_limit = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
-                fx_r14((uint16_t)(lod_rom_ptr_2 + 1));
+                lod_far_limit = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
+                at = (uint16_t)(lod_rom_ptr_2 + 1);
                 if (!((uint16_t)(lod_far_limit + lod_bias) & 0x8000)) {
                     shade_table = 0xA249;
                     shade_offset = 0x0198;
@@ -270,21 +270,21 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
             shade_table = 0xA1C5;
             shade_offset = 0;
         }
-        fx_stw(FX_SHADE_TABLE, shade_table);
-        shade_base = fx_ldw(0x004E);
-        fx_stw(FX_SHADE_AT, (uint16_t)(shade_base + shade_offset));
+        fx_work.shade_table = shade_table;
+        shade_base = fx_work.shade_base;
+        fx_work.shade_at = (uint16_t)(shade_base + shade_offset);
     } else {
-        lod_bias_far = fx_far_depth(fx_ldw(0x002A));
-        lod_near_limit_far = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
+        lod_bias_far = fx_far_depth(fx_work.turned[2]);
+        lod_near_limit_far = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
         lod_rom_ptr_far_1 = (uint16_t)(rom_at + 1);
-        fx_r14(lod_rom_ptr_far_1);
+        at = lod_rom_ptr_far_1;
         if (!((uint16_t)(lod_near_limit_far + lod_bias_far) & 0x8000)) {
-            lod_mid_limit_far = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
+            lod_mid_limit_far = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
             lod_rom_ptr_far_2 = (uint16_t)(lod_rom_ptr_far_1 + 1);
-            fx_r14(lod_rom_ptr_far_2);
+            at = lod_rom_ptr_far_2;
             if (!((uint16_t)(lod_mid_limit_far + lod_bias_far) & 0x8000)) {
-                lod_far_limit_far = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
-                fx_r14((uint16_t)(lod_rom_ptr_far_2 + 1));
+                lod_far_limit_far = (uint16_t)((0 & 0xFF) | fx_rom_read(fxs.rombr, at) << 8);
+                at = (uint16_t)(lod_rom_ptr_far_2 + 1);
                 if (!((uint16_t)(lod_far_limit_far + lod_bias_far) & 0x8000)) {
                     shade_table_2 = 0xA2F9;
                     shade_offset_far = 0x0198;
@@ -300,12 +300,12 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
             shade_table_2 = 0xA275;
             shade_offset_far = 0;
         }
-        fx_stw(FX_SHADE_TABLE, shade_table_2);
-        shade_base_far = fx_ldw(0x004E);
-        fx_stw(FX_SHADE_AT, (uint16_t)(shade_base_far + shade_offset_far));
+        fx_work.shade_table = shade_table_2;
+        shade_base_far = fx_work.shade_base;
+        fx_work.shade_at = (uint16_t)(shade_base_far + shade_offset_far);
     }
     scale_bit = 1;
-    count = fx_ldw(0x0032);
+    count = fx_work.detail_level;
     count_2 = count;
     if (count == 0) {
     } else {
@@ -319,15 +319,15 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
             }
         }
     }
-    fx_stw(0x0030, scale_bit);
+    fx_work.model_scale = scale_bit;
     /* each angle byte made a word, negated; in a picture between steps the
        byte's 256ths come with it (fx_tween.c) */
-    object_angle_x = fx_ldw(0x0020);
-    fx_sbk((uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_x & 0xFF) << 8 | fx_angle_fraction(0)) + 1));
-    object_angle_y = fx_ldw(0x0022);
-    fx_sbk((uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_y & 0xFF) << 8 | fx_angle_fraction(1)) + 1));
-    object_angle_z = fx_ldw(0x0024);
-    fx_sbk((uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_z & 0xFF) << 8 | fx_angle_fraction(2)) + 1));
+    object_angle_x = fx_work.angles[0];
+    fx_work.angles[0] = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_x & 0xFF) << 8 | fx_angle_fraction(0)) + 1);
+    object_angle_y = fx_work.angles[1];
+    fx_work.angles[1] = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_y & 0xFF) << 8 | fx_angle_fraction(1)) + 1);
+    object_angle_z = fx_work.angles[2];
+    fx_work.angles[2] = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_z & 0xFF) << 8 | fx_angle_fraction(2)) + 1);
     angle_xz_or = (object_angle_x | object_angle_z);
     if (angle_xz_or == 0 && !fx_angle_fraction(0) && !fx_angle_fraction(1) && !fx_angle_fraction(2)) {
         if ((angle_xz_or | object_angle_y) != 0) {
@@ -336,166 +336,164 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
                 if (angle_y_minus_quarter != 0x0040) {
                     { FxMatrixFromAngles01Result r_ = FxMatrixFromAngles01(0x0116); draw_list_end = r_.y_z; };
                     FxMatrixTranspose(0x0116);
-                    flags = fx_ldw(FX_MODEL_FLAGS);
+                    flags = fx_work.model_flags;
                     if ((flags & 0x2000) == 0) {
                         FxMatrixApplyVectors(0x0132, 0x8778);
                     } else {
-                        fx_stw(FX_MODEL_118, 0);
-                        fx_stw(FX_MODEL_11E, 0);
-                        fx_stw(FX_MODEL_124, 0);
+                        fx_work.vectors[1] = 0;
+                        fx_work.vectors[4] = 0;
+                        fx_work.vectors[7] = 0;
                         FxMatrixApplyVectors(0x0132, 0x876C);
                     }
                 } else {
-                    object_matrix_0 = fx_ldw(0x00E4);
-                    fx_stw(FX_VIEW_MATRIX_0, (uint16_t)((uint16_t)~object_matrix_0 + 1));
-                    object_matrix_1 = fx_ldw(FX_OBJECT_MATRIX_1);
-                    fx_stw(FX_VIEW_MATRIX_1, (uint16_t)((uint16_t)~object_matrix_1 + 1));
-                    object_matrix_2 = fx_ldw(FX_OBJECT_MATRIX_2);
-                    fx_stw(FX_VIEW_MATRIX_2, (uint16_t)((uint16_t)~object_matrix_2 + 1));
-                    object_matrix_3 = fx_ldw(FX_OBJECT_MATRIX_3);
-                    fx_stw(FX_VIEW_MATRIX_3, object_matrix_3);
-                    object_matrix_4 = fx_ldw(FX_OBJECT_MATRIX_4);
-                    fx_stw(FX_VIEW_MATRIX_4, object_matrix_4);
-                    object_matrix_5 = fx_ldw(FX_OBJECT_MATRIX_5);
-                    fx_stw(FX_VIEW_MATRIX_5, object_matrix_5);
-                    object_matrix_6 = fx_ldw(FX_OBJECT_MATRIX_6);
-                    fx_stw(FX_VIEW_MATRIX_6, (uint16_t)((uint16_t)~object_matrix_6 + 1));
-                    object_matrix_7 = fx_ldw(FX_OBJECT_MATRIX_7);
-                    fx_stw(FX_VIEW_MATRIX_7, (uint16_t)((uint16_t)~object_matrix_7 + 1));
-                    object_matrix_8 = fx_ldw(FX_OBJECT_MATRIX_8);
-                    fx_stw(FX_VIEW_MATRIX_8, (uint16_t)((uint16_t)~object_matrix_8 + 1));
-                    flags_2 = fx_ldw(FX_MODEL_FLAGS);
+                    object_matrix_0 = fx_work.object_matrix[0];
+                    fx_work.view_matrix[0] = (uint16_t)((uint16_t)~object_matrix_0 + 1);
+                    object_matrix_1 = fx_work.object_matrix[1];
+                    fx_work.view_matrix[1] = (uint16_t)((uint16_t)~object_matrix_1 + 1);
+                    object_matrix_2 = fx_work.object_matrix[2];
+                    fx_work.view_matrix[2] = (uint16_t)((uint16_t)~object_matrix_2 + 1);
+                    object_matrix_3 = fx_work.object_matrix[3];
+                    fx_work.view_matrix[3] = object_matrix_3;
+                    object_matrix_4 = fx_work.object_matrix[4];
+                    fx_work.view_matrix[4] = object_matrix_4;
+                    object_matrix_5 = fx_work.object_matrix[5];
+                    fx_work.view_matrix[5] = object_matrix_5;
+                    object_matrix_6 = fx_work.object_matrix[6];
+                    fx_work.view_matrix[6] = (uint16_t)((uint16_t)~object_matrix_6 + 1);
+                    object_matrix_7 = fx_work.object_matrix[7];
+                    fx_work.view_matrix[7] = (uint16_t)((uint16_t)~object_matrix_7 + 1);
+                    object_matrix_8 = fx_work.object_matrix[8];
+                    fx_work.view_matrix[8] = (uint16_t)((uint16_t)~object_matrix_8 + 1);
+                    flags_2 = fx_work.model_flags;
                     if ((flags_2 & 0x2000) == 0) {
                     } else {
-                        fx_stw(FX_VIEW_MATRIX_3, 0);
-                        fx_stw(FX_VIEW_MATRIX_4, 0);
-                        fx_stw(FX_VIEW_MATRIX_5, 0);
+                        fx_work.view_matrix[3] = 0;
+                        fx_work.view_matrix[4] = 0;
+                        fx_work.view_matrix[5] = 0;
                     }
                 }
             } else {
                 { FxMatrixFromAngles01Result r_ = FxMatrixFromAngles01(0x0116); draw_list_end = r_.y_z; };
                 FxMatrixTranspose(0x0116);
-                flags = fx_ldw(FX_MODEL_FLAGS);
+                flags = fx_work.model_flags;
                 if ((flags & 0x2000) == 0) {
                     FxMatrixApplyVectors(0x0132, 0x8778);
                 } else {
-                    fx_stw(FX_MODEL_118, 0);
-                    fx_stw(FX_MODEL_11E, 0);
-                    fx_stw(FX_MODEL_124, 0);
+                    fx_work.vectors[1] = 0;
+                    fx_work.vectors[4] = 0;
+                    fx_work.vectors[7] = 0;
                     FxMatrixApplyVectors(0x0132, 0x876C);
                 }
             }
         } else {
-            view_matrix_0 = fx_ldw(0x00E4);
-            fx_stw(FX_VIEW_MATRIX_0, view_matrix_0);
-            object_matrix_1_2 = fx_ldw(FX_OBJECT_MATRIX_1);
-            fx_stw(FX_VIEW_MATRIX_1, object_matrix_1_2);
-            object_matrix_2_2 = fx_ldw(FX_OBJECT_MATRIX_2);
-            fx_stw(FX_VIEW_MATRIX_2, object_matrix_2_2);
-            object_matrix_3_2 = fx_ldw(FX_OBJECT_MATRIX_3);
-            fx_stw(FX_VIEW_MATRIX_3, object_matrix_3_2);
-            object_matrix_4_2 = fx_ldw(FX_OBJECT_MATRIX_4);
-            fx_stw(FX_VIEW_MATRIX_4, object_matrix_4_2);
-            object_matrix_5_2 = fx_ldw(FX_OBJECT_MATRIX_5);
-            fx_stw(FX_VIEW_MATRIX_5, object_matrix_5_2);
-            object_matrix_6_2 = fx_ldw(FX_OBJECT_MATRIX_6);
-            fx_stw(FX_VIEW_MATRIX_6, object_matrix_6_2);
-            object_matrix_7_2 = fx_ldw(FX_OBJECT_MATRIX_7);
-            fx_stw(FX_VIEW_MATRIX_7, object_matrix_7_2);
-            object_matrix_8_2 = fx_ldw(FX_OBJECT_MATRIX_8);
-            fx_stw(FX_VIEW_MATRIX_8, object_matrix_8_2);
-            flags_3 = fx_ldw(FX_MODEL_FLAGS);
+            view_matrix_0 = fx_work.object_matrix[0];
+            fx_work.view_matrix[0] = view_matrix_0;
+            object_matrix_1_2 = fx_work.object_matrix[1];
+            fx_work.view_matrix[1] = object_matrix_1_2;
+            object_matrix_2_2 = fx_work.object_matrix[2];
+            fx_work.view_matrix[2] = object_matrix_2_2;
+            object_matrix_3_2 = fx_work.object_matrix[3];
+            fx_work.view_matrix[3] = object_matrix_3_2;
+            object_matrix_4_2 = fx_work.object_matrix[4];
+            fx_work.view_matrix[4] = object_matrix_4_2;
+            object_matrix_5_2 = fx_work.object_matrix[5];
+            fx_work.view_matrix[5] = object_matrix_5_2;
+            object_matrix_6_2 = fx_work.object_matrix[6];
+            fx_work.view_matrix[6] = object_matrix_6_2;
+            object_matrix_7_2 = fx_work.object_matrix[7];
+            fx_work.view_matrix[7] = object_matrix_7_2;
+            object_matrix_8_2 = fx_work.object_matrix[8];
+            fx_work.view_matrix[8] = object_matrix_8_2;
+            flags_3 = fx_work.model_flags;
             if ((flags_3 & 0x2000) == 0) {
             } else {
-                fx_stw(FX_VIEW_MATRIX_3, 0);
-                fx_stw(FX_VIEW_MATRIX_4, 0);
-                fx_stw(FX_VIEW_MATRIX_5, 0);
+                fx_work.view_matrix[3] = 0;
+                fx_work.view_matrix[4] = 0;
+                fx_work.view_matrix[5] = 0;
             }
         }
     } else {
         { FxMatrixFromAngles01Result r_ = FxMatrixFromAngles01(0x0116); draw_list_end = r_.y_z; };
         FxMatrixTranspose(0x0116);
-        flags = fx_ldw(FX_MODEL_FLAGS);
+        flags = fx_work.model_flags;
         if ((flags & 0x2000) == 0) {
             FxMatrixApplyVectors(0x0132, 0x8778);
         } else {
-            fx_stw(FX_MODEL_118, 0);
-            fx_stw(FX_MODEL_11E, 0);
-            fx_stw(FX_MODEL_124, 0);
+            fx_work.vectors[1] = 0;
+            fx_work.vectors[4] = 0;
+            fx_work.vectors[7] = 0;
             FxMatrixApplyVectors(0x0132, 0x876C);
         }
     }
     /* the light in view space: the game's (0, $393E, $727C), or a view's
        other than the game's turned to it (fx_view.h) */
-    fx_stw(FX_LIGHT_X, fx_view_light(0));
-    fx_stw(FX_LIGHT_Y, fx_view_light(1));
-    fx_stw(FX_LIGHT_Z, fx_view_light(2));
-    light_x = fx_ldw(FX_LIGHT_X);
-    light_y = fx_ldw(FX_LIGHT_Y);
-    light_z = fx_ldw(FX_LIGHT_Z);
-    view_matrix_0_2 = fx_ldw(FX_VIEW_MATRIX_0);
+    fx_work.light[0] = fx_view_light(0);
+    fx_work.light[1] = fx_view_light(1);
+    fx_work.light[2] = fx_view_light(2);
+    light_x = fx_work.light[0];
+    light_y = fx_work.light[1];
+    light_z = fx_work.light[2];
+    view_matrix_0_2 = fx_work.view_matrix[0];
     light_x_by_m0 = (uint32_t)((int32_t)(int16_t)light_x * (int16_t)view_matrix_0_2);
-    view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
+    view_matrix_1 = fx_work.view_matrix[1];
     light_y_by_m1 = (uint32_t)((int32_t)(int16_t)light_y * (int16_t)view_matrix_1);
-    view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+    view_matrix_2 = fx_work.view_matrix[2];
     light_z_by_m2 = (uint32_t)((int32_t)(int16_t)light_z * (int16_t)view_matrix_2);
-    fx_stw(FX_LIGHT_LOCAL_X, (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m2 >> 16) << 1 | (int)(light_z_by_m2 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m0 >> 16) << 1 | (int)(light_x_by_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m1 >> 16) << 1 | (int)(light_y_by_m1 >> 15 & 1))) >> 8));
-    view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
+    fx_work.light_local[0] = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m2 >> 16) << 1 | (int)(light_z_by_m2 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m0 >> 16) << 1 | (int)(light_x_by_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m1 >> 16) << 1 | (int)(light_y_by_m1 >> 15 & 1))) >> 8);
+    view_matrix_3 = fx_work.view_matrix[3];
     light_x_by_m3 = (uint32_t)((int32_t)(int16_t)light_x * (int16_t)view_matrix_3);
-    view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
+    view_matrix_4 = fx_work.view_matrix[4];
     light_y_by_m4 = (uint32_t)((int32_t)(int16_t)light_y * (int16_t)view_matrix_4);
-    view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+    view_matrix_5 = fx_work.view_matrix[5];
     light_z_by_m5 = (uint32_t)((int32_t)(int16_t)light_z * (int16_t)view_matrix_5);
-    fx_stw(FX_LIGHT_LOCAL_Y, (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m5 >> 16) << 1 | (int)(light_z_by_m5 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m3 >> 16) << 1 | (int)(light_x_by_m3 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m4 >> 16) << 1 | (int)(light_y_by_m4 >> 15 & 1))) >> 8));
-    view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
+    fx_work.light_local[1] = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m5 >> 16) << 1 | (int)(light_z_by_m5 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m3 >> 16) << 1 | (int)(light_x_by_m3 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m4 >> 16) << 1 | (int)(light_y_by_m4 >> 15 & 1))) >> 8);
+    view_matrix_6 = fx_work.view_matrix[6];
     light_x_by_m6 = (uint32_t)((int32_t)(int16_t)light_x * (int16_t)view_matrix_6);
-    view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+    view_matrix_7 = fx_work.view_matrix[7];
     light_y_by_m7 = (uint32_t)((int32_t)(int16_t)light_y * (int16_t)view_matrix_7);
-    view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+    view_matrix_8 = fx_work.view_matrix[8];
     light_z_by_m8 = (uint32_t)((int32_t)(int16_t)light_z * (int16_t)view_matrix_8);
-    fx_stw(FX_LIGHT_LOCAL_Z, (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m8 >> 16) << 1 | (int)(light_z_by_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m6 >> 16) << 1 | (int)(light_x_by_m6 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m7 >> 16) << 1 | (int)(light_y_by_m7 >> 15 & 1))) >> 8));
+    fx_work.light_local[2] = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m8 >> 16) << 1 | (int)(light_z_by_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m6 >> 16) << 1 | (int)(light_x_by_m6 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m7 >> 16) << 1 | (int)(light_y_by_m7 >> 15 & 1))) >> 8);
     if (fx_far_shift()) {               /* a far object drawn halved with its place (fx_far.c), its light as it is */
-        uint16_t at;
-
-        for (at = FX_VIEW_MATRIX_0; at <= FX_VIEW_MATRIX_8; at = (uint16_t)(at + 2))
-            fx_stw(at, (uint16_t)((int16_t)fx_ldw(at) >> fx_far_shift()));
+        for (int i = 0; i < 9; i++)
+            fx_work.view_matrix[i] = (uint16_t)((int16_t)fx_work.view_matrix[i] >> fx_far_shift());
     }
-    detail_level = fx_ldw(0x0032);
+    detail_level = fx_work.detail_level;
     if (!((uint16_t)(detail_level - 3) & 0x8000)) {
     } else {
-        packed_low_0 = fx_ldb(0x0133);
+        packed_low_0 = (uint8_t)(fx_work.view_matrix[0] >> 8);
         packed_src_1 = (uint16_t)(0 + 0x0135);
         packed_high_0 = fx_ldb(packed_src_1);
-        fx_stw(FX_MATRIX_PACKED_0, ((uint16_t)(packed_high_0 << 8 | packed_high_0 >> 8) | packed_low_0));
+        fx_work.matrix_packed[0] = ((uint16_t)(packed_high_0 << 8 | packed_high_0 >> 8) | packed_low_0);
         packed_src_2 = (uint16_t)(packed_src_1 + 2);
         packed_low_1 = fx_ldb(packed_src_2);
         packed_src_3 = (uint16_t)(packed_src_2 + 2);
         packed_high_1 = fx_ldb(packed_src_3);
-        fx_stw(FX_MATRIX_PACKED_1, ((uint16_t)(packed_high_1 << 8 | packed_high_1 >> 8) | packed_low_1));
+        fx_work.matrix_packed[1] = ((uint16_t)(packed_high_1 << 8 | packed_high_1 >> 8) | packed_low_1);
         packed_src_4 = (uint16_t)(packed_src_3 + 2);
         packed_low_2 = fx_ldb(packed_src_4);
         packed_src_5 = (uint16_t)(packed_src_4 + 2);
         packed_high_2 = fx_ldb(packed_src_5);
-        fx_stw(FX_MATRIX_PACKED_2, ((uint16_t)(packed_high_2 << 8 | packed_high_2 >> 8) | packed_low_2));
+        fx_work.matrix_packed[2] = ((uint16_t)(packed_high_2 << 8 | packed_high_2 >> 8) | packed_low_2);
         packed_src_6 = (uint16_t)(packed_src_5 + 2);
         packed_low_3 = fx_ldb(packed_src_6);
         packed_src_7 = (uint16_t)(packed_src_6 + 2);
         packed_high_3 = fx_ldb(packed_src_7);
-        fx_stw(FX_MATRIX_PACKED_3, ((uint16_t)(packed_high_3 << 8 | packed_high_3 >> 8) | packed_low_3));
+        fx_work.matrix_packed[3] = ((uint16_t)(packed_high_3 << 8 | packed_high_3 >> 8) | packed_low_3);
         matrix_packed_4 = fx_ldb((uint16_t)(packed_src_7 + 2));
-        fx_stw(FX_MATRIX_PACKED_4, matrix_packed_4);
+        fx_work.matrix_packed[4] = matrix_packed_4;
     }
-    fx_stw(FX_POINTS_TOTAL, 0);
-    fx_stw(0x001E, 0x0340);
-    model_rom_bank = fx_ldw(0x001C);
+    fx_work.points_total = 0;
+    fx_work.points_out = 0x0340;
+    model_rom_bank = fx_work.model_bank;
     fx_romb(model_rom_bank);
-    rom_at_2 = fx_ldw(0x0016);
-    fx_r14(rom_at_2);
-    fx_stw(0x001A, rom_at_2);
+    rom_at_2 = fx_work.geometry;
+    at = rom_at_2;
+    fx_work.model_at = rom_at_2;
     fx_push(stack, 0x9243);
-    next_command_byte = fx_getb();
+    next_command_byte = fx_rom_read(fxs.rombr, at);
     next_command_ptr = (uint16_t)(rom_at_2 + 1);
-    fx_r14(next_command_ptr);
+    at = next_command_ptr;
     { FxModelNextResult r_ = FxModelNext(view_matrix_8, draw_list_end, stack, next_command_ptr, next_command_byte); up_ = r_.up; prev_end_y = r_.prev_end_y; draw_list_end_out_2 = r_.draw_list_end_out; rom_at_out = r_.rom_at_out; };
     if (up_ == 1) {
         up_ = 0;
@@ -541,16 +539,17 @@ FxModelReturnResult FxModelReturn(uint16_t draw_list_start, uint16_t draw_list_e
  */
 FxModelFramePickResult FxModelFramePick(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t frame_count;
     uint16_t frame_phase;
     uint16_t frame_entry_ptr;
     uint16_t animation_counter;
     uint16_t rom_ptr_after_count;
 
-    frame_count = fx_getb();
+    frame_count = fx_rom_read(fxs.rombr, at);
     rom_ptr_after_count = (uint16_t)(rom_at + 1);
-    fx_r14(rom_ptr_after_count);
-    animation_counter = fx_ldw(0x0044);
+    at = rom_ptr_after_count;
+    animation_counter = fx_work.part_word;
     frame_phase = (animation_counter & 0x003F);
     for (;;) {
         if ((uint16_t)(frame_phase - frame_count) & 0x8000) {
@@ -561,7 +560,7 @@ FxModelFramePickResult FxModelFramePick(uint16_t draw_list_start, uint16_t draw_
         }
     }
     frame_entry_ptr = (uint16_t)((uint16_t)(rom_ptr_after_count + frame_phase) + frame_phase);
-    fx_r14(frame_entry_ptr);
+    at = frame_entry_ptr;
     { FxModelJumpResult tr_ = FxModelJump(draw_list_start, draw_list_end, stack, frame_entry_ptr); return (FxModelFramePickResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -578,6 +577,7 @@ FxModelFramePickResult FxModelFramePick(uint16_t draw_list_start, uint16_t draw_
  */
 FxModelJumpResult FxModelJump(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t offset_lo;
     uint16_t jump_offset;
     uint16_t jump_target;
@@ -585,15 +585,13 @@ FxModelJumpResult FxModelJump(uint16_t draw_list_start, uint16_t draw_list_end, 
     uint16_t next_command;
     uint16_t rom_ptr_offset_hi;
 
-    offset_lo = fx_getb();
+    offset_lo = fx_rom_read(fxs.rombr, at);
     rom_ptr_offset_hi = (uint16_t)(rom_at + 1);
-    fx_r14(rom_ptr_offset_hi);
-    jump_offset = (uint16_t)((offset_lo & 0xFF) | fx_getb() << 8);
+    jump_offset = (uint16_t)((offset_lo & 0xFF) | fx_rom_byte(rom_ptr_offset_hi) << 8);
     jump_target = (uint16_t)(rom_ptr_offset_hi + jump_offset);
-    fx_r14(jump_target);
-    next_command = fx_getb();
+    next_command = fx_rom_byte(jump_target);
     next_rom_at = (uint16_t)(jump_target + 1);
-    fx_r14(next_rom_at);
+    at = next_rom_at;
     { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_rom_at, next_command); return (FxModelJumpResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -613,14 +611,13 @@ FxModelJumpResult FxModelJump(uint16_t draw_list_start, uint16_t draw_list_end, 
  */
 FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t count;
     uint16_t model_x;
     uint16_t model_y;
     uint16_t model_z;
     uint16_t rom_at_2;
     uint16_t model_x_lo;
-    uint16_t model_y_lo;
-    uint16_t model_z_lo;
     uint16_t points_left;
     uint16_t points_total;
     uint32_t prod_x_view0;
@@ -652,38 +649,31 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
     uint16_t next_command_ptr;
     uint16_t next_command_byte;
 
-    count = fx_getb();
+    count = fx_rom_read(fxs.rombr, at);
     rom_at_2 = (uint16_t)(rom_at + 1);
-    fx_r14(rom_at_2);
-    points_total = fx_ldw(FX_POINTS_TOTAL);
-    fx_sbk((uint16_t)(points_total + count));
-    out_point_ptr = fx_ldw(0x001E);
-    fx_stw(0x0012, (*stack));
-    view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
-    view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
-    view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
-    view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
-    view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
-    view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+    at = rom_at_2;
+    points_total = fx_work.points_total;
+    fx_work.points_total = (uint16_t)(points_total + count);
+    out_point_ptr = fx_work.points_out;
+    fx_work.saved_stack = (*stack);
+    view_matrix_0 = fx_work.view_matrix[0];
+    view_matrix_3 = fx_work.view_matrix[3];
+    view_matrix_6 = fx_work.view_matrix[6];
+    view_matrix_1 = fx_work.view_matrix[1];
+    view_matrix_4 = fx_work.view_matrix[4];
+    view_matrix_7 = fx_work.view_matrix[7];
     for (;;) {
-        model_x_lo = fx_getb();
+        model_x_lo = fx_rom_read(fxs.rombr, at);
         rom_ptr_x_hi = (uint16_t)(rom_at_2 + 1);
-        fx_r14(rom_ptr_x_hi);
-        model_x = (uint16_t)((model_x_lo & 0xFF) | fx_getb() << 8);
+        model_x = (uint16_t)((model_x_lo & 0xFF) | fx_rom_byte(rom_ptr_x_hi) << 8);
         rom_ptr_y_lo = (uint16_t)(rom_ptr_x_hi + 1);
-        fx_r14(rom_ptr_y_lo);
-        model_y_lo = fx_getb();
         rom_ptr_y_hi = (uint16_t)(rom_ptr_y_lo + 1);
-        fx_r14(rom_ptr_y_hi);
-        model_y = (uint16_t)((model_y_lo & 0xFF) | fx_getb() << 8);
+        model_y = fx_rom_word(rom_ptr_y_lo);
         rom_ptr_z_lo = (uint16_t)(rom_ptr_y_hi + 1);
-        fx_r14(rom_ptr_z_lo);
-        model_z_lo = fx_getb();
         rom_ptr_z_hi = (uint16_t)(rom_ptr_z_lo + 1);
-        fx_r14(rom_ptr_z_hi);
-        model_z = (uint16_t)((model_z_lo & 0xFF) | fx_getb() << 8);
+        model_z = fx_rom_word(rom_ptr_z_lo);
         rom_at_2 = (uint16_t)(rom_ptr_z_hi + 1);
-        fx_r14(rom_at_2);
+        at = rom_at_2;
         fx_face_source(out_point_ptr, (int16_t)model_x, (int16_t)model_y, (int16_t)model_z);   /* exactly (fx_face.c) */
         prod_x_view0 = (uint32_t)((int32_t)(int16_t)model_x * (int16_t)view_matrix_0);
         prod_y_view3 = (uint32_t)((int32_t)(int16_t)model_y * (int16_t)view_matrix_3);
@@ -695,11 +685,11 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
         prod_z_view7 = (uint32_t)((int32_t)(int16_t)model_z * (int16_t)view_matrix_7);
         fx_stw(out_ptr_view_y, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_view7 >> 16) << 1 | (int)(prod_z_view7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_view1 >> 16) << 1 | (int)(prod_x_view1 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_view4 >> 16) << 1 | (int)(prod_y_view4 >> 15 & 1))));
         out_ptr_view_z = (uint16_t)(out_ptr_view_y + 2);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+        view_matrix_2 = fx_work.view_matrix[2];
         prod_x_view2 = (uint32_t)((int32_t)(int16_t)model_x * (int16_t)view_matrix_2);
-        view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+        view_matrix_5 = fx_work.view_matrix[5];
         prod_y_view5 = (uint32_t)((int32_t)(int16_t)model_y * (int16_t)view_matrix_5);
-        view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+        view_matrix_8 = fx_work.view_matrix[8];
         prod_z_view8 = (uint32_t)((int32_t)(int16_t)model_z * (int16_t)view_matrix_8);
         fx_stw(out_ptr_view_z, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_view8 >> 16) << 1 | (int)(prod_z_view8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_view2 >> 16) << 1 | (int)(prod_x_view2 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_view5 >> 16) << 1 | (int)(prod_y_view5 >> 15 & 1))));
         points_left = (uint16_t)(count - 1);
@@ -711,11 +701,11 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
             break;
         }
     }
-    fx_stw(0x001E, out_point_ptr);
-    (*stack) = fx_ldw(0x0012);
-    next_command_byte = fx_getb();
+    fx_work.points_out = out_point_ptr;
+    (*stack) = fx_work.saved_stack;
+    next_command_byte = fx_rom_read(fxs.rombr, at);
     next_command_ptr = (uint16_t)(rom_at_2 + 1);
-    fx_r14(next_command_ptr);
+    at = next_command_ptr;
     { FxModelNextResult tr_ = FxModelNext(view_matrix_8, view_matrix_4, stack, next_command_ptr, next_command_byte); return (FxModelPointsFullResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -735,6 +725,7 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
  */
 FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t count;
     uint16_t view_x;
     uint16_t view_y;
@@ -748,8 +739,6 @@ FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *
     uint16_t out_z_ptr;
     uint16_t next_rom_at;
     uint16_t point_x_low;
-    uint16_t point_y_low;
-    uint16_t point_z_low;
     uint16_t mirror_x_ptr;
     uint16_t mirror_y_ptr;
     uint16_t mirror_z_ptr;
@@ -782,63 +771,56 @@ FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *
     uint16_t rom_ptr_y_high;
     uint16_t rom_ptr_z_high;
 
-    count = fx_getb();
+    count = fx_rom_read(fxs.rombr, at);
     rom_at_2 = (uint16_t)(rom_at + 1);
-    fx_r14(rom_at_2);
-    points_total = fx_ldw(FX_POINTS_TOTAL);
-    fx_sbk((uint16_t)((uint16_t)(points_total + count) + count));
-    out_ptr = fx_ldw(0x001E);
+    at = rom_at_2;
+    points_total = fx_work.points_total;
+    fx_work.points_total = (uint16_t)((uint16_t)(points_total + count) + count);
+    out_ptr = fx_work.points_out;
     for (;;) {
-        point_x_low = fx_getb();
+        point_x_low = fx_rom_read(fxs.rombr, at);
         rom_ptr_x_high = (uint16_t)(rom_at_2 + 1);
-        fx_r14(rom_ptr_x_high);
-        point_x = (uint16_t)((point_x_low & 0xFF) | fx_getb() << 8);
+        point_x = (uint16_t)((point_x_low & 0xFF) | fx_rom_byte(rom_ptr_x_high) << 8);
         rom_ptr_y_low = (uint16_t)(rom_ptr_x_high + 1);
-        fx_r14(rom_ptr_y_low);
-        point_y_low = fx_getb();
         rom_ptr_y_high = (uint16_t)(rom_ptr_y_low + 1);
-        fx_r14(rom_ptr_y_high);
-        point_y = (uint16_t)((point_y_low & 0xFF) | fx_getb() << 8);
+        point_y = fx_rom_word(rom_ptr_y_low);
         rom_ptr_z_low = (uint16_t)(rom_ptr_y_high + 1);
-        fx_r14(rom_ptr_z_low);
-        point_z_low = fx_getb();
         rom_ptr_z_high = (uint16_t)(rom_ptr_z_low + 1);
-        fx_r14(rom_ptr_z_high);
-        point_z = (uint16_t)((point_z_low & 0xFF) | fx_getb() << 8);
+        point_z = fx_rom_word(rom_ptr_z_low);
         rom_at_2 = (uint16_t)(rom_ptr_z_high + 1);
-        fx_r14(rom_at_2);
+        at = rom_at_2;
         fx_face_source(out_ptr, (int16_t)point_x, (int16_t)point_y, (int16_t)point_z);   /* the point and its mirror exactly (fx_face.c) */
         fx_face_source((uint16_t)(out_ptr + 6), -(int16_t)point_x, (int16_t)point_y, (int16_t)point_z);
-        view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
+        view_matrix_0 = fx_work.view_matrix[0];
         x_by_m0_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_0);
         x_by_m0_term = (uint16_t)((uint16_t)(x_by_m0_prod >> 16) << 1 | (int)(x_by_m0_prod >> 15 & 1));
-        view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
+        view_matrix_3 = fx_work.view_matrix[3];
         y_by_m3_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_3);
-        view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
+        view_matrix_6 = fx_work.view_matrix[6];
         z_by_m6_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_6);
         view_x = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m6_prod >> 16) << 1 | (int)(z_by_m6_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m3_prod >> 16) << 1 | (int)(y_by_m3_prod >> 15 & 1))) + x_by_m0_term);
         fx_stw(out_ptr, view_x);
         mirror_x_ptr = (uint16_t)(out_ptr + 6);
         fx_stw(mirror_x_ptr, (uint16_t)((uint16_t)(view_x - x_by_m0_term) - x_by_m0_term));
         out_y_ptr = (uint16_t)(mirror_x_ptr - 4);
-        view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
+        view_matrix_1 = fx_work.view_matrix[1];
         x_by_m1_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_1);
         x_by_m1_term = (uint16_t)((uint16_t)(x_by_m1_prod >> 16) << 1 | (int)(x_by_m1_prod >> 15 & 1));
-        view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
+        view_matrix_4 = fx_work.view_matrix[4];
         y_by_m4_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_4);
-        view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+        view_matrix_7 = fx_work.view_matrix[7];
         z_by_m7_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_7);
         view_y = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m7_prod >> 16) << 1 | (int)(z_by_m7_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m4_prod >> 16) << 1 | (int)(y_by_m4_prod >> 15 & 1))) + x_by_m1_term);
         fx_stw(out_y_ptr, view_y);
         mirror_y_ptr = (uint16_t)(out_y_ptr + 6);
         fx_stw(mirror_y_ptr, (uint16_t)((uint16_t)(view_y - x_by_m1_term) - x_by_m1_term));
         out_z_ptr = (uint16_t)(mirror_y_ptr - 4);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+        view_matrix_2 = fx_work.view_matrix[2];
         x_by_m2_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_2);
         x_by_m2_term = (uint16_t)((uint16_t)(x_by_m2_prod >> 16) << 1 | (int)(x_by_m2_prod >> 15 & 1));
-        view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+        view_matrix_5 = fx_work.view_matrix[5];
         y_by_m5_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_5);
-        view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+        view_matrix_8 = fx_work.view_matrix[8];
         z_by_m8_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_8);
         view_z = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m8_prod >> 16) << 1 | (int)(z_by_m8_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m5_prod >> 16) << 1 | (int)(y_by_m5_prod >> 15 & 1))) + x_by_m2_term);
         fx_stw(out_z_ptr, view_z);
@@ -852,10 +834,10 @@ FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *
             break;
         }
     }
-    fx_stw(0x001E, out_ptr);
-    next_command = fx_getb();
+    fx_work.points_out = out_ptr;
+    next_command = fx_rom_read(fxs.rombr, at);
     next_rom_at = (uint16_t)(rom_at_2 + 1);
-    fx_r14(next_rom_at);
+    at = next_rom_at;
     { FxModelNextResult tr_ = FxModelNext(view_matrix_8, draw_list_end, stack, next_rom_at, next_command); return (FxModelPointsScaledResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -875,6 +857,7 @@ FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *
  */
 FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t count;
     uint16_t count_2;
     uint16_t out_ptr;
@@ -936,31 +919,29 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
     uint16_t next_command_packed;
     uint16_t scale_with_matrix_byte;
 
-    model_point_mode = fx_ldw(0x0032);
+    model_point_mode = fx_work.detail_level;
     if ((uint16_t)(model_point_mode - 3) & 0x8000) {
-        out_ptr = fx_ldw(0x001E);
-        matrix_packed_0 = fx_ldw(FX_MATRIX_PACKED_0);
-        matrix_packed_1 = fx_ldw(FX_MATRIX_PACKED_1);
-        matrix_packed_2 = fx_ldw(FX_MATRIX_PACKED_2);
-        matrix_packed_3 = fx_ldw(FX_MATRIX_PACKED_3);
-        matrix_packed_4 = fx_ldw(FX_MATRIX_PACKED_4);
-        model_scale = fx_ldw(0x0030);
+        out_ptr = fx_work.points_out;
+        matrix_packed_0 = fx_work.matrix_packed[0];
+        matrix_packed_1 = fx_work.matrix_packed[1];
+        matrix_packed_2 = fx_work.matrix_packed[2];
+        matrix_packed_3 = fx_work.matrix_packed[3];
+        matrix_packed_4 = fx_work.matrix_packed[4];
+        model_scale = fx_work.model_scale;
         scale_with_matrix_byte = ((uint16_t)((uint16_t)(matrix_packed_4 & 0xFF) << 8 | (uint16_t)(matrix_packed_4 & 0xFF) >> 8) | model_scale);
-        count = fx_getb();
+        count = fx_rom_read(fxs.rombr, at);
         rom_at_2 = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at_2);
-        points_total = fx_ldw(FX_POINTS_TOTAL);
-        fx_sbk((uint16_t)(points_total + count));
+        at = rom_at_2;
+        points_total = fx_work.points_total;
+        fx_work.points_total = (uint16_t)(points_total + count);
         for (;;) {
-            point_x = fx_getb();
+            point_x = fx_rom_read(fxs.rombr, at);
             rom_ptr_y = (uint16_t)(rom_at_2 + 1);
-            fx_r14(rom_ptr_y);
-            point_y = fx_getb();
+            point_y = fx_rom_byte(rom_ptr_y);
             rom_ptr_z = (uint16_t)(rom_ptr_y + 1);
-            fx_r14(rom_ptr_z);
-            point_z = fx_getb();
+            point_z = fx_rom_byte(rom_ptr_z);
             rom_at_2 = (uint16_t)(rom_ptr_z + 1);
-            fx_r14(rom_at_2);
+            at = rom_at_2;
             fx_face_source(out_ptr, (int8_t)point_x * (int8_t)model_scale, (int8_t)point_y * (int8_t)model_scale,
                            (int8_t)point_z * (int8_t)model_scale);   /* the point exactly (fx_face.c) */
             rotated_x_sum = (uint16_t)((uint16_t)((uint16_t)((int8_t)matrix_packed_3 * (int8_t)point_z) + (uint16_t)((int8_t)(uint16_t)(matrix_packed_1 >> 8) * (int8_t)point_y)) + (uint16_t)((int8_t)matrix_packed_0 * (int8_t)point_x));
@@ -979,39 +960,37 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
                 break;
             }
         }
-        fx_stw(0x001E, out_ptr);
-        next_command_packed = fx_getb();
+        fx_work.points_out = out_ptr;
+        next_command_packed = fx_rom_read(fxs.rombr, at);
         next_rom_at_packed = (uint16_t)(rom_at_2 + 1);
-        fx_r14(next_rom_at_packed);
+        at = next_rom_at_packed;
         { FxModelNextResult tr_ = FxModelNext(matrix_packed_1, matrix_packed_2, stack, next_rom_at_packed, next_command_packed); return (FxModelPoints01Result){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
-        out_ptr_view = fx_ldw(0x001E);
-        fx_stw(0x0012, (*stack));
-        view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
-        view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
-        view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
-        view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
-        view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
-        count_2 = fx_getb();
+        out_ptr_view = fx_work.points_out;
+        fx_work.saved_stack = (*stack);
+        view_matrix_3 = fx_work.view_matrix[3];
+        view_matrix_6 = fx_work.view_matrix[6];
+        view_matrix_1 = fx_work.view_matrix[1];
+        view_matrix_4 = fx_work.view_matrix[4];
+        view_matrix_7 = fx_work.view_matrix[7];
+        view_matrix_2 = fx_work.view_matrix[2];
+        count_2 = fx_rom_read(fxs.rombr, at);
         rom_at_3 = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at_3);
-        points_total_2 = fx_ldw(FX_POINTS_TOTAL);
-        fx_sbk((uint16_t)(points_total_2 + count_2));
+        at = rom_at_3;
+        points_total_2 = fx_work.points_total;
+        fx_work.points_total = (uint16_t)(points_total_2 + count_2);
         for (;;) {
-            point_byte_x_view = fx_getb();
+            point_byte_x_view = fx_rom_read(fxs.rombr, at);
             rom_ptr_y_view = (uint16_t)(rom_at_3 + 1);
-            fx_r14(rom_ptr_y_view);
-            model_scale_view = fx_ldw(0x0030);
+            model_scale_view = fx_work.model_scale;
             scaled_x = (uint16_t)((int8_t)point_byte_x_view * (int8_t)model_scale_view);
-            point_byte_y_view = fx_getb();
+            point_byte_y_view = fx_rom_byte(rom_ptr_y_view);
             rom_ptr_z_view = (uint16_t)(rom_ptr_y_view + 1);
-            fx_r14(rom_ptr_z_view);
-            view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
+            view_matrix_0 = fx_work.view_matrix[0];
             scaled_y = (uint16_t)((int8_t)point_byte_y_view * (int8_t)model_scale_view);
-            point_byte_z_view = fx_getb();
+            point_byte_z_view = fx_rom_byte(rom_ptr_z_view);
             rom_at_3 = (uint16_t)(rom_ptr_z_view + 1);
-            fx_r14(rom_at_3);
+            at = rom_at_3;
             scaled_z = (uint16_t)((int8_t)point_byte_z_view * (int8_t)model_scale_view);
             fx_face_source(out_ptr_view, (int16_t)scaled_x, (int16_t)scaled_y, (int16_t)scaled_z);
             x_times_m0 = (uint32_t)((int32_t)(int16_t)scaled_x * (int16_t)view_matrix_0);
@@ -1025,9 +1004,9 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
             fx_stw(out_y_ptr_view, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_times_m7 >> 16) << 1 | (int)(z_times_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(x_times_m1 >> 16) << 1 | (int)(x_times_m1 >> 15 & 1))) + (uint16_t)((uint16_t)(y_times_m4 >> 16) << 1 | (int)(y_times_m4 >> 15 & 1))));
             out_z_ptr_view = (uint16_t)(out_y_ptr_view + 2);
             x_times_m2 = (uint32_t)((int32_t)(int16_t)scaled_x * (int16_t)view_matrix_2);
-            view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+            view_matrix_5 = fx_work.view_matrix[5];
             y_times_m5 = (uint32_t)((int32_t)(int16_t)scaled_y * (int16_t)view_matrix_5);
-            view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+            view_matrix_8 = fx_work.view_matrix[8];
             z_times_m8 = (uint32_t)((int32_t)(int16_t)scaled_z * (int16_t)view_matrix_8);
             fx_stw(out_z_ptr_view, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_times_m8 >> 16) << 1 | (int)(z_times_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(x_times_m2 >> 16) << 1 | (int)(x_times_m2 >> 15 & 1))) + (uint16_t)((uint16_t)(y_times_m5 >> 16) << 1 | (int)(y_times_m5 >> 15 & 1))));
             points_left = (uint16_t)(count_2 - 1);
@@ -1039,11 +1018,11 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
                 break;
             }
         }
-        (*stack) = fx_ldw(0x0012);
-        fx_stw(0x001E, out_ptr_view);
-        next_command_view = fx_getb();
+        (*stack) = fx_work.saved_stack;
+        fx_work.points_out = out_ptr_view;
+        next_command_view = fx_rom_read(fxs.rombr, at);
         next_rom_at_view = (uint16_t)(rom_at_3 + 1);
-        fx_r14(next_rom_at_view);
+        at = next_rom_at_view;
         { FxModelNextResult tr_ = FxModelNext(view_matrix_8, view_matrix_4, stack, next_rom_at_view, next_command_view); return (FxModelPoints01Result){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
 }
@@ -1062,6 +1041,7 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
  */
 FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t count;
     uint16_t view_x;
     uint16_t view_y;
@@ -1145,32 +1125,30 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
     uint16_t next_point_ptr_packed;
     uint16_t next_point_ptr_packed_2;
 
-    scale_limit_word = fx_ldw(0x0032);
+    scale_limit_word = fx_work.detail_level;
     if ((uint16_t)(scale_limit_word - 3) & 0x8000) {
-        out_ptr_packed = fx_ldw(0x001E);
-        matrix_packed_0 = fx_ldw(FX_MATRIX_PACKED_0);
-        matrix_packed_1 = fx_ldw(FX_MATRIX_PACKED_1);
-        matrix_packed_2 = fx_ldw(FX_MATRIX_PACKED_2);
-        matrix_packed_3 = fx_ldw(FX_MATRIX_PACKED_3);
-        matrix_packed_4 = fx_ldw(FX_MATRIX_PACKED_4);
-        point_scale_packed = fx_ldw(0x0030);
+        out_ptr_packed = fx_work.points_out;
+        matrix_packed_0 = fx_work.matrix_packed[0];
+        matrix_packed_1 = fx_work.matrix_packed[1];
+        matrix_packed_2 = fx_work.matrix_packed[2];
+        matrix_packed_3 = fx_work.matrix_packed[3];
+        matrix_packed_4 = fx_work.matrix_packed[4];
+        point_scale_packed = fx_work.model_scale;
         scale_matrix_word = ((uint16_t)((uint16_t)(matrix_packed_4 & 0xFF) << 8 | (uint16_t)(matrix_packed_4 & 0xFF) >> 8) | point_scale_packed);
-        count = fx_getb();
+        count = fx_rom_read(fxs.rombr, at);
         rom_at_2 = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at_2);
-        points_total = fx_ldw(FX_POINTS_TOTAL);
-        fx_sbk((uint16_t)((uint16_t)(points_total + count) + count));
+        at = rom_at_2;
+        points_total = fx_work.points_total;
+        fx_work.points_total = (uint16_t)((uint16_t)(points_total + count) + count);
         for (;;) {
-            point_x_byte = fx_getb();
+            point_x_byte = fx_rom_read(fxs.rombr, at);
             next_point_ptr_packed = (uint16_t)(rom_at_2 + 1);
-            fx_r14(next_point_ptr_packed);
             x_times_m0 = (uint16_t)((int8_t)matrix_packed_0 * (int8_t)point_x_byte);
-            point_y_byte = fx_getb();
+            point_y_byte = fx_rom_byte(next_point_ptr_packed);
             next_point_ptr_packed_2 = (uint16_t)(next_point_ptr_packed + 1);
-            fx_r14(next_point_ptr_packed_2);
-            point_z_byte = fx_getb();
+            point_z_byte = fx_rom_byte(next_point_ptr_packed_2);
             rom_at_2 = (uint16_t)(next_point_ptr_packed_2 + 1);
-            fx_r14(rom_at_2);
+            at = rom_at_2;
             {                           /* the point and its mirror exactly (fx_face.c) */
                 int32_t sc = (int8_t)point_scale_packed;
 
@@ -1209,38 +1187,36 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
                 break;
             }
         }
-        fx_stw(0x001E, out_ptr_packed);
-        packed_command_byte = fx_getb();
+        fx_work.points_out = out_ptr_packed;
+        packed_command_byte = fx_rom_read(fxs.rombr, at);
         packed_command_ptr = (uint16_t)(rom_at_2 + 1);
-        fx_r14(packed_command_ptr);
+        at = packed_command_ptr;
         { FxModelNextResult tr_ = FxModelNext(matrix_packed_1, matrix_packed_2, stack, packed_command_ptr, packed_command_byte); return (FxModelPointsMirroredResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
-        out_ptr = fx_ldw(0x001E);
-        fx_stw(0x0012, (*stack));
-        view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
-        view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
-        view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
-        view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
-        count_2 = fx_getb();
+        out_ptr = fx_work.points_out;
+        fx_work.saved_stack = (*stack);
+        view_matrix_3 = fx_work.view_matrix[3];
+        view_matrix_6 = fx_work.view_matrix[6];
+        view_matrix_1 = fx_work.view_matrix[1];
+        view_matrix_4 = fx_work.view_matrix[4];
+        view_matrix_2 = fx_work.view_matrix[2];
+        count_2 = fx_rom_read(fxs.rombr, at);
         rom_at_3 = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at_3);
-        points_total_2 = fx_ldw(FX_POINTS_TOTAL);
-        fx_sbk((uint16_t)((uint16_t)(points_total_2 + count_2) + count_2));
+        at = rom_at_3;
+        points_total_2 = fx_work.points_total;
+        fx_work.points_total = (uint16_t)((uint16_t)(points_total_2 + count_2) + count_2);
         for (;;) {
-            point_x_raw = fx_getb();
+            point_x_raw = fx_rom_read(fxs.rombr, at);
             next_point_ptr = (uint16_t)(rom_at_3 + 1);
-            fx_r14(next_point_ptr);
-            point_scale = fx_ldw(0x0030);
+            point_scale = fx_work.model_scale;
             point_x_scaled = (uint16_t)((int8_t)point_x_raw * (int8_t)point_scale);
-            point_y_raw = fx_getb();
+            point_y_raw = fx_rom_byte(next_point_ptr);
             next_point_ptr_2 = (uint16_t)(next_point_ptr + 1);
-            fx_r14(next_point_ptr_2);
-            view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
+            view_matrix_0 = fx_work.view_matrix[0];
             point_y_scaled = (uint16_t)((int8_t)point_y_raw * (int8_t)point_scale);
-            point_z_raw = fx_getb();
+            point_z_raw = fx_rom_byte(next_point_ptr_2);
             rom_at_3 = (uint16_t)(next_point_ptr_2 + 1);
-            fx_r14(rom_at_3);
+            at = rom_at_3;
             point_z_scaled = (uint16_t)((int8_t)point_z_raw * (int8_t)point_scale);
             fx_face_source(out_ptr, (int16_t)point_x_scaled, (int16_t)point_y_scaled, (int16_t)point_z_scaled);
             fx_face_source((uint16_t)(out_ptr + 6), -(int16_t)point_x_scaled, (int16_t)point_y_scaled, (int16_t)point_z_scaled);
@@ -1256,7 +1232,7 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
             prod_x_m1 = (uint32_t)((int32_t)(int16_t)point_x_scaled * (int16_t)view_matrix_1);
             term_x_m1 = (uint16_t)((uint16_t)(prod_x_m1 >> 16) << 1 | (int)(prod_x_m1 >> 15 & 1));
             prod_y_m4 = (uint32_t)((int32_t)(int16_t)point_y_scaled * (int16_t)view_matrix_4);
-            view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+            view_matrix_7 = fx_work.view_matrix[7];
             prod_z_m7 = (uint32_t)((int32_t)(int16_t)point_z_scaled * (int16_t)view_matrix_7);
             view_y = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m7 >> 16) << 1 | (int)(prod_z_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_y_m4 >> 16) << 1 | (int)(prod_y_m4 >> 15 & 1))) + term_x_m1);
             fx_stw(view_y_ptr, view_y);
@@ -1265,9 +1241,9 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
             view_z_ptr = (uint16_t)(mirror_y_ptr - 4);
             prod_x_m2 = (uint32_t)((int32_t)(int16_t)point_x_scaled * (int16_t)view_matrix_2);
             term_x_m2 = (uint16_t)((uint16_t)(prod_x_m2 >> 16) << 1 | (int)(prod_x_m2 >> 15 & 1));
-            view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+            view_matrix_5 = fx_work.view_matrix[5];
             prod_y_m5 = (uint32_t)((int32_t)(int16_t)point_y_scaled * (int16_t)view_matrix_5);
-            view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+            view_matrix_8 = fx_work.view_matrix[8];
             prod_z_m8 = (uint32_t)((int32_t)(int16_t)point_z_scaled * (int16_t)view_matrix_8);
             view_z = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m8 >> 16) << 1 | (int)(prod_z_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_y_m5 >> 16) << 1 | (int)(prod_y_m5 >> 15 & 1))) + term_x_m2);
             fx_stw(view_z_ptr, view_z);
@@ -1282,11 +1258,11 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
                 break;
             }
         }
-        (*stack) = fx_ldw(0x0012);
-        fx_stw(0x001E, out_ptr);
-        view_command_byte = fx_getb();
+        (*stack) = fx_work.saved_stack;
+        fx_work.points_out = out_ptr;
+        view_command_byte = fx_rom_read(fxs.rombr, at);
         view_command_ptr = (uint16_t)(rom_at_3 + 1);
-        fx_r14(view_command_ptr);
+        at = view_command_ptr;
         { FxModelNextResult tr_ = FxModelNext(view_matrix_8, view_matrix_4, stack, view_command_ptr, view_command_byte); return (FxModelPointsMirroredResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
 }
@@ -1353,7 +1329,6 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
     uint16_t view_offset_y;
     uint16_t view_offset_z;
     uint16_t outcode_word_2;
-    uint16_t recip_low_byte;
     uint16_t saved_rom_bank;
     uint16_t depth_minus_far;
     uint16_t next_vertex_ptr;
@@ -1361,22 +1336,21 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
     uint16_t next_command_ptr;
     uint16_t outcode_plus_one;
     uint16_t points_left_next;
-    uint16_t recip_table_addr;
     uint16_t next_command_byte;
     uint16_t saved_rom_bank_end;
 
-    screen_max_x = fx_ldw(0x003A);
-    screen_max_y = fx_ldw(0x003E);
-    center_x = fx_ldw(0x0034);
-    center_y = fx_ldw(0x0036);
-    cam_offset_x = fx_ldw(0x0026);
-    cam_offset_y = fx_ldw(0x0028);
-    cam_offset_z = fx_ldw(0x002A);
-    points_total = fx_ldw(FX_POINTS_TOTAL);
-    fx_stw(0x0012, (*stack));
+    screen_max_x = fx_work.view_right;
+    screen_max_y = fx_work.view_bottom;
+    center_x = fx_work.view_centre_x;
+    center_y = fx_work.view_centre_y;
+    cam_offset_x = fx_work.turned[0];
+    cam_offset_y = fx_work.turned[1];
+    cam_offset_z = fx_work.turned[2];
+    points_total = fx_work.points_total;
+    fx_work.saved_stack = (*stack);
     stack_2 = 0;
     fx_romb(0x0014);
-    fx_stw(0x001A, rom_at);
+    fx_work.model_at = rom_at;
     vertex_ptr = 0x0344;
     next_out_ptr = 0x04E4;
     for (;;) {
@@ -1390,35 +1364,25 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
             } else {
                 clamped_depth = 0x43FE;
             }
-            recip_table_addr = (uint16_t)((uint16_t)(clamped_depth & ~1) - 0x7694);
-            fx_r14(recip_table_addr);
-            vertex_y_ptr = (uint16_t)(vertex_ptr - 2);
+                        vertex_y_ptr = (uint16_t)(vertex_ptr - 2);
             vertex_y_raw = fx_ldw(vertex_y_ptr);
             view_y = (uint16_t)(vertex_y_raw + cam_offset_y);
-            recip_low_byte = fx_getb();
-            fx_r14((uint16_t)(recip_table_addr + 1));
             vertex_x_ptr = (uint16_t)(vertex_y_ptr - 2);
             vertex_x_raw = fx_ldw(vertex_x_ptr);
-            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+            recip_scale = fx_depth_scale((uint16_t)(clamped_depth >> 1));
             screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(vertex_x_raw + cam_offset_x) * (int16_t)recip_scale) >> 16) + center_x);
             fx_face_point(next_out_ptr, (uint16_t)(vertex_x_raw + cam_offset_x), view_y, view_depth);
             fx_stw(next_out_ptr, screen_x);
             rom_at_2 = 0;
-            fx_r14(rom_at_2);
             if (screen_x & 0x8000) {
                 outcode_plus_one = (uint16_t)(rom_at_2 + 1);
-                fx_r14(outcode_plus_one);
                 rom_at_2 = (uint16_t)((int8_t)outcode_plus_one * (int8_t)4);
-                fx_r14(rom_at_2);
             } else {
                 if ((uint16_t)(screen_x - screen_max_x) & 0x8000) {
                 } else {
                     rom_at_2 = (uint16_t)(rom_at_2 + 1);
-                    fx_r14(rom_at_2);
                     outcode_plus_one = (uint16_t)(rom_at_2 + 1);
-                    fx_r14(outcode_plus_one);
                     rom_at_2 = (uint16_t)((int8_t)outcode_plus_one * (int8_t)4);
-                    fx_r14(rom_at_2);
                 }
             }
             screen_y_ptr = (uint16_t)(next_out_ptr + 2);
@@ -1426,14 +1390,11 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
             fx_stw(screen_y_ptr, screen_y);
             if (screen_y & 0x8000) {
                 rom_at_2 = (uint16_t)(rom_at_2 + 1);
-                fx_r14(rom_at_2);
             } else {
                 if ((uint16_t)(screen_y - screen_max_y) & 0x8000) {
                 } else {
                     rom_at_2 = (uint16_t)(rom_at_2 + 1);
-                    fx_r14(rom_at_2);
                     rom_at_2 = (uint16_t)(rom_at_2 + 1);
-                    fx_r14(rom_at_2);
                 }
             }
             outcode_ptr = (uint16_t)(screen_y_ptr + 2);
@@ -1452,11 +1413,11 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
         } else {
             next_vertex_ptr = (uint16_t)(vertex_ptr - 4);
             outcodes = stack_2;
-            (*stack) = fx_ldw(0x0012);
-            fx_stw(FX_OUTCODES, outcodes);
-            view_offset_z = fx_ldw(0x002A);
-            view_offset_x = fx_ldw(0x0026);
-            view_offset_y = fx_ldw(0x0028);
+            (*stack) = fx_work.saved_stack;
+            fx_work.outcodes = outcodes;
+            view_offset_z = fx_work.turned[2];
+            view_offset_x = fx_work.turned[0];
+            view_offset_y = fx_work.turned[1];
             for (;;) {
                 vertex_x = fx_ldw(next_vertex_ptr);
                 vertex_y_addr = (uint16_t)(next_vertex_ptr + 2);
@@ -1472,43 +1433,39 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
                 depth_addr = (uint16_t)(screen_y_addr + 2);
                 fx_stw(depth_addr, outcode_word_2);
                 next_out_ptr = (uint16_t)(depth_addr + 2);
-                outcodes_2 = fx_ldw(FX_OUTCODES);
+                outcodes_2 = fx_work.outcodes;
                 points_left = (uint16_t)(points_total - 1);
                 points_total = points_left;
-                fx_sbk((outcode_word_2 | outcodes_2));
+                fx_work.outcodes = (outcode_word_2 | outcodes_2);
                 if (points_left != 0) {
                     continue;
                 } else {
                     break;
                 }
             }
-            saved_rom_bank = fx_ldw(0x001C);
+            saved_rom_bank = fx_work.model_bank;
             fx_romb(saved_rom_bank);
-            rom_at_3 = fx_ldw(0x001A);
-            fx_r14(rom_at_3);
+            rom_at_3 = fx_work.model_at;
             { FxModelProjectRestResult tr_ = FxModelProjectRest(outcodes_2, next_vertex_ptr, stack, rom_at_3); return (FxModelProjectResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
         }
     }
-    fx_stw(FX_OUTCODES, stack_2);
-    (*stack) = fx_ldw(0x0012);
-    saved_rom_bank_end = fx_ldw(0x001C);
+    fx_work.outcodes = stack_2;
+    (*stack) = fx_work.saved_stack;
+    saved_rom_bank_end = fx_work.model_bank;
     fx_romb(saved_rom_bank_end);
-    rom_at_4 = fx_ldw(0x001A);
-    fx_r14(rom_at_4);
-    outcodes_3 = fx_ldw(FX_OUTCODES);
+    rom_at_4 = fx_work.model_at;
+    outcodes_3 = fx_work.outcodes;
     if ((outcodes_3 & 0x1F00) == 0x1F00) {
-        outcodes_4 = fx_ldw(FX_OUTCODES);
+        outcodes_4 = fx_work.outcodes;
         if ((0x001F & outcodes_4) != 0) {
         } else {
-            flags = fx_ldw(FX_MODEL_FLAGS);
-            fx_sbk((flags | 0x4000));
+            flags = fx_work.model_flags;
+            fx_work.model_flags = (flags | 0x4000);
         }
-        rom_at_5 = fx_ldw(0x0018);
-        fx_r14(rom_at_5);
-        fx_stw(0x001A, rom_at_5);
-        next_command_byte = fx_getb();
+        rom_at_5 = fx_work.points;
+        fx_work.model_at = rom_at_5;
+        next_command_byte = fx_rom_byte(rom_at_5);
         next_command_ptr = (uint16_t)(rom_at_5 + 1);
-        fx_r14(next_command_ptr);
         { FxModelNextResult tr_ = FxModelNext(recip_scale, vertex_ptr, stack, next_command_ptr, next_command_byte); return (FxModelProjectResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
         fx_unspill(stack);
@@ -1556,15 +1513,15 @@ FxModelProjectEachResult FxModelProjectEach(uint16_t *stack, uint16_t rom_at)
     uint16_t projected_z_ptr;
     uint16_t projected_out_ptr;
 
-    points_total = fx_ldw(FX_POINTS_TOTAL);
+    points_total = fx_work.points_total;
     fx_romb(0x0014);
     vertex_src_ptr = 0x0340;
-    fx_stw(0x001A, rom_at);
+    fx_work.model_at = rom_at;
     projected_out_ptr = 0x04E4;
-    fx_stw(FX_OUTCODES, 0);
-    origin_z = fx_ldw(0x002A);
-    origin_x = fx_ldw(0x0026);
-    origin_y = fx_ldw(0x0028);
+    fx_work.outcodes = 0;
+    origin_z = fx_work.turned[2];
+    origin_x = fx_work.turned[0];
+    origin_y = fx_work.turned[1];
     for (;;) {
         vertex_x = fx_ldw(vertex_src_ptr);
         vertex_y_ptr = (uint16_t)(vertex_src_ptr + 2);
@@ -1580,20 +1537,19 @@ FxModelProjectEachResult FxModelProjectEach(uint16_t *stack, uint16_t rom_at)
         projected_z_ptr = (uint16_t)(projected_y_ptr + 2);
         fx_stw(projected_z_ptr, outcode_word);
         projected_out_ptr = (uint16_t)(projected_z_ptr + 2);
-        outcodes = fx_ldw(FX_OUTCODES);
+        outcodes = fx_work.outcodes;
         points_left = (uint16_t)(points_total - 1);
         points_total = points_left;
-        fx_sbk((outcode_word | outcodes));
+        fx_work.outcodes = (outcode_word | outcodes);
         if (points_left != 0) {
             continue;
         } else {
             break;
         }
     }
-    saved_rom_bank = fx_ldw(0x001C);
+    saved_rom_bank = fx_work.model_bank;
     fx_romb(saved_rom_bank);
-    rom_at_2 = fx_ldw(0x001A);
-    fx_r14(rom_at_2);
+    rom_at_2 = fx_work.model_at;
     { FxModelProjectRestResult tr_ = FxModelProjectRest(outcodes, vertex_src_ptr, stack, rom_at_2); return (FxModelProjectEachResult){tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -1617,20 +1573,18 @@ FxModelProjectRestResult FxModelProjectRest(uint16_t draw_list_start, uint16_t d
     uint16_t next_rom_at;
     uint16_t next_command;
 
-    outcodes = fx_ldw(FX_OUTCODES);
+    outcodes = fx_work.outcodes;
     if ((outcodes & 0x1F00) == 0x1F00) {
-        outcodes_2 = fx_ldw(FX_OUTCODES);
+        outcodes_2 = fx_work.outcodes;
         if ((0x001F & outcodes_2) != 0) {
         } else {
-            flags = fx_ldw(FX_MODEL_FLAGS);
-            fx_sbk((flags | 0x4000));
+            flags = fx_work.model_flags;
+            fx_work.model_flags = (flags | 0x4000);
         }
-        rom_at_2 = fx_ldw(0x0018);
-        fx_r14(rom_at_2);
-        fx_stw(0x001A, rom_at_2);
-        next_command = fx_getb();
+        rom_at_2 = fx_work.points;
+        fx_work.model_at = rom_at_2;
+        next_command = fx_rom_byte(rom_at_2);
         next_rom_at = (uint16_t)(rom_at_2 + 1);
-        fx_r14(next_rom_at);
         { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_rom_at, next_command); return (FxModelProjectRestResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
         fx_unspill(stack);
@@ -1651,6 +1605,7 @@ FxModelProjectRestResult FxModelProjectRest(uint16_t draw_list_start, uint16_t d
  */
 FxModelListStartResult FxModelListStart(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t r_t_12;
     uint16_t rom_at_2;
@@ -1664,40 +1619,40 @@ FxModelListStartResult FxModelListStart(uint16_t draw_list_start, uint16_t draw_
     uint16_t next_command_byte;
     uint16_t draw_list_end_out_2;
 
-    fx_stw(FX_MODEL_RETURN_AT, 0x0788);
+    fx_work.model_return = 0x0788;
     fx_push(stack, 0x8E7D);
-    next_command_byte = fx_getb();
+    next_command_byte = fx_rom_read(fxs.rombr, at);
     next_command_ptr = (uint16_t)(rom_at + 1);
-    fx_r14(next_command_ptr);
+    at = next_command_ptr;
     { FxModelNextResult r_ = FxModelNext(draw_list_start, draw_list_end, stack, next_command_ptr, next_command_byte); up_ = r_.up; prev_end_y_2 = r_.prev_end_y; draw_list_end_out_2 = r_.draw_list_end_out; rom_at_out_2 = r_.rom_at_out; };
     if (up_ == 1) {
         up_ = 0;
     } else if (up_) {                /* it returned past us */
         return (FxModelListStartResult){prev_end_y_2, draw_list_end_out_2, rom_at_out_2, up_ == 1 ? 0 : up_ - 1};
     }
-    return_at = fx_ldw(FX_MODEL_RETURN_AT);
+    return_at = fx_work.model_return;
     fx_stw(return_at, 0);
-    fx_stw(FX_MODEL_RETURN_AT, 0x0788);
+    fx_work.model_return = 0x0788;
     for (;;) {
-        return_at_2 = fx_ldw(FX_MODEL_RETURN_AT);
+        return_at_2 = fx_work.model_return;
         rom_at_2 = fx_ldw(return_at_2);
-        fx_r14(rom_at_2);
-        fx_stw(FX_MODEL_RETURN_AT, (uint16_t)(return_at_2 + 2));
-        fx_r14(rom_at_2);
+        at = rom_at_2;
+        fx_work.model_return = (uint16_t)(return_at_2 + 2);
+        at = rom_at_2;
         if (rom_at_2 == 0) {
             break;
         } else {
             fx_push(stack, (uint16_t)(0 - 0x7161));
-            command_code = fx_getb();
+            command_code = fx_rom_read(fxs.rombr, at);
             r_t_12 = (uint16_t)(rom_at_2 + 1);
-            fx_r14(r_t_12);
+            at = r_t_12;
             { FxModelNextResult r_ = FxModelNext(prev_end_y_2, draw_list_end_out_2, stack, r_t_12, command_code); up_ = r_.up; prev_end_y_2 = r_.prev_end_y; draw_list_end_out_2 = r_.draw_list_end_out; rom_at_out_3 = r_.rom_at_out; };
             if (up_ == 1) {
                 up_ = 0;
             } else if (up_) {                /* it returned past us */
                 return (FxModelListStartResult){prev_end_y_2, draw_list_end_out_2, rom_at_out_3, up_ == 1 ? 0 : up_ - 1};
             }
-            fx_r14((uint16_t)(rom_at_out_3 + 1));
+            at = (uint16_t)(rom_at_out_3 + 1);
             continue;
         }
     }
@@ -1719,6 +1674,7 @@ FxModelListStartResult FxModelListStart(uint16_t draw_list_start, uint16_t draw_
  */
 FxModelCallResult FxModelCall(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t return_at;
     uint16_t callee_ptr;
     uint16_t call_offset;
@@ -1730,21 +1686,19 @@ FxModelCallResult FxModelCall(uint16_t draw_list_start, uint16_t draw_list_end, 
     uint16_t call_offset_end_ptr;
 
     call_op_ptr = (uint16_t)(rom_at - 1);
-    fx_r14(call_op_ptr);
+    at = call_op_ptr;
     call_op_ptr_next = (uint16_t)(call_op_ptr + 1);
-    fx_r14(call_op_ptr_next);
-    return_at = fx_ldw(FX_MODEL_RETURN_AT);
+    at = call_op_ptr_next;
+    return_at = fx_work.model_return;
     fx_stw(return_at, (uint16_t)(call_op_ptr_next + 2));
-    fx_stw(FX_MODEL_RETURN_AT, (uint16_t)(return_at + 2));
-    call_offset_low = fx_getb();
+    fx_work.model_return = (uint16_t)(return_at + 2);
+    call_offset_low = fx_rom_read(fxs.rombr, at);
     call_offset_end_ptr = (uint16_t)(call_op_ptr_next + 1);
-    fx_r14(call_offset_end_ptr);
-    call_offset = (uint16_t)((call_offset_low & 0xFF) | fx_getb() << 8);
+    call_offset = (uint16_t)((call_offset_low & 0xFF) | fx_rom_byte(call_offset_end_ptr) << 8);
     callee_ptr = (uint16_t)(call_offset + call_offset_end_ptr);
-    fx_r14(callee_ptr);
-    next_command_byte = fx_getb();
+    next_command_byte = fx_rom_byte(callee_ptr);
     next_command_ptr = (uint16_t)(callee_ptr + 1);
-    fx_r14(next_command_ptr);
+    at = next_command_ptr;
     { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_command_ptr, next_command_byte); return (FxModelCallResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -1782,6 +1736,7 @@ FxModelReturnPullResult FxModelReturnPull(uint16_t draw_list_start, uint16_t dra
  */
 FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t r0_20;
     uint16_t r0_22;
@@ -1829,7 +1784,6 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
     uint16_t condition_entry;
     uint16_t else_offset_low;
     uint16_t else_target_ptr;
-    uint16_t then_offset_low;
     uint16_t then_target_ptr;
     uint16_t else_command_ptr;
     uint16_t else_jump_offset;
@@ -1843,123 +1797,115 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
     uint16_t draw_list_end_out_5;
     uint16_t rom_ptr_after_condition;
 
-    condition_id = fx_getb();
+    condition_id = fx_rom_read(fxs.rombr, at);
     rom_ptr_after_condition = (uint16_t)(rom_at + 1);
-    fx_r14(rom_ptr_after_condition);
+    at = rom_ptr_after_condition;
     condition_entry = fx_ldb((uint16_t)(condition_id + 0x07C6));
     if ((uint16_t)(condition_entry << 8 | condition_entry >> 8) & 0x8000) {
         fx_push(stack, rom_ptr_after_condition);
         rom_ptr_skip_1 = (uint16_t)(rom_ptr_after_condition + 1);
-        fx_r14(rom_ptr_skip_1);
+        at = rom_ptr_skip_1;
         rom_ptr_skip_2 = (uint16_t)(rom_ptr_skip_1 + 1);
-        fx_r14(rom_ptr_skip_2);
-        then_offset_low = fx_getb();
         then_rom_ptr = (uint16_t)(rom_ptr_skip_2 + 1);
-        fx_r14(then_rom_ptr);
-        then_jump_offset = (uint16_t)((then_offset_low & 0xFF) | fx_getb() << 8);
+        then_jump_offset = fx_rom_word(rom_ptr_skip_2);
         then_target_ptr = (uint16_t)(then_jump_offset + then_rom_ptr);
-        fx_r14(then_target_ptr);
+        at = then_target_ptr;
         fx_push(stack, (uint16_t)(0 - 0x722F));
-        then_command_byte = fx_getb();
+        then_command_byte = fx_rom_read(fxs.rombr, at);
         then_command_ptr = (uint16_t)(then_target_ptr + 1);
-        fx_r14(then_command_ptr);
+        at = then_command_ptr;
         { FxModelNextResult r_ = FxModelNext(draw_list_start, draw_list_end, stack, then_command_ptr, then_command_byte); up_ = r_.up; prev_end_y_2 = r_.prev_end_y; draw_list_end_out_2 = r_.draw_list_end_out; rom_at_out_2 = r_.rom_at_out; };
         if (up_ == 1) {
             up_ = 0;
         } else if (up_) {                /* it returned past us */
             return (FxModelIfCallResult){prev_end_y_2, draw_list_end_out_2, rom_at_out_2, up_ == 2 ? 0 : up_ - 2};
         }
-        fx_r14((uint16_t)(rom_at_out_2 + 1));
+        at = (uint16_t)(rom_at_out_2 + 1);
         rom_at_2 = fx_pull(stack);
-        fx_r14(rom_at_2);
+        at = rom_at_2;
         r_t_18 = (uint16_t)(rom_at_2 - 1);
-        fx_r14(r_t_18);
+        at = r_t_18;
         r_t_19 = (uint16_t)(r_t_18 + 1);
-        fx_r14(r_t_19);
+        at = r_t_19;
         fx_push(stack, r_t_19);
-        r0_20 = fx_getb();
+        r0_20 = fx_rom_read(fxs.rombr, at);
         r_t_21 = (uint16_t)(r_t_19 + 1);
-        fx_r14(r_t_21);
-        r0_22 = (uint16_t)((r0_20 & 0xFF) | fx_getb() << 8);
+        r0_22 = (uint16_t)((r0_20 & 0xFF) | fx_rom_byte(r_t_21) << 8);
         r_t_23 = (uint16_t)(r0_22 + r_t_21);
-        fx_r14(r_t_23);
+        at = r_t_23;
         fx_push(stack, (uint16_t)(0 - 0x7216));
-        command_code = fx_getb();
+        command_code = fx_rom_read(fxs.rombr, at);
         r_t_25 = (uint16_t)(r_t_23 + 1);
-        fx_r14(r_t_25);
+        at = r_t_25;
         { FxModelNextResult r_ = FxModelNext(prev_end_y_2, draw_list_end_out_2, stack, r_t_25, command_code); up_ = r_.up; prev_end_y_3 = r_.prev_end_y; draw_list_end_out_3 = r_.draw_list_end_out; rom_at_out_3 = r_.rom_at_out; };
         if (up_ == 1) {
             up_ = 0;
         } else if (up_) {                /* it returned past us */
             return (FxModelIfCallResult){prev_end_y_3, draw_list_end_out_3, rom_at_out_3, up_ == 2 ? 0 : up_ - 2};
         }
-        fx_r14((uint16_t)(rom_at_out_3 + 1));
+        at = (uint16_t)(rom_at_out_3 + 1);
         rom_at_3 = fx_pull(stack);
-        fx_r14(rom_at_3);
+        at = rom_at_3;
         r_t_30 = (uint16_t)(rom_at_3 + 1);
-        fx_r14(r_t_30);
+        at = r_t_30;
         r_t_31 = (uint16_t)(r_t_30 + 1);
-        fx_r14(r_t_31);
+        at = r_t_31;
         r_t_32 = (uint16_t)(r_t_31 + 1);
-        fx_r14(r_t_32);
+        at = r_t_32;
         r_t_33 = (uint16_t)(r_t_32 + 1);
-        fx_r14(r_t_33);
-        command_code_2 = fx_getb();
+        command_code_2 = fx_rom_byte(r_t_33);
         r_t_35 = (uint16_t)(r_t_33 + 1);
-        fx_r14(r_t_35);
+        at = r_t_35;
         { FxModelNextResult tr_ = FxModelNext(prev_end_y_3, draw_list_end_out_3, stack, r_t_35, command_code_2); return (FxModelIfCallResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
         fx_push(stack, rom_ptr_after_condition);
-        else_offset_low = fx_getb();
+        else_offset_low = fx_rom_read(fxs.rombr, at);
         else_rom_ptr_1 = (uint16_t)(rom_ptr_after_condition + 1);
-        fx_r14(else_rom_ptr_1);
-        else_jump_offset = (uint16_t)((else_offset_low & 0xFF) | fx_getb() << 8);
+        else_jump_offset = (uint16_t)((else_offset_low & 0xFF) | fx_rom_byte(else_rom_ptr_1) << 8);
         else_target_ptr = (uint16_t)(else_jump_offset + else_rom_ptr_1);
-        fx_r14(else_target_ptr);
+        at = else_target_ptr;
         fx_push(stack, (uint16_t)(0 - 0x7266));
-        else_command_byte = fx_getb();
+        else_command_byte = fx_rom_read(fxs.rombr, at);
         else_command_ptr = (uint16_t)(else_target_ptr + 1);
-        fx_r14(else_command_ptr);
+        at = else_command_ptr;
         { FxModelNextResult r_ = FxModelNext(draw_list_start, draw_list_end, stack, else_command_ptr, else_command_byte); up_ = r_.up; prev_end_y_4 = r_.prev_end_y; draw_list_end_out_4 = r_.draw_list_end_out; rom_at_out_4 = r_.rom_at_out; };
         if (up_ == 1) {
             up_ = 0;
         } else if (up_) {                /* it returned past us */
             return (FxModelIfCallResult){prev_end_y_4, draw_list_end_out_4, rom_at_out_4, up_ == 2 ? 0 : up_ - 2};
         }
-        fx_r14((uint16_t)(rom_at_out_4 + 1));
+        at = (uint16_t)(rom_at_out_4 + 1);
         rom_at_4 = fx_pull(stack);
-        fx_r14(rom_at_4);
+        at = rom_at_4;
         r_t_46 = (uint16_t)(rom_at_4 + 1);
-        fx_r14(r_t_46);
+        at = r_t_46;
         r_t_47 = (uint16_t)(r_t_46 + 1);
-        fx_r14(r_t_47);
+        at = r_t_47;
         fx_push(stack, r_t_47);
-        r0_48 = fx_getb();
+        r0_48 = fx_rom_read(fxs.rombr, at);
         r_t_49 = (uint16_t)(r_t_47 + 1);
-        fx_r14(r_t_49);
-        r0_50 = (uint16_t)((r0_48 & 0xFF) | fx_getb() << 8);
+        r0_50 = (uint16_t)((r0_48 & 0xFF) | fx_rom_byte(r_t_49) << 8);
         r_t_51 = (uint16_t)(r0_50 + r_t_49);
-        fx_r14(r_t_51);
+        at = r_t_51;
         fx_push(stack, (uint16_t)(0 - 0x724D));
-        command_code_3 = fx_getb();
+        command_code_3 = fx_rom_read(fxs.rombr, at);
         r_t_53 = (uint16_t)(r_t_51 + 1);
-        fx_r14(r_t_53);
+        at = r_t_53;
         { FxModelNextResult r_ = FxModelNext(prev_end_y_4, draw_list_end_out_4, stack, r_t_53, command_code_3); up_ = r_.up; prev_end_y_5 = r_.prev_end_y; draw_list_end_out_5 = r_.draw_list_end_out; rom_at_out_5 = r_.rom_at_out; };
         if (up_ == 1) {
             up_ = 0;
         } else if (up_) {                /* it returned past us */
             return (FxModelIfCallResult){prev_end_y_5, draw_list_end_out_5, rom_at_out_5, up_ == 2 ? 0 : up_ - 2};
         }
-        fx_r14((uint16_t)(rom_at_out_5 + 1));
+        at = (uint16_t)(rom_at_out_5 + 1);
         rom_at_5 = fx_pull(stack);
-        fx_r14(rom_at_5);
+        at = rom_at_5;
         r_t_58 = (uint16_t)(rom_at_5 + 1);
-        fx_r14(r_t_58);
+        at = r_t_58;
         r_t_59 = (uint16_t)(r_t_58 + 1);
-        fx_r14(r_t_59);
-        command_code_4 = fx_getb();
+        command_code_4 = fx_rom_byte(r_t_59);
         r_t_61 = (uint16_t)(r_t_59 + 1);
-        fx_r14(r_t_61);
+        at = r_t_61;
         { FxModelNextResult tr_ = FxModelNext(prev_end_y_5, draw_list_end_out_5, stack, r_t_61, command_code_4); return (FxModelIfCallResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
 }
@@ -1976,6 +1922,7 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
  */
 FxModelListStart3CResult FxModelListStart3C(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t r_t_12;
     uint16_t rom_at_2;
@@ -1989,40 +1936,40 @@ FxModelListStart3CResult FxModelListStart3C(uint16_t draw_list_start, uint16_t d
     uint16_t rom_at_out_3;
     uint16_t draw_list_end_out_2;
 
-    fx_stw(FX_MODEL_RETURN_AT, 0x0788);
+    fx_work.model_return = 0x0788;
     fx_push(stack, 0x8E7D);
-    next_command = fx_getb();
+    next_command = fx_rom_read(fxs.rombr, at);
     next_rom_at = (uint16_t)(rom_at + 1);
-    fx_r14(next_rom_at);
+    at = next_rom_at;
     { FxModelNextResult r_ = FxModelNext(draw_list_start, draw_list_end, stack, next_rom_at, next_command); up_ = r_.up; prev_end_y_2 = r_.prev_end_y; draw_list_end_out_2 = r_.draw_list_end_out; rom_at_out_2 = r_.rom_at_out; };
     if (up_ == 1) {
         up_ = 0;
     } else if (up_) {                /* it returned past us */
         return (FxModelListStart3CResult){prev_end_y_2, draw_list_end_out_2, rom_at_out_2, up_ == 1 ? 0 : up_ - 1};
     }
-    return_at = fx_ldw(FX_MODEL_RETURN_AT);
+    return_at = fx_work.model_return;
     fx_stw(return_at, 0);
-    fx_stw(FX_MODEL_RETURN_AT, 0x0788);
+    fx_work.model_return = 0x0788;
     for (;;) {
-        return_at_2 = fx_ldw(FX_MODEL_RETURN_AT);
+        return_at_2 = fx_work.model_return;
         rom_at_2 = fx_ldw(return_at_2);
-        fx_r14(rom_at_2);
-        fx_stw(FX_MODEL_RETURN_AT, (uint16_t)(return_at_2 + 2));
-        fx_r14(rom_at_2);
+        at = rom_at_2;
+        fx_work.model_return = (uint16_t)(return_at_2 + 2);
+        at = rom_at_2;
         if (rom_at_2 == 0) {
             break;
         } else {
             fx_push(stack, (uint16_t)(0 - 0x7161));
-            command_code = fx_getb();
+            command_code = fx_rom_read(fxs.rombr, at);
             r_t_12 = (uint16_t)(rom_at_2 + 1);
-            fx_r14(r_t_12);
+            at = r_t_12;
             { FxModelNextResult r_ = FxModelNext(prev_end_y_2, draw_list_end_out_2, stack, r_t_12, command_code); up_ = r_.up; prev_end_y_2 = r_.prev_end_y; draw_list_end_out_2 = r_.draw_list_end_out; rom_at_out_3 = r_.rom_at_out; };
             if (up_ == 1) {
                 up_ = 0;
             } else if (up_) {                /* it returned past us */
                 return (FxModelListStart3CResult){prev_end_y_2, draw_list_end_out_2, rom_at_out_3, up_ == 1 ? 0 : up_ - 1};
             }
-            fx_r14((uint16_t)(rom_at_out_3 + 1));
+            at = (uint16_t)(rom_at_out_3 + 1);
             continue;
         }
     }
@@ -2042,18 +1989,18 @@ FxModelListStart3CResult FxModelListStart3C(uint16_t draw_list_start, uint16_t d
  */
 FxModelPushReturnResult FxModelPushReturn(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t next_ptr;
     uint16_t offset_lo;
     uint16_t return_at;
     uint16_t return_offset;
 
-    offset_lo = fx_getb();
+    offset_lo = fx_rom_read(fxs.rombr, at);
     next_ptr = (uint16_t)(rom_at + 1);
-    fx_r14(next_ptr);
-    return_offset = (uint16_t)((offset_lo & 0xFF) | fx_getb() << 8);
-    return_at = fx_ldw(FX_MODEL_RETURN_AT);
+    return_offset = (uint16_t)((offset_lo & 0xFF) | fx_rom_byte(next_ptr) << 8);
+    return_at = fx_work.model_return;
     fx_stw(return_at, (uint16_t)(return_offset + next_ptr));
-    fx_stw(FX_MODEL_RETURN_AT, (uint16_t)(return_at + 2));
+    fx_work.model_return = (uint16_t)(return_at + 2);
     { FxModelReturn40Result tr_ = FxModelReturn40(draw_list_start, draw_list_end, stack, next_ptr); return (FxModelPushReturnResult){tr_.draw_list_start_out, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -2089,6 +2036,7 @@ FxModelReturn40Result FxModelReturn40(uint16_t draw_list_start, uint16_t draw_li
  */
 FxModelIfSkipResult FxModelIfSkip(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t r0_16;
     uint16_t r0_19;
@@ -2124,82 +2072,78 @@ FxModelIfSkipResult FxModelIfSkip(uint16_t draw_list_start, uint16_t draw_list_e
     uint16_t empty_skip_command_ptr;
     uint16_t empty_skip_command_byte;
 
-    flag_index = fx_getb();
+    flag_index = fx_rom_read(fxs.rombr, at);
     ptr_after_flag = (uint16_t)(rom_at + 1);
-    fx_r14(ptr_after_flag);
+    at = ptr_after_flag;
     flag_word = fx_ldb((uint16_t)(flag_index + 0x07C6));
     if ((uint16_t)(flag_word << 8 | flag_word >> 8) & 0x8000) {
-        jump_lo_byte = fx_getb();
+        jump_lo_byte = fx_rom_read(fxs.rombr, at);
         ptr_after_jump_lo = (uint16_t)(ptr_after_flag + 1);
-        fx_r14(ptr_after_jump_lo);
-        jump_offset = (uint16_t)((jump_lo_byte & 0xFF) | fx_getb() << 8);
+        jump_offset = (uint16_t)((jump_lo_byte & 0xFF) | fx_rom_byte(ptr_after_jump_lo) << 8);
         ptr_after_jump = (uint16_t)(ptr_after_jump_lo + 1);
-        fx_r14(ptr_after_jump);
+        at = ptr_after_jump;
         fx_push(stack, ptr_after_jump);
         ptr_after_resume = (uint16_t)(ptr_after_jump + 1);
-        fx_r14(ptr_after_resume);
+        at = ptr_after_resume;
         fx_push(stack, (uint16_t)(jump_offset + ptr_after_jump_lo));
         fx_push(stack, (uint16_t)(0 - 0x71A3));
-        jump_command_byte = fx_getb();
+        jump_command_byte = fx_rom_read(fxs.rombr, at);
         jump_command_ptr = (uint16_t)(ptr_after_resume + 1);
-        fx_r14(jump_command_ptr);
+        at = jump_command_ptr;
         { FxModelNextResult r_ = FxModelNext(draw_list_start, draw_list_end, stack, jump_command_ptr, jump_command_byte); up_ = r_.up; prev_end_y_2 = r_.prev_end_y; draw_list_end_out_2 = r_.draw_list_end_out; rom_at_out_2 = r_.rom_at_out; };
         if (up_ == 1) {
             up_ = 0;
         } else if (up_) {                /* it returned past us */
             return (FxModelIfSkipResult){prev_end_y_2, draw_list_end_out_2, rom_at_out_2, up_ == 3 ? 0 : up_ - 3};
         }
-        fx_r14((uint16_t)(rom_at_out_2 + 1));
+        at = (uint16_t)(rom_at_out_2 + 1);
         r0_16 = fx_pull(stack);
-        return_at = fx_ldw(FX_MODEL_RETURN_AT);
+        return_at = fx_work.model_return;
         fx_stw(return_at, r0_16);
-        fx_stw(FX_MODEL_RETURN_AT, (uint16_t)(return_at + 2));
+        fx_work.model_return = (uint16_t)(return_at + 2);
         rom_at_2 = fx_pull(stack);
-        fx_r14(rom_at_2);
-        r0_19 = fx_getb();
+        r0_19 = fx_rom_byte(rom_at_2);
         r_t_20 = (uint16_t)(r0_19 & 0xFF);
         if (r_t_20 == 0) {
             fx_unspill(stack);
             return (FxModelIfSkipResult){prev_end_y_2, draw_list_end_out_2, rom_at_2, 1};
         } else {
             r_t_21 = (uint16_t)(r_t_20 + rom_at_2);
-            fx_r14(r_t_21);
-            command_code = fx_getb();
+            command_code = fx_rom_byte(r_t_21);
             r_t_23 = (uint16_t)(r_t_21 + 1);
-            fx_r14(r_t_23);
+            at = r_t_23;
             { FxModelNextResult tr_ = FxModelNext(prev_end_y_2, draw_list_end_out_2, stack, r_t_23, command_code); return (FxModelIfSkipResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
         }
     } else {
         skip_len_ptr = (uint16_t)(ptr_after_flag + 1);
-        fx_r14(skip_len_ptr);
+        at = skip_len_ptr;
         body_ptr = (uint16_t)(skip_len_ptr + 1);
-        fx_r14(body_ptr);
+        at = body_ptr;
         fx_push(stack, body_ptr);
-        skip_len_byte = fx_getb();
+        skip_len_byte = fx_rom_read(fxs.rombr, at);
         skip_len = (uint16_t)(skip_len_byte & 0xFF);
         if (skip_len == 0) {
         } else {
             skip_target_ptr = (uint16_t)(skip_len + body_ptr);
-            fx_r14(skip_target_ptr);
+            at = skip_target_ptr;
             fx_push(stack, (uint16_t)(0 - 0x71C4));
-            skip_command_byte = fx_getb();
+            skip_command_byte = fx_rom_read(fxs.rombr, at);
             skip_command_ptr = (uint16_t)(skip_target_ptr + 1);
-            fx_r14(skip_command_ptr);
+            at = skip_command_ptr;
             { FxModelNextResult r_ = FxModelNext(draw_list_start, draw_list_end, stack, skip_command_ptr, skip_command_byte); up_ = r_.up; draw_list_start = r_.prev_end_y; draw_list_end = r_.draw_list_end_out; rom_at_out_3 = r_.rom_at_out; };
             if (up_ == 1) {
                 up_ = 0;
             } else if (up_) {                /* it returned past us */
                 return (FxModelIfSkipResult){draw_list_start, draw_list_end, rom_at_out_3, up_ == 2 ? 0 : up_ - 2};
             }
-            fx_r14((uint16_t)(rom_at_out_3 + 1));
+            at = (uint16_t)(rom_at_out_3 + 1);
         }
         rom_at_3 = fx_pull(stack);
-        fx_r14(rom_at_3);
+        at = rom_at_3;
         return_ptr_next = (uint16_t)(rom_at_3 + 1);
-        fx_r14(return_ptr_next);
-        empty_skip_command_byte = fx_getb();
+        empty_skip_command_byte = fx_rom_byte(return_ptr_next);
         empty_skip_command_ptr = (uint16_t)(return_ptr_next + 1);
-        fx_r14(empty_skip_command_ptr);
+        at = empty_skip_command_ptr;
         { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, empty_skip_command_ptr, empty_skip_command_byte); return (FxModelIfSkipResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
 }
@@ -2222,6 +2166,7 @@ FxModelIfSkipResult FxModelIfSkip(uint16_t draw_list_start, uint16_t draw_list_e
  */
 FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t count;
     uint16_t r_t_19;
@@ -2239,22 +2184,21 @@ FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack,
     uint16_t deepest_depth;
     uint16_t scan_slot_ptr;
     uint16_t depth_slot_ptr;
-    uint16_t list_offset_lo;
     uint16_t offset_entry_ptr;
     uint16_t point_index_byte;
     uint16_t draw_list_end_out;
 
-    count = fx_getb();
+    count = fx_rom_read(fxs.rombr, at);
     rom_at_2 = (uint16_t)(rom_at + 1);
-    fx_r14(rom_at_2);
-    fx_stw(FX_MODEL_150, (uint16_t)((uint16_t)(count + rom_at_2) - 0x07B0));
-    fx_stw(FX_MODEL_14E, count);
-    fx_stw(FX_MODEL_148, count);
+    at = rom_at_2;
+    fx_work.model_150 = (uint16_t)((uint16_t)(count + rom_at_2) - 0x07B0);
+    fx_work.model_14e = count;
+    fx_work.model_148 = count;
     depth_slot_ptr = 0x07B0;
     for (;;) {
-        point_index_byte = fx_getb();
+        point_index_byte = fx_rom_read(fxs.rombr, at);
         rom_at_2 = (uint16_t)(rom_at_2 + 1);
-        fx_r14(rom_at_2);
+        at = rom_at_2;
         point_depth = fx_ldw((uint16_t)((uint16_t)((uint8_t)point_index_byte * (uint8_t)6) + 0x0344));
         fx_stw(depth_slot_ptr, point_depth);
         count = (uint16_t)(count - 1);
@@ -2268,7 +2212,7 @@ FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack,
     for (;;) {
         scan_slot_ptr = 0x07B0;
         deepest_depth = 0x8000;
-        model_148 = fx_ldw(FX_MODEL_148);
+        model_148 = fx_work.model_148;
         for (;;) {
             slot_depth = fx_ldw(scan_slot_ptr);
             if (((((uint16_t)(slot_depth - deepest_depth) & 0x8000) != 0) != (((slot_depth ^ deepest_depth) & (slot_depth ^ (uint16_t)(slot_depth - deepest_depth - 0)) & 0x8000) != 0))) {
@@ -2285,17 +2229,14 @@ FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack,
             }
         }
         fx_stw(entry_r6_word, 0x8000);
-        model_150 = fx_ldw(FX_MODEL_150);
+        model_150 = fx_work.model_150;
         offset_entry_ptr = (uint16_t)(model_150 + entry_r6_word);
-        fx_r14(offset_entry_ptr);
-        list_offset_lo = fx_getb();
-        fx_r14((uint16_t)(offset_entry_ptr + 1));
-        list_offset = (uint16_t)((list_offset_lo & 0xFF) | fx_getb() << 8);
-        fx_r14(list_offset);
+        list_offset = fx_rom_word(offset_entry_ptr);
+        at = list_offset;
         fx_push(stack, (uint16_t)(0 - 0x7107));
-        next_command = fx_getb();
+        next_command = fx_rom_read(fxs.rombr, at);
         next_rom_at = (uint16_t)(list_offset + 1);
-        fx_r14(next_rom_at);
+        at = next_rom_at;
         { FxModelNextResult r_ = FxModelNext(entry_r6_word, deepest_depth, stack, next_rom_at, next_command); up_ = r_.up; entry_r6_word = r_.prev_end_y; draw_list_end_out = r_.draw_list_end_out; rom_at_out_2 = r_.rom_at_out; };
         if (up_ == 1) {
             up_ = 0;
@@ -2303,10 +2244,10 @@ FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack,
             return (FxModelDepthSortResult){entry_r6_word, draw_list_end_out, rom_at_out_2, up_ == 1 ? 0 : up_ - 1};
         }
         r_t_19 = (uint16_t)(rom_at_out_2 + 1);
-        fx_r14(r_t_19);
-        model_14e = fx_ldw(FX_MODEL_14E);
+        at = r_t_19;
+        model_14e = fx_work.model_14e;
         r_t_21 = (uint16_t)(model_14e - 1);
-        fx_sbk(r_t_21);
+        fx_work.model_14e = r_t_21;
         if (r_t_21 != 0) {
             continue;
         } else {
@@ -2330,6 +2271,7 @@ FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack,
  */
 FxModelIfSpriteResult FxModelIfSprite(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t kind_flags;
     uint16_t skip_ptr_1;
     uint16_t skip_ptr_2;
@@ -2339,22 +2281,21 @@ FxModelIfSpriteResult FxModelIfSprite(uint16_t draw_list_start, uint16_t draw_li
     uint16_t next_command_ptr;
     uint16_t next_command_byte;
 
-    object_kind = fx_getb();
+    object_kind = fx_rom_read(fxs.rombr, at);
     model_ptr_next = (uint16_t)(rom_at + 1);
-    fx_r14(model_ptr_next);
+    at = model_ptr_next;
     kind_flags = fx_ldb((uint16_t)(object_kind + 0x07C6));
     if (((uint16_t)((uint16_t)(kind_flags << 8 | kind_flags >> 8) >> 8) >> 7 & 1)) {
         { FxModelSpriteResult tr_ = FxModelSprite(draw_list_start, draw_list_end, stack, model_ptr_next); return (FxModelIfSpriteResult){tr_.draw_list_start_out, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
     skip_ptr_1 = (uint16_t)(model_ptr_next + 1);
-    fx_r14(skip_ptr_1);
+    at = skip_ptr_1;
     skip_ptr_2 = (uint16_t)(skip_ptr_1 + 1);
-    fx_r14(skip_ptr_2);
+    at = skip_ptr_2;
     skip_ptr_3 = (uint16_t)(skip_ptr_2 + 1);
-    fx_r14(skip_ptr_3);
-    next_command_byte = fx_getb();
+    next_command_byte = fx_rom_byte(skip_ptr_3);
     next_command_ptr = (uint16_t)(skip_ptr_3 + 1);
-    fx_r14(next_command_ptr);
+    at = next_command_ptr;
     { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_command_ptr, next_command_byte); return (FxModelIfSpriteResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -2373,6 +2314,7 @@ FxModelIfSpriteResult FxModelIfSprite(uint16_t draw_list_start, uint16_t draw_li
  */
 FxModelSpriteResult FxModelSprite(uint16_t draw_list_start, uint16_t draw_list_end, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t ba;
     uint16_t bc;
     uint16_t ce;
@@ -2398,54 +2340,51 @@ FxModelSpriteResult FxModelSprite(uint16_t draw_list_start, uint16_t draw_list_e
     uint16_t next_command_skipped;
     uint16_t draw_list_start_out_2;
 
-    sprite_index = fx_getb();
+    sprite_index = fx_rom_read(fxs.rombr, at);
     next_ptr = (uint16_t)(rom_at + 1);
-    fx_r14(next_ptr);
+    at = next_ptr;
     sprite_offset = (uint16_t)((uint8_t)sprite_index * (uint8_t)6);
     sprite_rec_ptr = (uint16_t)(sprite_offset + 0x04E4);
     ba = fx_ldw(sprite_rec_ptr);
-    fx_stw(FX_MODEL_BA, ba);
+    fx_work.model_ba = ba;
     bc = fx_ldw((uint16_t)(sprite_rec_ptr + 2));
-    fx_stw(FX_MODEL_BC, bc);
+    fx_work.model_bc = bc;
     sprite_depth_base = fx_ldw((uint16_t)(sprite_offset + 0x0344));
-    depth_bias = fx_ldw(0x002A);
+    depth_bias = fx_work.turned[2];
     sprite_depth = (uint16_t)(sprite_depth_base + depth_bias);
-    fx_stw(FX_MODEL_BE, sprite_depth);
+    fx_work.model_be = sprite_depth;
     if ((uint16_t)(sprite_depth - 0x0020) & 0x8000) {
         skip_ptr_1 = (uint16_t)(next_ptr + 1);
-        fx_r14(skip_ptr_1);
+        at = skip_ptr_1;
         skip_ptr_2 = (uint16_t)(skip_ptr_1 + 1);
-        fx_r14(skip_ptr_2);
-        next_command_skipped = fx_getb();
+        next_command_skipped = fx_rom_byte(skip_ptr_2);
         next_rom_at_skipped = (uint16_t)(skip_ptr_2 + 1);
-        fx_r14(next_rom_at_skipped);
+        at = next_rom_at_skipped;
         { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_rom_at_skipped, next_command_skipped); return (FxModelSpriteResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
         { FxModelSpriteColourResult r_ = FxModelSpriteColour(draw_list_start, next_ptr); draw_list_start_out_2 = r_.draw_list_start_out; rom_at_out_2 = r_.rom_at_out; };
         after_colour_ptr = (uint16_t)(rom_at_out_2 + 1);
-        fx_r14(after_colour_ptr);
-        fx_getb();
+        fx_rom_byte(after_colour_ptr);
         after_flags_ptr = (uint16_t)(after_colour_ptr + 1);
-        fx_r14(after_flags_ptr);
-        tex_mask = fx_ldw(FX_TEX_MASK);
+        at = after_flags_ptr;
+        tex_mask = fx_work.tex_mask;
         texture_size = (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1);
-        fx_stw(FX_MODEL_C8, texture_size);
+        fx_work.model_c8 = texture_size;
         ce = 0x0100;
         if (!((uint16_t)((uint16_t)(texture_size + texture_size) << 8 | (uint16_t)(texture_size + texture_size) >> 8) & 0x8000)) {
         } else {
             ce = (uint16_t)(ce >> 1);
         }
-        fx_stw(FX_MODEL_CE, ce);
-        fx_stw(0x001A, after_flags_ptr);
-        fx_stw(FX_MODEL_D2, 0);
+        fx_work.model_ce = ce;
+        fx_work.model_at = after_flags_ptr;
+        fx_work.model_d2 = 0;
         FxReturnR11();
-        model_bank = fx_ldw(0x001C);
+        model_bank = fx_work.model_bank;
         fx_romb(model_bank);
-        rom_at_2 = fx_ldw(0x001A);
-        fx_r14(rom_at_2);
-        next_command_drawn = fx_getb();
+        rom_at_2 = fx_work.model_at;
+        next_command_drawn = fx_rom_byte(rom_at_2);
         next_rom_at_drawn = (uint16_t)(rom_at_2 + 1);
-        fx_r14(next_rom_at_drawn);
+        at = next_rom_at_drawn;
         { FxModelNextResult tr_ = FxModelNext(draw_list_start_out_2, draw_list_end, stack, next_rom_at_drawn, next_command_drawn); return (FxModelSpriteResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
 }
@@ -2465,6 +2404,7 @@ FxModelSpriteResult FxModelSprite(uint16_t draw_list_start, uint16_t draw_list_e
  */
 uint16_t FxModelMaterial(uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t flags;
     uint16_t mask_ptr;
     uint16_t rom_at_2;
@@ -2479,7 +2419,6 @@ uint16_t FxModelMaterial(uint16_t rom_at)
     uint16_t shade_class;
     uint16_t shade_index;
     uint16_t shade_table;
-    uint16_t mask_ptr_low;
     uint16_t normal_x_ptr;
     uint16_t normal_y_ptr;
     uint16_t repeat_count;
@@ -2492,44 +2431,36 @@ uint16_t FxModelMaterial(uint16_t rom_at)
     uint16_t light_local_x;
     uint16_t light_local_y;
     uint16_t light_local_z;
-    uint16_t mask_low_byte;
     uint16_t masked_repeat;
     uint16_t material_byte;
     uint16_t material_mask;
     uint16_t reject_status;
     uint16_t entry_low_byte;
-    uint16_t mask_table_ptr;
     uint16_t material_entry;
     uint16_t material_index;
     uint16_t saved_rom_bank;
     uint16_t shade_row_base;
     int is_shaded_color;
-    uint16_t shade_entry_low;
     uint16_t shade_entry_ptr;
-    uint16_t texture_rec_ptr;
     uint16_t untextured_flag;
     uint16_t shade_class_next;
-    uint16_t texture_base_low;
     uint16_t restored_rom_bank;
     uint16_t material_table_base;
     uint16_t untextured_flag_dec;
-    uint16_t texture_rec_next_ptr;
 
-    flags = fx_ldw(FX_MODEL_FLAGS);
+    flags = fx_work.model_flags;
     if ((flags & 0x2000) == 0) {
-        material_index = fx_getb();
+        material_index = fx_rom_read(fxs.rombr, at);
         fx_romb(3);
-        material_table_base = fx_ldw(0x004A);
+        material_table_base = fx_work.material_table;
         rom_at_2 = (uint16_t)((uint16_t)(material_index + material_index) + material_table_base);
-        fx_r14(rom_at_2);
+        at = rom_at_2;
         for (;;) {
-            entry_low_byte = fx_getb();
-            fx_r14((uint16_t)(rom_at_2 + 1));
-            material_entry = (uint16_t)((entry_low_byte & 0xFF) | fx_getb() << 8);
+            entry_low_byte = fx_rom_read(fxs.rombr, at);
+            material_entry = (uint16_t)((entry_low_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
             if (!(material_entry & 0x8000)) {
-                fx_r14((uint16_t)((uint16_t)(material_entry & 0xFF) - 0x604F));
-                material_byte = fx_getb();
-                fx_stw(0x0058, (uint16_t)(material_byte + 0x0800));
+                material_byte = fx_material_colour((uint8_t)material_entry);
+                fx_work.colour = (uint16_t)(material_byte + 0x0800);
                 is_shaded_color = 1;
                 untextured_flag = 0;
                 if (!((uint16_t)(material_entry + material_entry) & 0x8000)) {
@@ -2538,7 +2469,7 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                     is_shaded_color = (untextured_flag_dec == 0);
                     untextured_flag = untextured_flag_dec;
                 }
-                fx_stw(0x0042, untextured_flag);
+                fx_work.face_word = untextured_flag;
                 if (is_shaded_color) {
                     shade_class = ((uint16_t)((uint16_t)(material_entry >> 8) + 1) & 0x003F);
                     if (shade_class == 0) {
@@ -2550,26 +2481,20 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                         shade_class_next = ((uint16_t)(shade_class + 1) & 0x003F);
                         if (shade_class_next != 0) {
                             shade_index = ((uint16_t)(shade_class_next - 2) & 0x003F);
-                            shade_table = fx_ldw(FX_SHADE_TABLE);
+                            shade_table = fx_work.shade_table;
                             shade_entry_ptr = (uint16_t)((uint16_t)(shade_table + shade_index) + shade_index);
-                            fx_r14(shade_entry_ptr);
-                            shade_entry_low = fx_getb();
-                            fx_r14((uint16_t)(shade_entry_ptr + 1));
-                            shade_row_base = (uint16_t)((shade_entry_low & 0xFF) | fx_getb() << 8);
-                            saved_rom_bank = fx_ldw(0x001C);
+                            shade_row_base = fx_rom_word(shade_entry_ptr);
+                            saved_rom_bank = fx_work.model_bank;
                             fx_romb(saved_rom_bank);
-                            fx_r14(rom_at);
+                            at = rom_at;
                             normal_x_ptr = (uint16_t)(rom_at + 1);
-                            fx_r14(normal_x_ptr);
-                            face_normal_x = fx_getb();
+                            face_normal_x = fx_rom_byte(normal_x_ptr);
                             normal_y_ptr = (uint16_t)(normal_x_ptr + 1);
-                            fx_r14(normal_y_ptr);
-                            light_local_x = fx_ldw(FX_LIGHT_LOCAL_X);
-                            face_normal_y = fx_getb();
-                            fx_r14((uint16_t)(normal_y_ptr + 1));
-                            light_local_y = fx_ldw(FX_LIGHT_LOCAL_Y);
-                            face_normal_z = fx_getb();
-                            light_local_z = fx_ldw(FX_LIGHT_LOCAL_Z);
+                            light_local_x = fx_work.light_local[0];
+                            face_normal_y = fx_rom_byte(normal_y_ptr);
+                            light_local_y = fx_work.light_local[1];
+                            face_normal_z = fx_rom_byte((uint16_t)(normal_y_ptr + 1));
+                            light_local_z = fx_work.light_local[2];
                             light_level = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((int16_t)(uint16_t)((int16_t)(uint16_t)((uint16_t)((uint16_t)((int8_t)face_normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)face_normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)face_normal_x * (int8_t)light_local_x)) >> 1) >> 1) >> 8);
                             if (((((uint16_t)(light_level - 6) & 0x8000) != 0) == (((light_level ^ 6) & (light_level ^ (uint16_t)(light_level - 6 - 0)) & 0x8000) != 0))) {
                                 if (((((uint16_t)(light_level - 0x0010) & 0x8000) != 0) != (((light_level ^ 0x0010) & (light_level ^ (uint16_t)(light_level - 0x0010 - 0)) & 0x8000) != 0))) {
@@ -2581,15 +2506,13 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                             }
                             fx_face_material(1, shade_index, shade_table, (uint16_t)((uint16_t)((uint16_t)((int8_t)face_normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)face_normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)face_normal_x * (int8_t)light_local_x)));
                             fx_romb(3);
-                            fx_r14((uint16_t)((uint16_t)(shade_row_base + light_level) - 6));
-                            reject_status = fx_getb();
+                            reject_status = fx_rom_byte((uint16_t)((uint16_t)(shade_row_base + light_level) - 6));
                             fx_color((uint8_t)reject_status);
                             break;
                         } else {
-                            shade_at = fx_ldw(FX_SHADE_AT);
+                            shade_at = fx_work.shade_at;
                             fx_face_material(2, (uint16_t)(material_entry & 0xFF), 0, 0);
-                            fx_r14((uint16_t)((uint16_t)(material_entry & 0xFF) + shade_at));
-                            reject_status = fx_getb();
+                            reject_status = fx_rom_byte((uint16_t)((uint16_t)(material_entry & 0xFF) + shade_at));
                             fx_color((uint8_t)reject_status);
                             break;
                         }
@@ -2597,67 +2520,51 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                 } else {
                     if ((0x2000 & material_entry) == 0) {
                     } else {
-                        fx_stw(0x0058, (uint16_t)(material_byte + 0x0C00));
+                        fx_work.colour = (uint16_t)(material_byte + 0x0C00);
                     }
-                    texture_rec_ptr = (uint16_t)((uint16_t)((uint8_t)(uint16_t)(material_entry & 0xFF) * (uint8_t)3) - 0x62A7);
-                    fx_r14(texture_rec_ptr);
-                    texture_base_low = fx_getb();
-                    texture_rec_next_ptr = (uint16_t)(texture_rec_ptr + 1);
-                    fx_r14(texture_rec_next_ptr);
-                    tex_base = (uint16_t)((texture_base_low & 0xFF) | fx_getb() << 8);
-                    fx_r14((uint16_t)(texture_rec_next_ptr + 1));
-                    fx_stw(FX_TEX_BASE, tex_base);
-                    tex_bank = fx_getb();
-                    fx_stw(FX_TEX_BANK, tex_bank);
+                    fx_work.tex_base = fx_texture((uint8_t)material_entry).base;
+                    fx_work.tex_bank = fx_texture((uint8_t)material_entry).bank;
                     mask_index = ((uint16_t)(material_entry >> 8) & 0x001F);
-                    mask_table_ptr = (uint16_t)((uint16_t)(mask_index + mask_index) - 0x5F87);
-                    fx_r14(mask_table_ptr);
-                    mask_ptr_low = fx_getb();
-                    fx_r14((uint16_t)(mask_table_ptr + 1));
-                    mask_ptr = (uint16_t)((mask_ptr_low & 0xFF) | fx_getb() << 8);
-                    fx_r14(mask_ptr);
-                    mask_low_byte = fx_getb();
-                    fx_r14((uint16_t)(mask_ptr + 1));
-                    tex_mask = (uint16_t)((mask_low_byte & 0xFF) | fx_getb() << 8);
-                    fx_stw(FX_TEX_MASK, tex_mask);
-                    fx_stw(0x0088, (uint16_t)(mask_ptr + 2));
+                    mask_ptr = fx_texture_set(mask_index);
+                    tex_mask = fx_rom_word(mask_ptr);
+                    fx_work.tex_mask = tex_mask;
+                    fx_work.uv_at = (uint16_t)(mask_ptr + 2);
                     reject_status = 0xFFFF;
                     break;
                 }
-                restored_rom_bank = fx_ldw(0x001C);
+                restored_rom_bank = fx_work.model_bank;
                 fx_romb(restored_rom_bank);
-                fx_r14(rom_at);
+                at = rom_at;
                 return reject_status;
             } else {
                 if (!((uint16_t)(material_entry + material_entry) & 0x8000)) {
                     jump_offset = (0x1FFF & material_entry);
-                    fx_r14(jump_offset);
-                    material_mask = fx_ldw(FX_MATERIAL_MASK);
-                    repeat_count = fx_getb();
+                    material_mask = fx_work.material_mask;
+                    repeat_count = fx_rom_byte(jump_offset);
                     masked_repeat = (material_mask & (uint16_t)(repeat_count - 1));
                     rom_at_2 = (uint16_t)((uint16_t)((uint16_t)(masked_repeat + masked_repeat) + jump_offset) + 1);
-                    fx_r14(rom_at_2);
+                    at = rom_at_2;
                     continue;
                 } else {
-                    fx_stw(0x0042, 0xFFFE);
+                    fx_work.face_word = 0xFFFE;
                     entry_slot = ((uint16_t)(material_entry >> 8) & 0x000F);
                     entry_slot_x2 = (uint16_t)(entry_slot + entry_slot);
                     entry_slot_x4 = (uint16_t)(entry_slot_x2 + entry_slot_x2);
                     entry_slot_x8 = (uint16_t)(entry_slot_x4 + entry_slot_x4);
-                    fx_stw(0x0058, (uint16_t)(((uint16_t)((uint16_t)(entry_slot_x8 + entry_slot_x8) << 8 | (uint16_t)(entry_slot_x8 + entry_slot_x8) >> 8) | 8) << 8 | ((uint16_t)((uint16_t)(entry_slot_x8 + entry_slot_x8) << 8 | (uint16_t)(entry_slot_x8 + entry_slot_x8) >> 8) | 8) >> 8));
+                    fx_work.colour = (uint16_t)(((uint16_t)((uint16_t)(entry_slot_x8 + entry_slot_x8) << 8 | (uint16_t)(entry_slot_x8 + entry_slot_x8) >> 8) | 8) << 8 | ((uint16_t)((uint16_t)(entry_slot_x8 + entry_slot_x8) << 8 | (uint16_t)(entry_slot_x8 + entry_slot_x8) >> 8) | 8) >> 8);
                     reject_status = 0xFFFE;
                     break;
                 }
             }
         }
     } else {
-        fx_stw(0x0042, 0);
+        fx_work.face_word = 0;
         fx_cmode(2);
         reject_status = 9;
     }
-    restored_rom_bank = fx_ldw(0x001C);
+    restored_rom_bank = fx_work.model_bank;
     fx_romb(restored_rom_bank);
-    fx_r14(rom_at);
+    at = rom_at;
     return reject_status;
 }
 
@@ -2680,6 +2587,7 @@ uint16_t FxModelMaterial(uint16_t rom_at)
  */
 FxModelFacesResult FxModelFaces(uint16_t divisor_made, uint16_t list_write_ptr, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t face_cmd, rom_ptr_after_cmd, material_result, uv_at;
     int facing_away;
     uint8_t flag_index, point_index, u, v;
@@ -2687,28 +2595,27 @@ FxModelFacesResult FxModelFaces(uint16_t divisor_made, uint16_t list_write_ptr, 
     unsigned i;
 
     for (;;) {
-        face_cmd = (uint16_t)(fx_getb() & 0xFF);
+        face_cmd = (uint16_t)(fx_rom_read(fxs.rombr, at) & 0xFF);
         rom_ptr_after_cmd = (uint16_t)(rom_at + 1);
-        fx_r14(rom_ptr_after_cmd);
+        at = rom_ptr_after_cmd;
         if (face_cmd & 0x80)
             break;
-        fx_r14((uint16_t)(rom_at + 2));
-        flag_index = fx_getb();
-        fx_r14((uint16_t)(rom_at + 3));
+        flag_index = fx_rom_byte((uint16_t)(rom_at + 2));
+        at = (uint16_t)(rom_at + 3);
         facing_away = face_cmd != 2 && !(fx_ldb((uint16_t)(flag_index + 0x07C6)) & 0x80);
-        fx_stw(FX_POINT_COUNT, face_cmd);
+        fx_work.point_count = face_cmd;
         if (fx_face_full()) {
             FxDrawList(0, list_write_ptr, stack, (uint16_t)(rom_at + 3));
-            fx_r14((uint16_t)(rom_at + 3));
+            at = (uint16_t)(rom_at + 3);
         }
         material_result = FxModelMaterial((uint16_t)(rom_at + 3));
         memset(&material, 0, sizeof material);
         material.textured = (material_result & 0x8000) != 0;
         if (material.textured) {
-            material.bank = (uint8_t)fx_ldw(FX_TEX_BANK);
-            material.word = fx_ldw(0x0058);
-            material.base = fx_ldw(FX_TEX_BASE);
-            material.mask = fx_ldw(FX_TEX_MASK);
+            material.bank = (uint8_t)fx_work.tex_bank;
+            material.word = fx_work.colour;
+            material.base = fx_work.tex_base;
+            material.mask = fx_work.tex_mask;
         } else {
             material.colour = (uint8_t)material_result;
         }
@@ -2717,29 +2624,27 @@ FxModelFacesResult FxModelFaces(uint16_t divisor_made, uint16_t list_write_ptr, 
         else
             fx_face_begin(material.textured);
         rom_at = (uint16_t)(rom_at + 7);
-        fx_r14(rom_at);
+        at = rom_at;
         for (i = 0; i < face_cmd; i++) {
-            point_index = fx_getb();
+            point_index = fx_rom_read(fxs.rombr, at);
             rom_at = (uint16_t)(rom_at + 1);
-            fx_r14(rom_at);
+            at = rom_at;
             if (!material.textured) {
                 fx_face_vertex(point_index, 0, 0);
                 continue;
             }
             /* its texel from the stream in bank 3, the model's bank back after */
-            fx_stw(0x001A, rom_at);
+            fx_work.model_at = rom_at;
             fx_romb(3);
-            uv_at = fx_ldw(0x0088);
-            fx_r14(uv_at);
-            u = fx_getb();
-            fx_r14((uint16_t)(uv_at + 1));
-            v = fx_getb();
-            fx_r14((uint16_t)(uv_at + 2));
+            uv_at = fx_work.uv_at;
+            u = fx_rom_byte(uv_at);
+            v = fx_rom_byte((uint16_t)(uv_at + 1));
+            at = (uint16_t)(uv_at + 2);
             fx_face_vertex(point_index, u, v);
-            fx_stw(0x0088, (uint16_t)(uv_at + 2));
-            fx_romb(fx_ldw(0x001C));
-            rom_at = fx_ldw(0x001A);
-            fx_r14(rom_at);
+            fx_work.uv_at = (uint16_t)(uv_at + 2);
+            fx_romb(fx_work.model_bank);
+            rom_at = fx_work.model_at;
+            at = rom_at;
         }
         fx_face_end(&material);
     }
@@ -2748,10 +2653,10 @@ FxModelFacesResult FxModelFaces(uint16_t divisor_made, uint16_t list_write_ptr, 
         return (FxModelFacesResult){divisor_made, list_write_ptr, rom_ptr_after_cmd, 1};
     }
     {
-        uint16_t next_command = fx_getb();
+        uint16_t next_command = fx_rom_read(fxs.rombr, at);
         uint16_t next_rom_at = (uint16_t)(rom_ptr_after_cmd + 1);
 
-        fx_r14(next_rom_at);
+        at = next_rom_at;
         {
             FxModelNextResult tr_ = FxModelNext(divisor_made, list_write_ptr, stack, next_rom_at, next_command);
 
@@ -2792,24 +2697,23 @@ FxModelFacesGatheredUVResult FxModelFacesGatheredUV(uint16_t gathered_point, uin
     { FxPolygonClipScreenUVResult r_ = FxPolygonClipScreenUV(gathered_point, divisor_made, uv_list_ptr, stack); clipped_vertex_count = r_.clipped_vertex_count; divisor_made_out = r_.divisor_made_out; quotient_sign = r_.quotient_sign; };
     if (clipped_vertex_count == 0) {
     } else {
-        face_clip_flags = fx_ldw(0x0042);
-        list_end_ptr = fx_ldw(0x005A);
+        face_clip_flags = fx_work.face_word;
+        list_end_ptr = fx_work.poly_list;
         clip_result_x2 = (uint16_t)(clipped_vertex_count + clipped_vertex_count);
         if (!(face_clip_flags & 0x8000)) {
-            fx_stw(FX_LIST_END, (uint16_t)((uint16_t)(clip_result_x2 + clip_result_x2) + list_end_ptr));
+            fx_work.list_end = (uint16_t)((uint16_t)(clip_result_x2 + clip_result_x2) + list_end_ptr);
             divisor_made_out = (uint16_t)(list_end_ptr - 2);
             fx_stb(divisor_made_out, (uint8_t)clipped_vertex_count);
         } else {
             clip_result_x4 = (uint16_t)(clip_result_x2 + clip_result_x2);
-            fx_stw(FX_LIST_END, (uint16_t)((uint16_t)(clip_result_x4 + clip_result_x4) + list_end_ptr));
+            fx_work.list_end = (uint16_t)((uint16_t)(clip_result_x4 + clip_result_x4) + list_end_ptr);
             divisor_made_out = (uint16_t)(list_end_ptr - 8);
             fx_stb(divisor_made_out, (uint8_t)(uint16_t)~clipped_vertex_count);
         }
-        saved_rom_bank = fx_ldw(0x001C);
+        saved_rom_bank = fx_work.model_bank;
         fx_romb(saved_rom_bank);
     }
-    rom_at = fx_ldw(0x001A);
-    fx_r14(rom_at);
+    rom_at = fx_work.model_at;
     { FxModelFacesResult tr_ = FxModelFaces(divisor_made_out, quotient_sign, stack, rom_at); return (FxModelFacesGatheredUVResult){tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -2841,28 +2745,27 @@ FxModelFacesOnScreenUVResult FxModelFacesOnScreenUV(uint16_t divisor_made, uint1
     uint16_t divisor_made_out_2;
     uint16_t clipped_vertex_count;
 
-    point_count = fx_ldw(FX_POINT_COUNT);
+    point_count = fx_work.point_count;
     { FxPolygonClipScreenUVResult r_ = FxPolygonClipScreenUV(point_count, divisor_made, clip_record_ptr, stack); clipped_vertex_count = r_.clipped_vertex_count; divisor_made_out_2 = r_.divisor_made_out; quotient_sign = r_.quotient_sign; };
     if (clipped_vertex_count == 0) {
     } else {
-        face_sign_word = fx_ldw(0x0042);
-        list_start = fx_ldw(0x005A);
+        face_sign_word = fx_work.face_word;
+        list_start = fx_work.poly_list;
         vertex_bytes_x2 = (uint16_t)(clipped_vertex_count + clipped_vertex_count);
         if (!(face_sign_word & 0x8000)) {
-            fx_stw(FX_LIST_END, (uint16_t)((uint16_t)(vertex_bytes_x2 + vertex_bytes_x2) + list_start));
+            fx_work.list_end = (uint16_t)((uint16_t)(vertex_bytes_x2 + vertex_bytes_x2) + list_start);
             divisor_made_out_2 = (uint16_t)(list_start - 2);
             fx_stb(divisor_made_out_2, (uint8_t)clipped_vertex_count);
         } else {
             vertex_bytes_x4 = (uint16_t)(vertex_bytes_x2 + vertex_bytes_x2);
-            fx_stw(FX_LIST_END, (uint16_t)((uint16_t)(vertex_bytes_x4 + vertex_bytes_x4) + list_start));
+            fx_work.list_end = (uint16_t)((uint16_t)(vertex_bytes_x4 + vertex_bytes_x4) + list_start);
             divisor_made_out_2 = (uint16_t)(list_start - 8);
             fx_stb(divisor_made_out_2, (uint8_t)(uint16_t)~clipped_vertex_count);
         }
-        model_bank = fx_ldw(0x001C);
+        model_bank = fx_work.model_bank;
         fx_romb(model_bank);
     }
-    rom_at_2 = fx_ldw(0x001A);
-    fx_r14(rom_at_2);
+    rom_at_2 = fx_work.model_at;
     { FxModelFacesResult tr_ = FxModelFaces(divisor_made_out_2, quotient_sign, stack, rom_at_2); return (FxModelFacesOnScreenUVResult){tr_.prev_end_y, tr_.list_write_ptr_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
 }
 
@@ -2901,26 +2804,27 @@ FxModelEndResult FxModelEnd(uint16_t draw_list_start, uint16_t draw_list_end, ui
  */
 FxModelSpriteColourResult FxModelSpriteColour(uint16_t draw_list_start, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t flags;
     uint16_t material_index;
     uint16_t saved_rom_bank;
 
-    flags = fx_ldw(FX_MODEL_FLAGS);
+    flags = fx_work.model_flags;
     if ((flags & 0x2000) == 0) {
-        material_index = fx_getb();
+        material_index = fx_rom_read(fxs.rombr, at);
         { FxSpriteMaterialResult tr_ = FxSpriteMaterial(material_index, rom_at, draw_list_start); return (FxModelSpriteColourResult){tr_.shade_row_base_out, tr_.rom_at}; }
     } else {
         if ((flags & 0x1000) != 0) {
-            material_index = fx_getb();
+            material_index = fx_rom_read(fxs.rombr, at);
             { FxSpriteMaterialResult tr_ = FxSpriteMaterial(material_index, rom_at, draw_list_start); return (FxModelSpriteColourResult){tr_.shade_row_base_out, tr_.rom_at}; }
         } else {
             fx_cmode(0);
             fx_color((uint8_t)9);
-            fx_stw(0x0058, 0);
-            fx_stw(0x0042, 0);
-            saved_rom_bank = fx_ldw(0x001C);
+            fx_work.colour = 0;
+            fx_work.face_word = 0;
+            saved_rom_bank = fx_work.model_bank;
             fx_romb(saved_rom_bank);
-            fx_r14(rom_at);
+            at = rom_at;
             return (FxModelSpriteColourResult){draw_list_start, rom_at};
         }
     }
@@ -2938,8 +2842,8 @@ FxModelSpriteColourResult FxModelSpriteColour(uint16_t draw_list_start, uint16_t
  */
 FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_stream_ptr, uint16_t sprite_scale_word)
 {
+    uint16_t at = 0;                 /* the place in the cartridge being read */
     uint16_t flags;
-    uint16_t mask_lo;
     uint16_t normal_x;
     uint16_t normal_y;
     uint16_t normal_z;
@@ -2953,12 +2857,10 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     uint16_t color_nibble;
     uint16_t normal_y_ptr;
     uint16_t normal_z_ptr;
-    uint16_t shade_row_lo;
     uint16_t indirect_pick;
     uint16_t light_local_x;
     uint16_t light_local_y;
     uint16_t light_local_z;
-    uint16_t mask_table_lo;
     uint16_t material_mask;
     uint16_t material_word;
     uint16_t shade_counter;
@@ -2971,14 +2873,10 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     uint16_t color_nibble_x4;
     uint16_t color_nibble_x8;
     uint16_t indirect_offset;
-    uint16_t texture_base_lo;
     uint16_t material_lo_byte;
-    uint16_t texture_bank_ptr;
-    uint16_t texture_mask_ptr;
     uint16_t shade_counter_dec;
     uint16_t shade_field_plus1;
     uint16_t shade_field_plus2;
-    uint16_t texture_entry_ptr;
     uint16_t texture_set_index;
     uint16_t material_word_read;
     uint16_t saved_rom_bank_lit;
@@ -2986,18 +2884,16 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     uint16_t material_table_base;
 
     fx_romb(3);
-    material_table_base = fx_ldw(0x004A);
+    material_table_base = fx_work.material_table;
     rom_at_2 = (uint16_t)((uint16_t)(material_index + material_index) + material_table_base);
-    fx_r14(rom_at_2);
+    at = rom_at_2;
     for (;;) {
-        material_lo_byte = fx_getb();
-        fx_r14((uint16_t)(rom_at_2 + 1));
-        material_word_read = (uint16_t)((material_lo_byte & 0xFF) | fx_getb() << 8);
+        material_lo_byte = fx_rom_read(fxs.rombr, at);
+        material_word_read = (uint16_t)((material_lo_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
         material_word = material_word_read;
         if (!(material_word_read & 0x8000)) {
-            fx_r14((uint16_t)((uint16_t)(material_word & 0xFF) - 0x604F));
-            color_base_byte = fx_getb();
-            fx_stw(0x0058, (uint16_t)(color_base_byte + 0x0800));
+            color_base_byte = fx_material_colour((uint8_t)material_word);
+            fx_work.colour = (uint16_t)(color_base_byte + 0x0800);
             shade_counter_zero = 1;
             shade_counter = 0;
             if (!((uint16_t)(material_word + material_word) & 0x8000)) {
@@ -3006,43 +2902,36 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                 shade_counter_zero = (shade_counter_dec == 0);
                 shade_counter = shade_counter_dec;
             }
-            fx_stw(0x0042, shade_counter);
+            fx_work.face_word = shade_counter;
             if (shade_counter_zero) {
                 shade_field_plus1 = ((uint16_t)((uint16_t)(material_word >> 8) + 1) & 0x003F);
                 if (shade_field_plus1 != 0) {
                     shade_field_plus2 = ((uint16_t)(shade_field_plus1 + 1) & 0x003F);
                     if (shade_field_plus2 == 0) {
-                        shade_at = fx_ldw(FX_SHADE_AT);
-                        fx_r14((uint16_t)((uint16_t)(material_word & 0xFF) + shade_at));
-                        fx_color(fx_getb());
+                        shade_at = fx_work.shade_at;
+                        fx_color(fx_rom_byte((uint16_t)((uint16_t)(material_word & 0xFF) + shade_at)));
                         break;
                     } else {
                         material_word = ((uint16_t)(shade_field_plus2 - 2) & 0x003F);
-                        flags = fx_ldw(FX_MODEL_FLAGS);
+                        flags = fx_work.model_flags;
                         if (!((uint16_t)(flags >> 8) >> 7 & 1)) {
                             fx_color((uint8_t)(uint16_t)(material_word & 0xFF));
                             break;
                         } else {
-                            shade_table = fx_ldw(FX_SHADE_TABLE);
+                            shade_table = fx_work.shade_table;
                             shade_row_ptr = (uint16_t)((uint16_t)(shade_table + material_word) + material_word);
-                            fx_r14(shade_row_ptr);
-                            shade_row_lo = fx_getb();
-                            fx_r14((uint16_t)(shade_row_ptr + 1));
-                            sprite_scale_word = (uint16_t)((shade_row_lo & 0xFF) | fx_getb() << 8);
-                            saved_rom_bank_lit = fx_ldw(0x001C);
+                            sprite_scale_word = fx_rom_word(shade_row_ptr);
+                            saved_rom_bank_lit = fx_work.model_bank;
                             fx_romb(saved_rom_bank_lit);
-                            fx_r14(model_stream_ptr);
+                            at = model_stream_ptr;
                             normal_y_ptr = (uint16_t)(model_stream_ptr + 1);
-                            fx_r14(normal_y_ptr);
-                            normal_x = fx_getb();
+                            normal_x = fx_rom_byte(normal_y_ptr);
                             normal_z_ptr = (uint16_t)(normal_y_ptr + 1);
-                            fx_r14(normal_z_ptr);
-                            light_local_x = fx_ldw(FX_LIGHT_LOCAL_X);
-                            normal_y = fx_getb();
-                            fx_r14((uint16_t)(normal_z_ptr + 1));
-                            light_local_y = fx_ldw(FX_LIGHT_LOCAL_Y);
-                            normal_z = fx_getb();
-                            light_local_z = fx_ldw(FX_LIGHT_LOCAL_Z);
+                            light_local_x = fx_work.light_local[0];
+                            normal_y = fx_rom_byte(normal_z_ptr);
+                            light_local_y = fx_work.light_local[1];
+                            normal_z = fx_rom_byte((uint16_t)(normal_z_ptr + 1));
+                            light_local_z = fx_work.light_local[2];
                             light_level = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((int16_t)(uint16_t)((int16_t)(uint16_t)((uint16_t)((uint16_t)((int8_t)normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)normal_x * (int8_t)light_local_x)) >> 1) >> 1) >> 8);
                             if (((((uint16_t)(light_level - 6) & 0x8000) != 0) == (((light_level ^ 6) & (light_level ^ (uint16_t)(light_level - 6 - 0)) & 0x8000) != 0))) {
                                 if (((((uint16_t)(light_level - 0x0010) & 0x8000) != 0) != (((light_level ^ 0x0010) & (light_level ^ (uint16_t)(light_level - 0x0010 - 0)) & 0x8000) != 0))) {
@@ -3053,8 +2942,7 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                                 light_level = 6;
                             }
                             fx_romb(3);
-                            fx_r14((uint16_t)((uint16_t)(sprite_scale_word + light_level) - 6));
-                            fx_color(fx_getb());
+                            fx_color(fx_rom_byte((uint16_t)((uint16_t)(sprite_scale_word + light_level) - 6)));
                             break;
                         }
                     }
@@ -3065,60 +2953,44 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
             } else {
                 if ((0x2000 & material_word) == 0) {
                 } else {
-                    fx_stw(0x0058, (uint16_t)(color_base_byte + 0x0C00));
+                    fx_work.colour = (uint16_t)(color_base_byte + 0x0C00);
                 }
-                texture_entry_ptr = (uint16_t)((uint16_t)((uint8_t)(uint16_t)(material_word & 0xFF) * (uint8_t)3) - 0x62A7);
-                fx_r14(texture_entry_ptr);
-                texture_base_lo = fx_getb();
-                texture_bank_ptr = (uint16_t)(texture_entry_ptr + 1);
-                fx_r14(texture_bank_ptr);
-                tex_base = (uint16_t)((texture_base_lo & 0xFF) | fx_getb() << 8);
-                fx_r14((uint16_t)(texture_bank_ptr + 1));
-                fx_stw(FX_TEX_BASE, tex_base);
-                tex_bank = fx_getb();
-                fx_stw(FX_TEX_BANK, tex_bank);
+                fx_work.tex_base = fx_texture((uint8_t)material_word).base;
+                fx_work.tex_bank = fx_texture((uint8_t)material_word).bank;
                 texture_set_index = ((uint16_t)(material_word >> 8) & 0x001F);
-                texture_mask_ptr = (uint16_t)((uint16_t)(texture_set_index + texture_set_index) - 0x5F87);
-                fx_r14(texture_mask_ptr);
-                mask_table_lo = fx_getb();
-                fx_r14((uint16_t)(texture_mask_ptr + 1));
-                mask_table_ptr = (uint16_t)((mask_table_lo & 0xFF) | fx_getb() << 8);
-                fx_r14(mask_table_ptr);
-                mask_lo = fx_getb();
-                fx_r14((uint16_t)(mask_table_ptr + 1));
-                tex_mask = (uint16_t)((mask_lo & 0xFF) | fx_getb() << 8);
-                fx_stw(FX_TEX_MASK, tex_mask);
-                fx_stw(0x0088, (uint16_t)(mask_table_ptr + 2));
+                mask_table_ptr = fx_texture_set(texture_set_index);
+                tex_mask = fx_rom_word(mask_table_ptr);
+                fx_work.tex_mask = tex_mask;
+                fx_work.uv_at = (uint16_t)(mask_table_ptr + 2);
                 break;
             }
-            saved_rom_bank = fx_ldw(0x001C);
+            saved_rom_bank = fx_work.model_bank;
             fx_romb(saved_rom_bank);
-            fx_r14(model_stream_ptr);
+            at = model_stream_ptr;
             return (FxSpriteMaterialResult){sprite_scale_word, model_stream_ptr};
         } else {
             if (!((uint16_t)(material_word + material_word) & 0x8000)) {
                 indirect_offset = (0x1FFF & material_word);
-                fx_r14(indirect_offset);
-                material_mask = fx_ldw(FX_MATERIAL_MASK);
-                indirect_count = fx_getb();
+                material_mask = fx_work.material_mask;
+                indirect_count = fx_rom_byte(indirect_offset);
                 indirect_pick = (material_mask & (uint16_t)(indirect_count - 1));
                 rom_at_2 = (uint16_t)((uint16_t)((uint16_t)(indirect_pick + indirect_pick) + indirect_offset) + 1);
-                fx_r14(rom_at_2);
+                at = rom_at_2;
                 continue;
             } else {
-                fx_stw(0x0042, 0xFFFE);
+                fx_work.face_word = 0xFFFE;
                 color_nibble = ((uint16_t)(material_word >> 8) & 0x000F);
                 color_nibble_x2 = (uint16_t)(color_nibble + color_nibble);
                 color_nibble_x4 = (uint16_t)(color_nibble_x2 + color_nibble_x2);
                 color_nibble_x8 = (uint16_t)(color_nibble_x4 + color_nibble_x4);
-                fx_stw(0x0058, (uint16_t)(((uint16_t)((uint16_t)(color_nibble_x8 + color_nibble_x8) << 8 | (uint16_t)(color_nibble_x8 + color_nibble_x8) >> 8) | 8) << 8 | ((uint16_t)((uint16_t)(color_nibble_x8 + color_nibble_x8) << 8 | (uint16_t)(color_nibble_x8 + color_nibble_x8) >> 8) | 8) >> 8));
+                fx_work.colour = (uint16_t)(((uint16_t)((uint16_t)(color_nibble_x8 + color_nibble_x8) << 8 | (uint16_t)(color_nibble_x8 + color_nibble_x8) >> 8) | 8) << 8 | ((uint16_t)((uint16_t)(color_nibble_x8 + color_nibble_x8) << 8 | (uint16_t)(color_nibble_x8 + color_nibble_x8) >> 8) | 8) >> 8);
                 break;
             }
         }
     }
-    saved_rom_bank = fx_ldw(0x001C);
+    saved_rom_bank = fx_work.model_bank;
     fx_romb(saved_rom_bank);
-    fx_r14(model_stream_ptr);
+    at = model_stream_ptr;
     return (FxSpriteMaterialResult){sprite_scale_word, model_stream_ptr};
 }
 
@@ -3137,6 +3009,7 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
  */
 FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t count;
     uint16_t flags;
     uint16_t count_2;
@@ -3194,33 +3067,31 @@ FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
     uint16_t point_c_depth_flags;
     uint16_t cross_term_a_high_byte;
 
-    flags = fx_ldw(FX_MODEL_FLAGS);
+    flags = fx_work.model_flags;
     if ((flags & 0x4000) == 0) {
-        count = fx_getb();
+        count = fx_rom_read(fxs.rombr, at);
         rom_at_2 = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at_2);
+        at = rom_at_2;
         facing_ptr = 0x07C6;
         for (;;) {
-            point_a_index = fx_getb();
+            point_a_index = fx_rom_read(fxs.rombr, at);
             rom_ptr_b = (uint16_t)(rom_at_2 + 1);
-            fx_r14(rom_ptr_b);
             point_a_addr = (uint16_t)((uint16_t)((int8_t)point_a_index * (int8_t)6) + 0x04E4);
             point_a_x = fx_ldw(point_a_addr);
             point_a_y_addr = (uint16_t)(point_a_addr + 2);
             point_a_y = fx_ldw(point_a_y_addr);
             point_a_depth_flags = fx_ldb((uint16_t)(point_a_y_addr + 2));
-            point_b_index = fx_getb();
+            point_b_index = fx_rom_byte(rom_ptr_b);
             rom_ptr_c = (uint16_t)(rom_ptr_b + 1);
-            fx_r14(rom_ptr_c);
             point_b_addr = (uint16_t)((uint16_t)((int8_t)point_b_index * (int8_t)6) + 0x04E4);
             point_b_x = fx_ldw(point_b_addr);
             point_b_y_addr = (uint16_t)(point_b_addr + 2);
             edge_ab_dx = (uint16_t)(point_b_x - point_a_x);
             point_b_y = fx_ldw(point_b_y_addr);
             point_b_depth_flags = fx_ldb((uint16_t)(point_b_y_addr + 2));
-            point_c_index = fx_getb();
+            point_c_index = fx_rom_byte(rom_ptr_c);
             rom_at_2 = (uint16_t)(rom_ptr_c + 1);
-            fx_r14(rom_at_2);
+            at = rom_at_2;
             point_c_addr = (uint16_t)((uint16_t)((int8_t)point_c_index * (int8_t)6) + 0x04E4);
             point_c_x = fx_ldw(point_c_addr);
             point_c_y_addr = (uint16_t)(point_c_addr + 2);
@@ -3242,32 +3113,30 @@ FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
                 break;
             }
         }
-        next_command = fx_getb();
+        next_command = fx_rom_read(fxs.rombr, at);
         next_rom_at = (uint16_t)(rom_at_2 + 1);
-        fx_r14(next_rom_at);
+        at = next_rom_at;
         { FxModelNextResult tr_ = FxModelNext(edge_ab_dx, cross_term_a_high, stack, next_rom_at, next_command); return (FxModelFacingResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
-        count_2 = fx_getb();
+        count_2 = fx_rom_read(fxs.rombr, at);
         rom_at_3 = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at_3);
+        at = rom_at_3;
         facing_ptr_byte = 0x07C6;
         for (;;) {
-            point_a_index_byte = fx_getb();
+            point_a_index_byte = fx_rom_read(fxs.rombr, at);
             rom_ptr_b_byte = (uint16_t)(rom_at_3 + 1);
-            fx_r14(rom_ptr_b_byte);
             point_a_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_a_index_byte * (uint8_t)6) + 0x04E4);
             point_a_x_byte = fx_ldb(point_a_addr_byte);
             point_a_y_byte = fx_ldb((uint16_t)(point_a_addr_byte + 2));
-            point_b_index_byte = fx_getb();
+            point_b_index_byte = fx_rom_byte(rom_ptr_b_byte);
             rom_ptr_c_byte = (uint16_t)(rom_ptr_b_byte + 1);
-            fx_r14(rom_ptr_c_byte);
             point_b_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_b_index_byte * (uint8_t)6) + 0x04E4);
             point_b_x_byte = fx_ldb(point_b_addr_byte);
             edge_ab_dx_byte = (uint16_t)(point_b_x_byte - point_a_x_byte);
             point_b_y_byte = fx_ldb((uint16_t)(point_b_addr_byte + 2));
-            point_c_index_byte = fx_getb();
+            point_c_index_byte = fx_rom_byte(rom_ptr_c_byte);
             rom_at_3 = (uint16_t)(rom_ptr_c_byte + 1);
-            fx_r14(rom_at_3);
+            at = rom_at_3;
             point_c_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_c_index_byte * (uint8_t)6) + 0x04E4);
             point_c_x_byte = fx_ldb(point_c_addr_byte);
             point_c_y_byte = fx_ldb((uint16_t)(point_c_addr_byte + 2));
@@ -3284,9 +3153,9 @@ FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
                 break;
             }
         }
-        next_command_byte = fx_getb();
+        next_command_byte = fx_rom_read(fxs.rombr, at);
         next_rom_at_byte = (uint16_t)(rom_at_3 + 1);
-        fx_r14(next_rom_at_byte);
+        at = next_rom_at_byte;
         { FxModelNextResult tr_ = FxModelNext(edge_ab_dx_byte, cross_term_a_high_byte, stack, next_rom_at_byte, next_command_byte); return (FxModelFacingResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     }
 }
@@ -3304,7 +3173,6 @@ FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
  */
 FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_t divisor_made, uint16_t quotient_sign_in, uint16_t *stack)
 {
-    int run_l9EFB = 0;
     uint16_t model_96;
     uint16_t quotient;
     uint16_t top_cur_u;
@@ -3574,9 +3442,9 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
 
     fx_spill(stack);
     if (!((uint16_t)(vertex_count - 3) & 0x8000)) {
-        fx_stw(FX_VERTEX_COUNT_SAVE, vertex_count);
-        fx_stw(0x0040, vertex_count);
-        left_poly_in_ptr = fx_ldw(0x005A);
+        fx_work.vertex_count_save = vertex_count;
+        fx_work.vertex_count = vertex_count;
+        left_poly_in_ptr = fx_work.poly_list;
         left_out_ptr = 0x0688;
         left_first_x = fx_ldw(left_poly_in_ptr);
         left_first_y_addr = (uint16_t)(left_poly_in_ptr + 2);
@@ -3586,7 +3454,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
         left_first_v_addr = (uint16_t)(left_first_u_addr + 2);
         left_first_v = fx_ldw(left_first_v_addr);
         left_vertex_ptr_init = (uint16_t)(left_first_v_addr - 6);
-        left_vertex_count_load = fx_ldw(0x0040);
+        left_vertex_count_load = fx_work.vertex_count;
         left_closing_x_addr = (uint16_t)((uint16_t)((int8_t)left_vertex_count_load * (int8_t)8) + left_vertex_ptr_init);
         fx_stw(left_closing_x_addr, left_first_x);
         left_closing_y_addr = (uint16_t)(left_closing_x_addr + 2);
@@ -3603,18 +3471,18 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
             left_next_y_addr = (uint16_t)(left_next_x_addr + 2);
             divisor_made = fx_ldw(left_next_y_addr);
             left_vertex_ptr_init = (uint16_t)(left_next_y_addr - 2);
-            left_edge_pos_a = fx_ldw(0x0038);
+            left_edge_pos_a = fx_work.view_left;
             if (((((uint16_t)(left_cur_x - left_edge_pos_a) & 0x8000) != 0) != (((left_cur_x ^ left_edge_pos_a) & (left_cur_x ^ (uint16_t)(left_cur_x - left_edge_pos_a - 0)) & 0x8000) != 0))) {
-                left_edge_pos_b = fx_ldw(0x0038);
+                left_edge_pos_b = fx_work.view_left;
                 if (((((uint16_t)(left_next_x - left_edge_pos_b) & 0x8000) != 0) != (((left_next_x ^ left_edge_pos_b) & (left_next_x ^ (uint16_t)(left_next_x - left_edge_pos_b - 0)) & 0x8000) != 0))) {
-                    vertex_count_save = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                    fx_sbk((uint16_t)(vertex_count_save - 1));
+                    vertex_count_save = fx_work.vertex_count_save;
+                    fx_work.vertex_count_save = (uint16_t)(vertex_count_save - 1);
                 } else {
                     left_x_span = (uint16_t)(left_next_x - left_cur_x);
-                    left_edge_pos_d = fx_ldw(0x0038);
+                    left_edge_pos_d = fx_work.view_left;
                     left_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_d - left_cur_x) * (int16_t)(uint16_t)(divisor_made - left_cur_y));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_y_prod, (uint16_t)(left_y_prod >> 16), left_x_span); quotient = r_.quotient; };
-                    left_edge_pos_out = fx_ldw(0x0038);
+                    left_edge_pos_out = fx_work.view_left;
                     fx_stw(left_out_ptr, left_edge_pos_out);
                     left_cross_y_addr = (uint16_t)(left_out_ptr + 2);
                     fx_stw(left_cross_y_addr, (uint16_t)(quotient + left_cur_y));
@@ -3624,7 +3492,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_cur_u_addr = (uint16_t)(left_next_u_addr - 8);
                     left_cur_u = fx_ldw(left_cur_u_addr);
                     left_cur_v_addr = (uint16_t)(left_cur_u_addr + 2);
-                    left_edge_pos_e = fx_ldw(0x0038);
+                    left_edge_pos_e = fx_work.view_left;
                     left_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_e - left_cur_x) * (int16_t)(uint16_t)(left_next_u - left_cur_u));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_u_prod, (uint16_t)(left_u_prod >> 16), left_x_span); quotient_2 = r_.quotient; };
                     fx_stw(left_cross_u_addr, (uint16_t)(quotient_2 + left_cur_u));
@@ -3633,17 +3501,17 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_next_v_addr = (uint16_t)(left_cur_v_addr + 8);
                     left_next_v = fx_ldw(left_next_v_addr);
                     left_vertex_ptr_init = (uint16_t)(left_next_v_addr - 6);
-                    left_edge_pos_f = fx_ldw(0x0038);
+                    left_edge_pos_f = fx_work.view_left;
                     left_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_f - left_cur_x) * (int16_t)(uint16_t)(left_next_v - left_cur_v));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_v_prod, (uint16_t)(left_v_prod >> 16), left_x_span); quotient_3 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                     fx_stw(left_cross_v_addr, (uint16_t)(quotient_3 + left_cur_v));
                     left_out_ptr = (uint16_t)(left_cross_v_addr + 2);
                 }
             } else {
-                left_edge_pos_c = fx_ldw(0x0038);
+                left_edge_pos_c = fx_work.view_left;
                 if (((((uint16_t)(left_next_x - left_edge_pos_c) & 0x8000) != 0) != (((left_next_x ^ left_edge_pos_c) & (left_next_x ^ (uint16_t)(left_next_x - left_edge_pos_c - 0)) & 0x8000) != 0))) {
-                    vertex_count_save_2 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                    fx_sbk((uint16_t)(vertex_count_save_2 + 1));
+                    vertex_count_save_2 = fx_work.vertex_count_save;
+                    fx_work.vertex_count_save = (uint16_t)(vertex_count_save_2 + 1);
                     fx_stw(left_out_ptr, left_cur_x);
                     left_emit_y_addr = (uint16_t)(left_out_ptr + 2);
                     fx_stw(left_emit_y_addr, left_cur_y);
@@ -3658,10 +3526,10 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     fx_stw(left_emit_v_addr, left_emit_src_v);
                     left_out_ptr = (uint16_t)(left_emit_v_addr + 2);
                     left_x_span = (uint16_t)(left_next_x - left_cur_x);
-                    left_edge_pos_d = fx_ldw(0x0038);
+                    left_edge_pos_d = fx_work.view_left;
                     left_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_d - left_cur_x) * (int16_t)(uint16_t)(divisor_made - left_cur_y));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_y_prod, (uint16_t)(left_y_prod >> 16), left_x_span); quotient = r_.quotient; };
-                    left_edge_pos_out = fx_ldw(0x0038);
+                    left_edge_pos_out = fx_work.view_left;
                     fx_stw(left_out_ptr, left_edge_pos_out);
                     left_cross_y_addr = (uint16_t)(left_out_ptr + 2);
                     fx_stw(left_cross_y_addr, (uint16_t)(quotient + left_cur_y));
@@ -3671,7 +3539,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_cur_u_addr = (uint16_t)(left_next_u_addr - 8);
                     left_cur_u = fx_ldw(left_cur_u_addr);
                     left_cur_v_addr = (uint16_t)(left_cur_u_addr + 2);
-                    left_edge_pos_e = fx_ldw(0x0038);
+                    left_edge_pos_e = fx_work.view_left;
                     left_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_e - left_cur_x) * (int16_t)(uint16_t)(left_next_u - left_cur_u));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_u_prod, (uint16_t)(left_u_prod >> 16), left_x_span); quotient_2 = r_.quotient; };
                     fx_stw(left_cross_u_addr, (uint16_t)(quotient_2 + left_cur_u));
@@ -3680,7 +3548,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_next_v_addr = (uint16_t)(left_cur_v_addr + 8);
                     left_next_v = fx_ldw(left_next_v_addr);
                     left_vertex_ptr_init = (uint16_t)(left_next_v_addr - 6);
-                    left_edge_pos_f = fx_ldw(0x0038);
+                    left_edge_pos_f = fx_work.view_left;
                     left_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_f - left_cur_x) * (int16_t)(uint16_t)(left_next_v - left_cur_v));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_v_prod, (uint16_t)(left_v_prod >> 16), left_x_span); quotient_3 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                     fx_stw(left_cross_v_addr, (uint16_t)(quotient_3 + left_cur_v));
@@ -3701,20 +3569,20 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_out_ptr = (uint16_t)(left_keep_v_addr + 2);
                 }
             }
-            left_vertices_left_load = fx_ldw(0x0040);
+            left_vertices_left_load = fx_work.vertex_count;
             left_vertices_left_dec = (uint16_t)(left_vertices_left_load - 1);
-            fx_sbk(left_vertices_left_dec);
+            fx_work.vertex_count = left_vertices_left_dec;
             if (left_vertices_left_dec == 0) {
                 break;
             } else {
                 continue;
             }
         }
-        vertex_count_save_3 = fx_ldw(FX_VERTEX_COUNT_SAVE);
+        vertex_count_save_3 = fx_work.vertex_count_save;
         left_extra_vertices = (uint16_t)(vertex_count_save_3 - 3);
         if (!(left_extra_vertices & 0x8000)) {
-            fx_stw(0x0040, (uint16_t)(left_extra_vertices + 3));
-            right_out_ptr = fx_ldw(0x005A);
+            fx_work.vertex_count = (uint16_t)(left_extra_vertices + 3);
+            right_out_ptr = fx_work.poly_list;
             right_first_x = fx_ldw(0x0688);
             right_first_y_addr = (uint16_t)(0 + 0x068A);
             right_first_y = fx_ldw(right_first_y_addr);
@@ -3723,7 +3591,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
             right_first_v_addr = (uint16_t)(right_first_u_addr + 2);
             right_first_v = fx_ldw(right_first_v_addr);
             right_vertex_ptr_init = (uint16_t)(right_first_v_addr - 6);
-            right_vertex_count_load = fx_ldw(0x0040);
+            right_vertex_count_load = fx_work.vertex_count;
             right_closing_x_addr = (uint16_t)((uint16_t)((int8_t)right_vertex_count_load * (int8_t)8) + right_vertex_ptr_init);
             fx_stw(right_closing_x_addr, right_first_x);
             right_closing_y_addr = (uint16_t)(right_closing_x_addr + 2);
@@ -3740,20 +3608,20 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                 right_next_y_addr = (uint16_t)(right_next_x_addr + 2);
                 divisor_made = fx_ldw(right_next_y_addr);
                 right_vertex_ptr_init = (uint16_t)(right_next_y_addr - 2);
-                right_edge_pos_a = fx_ldw(0x003A);
+                right_edge_pos_a = fx_work.view_right;
                 right_x_diff_a = (uint16_t)(right_cur_x - right_edge_pos_a);
                 if (((((uint16_t)(right_x_diff_a - 1) & 0x8000) != 0) == (((right_x_diff_a ^ 1) & (right_x_diff_a ^ (uint16_t)(right_x_diff_a - 1 - 0)) & 0x8000) != 0))) {
-                    right_edge_pos_b = fx_ldw(0x003A);
+                    right_edge_pos_b = fx_work.view_right;
                     right_x_diff_b = (uint16_t)(right_next_x - right_edge_pos_b);
                     if (((((uint16_t)(right_x_diff_b - 1) & 0x8000) != 0) == (((right_x_diff_b ^ 1) & (right_x_diff_b ^ (uint16_t)(right_x_diff_b - 1 - 0)) & 0x8000) != 0))) {
-                        vertex_count_save_4 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                        fx_sbk((uint16_t)(vertex_count_save_4 - 1));
+                        vertex_count_save_4 = fx_work.vertex_count_save;
+                        fx_work.vertex_count_save = (uint16_t)(vertex_count_save_4 - 1);
                     } else {
                         right_x_span = (uint16_t)(right_next_x - right_cur_x);
-                        right_edge_pos_d = fx_ldw(0x003A);
+                        right_edge_pos_d = fx_work.view_right;
                         right_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_d - right_cur_x) * (int16_t)(uint16_t)(divisor_made - right_cur_y));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_y_prod, (uint16_t)(right_y_prod >> 16), right_x_span); quotient_4 = r_.quotient; };
-                        right_edge_pos_out = fx_ldw(0x003A);
+                        right_edge_pos_out = fx_work.view_right;
                         fx_stw(right_out_ptr, right_edge_pos_out);
                         right_cross_y_addr = (uint16_t)(right_out_ptr + 2);
                         fx_stw(right_cross_y_addr, (uint16_t)(quotient_4 + right_cur_y));
@@ -3763,7 +3631,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_cur_u_addr = (uint16_t)(right_next_u_addr - 8);
                         right_cur_u = fx_ldw(right_cur_u_addr);
                         right_cur_v_addr = (uint16_t)(right_cur_u_addr + 2);
-                        right_edge_pos_e = fx_ldw(0x003A);
+                        right_edge_pos_e = fx_work.view_right;
                         right_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_e - right_cur_x) * (int16_t)(uint16_t)(right_next_u - right_cur_u));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_u_prod, (uint16_t)(right_u_prod >> 16), right_x_span); quotient_5 = r_.quotient; };
                         fx_stw(right_cross_u_addr, (uint16_t)(quotient_5 + right_cur_u));
@@ -3772,18 +3640,18 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_next_v_addr = (uint16_t)(right_cur_v_addr + 8);
                         right_next_v = fx_ldw(right_next_v_addr);
                         right_vertex_ptr_init = (uint16_t)(right_next_v_addr - 6);
-                        right_edge_pos_f = fx_ldw(0x003A);
+                        right_edge_pos_f = fx_work.view_right;
                         right_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_f - right_cur_x) * (int16_t)(uint16_t)(right_next_v - right_cur_v));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_v_prod, (uint16_t)(right_v_prod >> 16), right_x_span); quotient_6 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                         fx_stw(right_cross_v_addr, (uint16_t)(quotient_6 + right_cur_v));
                         right_out_ptr = (uint16_t)(right_cross_v_addr + 2);
                     }
                 } else {
-                    right_edge_pos_c = fx_ldw(0x003A);
+                    right_edge_pos_c = fx_work.view_right;
                     right_x_diff_c = (uint16_t)(right_next_x - right_edge_pos_c);
                     if (((((uint16_t)(right_x_diff_c - 1) & 0x8000) != 0) == (((right_x_diff_c ^ 1) & (right_x_diff_c ^ (uint16_t)(right_x_diff_c - 1 - 0)) & 0x8000) != 0))) {
-                        vertex_count_save_5 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                        fx_sbk((uint16_t)(vertex_count_save_5 + 1));
+                        vertex_count_save_5 = fx_work.vertex_count_save;
+                        fx_work.vertex_count_save = (uint16_t)(vertex_count_save_5 + 1);
                         fx_stw(right_out_ptr, right_cur_x);
                         right_emit_y_addr = (uint16_t)(right_out_ptr + 2);
                         fx_stw(right_emit_y_addr, right_cur_y);
@@ -3798,10 +3666,10 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         fx_stw(right_emit_v_addr, right_emit_src_v);
                         right_out_ptr = (uint16_t)(right_emit_v_addr + 2);
                         right_x_span = (uint16_t)(right_next_x - right_cur_x);
-                        right_edge_pos_d = fx_ldw(0x003A);
+                        right_edge_pos_d = fx_work.view_right;
                         right_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_d - right_cur_x) * (int16_t)(uint16_t)(divisor_made - right_cur_y));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_y_prod, (uint16_t)(right_y_prod >> 16), right_x_span); quotient_4 = r_.quotient; };
-                        right_edge_pos_out = fx_ldw(0x003A);
+                        right_edge_pos_out = fx_work.view_right;
                         fx_stw(right_out_ptr, right_edge_pos_out);
                         right_cross_y_addr = (uint16_t)(right_out_ptr + 2);
                         fx_stw(right_cross_y_addr, (uint16_t)(quotient_4 + right_cur_y));
@@ -3811,7 +3679,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_cur_u_addr = (uint16_t)(right_next_u_addr - 8);
                         right_cur_u = fx_ldw(right_cur_u_addr);
                         right_cur_v_addr = (uint16_t)(right_cur_u_addr + 2);
-                        right_edge_pos_e = fx_ldw(0x003A);
+                        right_edge_pos_e = fx_work.view_right;
                         right_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_e - right_cur_x) * (int16_t)(uint16_t)(right_next_u - right_cur_u));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_u_prod, (uint16_t)(right_u_prod >> 16), right_x_span); quotient_5 = r_.quotient; };
                         fx_stw(right_cross_u_addr, (uint16_t)(quotient_5 + right_cur_u));
@@ -3820,7 +3688,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_next_v_addr = (uint16_t)(right_cur_v_addr + 8);
                         right_next_v = fx_ldw(right_next_v_addr);
                         right_vertex_ptr_init = (uint16_t)(right_next_v_addr - 6);
-                        right_edge_pos_f = fx_ldw(0x003A);
+                        right_edge_pos_f = fx_work.view_right;
                         right_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_f - right_cur_x) * (int16_t)(uint16_t)(right_next_v - right_cur_v));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_v_prod, (uint16_t)(right_v_prod >> 16), right_x_span); quotient_6 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                         fx_stw(right_cross_v_addr, (uint16_t)(quotient_6 + right_cur_v));
@@ -3841,20 +3709,20 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_out_ptr = (uint16_t)(right_keep_v_addr + 2);
                     }
                 }
-                right_vertices_left_load = fx_ldw(0x0040);
+                right_vertices_left_load = fx_work.vertex_count;
                 right_vertices_left_dec = (uint16_t)(right_vertices_left_load - 1);
-                fx_sbk(right_vertices_left_dec);
+                fx_work.vertex_count = right_vertices_left_dec;
                 if (right_vertices_left_dec == 0) {
                     break;
                 } else {
                     continue;
                 }
             }
-            vertex_count_save_6 = fx_ldw(FX_VERTEX_COUNT_SAVE);
+            vertex_count_save_6 = fx_work.vertex_count_save;
             right_extra_vertices = (uint16_t)(vertex_count_save_6 - 3);
             if (!(right_extra_vertices & 0x8000)) {
-                fx_stw(0x0040, (uint16_t)(right_extra_vertices + 3));
-                top_poly_in_ptr = fx_ldw(0x005A);
+                fx_work.vertex_count = (uint16_t)(right_extra_vertices + 3);
+                top_poly_in_ptr = fx_work.poly_list;
                 top_out_ptr = 0x0688;
                 top_first_x = fx_ldw(top_poly_in_ptr);
                 top_first_y_addr = (uint16_t)(top_poly_in_ptr + 2);
@@ -3864,7 +3732,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                 top_first_v_addr = (uint16_t)(top_first_u_addr + 2);
                 top_first_v = fx_ldw(top_first_v_addr);
                 top_vertex_ptr_init = (uint16_t)(top_first_v_addr - 6);
-                top_vertex_count_load = fx_ldw(0x0040);
+                top_vertex_count_load = fx_work.vertex_count;
                 top_closing_x_addr = (uint16_t)((uint16_t)((int8_t)top_vertex_count_load * (int8_t)8) + top_vertex_ptr_init);
                 fx_stw(top_closing_x_addr, top_first_x);
                 top_closing_y_addr = (uint16_t)(top_closing_x_addr + 2);
@@ -3881,20 +3749,20 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     top_next_y_addr = (uint16_t)(top_next_x_addr + 2);
                     divisor_made = fx_ldw(top_next_y_addr);
                     top_vertex_ptr_init = (uint16_t)(top_next_y_addr - 2);
-                    top_edge_pos_a = fx_ldw(0x003C);
+                    top_edge_pos_a = fx_work.view_top;
                     if (((((uint16_t)(top_cur_y - top_edge_pos_a) & 0x8000) != 0) != (((top_cur_y ^ top_edge_pos_a) & (top_cur_y ^ (uint16_t)(top_cur_y - top_edge_pos_a - 0)) & 0x8000) != 0))) {
-                        top_edge_pos_b = fx_ldw(0x003C);
+                        top_edge_pos_b = fx_work.view_top;
                         if (((((uint16_t)(divisor_made - top_edge_pos_b) & 0x8000) != 0) != (((divisor_made ^ top_edge_pos_b) & (divisor_made ^ (uint16_t)(divisor_made - top_edge_pos_b - 0)) & 0x8000) != 0))) {
-                            vertex_count_save_7 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                            fx_sbk((uint16_t)(vertex_count_save_7 - 1));
+                            vertex_count_save_7 = fx_work.vertex_count_save;
+                            fx_work.vertex_count_save = (uint16_t)(vertex_count_save_7 - 1);
                         } else {
                             top_y_span = (uint16_t)(divisor_made - top_cur_y);
-                            top_edge_pos_d = fx_ldw(0x003C);
+                            top_edge_pos_d = fx_work.view_top;
                             top_edge_offset = (uint16_t)(top_edge_pos_d - top_cur_y);
-                            fx_stw(FX_MODEL_96, top_edge_offset);
+                            fx_work.model_96 = top_edge_offset;
                             top_x_prod = (uint32_t)((int32_t)(int16_t)top_edge_offset * (int16_t)(uint16_t)(top_next_x - top_cur_x));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_x_prod, (uint16_t)(top_x_prod >> 16), top_y_span); quotient_7 = r_.quotient; };
-                            top_edge_pos_out = fx_ldw(0x003C);
+                            top_edge_pos_out = fx_work.view_top;
                             fx_stw(top_out_ptr, (uint16_t)(quotient_7 + top_cur_x));
                             top_cross_y_addr = (uint16_t)(top_out_ptr + 2);
                             fx_stw(top_cross_y_addr, top_edge_pos_out);
@@ -3904,7 +3772,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             top_cur_u_addr = (uint16_t)(top_next_u_addr - 8);
                             top_cur_u = fx_ldw(top_cur_u_addr);
                             top_cur_v_addr = (uint16_t)(top_cur_u_addr + 2);
-                            model_96 = fx_ldw(FX_MODEL_96);
+                            model_96 = fx_work.model_96;
                             top_u_prod = (uint32_t)((int32_t)(int16_t)model_96 * (int16_t)(uint16_t)(top_next_u - top_cur_u));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_u_prod, (uint16_t)(top_u_prod >> 16), top_y_span); quotient_8 = r_.quotient; };
                             fx_stw(top_cross_u_addr, (uint16_t)(quotient_8 + top_cur_u));
@@ -3913,17 +3781,17 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             top_next_v_addr = (uint16_t)(top_cur_v_addr + 8);
                             top_next_v = fx_ldw(top_next_v_addr);
                             top_vertex_ptr_init = (uint16_t)(top_next_v_addr - 6);
-                            model_96_2 = fx_ldw(FX_MODEL_96);
+                            model_96_2 = fx_work.model_96;
                             top_v_prod = (uint32_t)((int32_t)(int16_t)model_96_2 * (int16_t)(uint16_t)(top_next_v - top_cur_v));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_v_prod, (uint16_t)(top_v_prod >> 16), top_y_span); quotient_9 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                             fx_stw(top_cross_v_addr, (uint16_t)(quotient_9 + top_cur_v));
                             top_out_ptr = (uint16_t)(top_cross_v_addr + 2);
                         }
                     } else {
-                        top_edge_pos_c = fx_ldw(0x003C);
+                        top_edge_pos_c = fx_work.view_top;
                         if (((((uint16_t)(divisor_made - top_edge_pos_c) & 0x8000) != 0) != (((divisor_made ^ top_edge_pos_c) & (divisor_made ^ (uint16_t)(divisor_made - top_edge_pos_c - 0)) & 0x8000) != 0))) {
-                            vertex_count_save_8 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                            fx_sbk((uint16_t)(vertex_count_save_8 + 1));
+                            vertex_count_save_8 = fx_work.vertex_count_save;
+                            fx_work.vertex_count_save = (uint16_t)(vertex_count_save_8 + 1);
                             fx_stw(top_out_ptr, top_cur_x);
                             top_emit_y_addr = (uint16_t)(top_out_ptr + 2);
                             fx_stw(top_emit_y_addr, top_cur_y);
@@ -3938,12 +3806,12 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             fx_stw(top_emit_v_addr, top_emit_src_v);
                             top_out_ptr = (uint16_t)(top_emit_v_addr + 2);
                             top_y_span = (uint16_t)(divisor_made - top_cur_y);
-                            top_edge_pos_d = fx_ldw(0x003C);
+                            top_edge_pos_d = fx_work.view_top;
                             top_edge_offset = (uint16_t)(top_edge_pos_d - top_cur_y);
-                            fx_stw(FX_MODEL_96, top_edge_offset);
+                            fx_work.model_96 = top_edge_offset;
                             top_x_prod = (uint32_t)((int32_t)(int16_t)top_edge_offset * (int16_t)(uint16_t)(top_next_x - top_cur_x));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_x_prod, (uint16_t)(top_x_prod >> 16), top_y_span); quotient_7 = r_.quotient; };
-                            top_edge_pos_out = fx_ldw(0x003C);
+                            top_edge_pos_out = fx_work.view_top;
                             fx_stw(top_out_ptr, (uint16_t)(quotient_7 + top_cur_x));
                             top_cross_y_addr = (uint16_t)(top_out_ptr + 2);
                             fx_stw(top_cross_y_addr, top_edge_pos_out);
@@ -3953,7 +3821,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             top_cur_u_addr = (uint16_t)(top_next_u_addr - 8);
                             top_cur_u = fx_ldw(top_cur_u_addr);
                             top_cur_v_addr = (uint16_t)(top_cur_u_addr + 2);
-                            model_96 = fx_ldw(FX_MODEL_96);
+                            model_96 = fx_work.model_96;
                             top_u_prod = (uint32_t)((int32_t)(int16_t)model_96 * (int16_t)(uint16_t)(top_next_u - top_cur_u));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_u_prod, (uint16_t)(top_u_prod >> 16), top_y_span); quotient_8 = r_.quotient; };
                             fx_stw(top_cross_u_addr, (uint16_t)(quotient_8 + top_cur_u));
@@ -3962,7 +3830,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             top_next_v_addr = (uint16_t)(top_cur_v_addr + 8);
                             top_next_v = fx_ldw(top_next_v_addr);
                             top_vertex_ptr_init = (uint16_t)(top_next_v_addr - 6);
-                            model_96_2 = fx_ldw(FX_MODEL_96);
+                            model_96_2 = fx_work.model_96;
                             top_v_prod = (uint32_t)((int32_t)(int16_t)model_96_2 * (int16_t)(uint16_t)(top_next_v - top_cur_v));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_v_prod, (uint16_t)(top_v_prod >> 16), top_y_span); quotient_9 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                             fx_stw(top_cross_v_addr, (uint16_t)(quotient_9 + top_cur_v));
@@ -3983,20 +3851,20 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             top_out_ptr = (uint16_t)(top_keep_v_addr + 2);
                         }
                     }
-                    top_vertices_left_load = fx_ldw(0x0040);
+                    top_vertices_left_load = fx_work.vertex_count;
                     top_vertices_left_dec = (uint16_t)(top_vertices_left_load - 1);
-                    fx_sbk(top_vertices_left_dec);
+                    fx_work.vertex_count = top_vertices_left_dec;
                     if (top_vertices_left_dec == 0) {
                         break;
                     } else {
                         continue;
                     }
                 }
-                vertex_count_save_9 = fx_ldw(FX_VERTEX_COUNT_SAVE);
+                vertex_count_save_9 = fx_work.vertex_count_save;
                 top_extra_vertices = (uint16_t)(vertex_count_save_9 - 3);
                 if (!(top_extra_vertices & 0x8000)) {
-                    fx_stw(0x0040, (uint16_t)(top_extra_vertices + 3));
-                    bottom_out_ptr = fx_ldw(0x005A);
+                    fx_work.vertex_count = (uint16_t)(top_extra_vertices + 3);
+                    bottom_out_ptr = fx_work.poly_list;
                     bottom_first_x = fx_ldw(0x0688);
                     bottom_first_y_addr = (uint16_t)(0 + 0x068A);
                     bottom_first_y = fx_ldw(bottom_first_y_addr);
@@ -4005,7 +3873,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     bottom_first_v_addr = (uint16_t)(bottom_first_u_addr + 2);
                     bottom_first_v = fx_ldw(bottom_first_v_addr);
                     bottom_vertex_ptr_init = (uint16_t)(bottom_first_v_addr - 6);
-                    bottom_vertex_count_load = fx_ldw(0x0040);
+                    bottom_vertex_count_load = fx_work.vertex_count;
                     bottom_closing_x_addr = (uint16_t)((uint16_t)((int8_t)bottom_vertex_count_load * (int8_t)8) + bottom_vertex_ptr_init);
                     fx_stw(bottom_closing_x_addr, bottom_first_x);
                     bottom_closing_y_addr = (uint16_t)(bottom_closing_x_addr + 2);
@@ -4022,22 +3890,22 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         bottom_next_y_addr = (uint16_t)(bottom_next_x_addr + 2);
                         divisor_made = fx_ldw(bottom_next_y_addr);
                         bottom_vertex_ptr_init = (uint16_t)(bottom_next_y_addr - 2);
-                        bottom_edge_pos_a = fx_ldw(0x003E);
+                        bottom_edge_pos_a = fx_work.view_bottom;
                         bottom_y_diff_a = (uint16_t)(bottom_cur_y - bottom_edge_pos_a);
                         if (((((uint16_t)(bottom_y_diff_a - 1) & 0x8000) != 0) == (((bottom_y_diff_a ^ 1) & (bottom_y_diff_a ^ (uint16_t)(bottom_y_diff_a - 1 - 0)) & 0x8000) != 0))) {
-                            bottom_edge_pos_b = fx_ldw(0x003E);
+                            bottom_edge_pos_b = fx_work.view_bottom;
                             bottom_y_diff_b = (uint16_t)(divisor_made - bottom_edge_pos_b);
                             if (((((uint16_t)(bottom_y_diff_b - 1) & 0x8000) != 0) == (((bottom_y_diff_b ^ 1) & (bottom_y_diff_b ^ (uint16_t)(bottom_y_diff_b - 1 - 0)) & 0x8000) != 0))) {
-                                vertex_count_save_10 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                                fx_sbk((uint16_t)(vertex_count_save_10 - 1));
+                                vertex_count_save_10 = fx_work.vertex_count_save;
+                                fx_work.vertex_count_save = (uint16_t)(vertex_count_save_10 - 1);
                             } else {
                                 bottom_y_span = (uint16_t)(divisor_made - bottom_cur_y);
-                                bottom_edge_pos_d = fx_ldw(0x003E);
+                                bottom_edge_pos_d = fx_work.view_bottom;
                                 bottom_edge_offset = (uint16_t)(bottom_edge_pos_d - bottom_cur_y);
-                                fx_stw(FX_MODEL_96, bottom_edge_offset);
+                                fx_work.model_96 = bottom_edge_offset;
                                 bottom_x_prod = (uint32_t)((int32_t)(int16_t)bottom_edge_offset * (int16_t)(uint16_t)(bottom_next_x - bottom_cur_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_x_prod, (uint16_t)(bottom_x_prod >> 16), bottom_y_span); quotient_10 = r_.quotient; };
-                                bottom_edge_pos_out = fx_ldw(0x003E);
+                                bottom_edge_pos_out = fx_work.view_bottom;
                                 fx_stw(bottom_out_ptr, (uint16_t)(quotient_10 + bottom_cur_x));
                                 bottom_cross_y_addr = (uint16_t)(bottom_out_ptr + 2);
                                 fx_stw(bottom_cross_y_addr, bottom_edge_pos_out);
@@ -4047,7 +3915,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 bottom_cur_u_addr = (uint16_t)(bottom_next_u_addr - 8);
                                 bottom_cur_u = fx_ldw(bottom_cur_u_addr);
                                 bottom_cur_v_addr = (uint16_t)(bottom_cur_u_addr + 2);
-                                model_96_3 = fx_ldw(FX_MODEL_96);
+                                model_96_3 = fx_work.model_96;
                                 bottom_u_prod = (uint32_t)((int32_t)(int16_t)model_96_3 * (int16_t)(uint16_t)(bottom_next_u - bottom_cur_u));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_u_prod, (uint16_t)(bottom_u_prod >> 16), bottom_y_span); quotient_11 = r_.quotient; };
                                 fx_stw(bottom_cross_u_addr, (uint16_t)(quotient_11 + bottom_cur_u));
@@ -4056,18 +3924,18 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 bottom_next_v_addr = (uint16_t)(bottom_cur_v_addr + 8);
                                 bottom_next_v = fx_ldw(bottom_next_v_addr);
                                 bottom_vertex_ptr_init = (uint16_t)(bottom_next_v_addr - 6);
-                                model_96_4 = fx_ldw(FX_MODEL_96);
+                                model_96_4 = fx_work.model_96;
                                 bottom_v_prod = (uint32_t)((int32_t)(int16_t)model_96_4 * (int16_t)(uint16_t)(bottom_next_v - bottom_cur_v));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_v_prod, (uint16_t)(bottom_v_prod >> 16), bottom_y_span); quotient_12 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                                 fx_stw(bottom_cross_v_addr, (uint16_t)(quotient_12 + bottom_cur_v));
                                 bottom_out_ptr = (uint16_t)(bottom_cross_v_addr + 2);
                             }
                         } else {
-                            bottom_edge_pos_c = fx_ldw(0x003E);
+                            bottom_edge_pos_c = fx_work.view_bottom;
                             bottom_y_diff_c = (uint16_t)(divisor_made - bottom_edge_pos_c);
                             if (((((uint16_t)(bottom_y_diff_c - 1) & 0x8000) != 0) == (((bottom_y_diff_c ^ 1) & (bottom_y_diff_c ^ (uint16_t)(bottom_y_diff_c - 1 - 0)) & 0x8000) != 0))) {
-                                vertex_count_save_11 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-                                fx_sbk((uint16_t)(vertex_count_save_11 + 1));
+                                vertex_count_save_11 = fx_work.vertex_count_save;
+                                fx_work.vertex_count_save = (uint16_t)(vertex_count_save_11 + 1);
                                 fx_stw(bottom_out_ptr, bottom_cur_x);
                                 bottom_emit_y_addr = (uint16_t)(bottom_out_ptr + 2);
                                 fx_stw(bottom_emit_y_addr, bottom_cur_y);
@@ -4082,12 +3950,12 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 fx_stw(bottom_emit_v_addr, bottom_emit_src_v);
                                 bottom_out_ptr = (uint16_t)(bottom_emit_v_addr + 2);
                                 bottom_y_span = (uint16_t)(divisor_made - bottom_cur_y);
-                                bottom_edge_pos_d = fx_ldw(0x003E);
+                                bottom_edge_pos_d = fx_work.view_bottom;
                                 bottom_edge_offset = (uint16_t)(bottom_edge_pos_d - bottom_cur_y);
-                                fx_stw(FX_MODEL_96, bottom_edge_offset);
+                                fx_work.model_96 = bottom_edge_offset;
                                 bottom_x_prod = (uint32_t)((int32_t)(int16_t)bottom_edge_offset * (int16_t)(uint16_t)(bottom_next_x - bottom_cur_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_x_prod, (uint16_t)(bottom_x_prod >> 16), bottom_y_span); quotient_10 = r_.quotient; };
-                                bottom_edge_pos_out = fx_ldw(0x003E);
+                                bottom_edge_pos_out = fx_work.view_bottom;
                                 fx_stw(bottom_out_ptr, (uint16_t)(quotient_10 + bottom_cur_x));
                                 bottom_cross_y_addr = (uint16_t)(bottom_out_ptr + 2);
                                 fx_stw(bottom_cross_y_addr, bottom_edge_pos_out);
@@ -4097,7 +3965,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 bottom_cur_u_addr = (uint16_t)(bottom_next_u_addr - 8);
                                 bottom_cur_u = fx_ldw(bottom_cur_u_addr);
                                 bottom_cur_v_addr = (uint16_t)(bottom_cur_u_addr + 2);
-                                model_96_3 = fx_ldw(FX_MODEL_96);
+                                model_96_3 = fx_work.model_96;
                                 bottom_u_prod = (uint32_t)((int32_t)(int16_t)model_96_3 * (int16_t)(uint16_t)(bottom_next_u - bottom_cur_u));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_u_prod, (uint16_t)(bottom_u_prod >> 16), bottom_y_span); quotient_11 = r_.quotient; };
                                 fx_stw(bottom_cross_u_addr, (uint16_t)(quotient_11 + bottom_cur_u));
@@ -4106,7 +3974,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 bottom_next_v_addr = (uint16_t)(bottom_cur_v_addr + 8);
                                 bottom_next_v = fx_ldw(bottom_next_v_addr);
                                 bottom_vertex_ptr_init = (uint16_t)(bottom_next_v_addr - 6);
-                                model_96_4 = fx_ldw(FX_MODEL_96);
+                                model_96_4 = fx_work.model_96;
                                 bottom_v_prod = (uint32_t)((int32_t)(int16_t)model_96_4 * (int16_t)(uint16_t)(bottom_next_v - bottom_cur_v));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_v_prod, (uint16_t)(bottom_v_prod >> 16), bottom_y_span); quotient_12 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                                 fx_stw(bottom_cross_v_addr, (uint16_t)(quotient_12 + bottom_cur_v));
@@ -4127,34 +3995,24 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 bottom_out_ptr = (uint16_t)(bottom_keep_v_addr + 2);
                             }
                         }
-                        bottom_vertices_left_load = fx_ldw(0x0040);
+                        bottom_vertices_left_load = fx_work.vertex_count;
                         bottom_vertices_left_dec = (uint16_t)(bottom_vertices_left_load - 1);
-                        fx_sbk(bottom_vertices_left_dec);
+                        fx_work.vertex_count = bottom_vertices_left_dec;
                         if (bottom_vertices_left_dec == 0) {
                             break;
                         } else {
                             continue;
                         }
                     }
-                    vertex_count_save_12 = fx_ldw(FX_VERTEX_COUNT_SAVE);
+                    vertex_count_save_12 = fx_work.vertex_count_save;
                     bottom_extra_vertices = (uint16_t)(vertex_count_save_12 - 3);
                     if (!(bottom_extra_vertices & 0x8000)) {
                         fx_unspill(stack);
                         return (FxPolygonClipScreenUVResult){(uint16_t)(bottom_extra_vertices + 3), divisor_made, quotient_sign_in};
-                    } else {
-                        run_l9EFB = 1;
                     }
-                } else {
-                    run_l9EFB = 1;
                 }
-            } else {
-                run_l9EFB = 1;
             }
-        } else {
-            run_l9EFB = 1;
         }
-    } else {
-        run_l9EFB = 1;
     }
     fx_unspill(stack);
     return (FxPolygonClipScreenUVResult){0, divisor_made, quotient_sign_in};

@@ -16,7 +16,7 @@
 static void frames_to_record(Object *o)
 {
     if (o->record)
-        rec_put(o->record, FXREC_FRAME, o->shown_frame & 0x7F);
+        fx_rec(o->record)->frame = o->shown_frame & 0x7F;
     GsuRecordKeep(o);
 }
 
@@ -38,8 +38,8 @@ void ObjectFlagsRecord(Object *o)
 {
     if (!GsuRecordNewStill(o))
         return;
-    rec_or(o->record, FXREC_FLAGS16, o->script_flags);
-    rec_or(o->record, FXREC_FLAGS16, o->flags_record.record_flags);
+    fx_rec(o->record)->flags16 |= o->script_flags;
+    fx_rec(o->record)->flags16 |= o->flags_record.record_flags;
     GsuRecordKeep(o);
 }
 

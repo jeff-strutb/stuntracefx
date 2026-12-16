@@ -91,10 +91,10 @@ FxPolygonNearClipResult FxPolygonNearClip(uint16_t *stack, uint16_t rom_at)
     fx_spill(stack);
     z_min = 0x3E80;
     z_max = 0xC180;
-    count = fx_ldw(0x0040);
-    src_vertex_ptr = fx_ldw(0x0060);
+    count = fx_work.vertex_count;
+    src_vertex_ptr = fx_work.clip_in;
     if ((uint16_t)((uint16_t)(0 - src_vertex_ptr) + 0x082A) == 0) {
-        dst_vertex_ptr = fx_ldw(0x0062);
+        dst_vertex_ptr = fx_work.clip_out;
         for (;;) {
             vertex_word_0 = fx_ldw(src_vertex_ptr);
             src_word_1_ptr = (uint16_t)(src_vertex_ptr + 2);
@@ -131,10 +131,10 @@ FxPolygonNearClipResult FxPolygonNearClip(uint16_t *stack, uint16_t rom_at)
                 break;
             }
         }
-        front_buffer_ptr = fx_ldw(0x0060);
-        back_buffer_ptr = fx_ldw(0x0062);
-        fx_stw(0x0060, back_buffer_ptr);
-        fx_stw(0x0062, front_buffer_ptr);
+        front_buffer_ptr = fx_work.clip_in;
+        back_buffer_ptr = fx_work.clip_out;
+        fx_work.clip_in = back_buffer_ptr;
+        fx_work.clip_out = front_buffer_ptr;
     } else {
         src_vertex_ptr = (uint16_t)(src_vertex_ptr + 4);
         for (;;) {
@@ -156,30 +156,27 @@ FxPolygonNearClipResult FxPolygonNearClip(uint16_t *stack, uint16_t rom_at)
             }
         }
     }
-    vertex_count_save = fx_ldw(0x0040);
-    fx_stw(FX_VERTEX_COUNT_SAVE, vertex_count_save);
+    vertex_count_save = fx_work.vertex_count;
+    fx_work.vertex_count_save = vertex_count_save;
     z_min_x3 = (uint16_t)((uint16_t)(z_min + z_min) + z_min);
     z_margin = (uint16_t)(z_min_x3 - z_max);
     clip_in_vertex_ptr = z_margin;
     if (z_margin & 0x8000) {
         clip_plane_z = (uint16_t)((uint16_t)((uint16_t)(z_max + z_min_x3) >> 1) >> 1);
-        fx_push(stack, clip_plane_z);
         { FxPolygonClipNearResult r_ = FxPolygonClipNear(clip_plane_z, src_vertex_ptr, stack, rom_at); clipped_vertex_count_2 = r_.clipped_vertex_count; clip_in_vertex_ptr = r_.last_in_vertex_ptr; src_vertex_ptr = r_.clipped_end_z; };
-        front_buffer_ptr_2 = fx_ldw(0x0060);
-        back_buffer_ptr_2 = fx_ldw(0x0062);
-        fx_stw(0x0060, back_buffer_ptr_2);
-        fx_stw(0x0062, front_buffer_ptr_2);
-        saved_clip_plane_z = fx_pull(stack);
+        front_buffer_ptr_2 = fx_work.clip_in;
+        back_buffer_ptr_2 = fx_work.clip_out;
+        fx_work.clip_in = back_buffer_ptr_2;
+        fx_work.clip_out = front_buffer_ptr_2;
+        saved_clip_plane_z = clip_plane_z;
         near_clip_count = clipped_vertex_count_2;
         if (clipped_vertex_count_2 == 0) {
         } else {
-            fx_push(stack, saved_clip_plane_z);
-            edge_list_end_ptr = fx_ldw(0x005A);
+            edge_list_end_ptr = fx_work.poly_list;
             edge_flag_ptr = (uint16_t)(edge_list_end_ptr - 8);
             fx_stb(edge_flag_ptr, (uint8_t)(uint16_t)~near_clip_count);
-            fx_push(stack, edge_flag_ptr);
             { FxPolygonProjectResult r_ = FxPolygonProject(stack, rom_at); src_ptr_end = r_.src_ptr_end; dst_ptr_end = r_.dst_ptr_end; rom_at = r_.rom_at_out; };
-            saved_edge_ptr = fx_pull(stack);
+            saved_edge_ptr = edge_flag_ptr;
             edge_word_0 = fx_ldw(saved_edge_ptr);
             edge_word_1_ptr = (uint16_t)(saved_edge_ptr + 2);
             fx_stw(dst_ptr_end, edge_word_0);
@@ -193,25 +190,25 @@ FxPolygonNearClipResult FxPolygonNearClip(uint16_t *stack, uint16_t rom_at)
             edge_dst_word_3_ptr = (uint16_t)(edge_dst_word_2_ptr + 2);
             edge_word_3 = fx_ldw((uint16_t)(edge_word_2_ptr + 2));
             fx_stw(edge_dst_word_3_ptr, edge_word_3);
-            fx_stw(0x005A, (uint16_t)(edge_dst_word_3_ptr + 2));
-            fx_stw(0x0062, 0x082A);
-            fx_stw(0x0060, 0x0688);
-            vertex_count_save_2 = fx_ldw(FX_VERTEX_COUNT_SAVE);
-            fx_stw(0x0040, vertex_count_save_2);
-            popped_clip_flag = fx_pull(stack);
+            fx_work.poly_list = (uint16_t)(edge_dst_word_3_ptr + 2);
+            fx_work.clip_out = 0x082A;
+            fx_work.clip_in = 0x0688;
+            vertex_count_save_2 = fx_work.vertex_count_save;
+            fx_work.vertex_count = vertex_count_save_2;
+            popped_clip_flag = saved_clip_plane_z;
             { FxPolygonClipNearResult r_ = FxPolygonClipNear((uint16_t)((uint16_t)~popped_clip_flag + 1), src_ptr_end, stack, rom_at); clipped_vertex_count_3 = r_.clipped_vertex_count; clip_in_vertex_ptr = r_.last_in_vertex_ptr; src_vertex_ptr = r_.clipped_end_z; };
             near_clip_count = clipped_vertex_count_3;
             if (clipped_vertex_count_3 == 0) {
             } else {
-                front_buffer_ptr_3 = fx_ldw(0x0060);
-                back_buffer_ptr_3 = fx_ldw(0x0062);
-                fx_stw(0x0060, back_buffer_ptr_3);
-                fx_stw(0x0062, front_buffer_ptr_3);
-                near_clip_count = fx_ldw(0x0040);
+                front_buffer_ptr_3 = fx_work.clip_in;
+                back_buffer_ptr_3 = fx_work.clip_out;
+                fx_work.clip_in = back_buffer_ptr_3;
+                fx_work.clip_out = front_buffer_ptr_3;
+                near_clip_count = fx_work.vertex_count;
             }
         }
     } else {
-        near_clip_count = fx_ldw(0x0040);
+        near_clip_count = fx_work.vertex_count;
     }
     fx_unspill(stack);
     return (FxPolygonNearClipResult){near_clip_count, clip_in_vertex_ptr, src_vertex_ptr, rom_at};
@@ -239,9 +236,8 @@ FxPolygonNearClipResult FxPolygonNearClip(uint16_t *stack, uint16_t rom_at)
  */
 FxPolygonDrawResult FxPolygonDraw(uint16_t outcodes, uint16_t *stack, uint16_t rom_at)
 {
-    int run_lC3D4 = 0;
-    int run_lC3F5 = 0;
-    int run_lC409 = 0;
+    int clip_left_next = 0;
+    int clip_near_next = 0;
     uint16_t count_2;
     uint16_t vector_3;
     uint16_t read_last;
@@ -267,58 +263,52 @@ FxPolygonDrawResult FxPolygonDraw(uint16_t outcodes, uint16_t *stack, uint16_t r
     uint16_t clipped_vertex_count_2;
 
     fx_spill(stack);
-    fx_stw(FX_OUTCODES, outcodes);
-    point_count = fx_ldw(FX_POINT_COUNT);
-    fx_stw(0x0040, point_count);
+    fx_work.outcodes = outcodes;
+    point_count = fx_work.point_count;
+    fx_work.vertex_count = point_count;
     index_bytes_ptr = (uint16_t)(rom_at - point_count);
-    fx_r14(index_bytes_ptr);
     { FxPointsGatherResult r_ = FxPointsGather(point_count, index_bytes_ptr); vector_3 = r_.vector_3; rom_at_out = r_.rom_at_out; };
-    fx_stw(0x0060, 0x082A);
-    fx_stw(0x0062, 0x0688);
-    outcodes_2 = fx_ldw(FX_OUTCODES);
+    fx_work.clip_in = 0x082A;
+    fx_work.clip_out = 0x0688;
+    outcodes_2 = fx_work.outcodes;
     if ((0x0010 & outcodes_2) == 0) {
     } else {
         outcodes_2 = 0x000F;
-        fx_stw(FX_OUTCODES, outcodes_2);
+        fx_work.outcodes = outcodes_2;
     }
     if ((outcodes_2 & 2) == 0) {
         if ((outcodes_2 & 1) == 0) {
             if ((outcodes_2 & 8) == 0) {
-                run_lC3D4 = 1;
+                clip_left_next = 1;
             } else {
                 { FxPolygonClipRightResult r_ = FxPolygonClipRight(vector_3, stack, rom_at_out); out_vertex_count = r_.out_vertex_count; last_slope = r_.clip_slope_out; vector_3 = r_.end2_z_out; };
-                list_in_after_right = fx_ldw(0x0060);
-                list_out_after_right = fx_ldw(0x0062);
-                fx_stw(0x0060, list_out_after_right);
-                fx_stw(0x0062, list_in_after_right);
+                list_in_after_right = fx_work.clip_in;
+                list_out_after_right = fx_work.clip_out;
+                fx_work.clip_in = list_out_after_right;
+                fx_work.clip_out = list_in_after_right;
                 if (out_vertex_count != 0) {
-                    outcodes_2 = fx_ldw(FX_OUTCODES);
-                    run_lC3D4 = 1;
-                } else {
-                    run_lC409 = 1;
+                    outcodes_2 = fx_work.outcodes;
+                    clip_left_next = 1;
                 }
             }
-            if (run_lC3D4) {
-                run_lC3D4 = 0;
+            if (clip_left_next) {
+                clip_left_next = 0;
                 if ((outcodes_2 & 4) == 0) {
-                    run_lC3F5 = 1;
+                    clip_near_next = 1;
                 } else {
                     { FxPolygonClipLeftResult r_ = FxPolygonClipLeft(vector_3, stack, rom_at_out); clipped_vertex_count = r_.clipped_vertex_count; last_slope = r_.slope_scale_out; vector_3 = r_.clipped_end_z; };
-                    list_in_after_left = fx_ldw(0x0060);
-                    list_out_after_left = fx_ldw(0x0062);
-                    fx_stw(0x0060, list_out_after_left);
-                    fx_stw(0x0062, list_in_after_left);
+                    list_in_after_left = fx_work.clip_in;
+                    list_out_after_left = fx_work.clip_out;
+                    fx_work.clip_in = list_out_after_left;
+                    fx_work.clip_out = list_in_after_left;
                     if (clipped_vertex_count != 0) {
-                        run_lC3F5 = 1;
-                    } else {
-                        run_lC409 = 1;
+                        clip_near_next = 1;
                     }
                 }
-                if (run_lC3F5) {
-                    run_lC3F5 = 0;
+                if (clip_near_next) {
+                    clip_near_next = 0;
                     { FxPolygonNearClipResult r_ = FxPolygonNearClip(stack, rom_at_out); clipped_vertex_count_2 = r_.clipped_vertex_count; last_slope = r_.last_in_vertex_ptr; vector_3 = r_.vertex_end_ptr; rom_at_out_2 = r_.rom_at_out; };
                     if (clipped_vertex_count_2 == 0) {
-                        run_lC409 = 1;
                     } else {
                         { FxPolygonProjectResult r_ = FxPolygonProject(stack, rom_at_out_2); count_2 = r_.count; read_last = r_.read_last; src_ptr_end = r_.src_ptr_end; };
                         fx_unspill(stack);
@@ -328,48 +318,43 @@ FxPolygonDrawResult FxPolygonDraw(uint16_t outcodes, uint16_t *stack, uint16_t r
             }
         } else {
             { FxPolygonClipBottomResult r_ = FxPolygonClipBottom(vector_3, stack, rom_at_out); out_vertex_count_2 = r_.out_vertex_count; last_slope = r_.slope_scale_out; vector_3 = r_.end2_z_out; };
-            list_in_after_bottom = fx_ldw(0x0060);
-            list_out_after_bottom = fx_ldw(0x0062);
-            fx_stw(0x0060, list_out_after_bottom);
-            fx_stw(0x0062, list_in_after_bottom);
+            list_in_after_bottom = fx_work.clip_in;
+            list_out_after_bottom = fx_work.clip_out;
+            fx_work.clip_in = list_out_after_bottom;
+            fx_work.clip_out = list_in_after_bottom;
             if (out_vertex_count_2 != 0) {
-                outcodes_2 = fx_ldw(FX_OUTCODES);
+                outcodes_2 = fx_work.outcodes;
                 if ((outcodes_2 & 8) == 0) {
-                    run_lC3D4 = 1;
+                    clip_left_next = 1;
                 } else {
                     { FxPolygonClipRightResult r_ = FxPolygonClipRight(vector_3, stack, rom_at_out); out_vertex_count = r_.out_vertex_count; last_slope = r_.clip_slope_out; vector_3 = r_.end2_z_out; };
-                    list_in_after_right = fx_ldw(0x0060);
-                    list_out_after_right = fx_ldw(0x0062);
-                    fx_stw(0x0060, list_out_after_right);
-                    fx_stw(0x0062, list_in_after_right);
+                    list_in_after_right = fx_work.clip_in;
+                    list_out_after_right = fx_work.clip_out;
+                    fx_work.clip_in = list_out_after_right;
+                    fx_work.clip_out = list_in_after_right;
                     if (out_vertex_count != 0) {
-                        outcodes_2 = fx_ldw(FX_OUTCODES);
-                        run_lC3D4 = 1;
-                    } else {
-                        run_lC409 = 1;
+                        outcodes_2 = fx_work.outcodes;
+                        clip_left_next = 1;
                     }
                 }
-                if (run_lC3D4) {
-                    run_lC3D4 = 0;
+                if (clip_left_next) {
+                    clip_left_next = 0;
                     if ((outcodes_2 & 4) == 0) {
-                        run_lC3F5 = 1;
+                        clip_near_next = 1;
                     } else {
                         { FxPolygonClipLeftResult r_ = FxPolygonClipLeft(vector_3, stack, rom_at_out); clipped_vertex_count = r_.clipped_vertex_count; last_slope = r_.slope_scale_out; vector_3 = r_.clipped_end_z; };
-                        list_in_after_left = fx_ldw(0x0060);
-                        list_out_after_left = fx_ldw(0x0062);
-                        fx_stw(0x0060, list_out_after_left);
-                        fx_stw(0x0062, list_in_after_left);
+                        list_in_after_left = fx_work.clip_in;
+                        list_out_after_left = fx_work.clip_out;
+                        fx_work.clip_in = list_out_after_left;
+                        fx_work.clip_out = list_in_after_left;
                         if (clipped_vertex_count != 0) {
-                            run_lC3F5 = 1;
-                        } else {
-                            run_lC409 = 1;
+                            clip_near_next = 1;
                         }
                     }
-                    if (run_lC3F5) {
-                        run_lC3F5 = 0;
+                    if (clip_near_next) {
+                        clip_near_next = 0;
                         { FxPolygonNearClipResult r_ = FxPolygonNearClip(stack, rom_at_out); clipped_vertex_count_2 = r_.clipped_vertex_count; last_slope = r_.last_in_vertex_ptr; vector_3 = r_.vertex_end_ptr; rom_at_out_2 = r_.rom_at_out; };
                         if (clipped_vertex_count_2 == 0) {
-                            run_lC409 = 1;
                         } else {
                             { FxPolygonProjectResult r_ = FxPolygonProject(stack, rom_at_out_2); count_2 = r_.count; read_last = r_.read_last; src_ptr_end = r_.src_ptr_end; };
                             fx_unspill(stack);
@@ -377,55 +362,48 @@ FxPolygonDrawResult FxPolygonDraw(uint16_t outcodes, uint16_t *stack, uint16_t r
                         }
                     }
                 }
-            } else {
-                run_lC409 = 1;
             }
         }
     } else {
         { FxPolygonClipTopResult r_ = FxPolygonClipTop(vector_3, stack, rom_at_out); new_vertex_count = r_.new_vertex_count; last_slope = r_.last_slope; vector_3 = r_.last_vertex_z; };
-        list_in_after_top = fx_ldw(0x0060);
-        list_out_after_top = fx_ldw(0x0062);
-        fx_stw(0x0060, list_out_after_top);
-        fx_stw(0x0062, list_in_after_top);
+        list_in_after_top = fx_work.clip_in;
+        list_out_after_top = fx_work.clip_out;
+        fx_work.clip_in = list_out_after_top;
+        fx_work.clip_out = list_in_after_top;
         if (new_vertex_count != 0) {
-            outcodes_2 = fx_ldw(FX_OUTCODES);
+            outcodes_2 = fx_work.outcodes;
             if ((outcodes_2 & 1) == 0) {
                 if ((outcodes_2 & 8) == 0) {
-                    run_lC3D4 = 1;
+                    clip_left_next = 1;
                 } else {
                     { FxPolygonClipRightResult r_ = FxPolygonClipRight(vector_3, stack, rom_at_out); out_vertex_count = r_.out_vertex_count; last_slope = r_.clip_slope_out; vector_3 = r_.end2_z_out; };
-                    list_in_after_right = fx_ldw(0x0060);
-                    list_out_after_right = fx_ldw(0x0062);
-                    fx_stw(0x0060, list_out_after_right);
-                    fx_stw(0x0062, list_in_after_right);
+                    list_in_after_right = fx_work.clip_in;
+                    list_out_after_right = fx_work.clip_out;
+                    fx_work.clip_in = list_out_after_right;
+                    fx_work.clip_out = list_in_after_right;
                     if (out_vertex_count != 0) {
-                        outcodes_2 = fx_ldw(FX_OUTCODES);
-                        run_lC3D4 = 1;
-                    } else {
-                        run_lC409 = 1;
+                        outcodes_2 = fx_work.outcodes;
+                        clip_left_next = 1;
                     }
                 }
-                if (run_lC3D4) {
-                    run_lC3D4 = 0;
+                if (clip_left_next) {
+                    clip_left_next = 0;
                     if ((outcodes_2 & 4) == 0) {
-                        run_lC3F5 = 1;
+                        clip_near_next = 1;
                     } else {
                         { FxPolygonClipLeftResult r_ = FxPolygonClipLeft(vector_3, stack, rom_at_out); clipped_vertex_count = r_.clipped_vertex_count; last_slope = r_.slope_scale_out; vector_3 = r_.clipped_end_z; };
-                        list_in_after_left = fx_ldw(0x0060);
-                        list_out_after_left = fx_ldw(0x0062);
-                        fx_stw(0x0060, list_out_after_left);
-                        fx_stw(0x0062, list_in_after_left);
+                        list_in_after_left = fx_work.clip_in;
+                        list_out_after_left = fx_work.clip_out;
+                        fx_work.clip_in = list_out_after_left;
+                        fx_work.clip_out = list_in_after_left;
                         if (clipped_vertex_count != 0) {
-                            run_lC3F5 = 1;
-                        } else {
-                            run_lC409 = 1;
+                            clip_near_next = 1;
                         }
                     }
-                    if (run_lC3F5) {
-                        run_lC3F5 = 0;
+                    if (clip_near_next) {
+                        clip_near_next = 0;
                         { FxPolygonNearClipResult r_ = FxPolygonNearClip(stack, rom_at_out); clipped_vertex_count_2 = r_.clipped_vertex_count; last_slope = r_.last_in_vertex_ptr; vector_3 = r_.vertex_end_ptr; rom_at_out_2 = r_.rom_at_out; };
                         if (clipped_vertex_count_2 == 0) {
-                            run_lC409 = 1;
                         } else {
                             { FxPolygonProjectResult r_ = FxPolygonProject(stack, rom_at_out_2); count_2 = r_.count; read_last = r_.read_last; src_ptr_end = r_.src_ptr_end; };
                             fx_unspill(stack);
@@ -435,48 +413,43 @@ FxPolygonDrawResult FxPolygonDraw(uint16_t outcodes, uint16_t *stack, uint16_t r
                 }
             } else {
                 { FxPolygonClipBottomResult r_ = FxPolygonClipBottom(vector_3, stack, rom_at_out); out_vertex_count_2 = r_.out_vertex_count; last_slope = r_.slope_scale_out; vector_3 = r_.end2_z_out; };
-                list_in_after_bottom = fx_ldw(0x0060);
-                list_out_after_bottom = fx_ldw(0x0062);
-                fx_stw(0x0060, list_out_after_bottom);
-                fx_stw(0x0062, list_in_after_bottom);
+                list_in_after_bottom = fx_work.clip_in;
+                list_out_after_bottom = fx_work.clip_out;
+                fx_work.clip_in = list_out_after_bottom;
+                fx_work.clip_out = list_in_after_bottom;
                 if (out_vertex_count_2 != 0) {
-                    outcodes_2 = fx_ldw(FX_OUTCODES);
+                    outcodes_2 = fx_work.outcodes;
                     if ((outcodes_2 & 8) == 0) {
-                        run_lC3D4 = 1;
+                        clip_left_next = 1;
                     } else {
                         { FxPolygonClipRightResult r_ = FxPolygonClipRight(vector_3, stack, rom_at_out); out_vertex_count = r_.out_vertex_count; last_slope = r_.clip_slope_out; vector_3 = r_.end2_z_out; };
-                        list_in_after_right = fx_ldw(0x0060);
-                        list_out_after_right = fx_ldw(0x0062);
-                        fx_stw(0x0060, list_out_after_right);
-                        fx_stw(0x0062, list_in_after_right);
+                        list_in_after_right = fx_work.clip_in;
+                        list_out_after_right = fx_work.clip_out;
+                        fx_work.clip_in = list_out_after_right;
+                        fx_work.clip_out = list_in_after_right;
                         if (out_vertex_count != 0) {
-                            outcodes_2 = fx_ldw(FX_OUTCODES);
-                            run_lC3D4 = 1;
-                        } else {
-                            run_lC409 = 1;
+                            outcodes_2 = fx_work.outcodes;
+                            clip_left_next = 1;
                         }
                     }
-                    if (run_lC3D4) {
-                        run_lC3D4 = 0;
+                    if (clip_left_next) {
+                        clip_left_next = 0;
                         if ((outcodes_2 & 4) == 0) {
-                            run_lC3F5 = 1;
+                            clip_near_next = 1;
                         } else {
                             { FxPolygonClipLeftResult r_ = FxPolygonClipLeft(vector_3, stack, rom_at_out); clipped_vertex_count = r_.clipped_vertex_count; last_slope = r_.slope_scale_out; vector_3 = r_.clipped_end_z; };
-                            list_in_after_left = fx_ldw(0x0060);
-                            list_out_after_left = fx_ldw(0x0062);
-                            fx_stw(0x0060, list_out_after_left);
-                            fx_stw(0x0062, list_in_after_left);
+                            list_in_after_left = fx_work.clip_in;
+                            list_out_after_left = fx_work.clip_out;
+                            fx_work.clip_in = list_out_after_left;
+                            fx_work.clip_out = list_in_after_left;
                             if (clipped_vertex_count != 0) {
-                                run_lC3F5 = 1;
-                            } else {
-                                run_lC409 = 1;
+                                clip_near_next = 1;
                             }
                         }
-                        if (run_lC3F5) {
-                            run_lC3F5 = 0;
+                        if (clip_near_next) {
+                            clip_near_next = 0;
                             { FxPolygonNearClipResult r_ = FxPolygonNearClip(stack, rom_at_out); clipped_vertex_count_2 = r_.clipped_vertex_count; last_slope = r_.last_in_vertex_ptr; vector_3 = r_.vertex_end_ptr; rom_at_out_2 = r_.rom_at_out; };
                             if (clipped_vertex_count_2 == 0) {
-                                run_lC409 = 1;
                             } else {
                                 { FxPolygonProjectResult r_ = FxPolygonProject(stack, rom_at_out_2); count_2 = r_.count; read_last = r_.read_last; src_ptr_end = r_.src_ptr_end; };
                                 fx_unspill(stack);
@@ -484,15 +457,11 @@ FxPolygonDrawResult FxPolygonDraw(uint16_t outcodes, uint16_t *stack, uint16_t r
                             }
                         }
                     }
-                } else {
-                    run_lC409 = 1;
                 }
             }
-        } else {
-            run_lC409 = 1;
         }
     }
-    fx_stw(0x0040, 0);
+    fx_work.vertex_count = 0;
     fx_unspill(stack);
     return (FxPolygonDrawResult){0, last_slope, vector_3};
 }
@@ -557,15 +526,15 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
     uint16_t src_extra_b_ptr;
 
     fx_spill(stack);
-    offset_x = fx_ldw(0x0026);
-    offset_y = fx_ldw(0x0028);
-    offset_z = fx_ldw(0x002A);
+    offset_x = fx_work.turned[0];
+    offset_y = fx_work.turned[1];
+    offset_z = fx_work.turned[2];
     fx_romb(0x0014);
-    fx_stw(FX_OUTCODES, 0);
-    fx_stw(0x001A, rom_at);
-    count_2 = fx_ldw(0x0040);
-    src_ptr = fx_ldw(0x0060);
-    dst_ptr = fx_ldw(0x005A);
+    fx_work.outcodes = 0;
+    fx_work.model_at = rom_at;
+    count_2 = fx_work.vertex_count;
+    src_ptr = fx_work.clip_in;
+    dst_ptr = fx_work.poly_list;
     for (;;) {
         x = fx_ldw(src_ptr);
         src_y_ptr = (uint16_t)(src_ptr + 2);
@@ -574,7 +543,6 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
         depth = fx_ldw(src_depth_ptr);
         src_extra_ptr = (uint16_t)(src_depth_ptr + 2);
         { FxProjectVertexResult r_ = FxProjectVertex(x, y, offset_x, depth, offset_z, stack, count_2, offset_y); outcode_word = r_.outcode_word; screen_x = r_.screen_x; screen_y = r_.screen_y; offset_x = r_.exit_aux_a; offset_z = r_.exit_aux_c; offset_y = r_.exit_aux_b; };
-        fx_push(stack, outcode_word);
         outcode_low = (outcode_word & 0x000F);
         outcode_shift_1 = (uint16_t)(outcode_low >> 1);
         if (outcode_low == 0) {
@@ -583,26 +551,25 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
             outcode_bit_1 = (outcode_shift_1 & 1);
             if (!(outcode_low & 1)) {
             } else {
-                screen_y = fx_ldw(0x003C);
+                screen_y = fx_work.view_top;
             }
             outcode_shift_3 = (uint16_t)(outcode_shift_2 >> 1);
             outcode_bit_2 = (outcode_shift_2 & 1);
             if (!outcode_bit_1) {
             } else {
-                screen_y = fx_ldw(0x003E);
+                screen_y = fx_work.view_bottom;
             }
             outcode_bit_3 = (outcode_shift_3 & 1);
             if (!outcode_bit_2) {
             } else {
-                fx_ldw(0x0038);
                 screen_x = 0;
             }
             if (!outcode_bit_3) {
             } else {
-                screen_x = fx_ldw(0x003A);
+                screen_x = fx_work.view_right;
             }
         }
-        outcode_pulled = fx_pull(stack);
+        outcode_pulled = outcode_word;
         fx_stw(dst_ptr, screen_x);
         dst_y_ptr = (uint16_t)(dst_ptr + 2);
         fx_stw(dst_y_ptr, screen_y);
@@ -615,23 +582,22 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
         src_ptr = (uint16_t)(src_extra_b_ptr + 2);
         fx_stw(dst_extra_b_ptr, (uint16_t)(src_extra_b + src_extra_b));
         dst_ptr = (uint16_t)(dst_extra_b_ptr + 2);
-        outcodes = fx_ldw(FX_OUTCODES);
+        outcodes = fx_work.outcodes;
         points_left = (uint16_t)(count_2 - 1);
         count_2 = points_left;
-        fx_sbk((outcode_pulled | outcodes));
+        fx_work.outcodes = (outcode_pulled | outcodes);
         if (points_left != 0) {
             continue;
         } else {
             break;
         }
     }
-    saved_rom_bank = fx_ldw(0x001C);
+    saved_rom_bank = fx_work.model_bank;
     fx_romb(saved_rom_bank);
-    rom_at_2 = fx_ldw(0x001A);
-    fx_r14(rom_at_2);
-    fx_stw(FX_OUTCODES, 0);
-    point_count = fx_ldw(0x0040);
-    fx_stw(FX_POINT_COUNT, point_count);
+    rom_at_2 = fx_work.model_at;
+    fx_work.outcodes = 0;
+    point_count = fx_work.vertex_count;
+    fx_work.point_count = point_count;
     fx_unspill(stack);
     return (FxPolygonProjectResult){point_count, outcodes, src_ptr, dst_ptr, rom_at_2};
 }

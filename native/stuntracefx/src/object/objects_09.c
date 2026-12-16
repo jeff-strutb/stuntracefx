@@ -2450,7 +2450,7 @@ static void trail_frame(Object *o, uint16_t dz, uint16_t dx, uint16_t drift)
         o->x = (uint16_t)(ApproachQuarterMin4(o->x, p->x, &moved) + dx);
         o->trail.drift = 0x1A;
         /* @routine 09:E59D TrailFlip */
-        if (rec_get(p->record, FXREC_SPEED) & 0x8000)
+        if (fx_rec(p->record)->speed & 0x8000)
             add_word_at(&o->heading, 0x0080);
         o->roll = 0x00;
     } else if (o->trail.drift) {

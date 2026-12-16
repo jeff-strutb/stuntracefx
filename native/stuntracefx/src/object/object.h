@@ -61,7 +61,7 @@ typedef uint16_t ObjRef;
     uint8_t unused4[2];                 /* +34 */                                          \
     uint8_t timer;                      /* +36 $FF runs the far handler, 1 clears the record, 0 stopped */ \
     C                                   /* +37-+39 */                                      \
-    uint8_t material;                   /* +3A its draw record's +$1B: a sprite's material (its colour), a model's FX_MODEL_1B6 byte */ \
+    uint8_t material;                   /* +3A its draw record's +$1B: a sprite's material (its colour), a model's fx_work.model_1b6 byte */ \
     uint8_t unused5;                    /* +3B */                                          \
     ObjRef bucket_next, bucket_prev;    /* +3C */                                          \
     uint16_t bucket;                    /* +40 the map cell's bucket key, doubled */       \
@@ -170,17 +170,6 @@ typedef struct {
 
 extern RecordContacts record_contacts;
 
-/* Super FX RAM the object code shares with the chip's programs */
-enum {
-    FX_NEW_CAR_X = 0x0068, FX_NEW_CAR_Y = 0x002C, FX_NEW_CAR_Z = 0x002E, /* FxCarNew's place */
-    FX_NEW_CAR_HEADING = 0x0022,        /* and its heading, as the high byte */
-    FX_CAR_ATTACHMENTS = 0x2392,        /* in: the car object's +$4A; out: its attachment list, in the object lists */
-    FX_CAR_CAMERA_POINTS = 0x2396,      /* the made car's camera point list, in the object lists */
-    FX_RECORDS_422 = 0x2482,            /* the number of mode $0422 records made (FxRecordNew422) */
-    FX_REPLAY_FLAGS = 0x273C,
-    FX_COURSE_FLAGS = 0x26F2, FX_TRACK_TABLE = 0x1092, FX_TRACK_TABLE_BANK = 0x1094
-};
-
 /* an entry of the object data (data/object_tables' object_entry_word): a
    child's or an attachment's */
 enum { DATA_MODEL = 0, DATA_LOOK = 2, DATA_SIZE = 4, DATA_HANDLER = 6, DATA_HANDLER_BANK = 8 };
@@ -188,14 +177,9 @@ enum { DATA_MODEL = 0, DATA_LOOK = 2, DATA_SIZE = 4, DATA_HANDLER = 6, DATA_HAND
 /* sign-extended byte */
 static inline int16_t sx8(uint8_t v) { return (int16_t)(int8_t)v; }
 
-static inline uint16_t rec_get(uint16_t rec, uint16_t off) { return (uint16_t)(fx_ram[(uint16_t)(rec + off)] | fx_ram[(uint16_t)(rec + off + 1)] << 8); }
-static inline void rec_put(uint16_t rec, uint16_t off, uint16_t v) { fx_ram[(uint16_t)(rec + off)] = (uint8_t)v; fx_ram[(uint16_t)(rec + off + 1)] = (uint8_t)(v >> 8); }
-static inline void rec_or(uint16_t rec, uint16_t off, uint16_t v) { rec_put(rec, off, (uint16_t)(rec_get(rec, off) | v)); }
-static inline void rec_and(uint16_t rec, uint16_t off, uint16_t v) { rec_put(rec, off, (uint16_t)(rec_get(rec, off) & v)); }
-
 /* the Super FX's RAM by address, from the fx.h names */
-static inline uint16_t fxram_get(uint16_t at) { return rec_get(at, 0); }
-static inline void fxram_put(uint16_t at, uint16_t v) { rec_put(at, 0, v); }
+static inline uint16_t fxram_get(uint16_t at) { return (uint16_t)(fx_ram[at] | fx_ram[(uint16_t)(at + 1)] << 8); }
+static inline void fxram_put(uint16_t at, uint16_t v) { fx_ram[at] = (uint8_t)v; fx_ram[(uint16_t)(at + 1)] = (uint8_t)(v >> 8); }
 
 /* object.c */
 uint16_t ObjectLinkedHandlerSet(Object *o, uint16_t handler);

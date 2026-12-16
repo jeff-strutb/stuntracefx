@@ -31,6 +31,7 @@
  */
 FxPointsGatherResult FxPointsGather(uint16_t count, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t entry;
     uint16_t point;
     uint16_t record;
@@ -53,7 +54,7 @@ FxPointsGatherResult FxPointsGather(uint16_t count, uint16_t rom_at)
     uint16_t entry_word_b_ptr;
     uint16_t record_word_b_ptr;
 
-    entry_table_ptr = fx_ldw(0x005A);
+    entry_table_ptr = fx_work.poly_list;
     entry = (uint16_t)((uint16_t)((uint16_t)((uint8_t)count * (uint8_t)8) + entry_table_ptr) - 4);
     record = (uint16_t)((uint16_t)((uint8_t)count * (uint8_t)0x000A) + 0x0826);
     count_2 = count;
@@ -73,15 +74,15 @@ FxPointsGatherResult FxPointsGather(uint16_t count, uint16_t rom_at)
             break;
         }
     }
-    vector_x = fx_ldw(0x0026);
-    vector_y = fx_ldw(0x0028);
-    vector_3_2 = fx_ldw(0x002A);
+    vector_x = fx_work.turned[0];
+    vector_y = fx_work.turned[1];
+    vector_3_2 = fx_work.turned[2];
     point_dst_ptr = 0x082A;
     count_3 = count;
     for (;;) {
-        point_index = fx_getb();
+        point_index = fx_rom_read(fxs.rombr, at);
         rom_at = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at);
+        at = rom_at;
         point = (uint16_t)((uint16_t)((uint8_t)point_index * (uint8_t)6) + 0x0340);
         point_x = fx_ldw(point);
         point_y_ptr = (uint16_t)(point + 2);

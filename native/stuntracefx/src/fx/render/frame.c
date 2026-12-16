@@ -8,6 +8,8 @@
  */
 
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
+#include "fx/math/fx_tables.h"
 #include "fx/fx_far.h"
 #include "fx/fx_draw.h"
 #include "fx/fx_ground.h"
@@ -60,13 +62,13 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
     uint16_t weather_record_ptr;
 
     (void)draw_list_end;                /* the near list's end: the pass walks the list itself (fx_far.c) */
-    word_1c4 = fx_ldw(GSU_WORD_1C4);
+    word_1c4 = fx_work.screen_clear;
     if ((uint16_t)(word_1c4 & 0xFF) == 0) {
     } else {
         FxScreenClear();
     }
     *stack = 0x0240;
-    fx_stw(FX_MODEL_1B4, 0);
+    fx_work.model_1b4 = 0;
     if (race_full_window() || race_two_full_window()) {
         nshvc_profile_begin(perf_ground);
         fx_ground_draw();               /* the course's ground or water under everything (fx_ground.c) */
@@ -83,28 +85,28 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
     fx_draw_water();                    /* with the depth test the see-through water after the solid 3D (fx_draw.c) */
     *stack = 0x0240;
     fx_cmode(0);
-    weather_record = fx_ldw(0x247A);
+    weather_record = fx_work.view_record;
     weather_record_ptr = weather_record;
     if (weather_record == 0) {
-        fx_stw(FX_INIT_2B94, 0);
+        fx_work.weather = 0;
     } else {
-        weather_flags = fx_ldw((uint16_t)(weather_record_ptr + 0x008A));
+        weather_flags = fx_rec(weather_record_ptr)->flags8a;
         if ((1 & weather_flags) == 0) {
             if ((2 & weather_flags) == 0) {
-                fx_stw(FX_INIT_2B94, 0);
+                fx_work.weather = 0;
             } else {
                 weather = 2;
                 weather_record_ptr = FxWeatherDraw(weather, 0x0050, weather_record_ptr, stack);
             }
         } else {
-            fx_stw(FX_EFFECT_MAX, 0x0010);
+            fx_work.effect_max = 0x0010;
             weather = 1;
             weather_record_ptr = FxWeatherDraw(weather, 0x0050, weather_record_ptr, stack);
         }
     }
     last_plot_result = FxEffectsRun(weather_record_ptr, stack);
     fx_draw_world_end();                /* the text is on the screen, not in the world (fx_draw.c) */
-    fx_stw(FX_EFFECT_MAX, 0);
+    fx_work.effect_max = 0;
     /* The nearest car's label (its arrow, when it is behind the player's) is
        placed for the game's camera: under the view's centre, toward the
        car's side. A picture drawn from another view (from above, or between
@@ -137,6 +139,7 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
  */
 FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
 {
+    uint16_t restored_model_ptr_kept;
     int up_ = 0;                       /* levels a callee returned past us */
     uint16_t draw_list;
     uint16_t flags_ptr;
@@ -153,12 +156,9 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t model_bank;
     uint16_t object_ptr;
     uint16_t param_108a;
-    uint16_t points_ptr;
     uint16_t angle_x_ptr;
     uint16_t angle_y_ptr;
     uint16_t angle_z_ptr;
-    uint16_t lod_far_low;
-    uint16_t lod_mid_low;
     uint16_t model_148_2;
     uint16_t model_148_3;
     uint16_t object_kind;
@@ -168,8 +168,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t angle_z_byte;
     uint16_t effect_count;
     uint16_t field_44_ptr;
-    uint16_t geometry_ptr;
-    uint16_t lod_near_low;
     uint16_t object_pos_x;
     uint16_t object_pos_y;
     uint16_t object_pos_z;
@@ -177,62 +175,51 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t points_total;
     uint16_t tex_u_offset;
     uint16_t tex_v_offset;
-    uint16_t lod_model_ptr;
     uint16_t material_mask;
     uint16_t model_1b6_ptr;
     uint16_t effect_rec_ptr;
     uint16_t material_table;
-    uint16_t points_ptr_low;
-    uint16_t points_ptr_ptr;
     uint16_t points_total_2;
     uint16_t effect_byte_14e;
     uint16_t effect_byte_150;
-    uint16_t lod_far_ptr_ptr;
-    uint16_t lod_mid_ptr_ptr;
     uint16_t model_field_ptr;
     uint16_t next_object_ptr;
     uint16_t object_field_44;
     uint16_t object_kind_ptr;
     uint16_t sprite_material;
     uint16_t sprite_offset_y;
-    uint16_t sprite_size_low;
-    uint16_t sprite_size_ptr;
-    uint16_t geometry_ptr_low;
-    uint16_t lod_near_ptr_ptr;
     uint16_t model_header_ptr;
-    uint16_t default_table_low;
-    uint16_t default_table_ptr;
     uint16_t effect_count_byte;
     uint16_t material_mask_ptr;
-    uint16_t model_detail_byte;
     uint16_t popped_object_ptr;
     uint16_t model_points_check;
     uint16_t restored_model_ptr;
     uint16_t selected_model_ptr;
+    FxModelHeader header;
     uint16_t table_override_ptr;
     uint16_t effect_byte_14e_ptr;
     uint16_t effect_byte_150_ptr;
     uint16_t sprite_geometry_ptr;
     uint16_t table_override_word;
 
-    draw_list = fx_ldw(GSU_DRAW_LIST);
+    draw_list = fx_work.draw_list;
     object_ptr = draw_list;
     if (draw_list != 0) {
         fx_spill(stack);
         for (;;) {
             fx_romb(0);
             fx_cmode(0);
-            fx_stw(FX_POINTS_TOTAL, 0);
+            fx_work.points_total = 0;
             fx_push(stack, object_ptr);
             angle_z_ptr = (uint16_t)(object_ptr + 4);
             angle_z_byte = fx_ldb(angle_z_ptr);
-            fx_stw(0x0020, angle_z_byte);
+            fx_work.angles[0] = angle_z_byte;
             angle_x_ptr = (uint16_t)(angle_z_ptr + 1);
             angle_x_byte = fx_ldb(angle_x_ptr);
-            fx_stw(0x0022, angle_x_byte);
+            fx_work.angles[1] = angle_x_byte;
             angle_y_ptr = (uint16_t)(angle_x_ptr + 1);
             angle_y_byte = fx_ldb(angle_y_ptr);
-            fx_stw(0x0024, angle_y_byte);
+            fx_work.angles[2] = angle_y_byte;
             fx_angle_record(object_ptr);
             fx_far_record(object_ptr);
             fx_face_object(object_ptr);         /* its corners made exactly from its draw record (fx_face.c) */
@@ -246,13 +233,13 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
             if (model_header_ptr != 0) {
                 pos_y_ptr = (uint16_t)(model_field_ptr + 8);
                 object_pos_y = fx_ldw(pos_y_ptr);
-                fx_stw(0x0028, object_pos_y);
+                fx_work.turned[1] = object_pos_y;
                 pos_x_ptr = (uint16_t)(pos_y_ptr + 2);
                 object_pos_x = fx_ldw(pos_x_ptr);
-                fx_stw(0x0026, object_pos_x);
+                fx_work.turned[0] = object_pos_x;
                 pos_z_ptr = (uint16_t)(pos_x_ptr + 2);
                 object_pos_z = fx_ldw(pos_z_ptr);
-                fx_stw(0x002A, object_pos_z);
+                fx_work.turned[2] = object_pos_z;
                 table_override_ptr = (uint16_t)(pos_z_ptr + 2);
                 if ((draw_flags & 4) == 0) {
                     if ((draw_flags & 2) == 0) {
@@ -260,119 +247,72 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                         material_table = table_override_word;
                         if (table_override_word != 0) {
                         } else {
-                            fx_r14(0x0012);
-                            default_table_ptr = (uint16_t)(selected_model_ptr + 0x0012);
-                            fx_r14(default_table_ptr);
-                            default_table_low = fx_getb();
-                            fx_r14((uint16_t)(default_table_ptr + 1));
-                            material_table = (uint16_t)((default_table_low & 0xFF) | fx_getb() << 8);
+                            material_table = fx_model_header(selected_model_ptr).material_table;
                             if ((uint16_t)(material_table + 0x706F) != 0) {
                             } else {
-                                param_108a = fx_ldw(GSU_PARAM_108A);
+                                param_108a = fx_work.material_override;
                                 if (param_108a == 0) {
                                 } else {
                                     material_table = param_108a;
                                 }
                             }
                         }
-                        fx_stw(0x004A, material_table);
+                        fx_work.material_table = material_table;
                     } else {
                         if ((draw_flags & 8) != 0) {
                             table_override_word = fx_ldw(table_override_ptr);
                             material_table = table_override_word;
                             if (table_override_word != 0) {
                             } else {
-                                fx_r14(0x0012);
-                                default_table_ptr = (uint16_t)(selected_model_ptr + 0x0012);
-                                fx_r14(default_table_ptr);
-                                default_table_low = fx_getb();
-                                fx_r14((uint16_t)(default_table_ptr + 1));
-                                material_table = (uint16_t)((default_table_low & 0xFF) | fx_getb() << 8);
+                                material_table = fx_model_header(selected_model_ptr).material_table;
                                 if ((uint16_t)(material_table + 0x706F) != 0) {
                                 } else {
-                                    param_108a = fx_ldw(GSU_PARAM_108A);
+                                    param_108a = fx_work.material_override;
                                     if (param_108a == 0) {
                                     } else {
                                         material_table = param_108a;
                                     }
                                 }
                             }
-                            fx_stw(0x004A, material_table);
+                            fx_work.material_table = material_table;
                         } else {
-                            fx_stw(0x004A, 0x8D30);
+                            fx_work.material_table = 0x8D30;
                         }
                     }
                     object_kind_ptr = (uint16_t)(table_override_ptr + 2);
-                    fx_r14(7);
-                    fx_r14((uint16_t)(selected_model_ptr + 7));
-                    model_detail_byte = fx_getb();
-                    fx_stw(0x0032, model_detail_byte);
-                    fx_push(stack, selected_model_ptr);
+                    header = fx_model_header(selected_model_ptr);
+                    fx_work.detail_level = header.detail;
+                    restored_model_ptr_kept = selected_model_ptr;
                     lod_depth = fx_far_depth(object_pos_z);     /* a far object's by its true depth */
-                    if (lod_depth >= 0x0BB8) {
-                        fx_r14(0x001A);
-                        lod_far_ptr_ptr = (uint16_t)(selected_model_ptr + 0x001A);
-                        fx_r14(lod_far_ptr_ptr);
-                        lod_far_low = fx_getb();
-                        fx_r14((uint16_t)(lod_far_ptr_ptr + 1));
-                        selected_model_ptr = (uint16_t)((lod_far_low & 0xFF) | fx_getb() << 8);
-                    } else {
-                        if (lod_depth >= 0x07D0) {
-                            fx_r14(0x0018);
-                            lod_mid_ptr_ptr = (uint16_t)(selected_model_ptr + 0x0018);
-                            fx_r14(lod_mid_ptr_ptr);
-                            lod_mid_low = fx_getb();
-                            fx_r14((uint16_t)(lod_mid_ptr_ptr + 1));
-                            selected_model_ptr = (uint16_t)((lod_mid_low & 0xFF) | fx_getb() << 8);
-                        } else {
-                            if (lod_depth >= 0x03E8) {
-                                fx_r14(0x0016);
-                                lod_near_ptr_ptr = (uint16_t)(selected_model_ptr + 0x0016);
-                                fx_r14(lod_near_ptr_ptr);
-                                lod_near_low = fx_getb();
-                                fx_r14((uint16_t)(lod_near_ptr_ptr + 1));
-                                selected_model_ptr = (uint16_t)((lod_near_low & 0xFF) | fx_getb() << 8);
-                            } else {
-                            }
-                        }
-                    }
-                    fx_r14(0);
-                    lod_model_ptr = selected_model_ptr;
-                    fx_r14(lod_model_ptr);
-                    geometry_ptr_low = fx_getb();
-                    fx_r14((uint16_t)(lod_model_ptr + 1));
-                    geometry_ptr = (uint16_t)((geometry_ptr_low & 0xFF) | fx_getb() << 8);
-                    fx_stw(0x0016, geometry_ptr);
-                    fx_r14(2);
-                    fx_r14((uint16_t)(selected_model_ptr + 2));
-                    model_bank = fx_getb();
-                    fx_stw(0x001C, model_bank);
-                    fx_r14(3);
-                    points_ptr_ptr = (uint16_t)(selected_model_ptr + 3);
-                    fx_r14(points_ptr_ptr);
-                    points_ptr_low = fx_getb();
-                    fx_r14((uint16_t)(points_ptr_ptr + 1));
-                    points_ptr = (uint16_t)((points_ptr_low & 0xFF) | fx_getb() << 8);
-                    fx_stw(0x0018, points_ptr);
-                    restored_model_ptr = fx_pull(stack);
+                    if (lod_depth >= 0x0BB8)
+                        selected_model_ptr = header.lod[2];
+                    else if (lod_depth >= 0x07D0)
+                        selected_model_ptr = header.lod[1];
+                    else if (lod_depth >= 0x03E8)
+                        selected_model_ptr = header.lod[0];
+                    header = fx_model_header(selected_model_ptr);
+                    fx_work.geometry = header.geometry;
+                    fx_work.model_bank = header.bank;
+                    fx_work.points = header.points;
+                    restored_model_ptr = restored_model_ptr_kept;
                     object_kind = fx_ldb(object_kind_ptr);
                     field_44_ptr = (uint16_t)(object_kind_ptr + 1);
-                    fx_stw(FX_OBJECT_KIND, object_kind);
+                    fx_work.object_kind = object_kind;
                     object_field_44 = fx_ldb(field_44_ptr);
-                    fx_stw(0x0044, object_field_44);
+                    fx_work.part_word = object_field_44;
                     material_mask_ptr = (uint16_t)(field_44_ptr + 1);
                     material_mask = fx_ldb(material_mask_ptr);
-                    fx_stw(FX_MATERIAL_MASK, material_mask);
+                    fx_work.material_mask = material_mask;
                     model_1b6_ptr = (uint16_t)(material_mask_ptr + 1);
                     if ((draw_flags & 8) == 0) {
                         model_1b6 = fx_ldb(model_1b6_ptr);
-                        fx_stw(FX_MODEL_1B6, model_1b6);
+                        fx_work.model_1b6 = model_1b6;
                         tex_u_ptr = (uint16_t)(model_1b6_ptr + 1);
                         tex_u_offset = fx_ldb(tex_u_ptr);
-                        fx_stw(FX_TEX_U_OFF, (uint16_t)(tex_u_offset << 8 | tex_u_offset >> 8));
+                        fx_work.tex_u_off = (uint16_t)(tex_u_offset << 8 | tex_u_offset >> 8);
                         tex_v_offset = fx_ldb((uint16_t)(tex_u_ptr + 1));
-                        fx_stw(FX_TEX_V_OFF, (uint16_t)(tex_v_offset << 8 | tex_v_offset >> 8));
-                        model_points_check = fx_ldw(0x0018);
+                        fx_work.tex_v_off = (uint16_t)(tex_v_offset << 8 | tex_v_offset >> 8);
+                        model_points_check = fx_work.points;
                         if (model_points_check == 0) {
                         } else {
                             { FxModelDrawResult r_ = FxModelDraw(draw_list_end, stack); up_ = r_.up; draw_list_end = r_.draw_list_end_out; };
@@ -381,16 +321,16 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             }
                         }
                     } else {
-                        model_1b4 = fx_ldw(FX_MODEL_1B4);
+                        model_1b4 = fx_work.model_1b4;
                         if ((uint16_t)(model_1b4 & 0xFF) != 0) {
                             model_1b6 = fx_ldb(model_1b6_ptr);
-                            fx_stw(FX_MODEL_1B6, model_1b6);
+                            fx_work.model_1b6 = model_1b6;
                             tex_u_ptr = (uint16_t)(model_1b6_ptr + 1);
                             tex_u_offset = fx_ldb(tex_u_ptr);
-                            fx_stw(FX_TEX_U_OFF, (uint16_t)(tex_u_offset << 8 | tex_u_offset >> 8));
+                            fx_work.tex_u_off = (uint16_t)(tex_u_offset << 8 | tex_u_offset >> 8);
                             tex_v_offset = fx_ldb((uint16_t)(tex_u_ptr + 1));
-                            fx_stw(FX_TEX_V_OFF, (uint16_t)(tex_v_offset << 8 | tex_v_offset >> 8));
-                            model_points_check = fx_ldw(0x0018);
+                            fx_work.tex_v_off = (uint16_t)(tex_v_offset << 8 | tex_v_offset >> 8);
+                            model_points_check = fx_work.points;
                             if (model_points_check == 0) {
                             } else {
                                 { FxModelDrawResult r_ = FxModelDraw(draw_list_end, stack); up_ = r_.up; draw_list_end = r_.draw_list_end_out; };
@@ -400,18 +340,13 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             }
                         } else {
                             fx_romb(0);
-                            fx_r14(0x0010);
-                            sprite_size_ptr = (uint16_t)(restored_model_ptr + 0x0010);
-                            fx_r14(sprite_size_ptr);
-                            sprite_size_low = fx_getb();
-                            fx_r14((uint16_t)(sprite_size_ptr + 1));
-                            sprite_size = (uint16_t)((sprite_size_low & 0xFF) | fx_getb() << 8);
-                            fx_stw(FX_SPRITE_SIZE, sprite_size);
+                            sprite_size = fx_model_header(restored_model_ptr).sprite_size;
+                            fx_work.sprite_size = sprite_size;
                             sprite_material = fx_ldb(model_1b6_ptr);
-                            fx_stw(FX_SPRITE_MATERIAL, sprite_material);
+                            fx_work.sprite_material = sprite_material;
                             sprite_offset_y = fx_ldb((uint16_t)(model_1b6_ptr + 1));
-                            fx_stw(FX_MODEL_CE, (uint16_t)(int16_t)(int8_t)sprite_offset_y);
-                            sprite_geometry_ptr = fx_ldw(0x0016);
+                            fx_work.model_ce = (uint16_t)(int16_t)(int8_t)sprite_offset_y;
+                            sprite_geometry_ptr = fx_work.geometry;
                             if (sprite_geometry_ptr == 0) {
                             } else {
                                 { FxObjectSpriteResult r_ = FxObjectSprite(8, draw_list_end, stack); up_ = r_.up; draw_list_end = r_.source_row_accum_out; };
@@ -424,13 +359,13 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                 } else {
                     effect_rec_ptr = (uint16_t)(table_override_ptr - 0x000C);
                     model_148 = fx_ldw(effect_rec_ptr);
-                    fx_stw(FX_MODEL_148, model_148);
+                    fx_work.model_148 = model_148;
                     effect_byte_14e_ptr = (uint16_t)(effect_rec_ptr + 2);
                     effect_byte_14e = fx_ldb(effect_byte_14e_ptr);
-                    fx_stw(FX_MODEL_14E, (uint16_t)(effect_byte_14e & 0xFF));
+                    fx_work.model_14e = (uint16_t)(effect_byte_14e & 0xFF);
                     effect_byte_150_ptr = (uint16_t)(effect_byte_14e_ptr + 1);
                     effect_byte_150 = fx_ldb(effect_byte_150_ptr);
-                    fx_stw(FX_MODEL_150, (uint16_t)(effect_byte_150 & 0xFF));
+                    fx_work.model_150 = (uint16_t)(effect_byte_150 & 0xFF);
                     effect_count_byte = fx_ldb((uint16_t)(effect_byte_150_ptr + 1));
                     effect_count = ((uint16_t)(effect_count_byte & 0xFF) & 7);
                     points_total = effect_count;
@@ -438,22 +373,21 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                     } else {
                         points_total = 0xFFFF;
                     }
-                    fx_stw(FX_POINTS_TOTAL, points_total);
-                    points_total_2 = fx_ldw(FX_POINTS_TOTAL);
+                    fx_work.points_total = points_total;
+                    points_total_2 = fx_work.points_total;
                     if (points_total_2 == 0) {
                     } else {
                         if (points_total_2 & 0x8000) {
                         } else {
-                            model_150 = fx_ldw(FX_MODEL_150);
-                            model_148_2 = fx_ldw(FX_MODEL_148);
-                            model_14e = fx_ldw(FX_MODEL_14E);
+                            model_150 = fx_work.model_150;
+                            model_148_2 = fx_work.model_148;
+                            model_14e = fx_work.model_14e;
                             FxEffectsAdd(points_total_2, model_150, model_148_2, model_14e, stack);
                         }
-                        model_148_3 = fx_ldw(FX_MODEL_148);
+                        model_148_3 = fx_work.model_148;
                         draw_list_end = FxParticlesDraw(model_148_3, stack);
                     }
                 }
-            } else {
             }
             fx_face_object(0);                  /* no object's: what follows draws from the chip's numbers */
             popped_object_ptr = fx_pull(stack);
@@ -500,7 +434,6 @@ FxObjectSpriteResult FxObjectSprite(uint16_t sprite_scale, uint16_t draw_list_en
 
 static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_list_end, uint16_t *stack)
 {
-    int run_lB14C = 0;
     uint16_t place_x = 0, place_y = 0, place_size = 0;  /* the place projected, for fx_sprite_place */
     uint16_t x;
     uint16_t y;
@@ -512,7 +445,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t y_2;
     uint16_t ba_2;
     uint16_t bc_2;
-    uint16_t c8_2;
     uint16_t ce_2;
     uint16_t ce_3;
     uint16_t ce_4;
@@ -520,26 +452,17 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t scale;
     uint16_t size_1;
     uint16_t count_2;
-    uint16_t count_3;
-    uint16_t count_4;
-    uint16_t count_5;
-    uint16_t count_6;
     uint16_t size_sum;
     uint16_t tex_bank;
     uint16_t tex_base;
     uint16_t tex_mask;
-    uint16_t rows_left;
     uint16_t clip_width;
     uint16_t scale_word;
     uint16_t tex_mask_2;
     uint16_t texel_step;
-    uint16_t clip_bottom;
-    uint16_t pixel_count;
     uint16_t pulled_size;
     uint16_t sprite_size;
     uint16_t doubled_size;
-    uint16_t next_start_x;
-    uint16_t plot_start_x;
     uint16_t size_negated;
     uint32_t scale_product;
     uint16_t size_headroom;
@@ -548,34 +471,17 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t sprite_colour;
     uint16_t sprite_left_x;
     uint16_t depth_positive;
-    uint16_t mirror_start_x;
-    uint16_t scale_low_byte;
     uint16_t sprite_visible;
-    uint16_t width_overflow;
-    uint16_t plot_x_mirrored;
-    uint16_t sprite_clip_w_2;
     uint16_t sprite_material;
-    uint16_t mirror_col_accum;
-    uint16_t mirror_rows_left;
     uint16_t projection_scale;
-    uint16_t scale_table_addr;
-    uint16_t source_col_accum;
-    uint16_t source_row_accum;
-    int start_x_negative;
-    uint16_t texture_end_addr;
     uint16_t screen_position_x;
     uint16_t screen_position_y;
     uint16_t sprite_size_field;
     uint16_t clip_width_recheck;
-    uint16_t mirror_clip_bottom;
-    uint16_t mirror_next_start_x;
     uint16_t screen_position_x_2;
-    uint16_t mirror_width_overflow;
-    int mirror_start_x_negative;
-    uint16_t source_col_accum_clipped;
 
     fx_spill(stack);
-    depth_positive = fx_ldw(0x002A);
+    depth_positive = fx_work.turned[2];
     if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x0080) & 0x8000) && !fx_solid_tree_now()) {
         fx_unspill(stack);
         return (FxObjectSpriteResult){draw_list_end, 0};
@@ -588,28 +494,26 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
         if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x0080) & 0x8000))
             depth_positive = 0x0081;
         fx_solid_begin();
-        ce = fx_ldw(FX_MODEL_CE);
+        ce = fx_work.model_ce;
         sprite_size_field = ce;
         if (ce & 0x8000) {
-            fx_push(stack, sprite_size_field);
-            x = fx_ldw(0x0026);
-            y = fx_ldw(0x0028);
+            x = fx_work.turned[0];
+            y = fx_work.turned[1];
             { FxProjectScaledResult r_ = FxProjectScaled(x, y, depth_positive, sprite_scale); screen_position_x = r_.screen_position_x; screen_position_y = r_.screen_position_y; scale = r_.scale; };
             place_x = x;
             place_y = y;
-            fx_stw(FX_MODEL_BA, screen_position_x);
-            fx_stw(FX_MODEL_BC, screen_position_y);
-            pulled_size = fx_pull(stack);
+            fx_work.model_ba = screen_position_x;
+            fx_work.model_bc = screen_position_y;
+            pulled_size = sprite_size_field;
             size_negated = (uint16_t)((uint16_t)~pulled_size + 1);
             ce_2 = size_negated;
             if (size_negated != 0) {
-                run_lB14C = 1;
             } else {
                 fx_unspill(stack);
                 return (FxObjectSpriteResult){draw_list_end, 0};
             }
         } else {
-            count = fx_ldw(0x0032);
+            count = fx_work.detail_level;
             count_2 = count;
             if (count == 0) {
             } else {
@@ -625,7 +529,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                 }
                 sprite_size_field = doubled_size;
             }
-            sprite_size = fx_ldw(FX_SPRITE_SIZE);
+            sprite_size = fx_work.sprite_size;
             size_sum = (uint16_t)((uint16_t)(sprite_size + sprite_size) + sprite_size_field);
             projection_scale = size_sum;
             if (size_sum != 0) {
@@ -637,14 +541,14 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                 if (!projection_scale)
                     projection_scale = 1;
             }
-            x_2 = fx_ldw(0x0026);
-            y_2 = fx_ldw(0x0028);
+            x_2 = fx_work.turned[0];
+            y_2 = fx_work.turned[1];
             { FxProjectScaledResult r_ = FxProjectScaled(x_2, y_2, depth_positive, projection_scale); screen_position_x_2 = r_.screen_position_x; screen_position_y = r_.screen_position_y; size_1 = r_.size_1; scale = r_.scale; };
             place_x = x_2;
             place_y = y_2;
             place_size = projection_scale;
-            fx_stw(FX_MODEL_BA, screen_position_x_2);
-            fx_stw(FX_MODEL_BC, screen_position_y);
+            fx_work.model_ba = screen_position_x_2;
+            fx_work.model_bc = screen_position_y;
             /* A zoomed view (fx_view.h) shows the sprite `zoom` times the
                size the chip works out, so one the chip rounds to nothing
                (a car's tyre far off: 50 * 128 / 17000, under half a pixel)
@@ -656,7 +560,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                 size_1 = 1;
             ce_2 = size_1;
             if (size_1 != 0) {
-                run_lB14C = 1;
             } else {
                 fx_unspill(stack);
                 return (FxObjectSpriteResult){draw_list_end, 0};
@@ -667,58 +570,51 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
         } else {
             ce_2 = (uint16_t)(size_headroom + ce_2);
         }
-        fx_stw(FX_MODEL_CE, ce_2);
-        fx_sprite_place(place_x, place_y, depth_positive, place_size, (uint16_t)(fx_ram[fx_ram_at(FX_MODEL_BA)] | fx_ram[fx_ram_at(FX_MODEL_BA ^ 1)] << 8),
-                        (uint16_t)(fx_ram[fx_ram_at(FX_MODEL_BC)] | fx_ram[fx_ram_at(FX_MODEL_BC ^ 1)] << 8), ce_2);
-        sprite_material = fx_ldw(FX_SPRITE_MATERIAL);
+        fx_work.model_ce = ce_2;
+        fx_sprite_place(place_x, place_y, depth_positive, place_size, fx_work.model_ba,
+                        fx_work.model_bc, ce_2);
+        sprite_material = fx_work.sprite_material;
         FxSpriteMaterial(sprite_material, screen_position_y, scale);
-        sprite_visible = fx_ldw(0x0042);
+        sprite_visible = fx_work.face_word;
         if (sprite_visible == 0) {
             fx_unspill(stack);
             return (FxObjectSpriteResult){draw_list_end, 0};
         } else {
-            ce_3 = fx_ldw(FX_MODEL_CE);
-            tex_mask = fx_ldw(FX_TEX_MASK);
-            fx_stw(FX_MODEL_C8, (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1));
-            sprite_colour = fx_ldw(0x0058);
+            ce_3 = fx_work.model_ce;
+            tex_mask = fx_work.tex_mask;
+            fx_work.model_c8 = (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1);
+            sprite_colour = fx_work.colour;
             fx_color((uint8_t)sprite_colour);
             fx_cmode((uint16_t)(sprite_colour << 8 | sprite_colour >> 8));
             fx_solid_colour(fxs.colr, fxs.por);
-            fx_stw(FX_SPRITE_CLIP_X, (uint16_t)((uint16_t)~ce_3 + 1));
-            clip_width = fx_ldw(0x003A);
-            fx_stw(FX_SPRITE_CLIP_W, (uint16_t)(clip_width - ce_3));
-            ba = fx_ldw(FX_MODEL_BA);
+            fx_work.sprite_clip_x = (uint16_t)((uint16_t)~ce_3 + 1);
+            clip_width = fx_work.view_right;
+            fx_work.sprite_clip_w = (uint16_t)(clip_width - ce_3);
+            ba = fx_work.model_ba;
             sprite_left_x = (uint16_t)(ba - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1)));
-            fx_sbk(sprite_left_x);
-            sprite_clip_x = fx_ldw(FX_SPRITE_CLIP_X);
+            fx_work.model_ba = sprite_left_x;
+            sprite_clip_x = fx_work.sprite_clip_x;
             if (!((uint16_t)((uint16_t)(sprite_left_x - sprite_clip_x) - 1) & 0x8000)) {
-                clip_width_recheck = fx_ldw(0x003A);
+                clip_width_recheck = fx_work.view_right;
                 if (!((uint16_t)(sprite_left_x - clip_width_recheck) & 0x8000)) {
                     fx_unspill(stack);
                     return (FxObjectSpriteResult){draw_list_end, 0};
                 } else {
-                    bc = fx_ldw(FX_MODEL_BC);
-                    fx_sbk((uint16_t)(bc - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1))));
-                    c8 = fx_ldw(FX_MODEL_C8);
+                    bc = fx_work.model_bc;
+                    fx_work.model_bc = (uint16_t)(bc - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1)));
+                    c8 = fx_work.model_c8;
                     if (ce_3 < c8) {
                         fx_romb(0);
-                        scale_table_addr = (uint16_t)((uint16_t)(ce_3 + ce_3) - 0x6B60);
-                        fx_r14(scale_table_addr);
-                        scale_low_byte = fx_getb();
-                        fx_r14((uint16_t)(scale_table_addr + 1));
-                        scale_word = (uint16_t)((scale_low_byte & 0xFF) | fx_getb() << 8);
+                        scale_word = fx_reciprocal(ce_3);
                         scale_product = (uint32_t)((int32_t)(int16_t)(uint16_t)(c8 << 8 | c8 >> 8) * (int16_t)scale_word);
                         texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
-                        bc_2 = fx_ldw(FX_MODEL_BC);
-                        source_row_accum = 0;
-                        source_col_accum_clipped = source_row_accum;
-                        ce_4 = fx_ldw(FX_MODEL_CE);
-                        pixel_count = ce_4;
-                        tex_bank = fx_ldw(FX_TEX_BANK);
+                        bc_2 = fx_work.model_bc;
+                        ce_4 = fx_work.model_ce;
+                        tex_bank = fx_work.tex_bank;
                         fx_romb(tex_bank);
-                        tex_base = fx_ldw(FX_TEX_BASE);
-                        ba_2 = fx_ldw(FX_MODEL_BA);
-                        tex_mask_2 = fx_ldw(FX_TEX_MASK);
+                        tex_base = fx_work.tex_base;
+                        ba_2 = fx_work.model_ba;
+                        tex_mask_2 = fx_work.tex_mask;
                         {
                             uint16_t accum = fx_sprite_shrink(ce_4, c8, texel_step, ba_2, bc_2, tex_bank, tex_base, tex_mask_2);
 
@@ -794,13 +690,11 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
     uint16_t sprite_clip_w;
     uint16_t sprite_clip_x;
     uint16_t sprite_left_x;
-    uint16_t scale_low_byte;
     uint16_t screen_width_2;
     uint16_t sprite_start_x;
     uint16_t clipped_start_x;
     uint16_t plot_x_mirrored;
     uint16_t right_overshoot;
-    uint16_t scale_table_ptr;
     uint16_t sprite_clip_w_2;
     uint16_t source_col_accum;
     uint16_t source_row_accum;
@@ -816,64 +710,58 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
     uint16_t source_col_accum_mirrored;
 
     fx_spill(stack);
-    fx_stw(FX_SPRITE_CLIP_X, (uint16_t)((uint16_t)~sprite_width + 1));
-    screen_width = fx_ldw(0x003A);
-    fx_stw(FX_SPRITE_CLIP_W, (uint16_t)(screen_width - sprite_width));
-    ba = fx_ldw(FX_MODEL_BA);
+    fx_work.sprite_clip_x = (uint16_t)((uint16_t)~sprite_width + 1);
+    screen_width = fx_work.view_right;
+    fx_work.sprite_clip_w = (uint16_t)(screen_width - sprite_width);
+    ba = fx_work.model_ba;
     sprite_left_x = (uint16_t)(ba - (uint16_t)((uint16_t)(sprite_width >> 1) - 0xFFFF - !(sprite_width & 1)));
-    fx_sbk(sprite_left_x);
-    sprite_clip_x = fx_ldw(FX_SPRITE_CLIP_X);
+    fx_work.model_ba = sprite_left_x;
+    sprite_clip_x = fx_work.sprite_clip_x;
     if (!((uint16_t)((uint16_t)(sprite_left_x - sprite_clip_x) - 1) & 0x8000)) {
-        screen_width_2 = fx_ldw(0x003A);
+        screen_width_2 = fx_work.view_right;
         if (!((uint16_t)(sprite_left_x - screen_width_2) & 0x8000)) {
             fx_unspill(stack);
             return (FxObjectSpriteAtResult){sprite_width, incoming_row, 0};
         } else {
-            bc = fx_ldw(FX_MODEL_BC);
-            fx_sbk((uint16_t)(bc - (uint16_t)((uint16_t)(sprite_width >> 1) - 0xFFFF - !(sprite_width & 1))));
-            c8 = fx_ldw(FX_MODEL_C8);
+            bc = fx_work.model_bc;
+            fx_work.model_bc = (uint16_t)(bc - (uint16_t)((uint16_t)(sprite_width >> 1) - 0xFFFF - !(sprite_width & 1)));
+            c8 = fx_work.model_c8;
             if (sprite_width < c8) {
                 fx_romb(0);
-                scale_table_ptr = (uint16_t)((uint16_t)(sprite_width + sprite_width) - 0x6B60);
-                fx_r14(scale_table_ptr);
-                scale_low_byte = fx_getb();
-                fx_r14((uint16_t)(scale_table_ptr + 1));
-                scale_factor = (uint16_t)((scale_low_byte & 0xFF) | fx_getb() << 8);
+                scale_factor = fx_reciprocal(sprite_width);
                 scale_product = (uint32_t)((int32_t)(int16_t)(uint16_t)(c8 << 8 | c8 >> 8) * (int16_t)scale_factor);
                 texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
-                bc_2 = fx_ldw(FX_MODEL_BC);
+                bc_2 = fx_work.model_bc;
                 source_row_accum = 0;
                 source_col_accum_skip = source_row_accum;
-                ce = fx_ldw(FX_MODEL_CE);
+                ce = fx_work.model_ce;
                 pixel_count = ce;
-                tex_bank = fx_ldw(FX_TEX_BANK);
+                tex_bank = fx_work.tex_bank;
                 fx_romb(tex_bank);
-                tex_base = fx_ldw(FX_TEX_BASE);
-                ba_2 = fx_ldw(FX_MODEL_BA);
-                tex_mask = fx_ldw(FX_TEX_MASK);
+                tex_base = fx_work.tex_base;
+                ba_2 = fx_work.model_ba;
+                tex_mask = fx_work.tex_mask;
                 if (!(tex_mask & 0x8000)) {
                     starts_left_of_screen = ((ba_2 & 0x8000) != 0);
                     sprite_start_x = ba_2;
                     if (!starts_left_of_screen) {
-                        sprite_clip_w = fx_ldw(FX_SPRITE_CLIP_W);
+                        sprite_clip_w = fx_work.sprite_clip_w;
                         right_overshoot = (uint16_t)(sprite_clip_w - sprite_start_x);
                         if (!(right_overshoot & 0x8000)) {
                         } else {
                             pixel_count = (uint16_t)((uint16_t)(pixel_count + right_overshoot) + 1);
                         }
                         for (;;) {
-                            clip_bottom = fx_ldw(0x003E);
+                            clip_bottom = fx_work.view_bottom;
                             if ((uint16_t)(clip_bottom - 1) < bc_2) {
                             } else {
                                 source_col_accum = 0;
-                                fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum >> 8) + tex_base));
                                 sprite_width = sprite_start_x;
                                 fx_row_open(1, sprite_width, bc_2, 0, texel_step, source_row_accum, tex_base, 0);
                                 count = pixel_count;
                                 for (;;) {
+                                    fx_color(fx_rom_read(tex_bank, (uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum >> 8) + tex_base)));
                                     source_col_accum = (uint16_t)(source_col_accum + texel_step);
-                                    fx_color(fx_getb());
-                                    fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum >> 8) + tex_base));
                                     count = (uint16_t)(count - 1);
                                     fx_plot((uint8_t)sprite_width, (uint8_t)bc_2);
                                     sprite_width = (uint16_t)(sprite_width + 1);
@@ -918,25 +806,23 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
                         }
                         pixel_count = count_2;
                         tex_base = (uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_skip >> 8) + tex_base);
-                        sprite_clip_w = fx_ldw(FX_SPRITE_CLIP_W);
+                        sprite_clip_w = fx_work.sprite_clip_w;
                         right_overshoot = (uint16_t)(sprite_clip_w - sprite_start_x);
                         if (!(right_overshoot & 0x8000)) {
                         } else {
                             pixel_count = (uint16_t)((uint16_t)(pixel_count + right_overshoot) + 1);
                         }
                         for (;;) {
-                            clip_bottom = fx_ldw(0x003E);
+                            clip_bottom = fx_work.view_bottom;
                             if ((uint16_t)(clip_bottom - 1) < bc_2) {
                             } else {
                                 source_col_accum = 0;
-                                fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum >> 8) + tex_base));
                                 sprite_width = sprite_start_x;
                                 fx_row_open(1, sprite_width, bc_2, 0, texel_step, source_row_accum, tex_base, 0);
                                 count = pixel_count;
                                 for (;;) {
+                                    fx_color(fx_rom_read(tex_bank, (uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum >> 8) + tex_base)));
                                     source_col_accum = (uint16_t)(source_col_accum + texel_step);
-                                    fx_color(fx_getb());
-                                    fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum >> 8) + tex_base));
                                     count = (uint16_t)(count - 1);
                                     fx_plot((uint8_t)sprite_width, (uint8_t)bc_2);
                                     sprite_width = (uint16_t)(sprite_width + 1);
@@ -962,31 +848,29 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
                         return (FxObjectSpriteAtResult){sprite_width, bc_2, 0};
                     }
                 } else {
-                    c8_2 = fx_ldw(FX_MODEL_C8);
+                    c8_2 = fx_work.model_c8;
                     mirrored_tex_base = (uint16_t)((uint16_t)(tex_base + c8_2) - 1);
                     mirrored_starts_left = ((ba_2 & 0x8000) != 0);
                     sprite_start_x_mirrored = ba_2;
                     if (!mirrored_starts_left) {
                         plot_x_mirrored = sprite_start_x_mirrored;
-                        sprite_clip_w_2 = fx_ldw(FX_SPRITE_CLIP_W);
+                        sprite_clip_w_2 = fx_work.sprite_clip_w;
                         right_overshoot_mirrored = (uint16_t)(sprite_clip_w_2 - plot_x_mirrored);
                         if (!(right_overshoot_mirrored & 0x8000)) {
                         } else {
                             pixel_count = (uint16_t)((uint16_t)(pixel_count + right_overshoot_mirrored) + 1);
                         }
                         for (;;) {
-                            clip_bottom_mirrored = fx_ldw(0x003E);
+                            clip_bottom_mirrored = fx_work.view_bottom;
                             if ((uint16_t)(clip_bottom_mirrored - 1) < bc_2) {
                             } else {
                                 source_col_accum_mirrored = 0;
-                                fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_mirrored >> 8) + mirrored_tex_base));
                                 plot_x_mirrored = sprite_start_x_mirrored;
                                 fx_row_open(1, plot_x_mirrored, bc_2, 0, (uint16_t)-texel_step, source_row_accum, mirrored_tex_base, 0);
                                 count_3 = pixel_count;
                                 for (;;) {
+                                    fx_color(fx_rom_read(tex_bank, (uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_mirrored >> 8) + mirrored_tex_base)));
                                     source_col_accum_mirrored = (uint16_t)(source_col_accum_mirrored - texel_step);
-                                    fx_color(fx_getb());
-                                    fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_mirrored >> 8) + mirrored_tex_base));
                                     count_3 = (uint16_t)(count_3 - 1);
                                     fx_plot((uint8_t)plot_x_mirrored, (uint8_t)bc_2);
                                     plot_x_mirrored = (uint16_t)(plot_x_mirrored + 1);
@@ -1032,25 +916,23 @@ FxObjectSpriteAtResult FxObjectSpriteAt(uint16_t sprite_width, uint16_t incoming
                         pixel_count = count_4;
                         mirrored_tex_base = (uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_skip >> 8) + mirrored_tex_base);
                         plot_x_mirrored = sprite_start_x_mirrored;
-                        sprite_clip_w_2 = fx_ldw(FX_SPRITE_CLIP_W);
+                        sprite_clip_w_2 = fx_work.sprite_clip_w;
                         right_overshoot_mirrored = (uint16_t)(sprite_clip_w_2 - plot_x_mirrored);
                         if (!(right_overshoot_mirrored & 0x8000)) {
                         } else {
                             pixel_count = (uint16_t)((uint16_t)(pixel_count + right_overshoot_mirrored) + 1);
                         }
                         for (;;) {
-                            clip_bottom_mirrored = fx_ldw(0x003E);
+                            clip_bottom_mirrored = fx_work.view_bottom;
                             if ((uint16_t)(clip_bottom_mirrored - 1) < bc_2) {
                             } else {
                                 source_col_accum_mirrored = 0;
-                                fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_mirrored >> 8) + mirrored_tex_base));
                                 plot_x_mirrored = sprite_start_x_mirrored;
                                 fx_row_open(1, plot_x_mirrored, bc_2, 0, (uint16_t)-texel_step, source_row_accum, mirrored_tex_base, 0);
                                 count_3 = pixel_count;
                                 for (;;) {
+                                    fx_color(fx_rom_read(tex_bank, (uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_mirrored >> 8) + mirrored_tex_base)));
                                     source_col_accum_mirrored = (uint16_t)(source_col_accum_mirrored - texel_step);
-                                    fx_color(fx_getb());
-                                    fx_r14((uint16_t)((uint16_t)((source_row_accum & 0xFF00) | source_col_accum_mirrored >> 8) + mirrored_tex_base));
                                     count_3 = (uint16_t)(count_3 - 1);
                                     fx_plot((uint8_t)plot_x_mirrored, (uint8_t)bc_2);
                                     plot_x_mirrored = (uint16_t)(plot_x_mirrored + 1);
@@ -1108,63 +990,15 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     uint16_t ba;
     uint16_t bc;
     uint16_t c8;
-    uint16_t c8_2;
-    uint16_t c8_3;
-    uint16_t count;
-    uint16_t left_x;
-    uint16_t rom_at;
-    uint16_t count_2;
     uint16_t divisor;
-    uint16_t rom_at_2;
-    uint16_t screen_y;
     uint16_t tex_bank;
     uint16_t tex_base;
     uint16_t tex_mask;
-    uint16_t tex_rows;
     uint16_t row_error;
-    uint16_t rows_left;
-    uint32_t skip_prod;
-    uint16_t tail_frac;
-    uint16_t texel_row;
     uint16_t texel_step;
-    uint16_t column_frac;
     int row_error_ok;
-    uint16_t rows_to_draw;
-    uint16_t rows_visible;
-    uint16_t skip_prod_lo;
-    int tail_wrapped;
-    uint16_t left_x_mirror;
-    uint16_t texels_in_row;
-    int column_wrapped;
-    uint16_t mirror_tex_end;
-    uint16_t screen_right_x;
-    uint16_t texels_skipped;
-    uint32_t prod_step_width;
-    uint16_t rows_after_skip;
-    uint16_t screen_bottom_y;
-    uint16_t screen_y_mirror;
-    uint16_t tex_rows_mirror;
     uint16_t texel_step_even;
-    uint16_t rows_left_mirror;
-    uint32_t skip_prod_mirror;
-    uint16_t tail_frac_mirror;
-    uint16_t texel_row_mirror;
-    uint16_t column_start_frac;
-    uint16_t column_frac_mirror;
     int row_error_ok_mirror;
-    uint16_t rows_to_draw_mirror;
-    uint16_t rows_visible_mirror;
-    uint16_t screen_right_x_tail;
-    uint16_t skip_prod_lo_mirror;
-    int tail_wrapped_mirror;
-    uint16_t texels_in_row_mirror;
-    int column_wrapped_mirror;
-    uint16_t screen_right_x_mirror;
-    uint16_t texels_skipped_mirror;
-    uint32_t prod_step_width_mirror;
-    uint16_t rows_after_skip_mirror;
-    uint16_t screen_bottom_y_mirror;
-    uint16_t screen_right_x_tail_mirror;
 
     divisor = sprite_size;
     if (scale != divisor) {
@@ -1172,16 +1006,15 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     } else {
         texel_step = 0xFFFF;
     }
-    c8 = fx_ldw(FX_MODEL_C8);
-    ba = fx_ldw(FX_MODEL_BA);
-    bc = fx_ldw(FX_MODEL_BC);
+    c8 = fx_work.model_c8;
+    ba = fx_work.model_ba;
+    bc = fx_work.model_bc;
     row_error = 0;
-    column_start_frac = 0;
-    tex_bank = fx_ldw(FX_TEX_BANK);
+    tex_bank = fx_work.tex_bank;
     fx_romb(tex_bank);
-    tex_base = fx_ldw(FX_TEX_BASE);
+    tex_base = fx_work.tex_base;
     texel_step_even = (uint16_t)(texel_step & ~1);
-    tex_mask = fx_ldw(FX_TEX_MASK);
+    tex_mask = fx_work.tex_mask;
     {
         uint16_t error = fx_sprite_magnify(c8, texel_step_even, ba, bc, tex_bank, tex_base, tex_mask);
 
@@ -1238,9 +1071,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
     uint16_t kind4_seed_rot_5;
     uint16_t kind4_seed_sum_1;
     uint16_t kind6_frame_byte;
-    uint16_t kind6_table_addr;
     uint16_t kind7_frame_byte;
-    uint16_t kind7_table_addr;
     uint16_t slot_in_use_byte;
     uint16_t kind2_seed_next_1;
     uint16_t kind2_seed_next_2;
@@ -1265,9 +1096,8 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
     fx_spill(stack);
     particles_left = count;
     fx_romb(0x0014);
-    fx_ramb(0);
     slot_ptr = 0x273E;
-    random_seed = fx_ldw(0x01D0);
+    random_seed = fx_work.effects_seed;
     count_2 = 0x0014;
     for (;;) {
         slot_in_use_byte = fx_ldb(slot_ptr);
@@ -1280,9 +1110,9 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                 break;
             }
         } else {
-            fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), 0);
-            fx_stw((uint16_t)(slot_ptr + FXREC_POOL), 0);
-            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), 0);
+            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), 0);
+            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), 0);
+            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), 0);
             fx_stw((uint16_t)(slot_ptr + 0x000C), place);
             fx_stb(slot_ptr, (uint8_t)place_x);
             if ((uint16_t)((uint16_t)(0 - kind) + 1) != 0) {
@@ -1299,20 +1129,17 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                         fx_stb(slot_ptr, (uint8_t)(uint16_t)((uint16_t)(place_x + (particles_left & 0x000F)) - 7));
                                         fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                         kind7_count_less_one = (uint16_t)(particles_left - 1);
-                                        kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                        fx_r14(kind7_table_addr);
-                                        all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                        fx_r14((uint16_t)(kind7_table_addr + 1));
+                                        all_prev = (uint16_t)(int16_t)fx_spray_x(kind7_count_less_one);
                                         fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev);
-                                        fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), all_prev);
-                                        all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                        fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-                                        fx_stw((uint16_t)(slot_ptr + FXREC_POOL), all_next);
+                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev);
+                                        all_next = (uint16_t)(int16_t)fx_spray_y(kind7_count_less_one);
+                                        fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), all_next);
                                         kind7_seed_rot = (uint16_t)((uint16_t)(random_seed << 8 | random_seed >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                         random_seed = (uint16_t)((uint16_t)(kind7_seed_rot + random_seed) + random_seed + ((uint32_t)kind7_seed_rot + random_seed > 0xFFFF));
                                         kind7_life_offset = (uint16_t)((0x003F & random_seed) - 0x001F);
                                         fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind7_life_offset);
-                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                         kind7_frame_byte = 4;
                                         if ((1 & count_2) == 0) {
                                         } else {
@@ -1324,22 +1151,19 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                     fx_stb(slot_ptr, (uint8_t)(uint16_t)((uint16_t)(place_x + (particles_left & 0x000F)) - 7));
                                     fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                     kind6_count_less_one = (uint16_t)(particles_left - 1);
-                                    kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                    fx_r14(kind6_table_addr);
-                                    kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                    fx_r14((uint16_t)(kind6_table_addr + 1));
+                                    kind6_speed_x = (uint16_t)(int16_t)fx_spray_x(kind6_count_less_one);
                                     kind6_speed_x_half = fx_div2(kind6_speed_x);
                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                    fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
-                                    kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), kind6_speed_x_half);
+                                    kind6_speed_y = (uint16_t)(int16_t)fx_spray_y(kind6_count_less_one);
                                     kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                    fx_stw((uint16_t)(slot_ptr + FXREC_POOL), kind6_speed_y_half);
+                                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                     kind6_seed_rot = (uint16_t)((uint16_t)(random_seed << 8 | random_seed >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                     random_seed = (uint16_t)((uint16_t)(kind6_seed_rot + random_seed) + random_seed + ((uint32_t)kind6_seed_rot + random_seed > 0xFFFF));
                                     kind6_life_offset = (uint16_t)((0x001F & random_seed) - 0x000F);
                                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind6_life_offset);
-                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                     kind6_frame_byte = 4;
                                     if ((1 & count_2) == 0) {
                                     } else {
@@ -1347,7 +1171,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                     }
                                     fx_stb((uint16_t)(slot_ptr + 2), (uint8_t)kind6_frame_byte);
                                 }
-                            } else {
                             }
                         } else {
                             kind4_seed_rot_1 = (uint16_t)((uint16_t)(random_seed << 8 | random_seed >> 8) >> 1 | kind_at_most_4 << 15);
@@ -1360,7 +1183,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                             fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                             kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                             kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                            fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                            fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                             kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                             kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                             fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -1379,7 +1202,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                         fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_2) - 7));
                         kind3_seed_rot_3 = (uint16_t)((uint16_t)(kind3_seed_next_2 << 8 | kind3_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                         kind3_seed_next_3 = (uint16_t)((uint16_t)(kind3_seed_rot_3 + kind3_seed_next_2) + kind3_seed_next_2 + ((uint32_t)kind3_seed_rot_3 + kind3_seed_next_2 > 0xFFFF));
-                        fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
+                        fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
                         kind3_seed_rot_4 = (uint16_t)((uint16_t)(kind3_seed_next_3 << 8 | kind3_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                         kind3_seed_next_4 = (uint16_t)((uint16_t)(kind3_seed_rot_4 + kind3_seed_next_3) + kind3_seed_next_3 + ((uint32_t)kind3_seed_rot_4 + kind3_seed_next_3 > 0xFFFF));
                         fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & kind3_seed_next_4) + 1));
@@ -1398,7 +1221,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                     kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                     kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                     kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                     kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -1406,7 +1229,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                     random_seed = (uint16_t)((uint16_t)(kind2_seed_rot_5 + kind2_seed_next_4) + kind2_seed_next_4 + ((uint32_t)kind2_seed_rot_5 + kind2_seed_next_4 > 0xFFFF));
                     fx_stb((uint16_t)(slot_ptr + 2), (uint8_t)(uint16_t)((3 & random_seed) + 0x0068));
                 }
-            } else {
             }
             particles_left_after = (uint16_t)(particles_left - 1);
             particles_left = particles_left_after;
@@ -1423,7 +1245,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
             }
         }
     }
-    fx_stw(0x01D0, random_seed);
+    fx_work.effects_seed = random_seed;
     fx_unspill(stack);
     return;
 }
@@ -1474,9 +1296,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
     uint16_t kind4_seed_rot_5;
     uint16_t kind4_seed_sum_1;
     uint16_t kind6_frame_byte;
-    uint16_t kind6_table_addr;
     uint16_t kind7_frame_byte;
-    uint16_t kind7_table_addr;
     uint16_t slot_in_use_byte;
     uint16_t kind2_seed_next_1;
     uint16_t kind2_seed_next_2;
@@ -1508,9 +1328,9 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                     if ((uint16_t)(slot_in_use_byte & 0xFF) != 0) {
                         continue;
                     } else {
-                        fx_stw((uint16_t)(particle_slot_ptr + FXREC_ALL_PREV), 0);
-                        fx_stw((uint16_t)(particle_slot_ptr + FXREC_POOL), 0);
-                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_LIFE), 0);
+                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_X), 0);
+                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Y), 0);
+                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Z), 0);
                         fx_stw((uint16_t)(particle_slot_ptr + 0x000C), place_y);
                         fx_stb(particle_slot_ptr, (uint8_t)place_x);
                         if ((uint16_t)((uint16_t)(0 - effect_kind) + 1) != 0) {
@@ -1529,20 +1349,17 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                                     fx_stb(particle_slot_ptr, (uint8_t)(uint16_t)((uint16_t)(place_x + (particles_left & 0x000F)) - 7));
                                                     fx_stb((uint16_t)(particle_slot_ptr + 1), (uint8_t)0x0010);
                                                     kind7_count_less_one = (uint16_t)(particles_left - 1);
-                                                    kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                                    fx_r14(kind7_table_addr);
-                                                    all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                    fx_r14((uint16_t)(kind7_table_addr + 1));
+                                                    all_prev = (uint16_t)(int16_t)fx_spray_x(kind7_count_less_one);
                                                     fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)all_prev);
-                                                    fx_stw((uint16_t)(particle_slot_ptr + FXREC_ALL_PREV), all_prev);
-                                                    all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                    fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-                                                    fx_stw((uint16_t)(particle_slot_ptr + FXREC_POOL), all_next);
+                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_X), all_prev);
+                                                    all_next = (uint16_t)(int16_t)fx_spray_y(kind7_count_less_one);
+                                                    fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Y), all_next);
                                                     kind7_seed_rot = (uint16_t)((uint16_t)(effect_seed << 8 | effect_seed >> 8) >> 1 | ((uint32_t)8 + particle_slot_ptr > 0xFFFF) << 15);
                                                     effect_seed = (uint16_t)((uint16_t)(kind7_seed_rot + effect_seed) + effect_seed + ((uint32_t)kind7_seed_rot + effect_seed > 0xFFFF));
                                                     kind7_life_offset = (uint16_t)((0x003F & effect_seed) - 0x001F);
                                                     fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)kind7_life_offset);
-                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                                     kind7_frame_byte = 4;
                                                     if ((1 & count) == 0) {
                                                     } else {
@@ -1556,22 +1373,19 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                                 fx_stb(particle_slot_ptr, (uint8_t)(uint16_t)((uint16_t)(place_x + (particles_left & 0x000F)) - 7));
                                                 fx_stb((uint16_t)(particle_slot_ptr + 1), (uint8_t)0x0010);
                                                 kind6_count_less_one = (uint16_t)(particles_left - 1);
-                                                kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                                fx_r14(kind6_table_addr);
-                                                kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                fx_r14((uint16_t)(kind6_table_addr + 1));
+                                                kind6_speed_x = (uint16_t)(int16_t)fx_spray_x(kind6_count_less_one);
                                                 kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                 fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                                fx_stw((uint16_t)(particle_slot_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
-                                                kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_X), kind6_speed_x_half);
+                                                kind6_speed_y = (uint16_t)(int16_t)fx_spray_y(kind6_count_less_one);
                                                 kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                                fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                                fx_stw((uint16_t)(particle_slot_ptr + FXREC_POOL), kind6_speed_y_half);
+                                                fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                                 kind6_seed_rot = (uint16_t)((uint16_t)(effect_seed << 8 | effect_seed >> 8) >> 1 | ((uint32_t)8 + particle_slot_ptr > 0xFFFF) << 15);
                                                 effect_seed = (uint16_t)((uint16_t)(kind6_seed_rot + effect_seed) + effect_seed + ((uint32_t)kind6_seed_rot + effect_seed > 0xFFFF));
                                                 kind6_life_offset = (uint16_t)((0x001F & effect_seed) - 0x000F);
                                                 fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)kind6_life_offset);
-                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                                 kind6_frame_byte = 4;
                                                 if ((1 & count) == 0) {
                                                 } else {
@@ -1596,7 +1410,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                         fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                                         kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                                        fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                                        fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                                         kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                                         fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -1617,7 +1431,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                     fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & seed_next_2) - 7));
                                     seed_rot_3 = (uint16_t)((uint16_t)(seed_next_2 << 8 | seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_slot_ptr > 0xFFFF) << 15);
                                     seed_next_3 = (uint16_t)((uint16_t)(seed_rot_3 + seed_next_2) + seed_next_2 + ((uint32_t)seed_rot_3 + seed_next_2 > 0xFFFF));
-                                    fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & seed_next_3) - 7));
+                                    fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & seed_next_3) - 7));
                                     seed_rot_4 = (uint16_t)((uint16_t)(seed_next_3 << 8 | seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_slot_ptr > 0xFFFF) << 15);
                                     seed_next_4 = (uint16_t)((uint16_t)(seed_rot_4 + seed_next_3) + seed_next_3 + ((uint32_t)seed_rot_4 + seed_next_3 > 0xFFFF));
                                     fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & seed_next_4) + 1));
@@ -1638,7 +1452,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                 fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                                 kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                                fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                                fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                                 kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                                 fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -1664,7 +1478,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
             break;
         }
     }
-    fx_stw(0x01D0, effect_seed);
+    fx_work.effects_seed = effect_seed;
     fx_unspill(stack);
     return (FxEffectsAddNextResult){1};
 }
@@ -1692,7 +1506,6 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
     uint16_t all_next_2;
     uint16_t all_prev_2;
     uint16_t frame_byte;
-    uint16_t table_addr;
     uint16_t life_offset;
     uint16_t kind6_speed_x;
     uint16_t kind6_speed_y;
@@ -1720,9 +1533,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
     uint16_t kind4_seed_rot_5;
     uint16_t kind4_seed_sum_1;
     uint16_t kind6_frame_byte;
-    uint16_t kind6_table_addr;
     uint16_t kind7_frame_byte;
-    uint16_t kind7_table_addr;
     uint16_t slot_in_use_byte;
     uint16_t kind2_seed_next_1;
     uint16_t kind2_seed_next_2;
@@ -1748,20 +1559,17 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
     fx_stb(slot_ptr, (uint8_t)(uint16_t)((uint16_t)(place_x + (particles_left & 0x000F)) - 7));
     fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
     particles_left_less_one = (uint16_t)(particles_left - 1);
-    table_addr = (uint16_t)((uint16_t)(particles_left_less_one + particles_left_less_one) - 0x2F24);
-    fx_r14(table_addr);
-    all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
-    fx_r14((uint16_t)(table_addr + 1));
+    all_prev = (uint16_t)(int16_t)fx_spray_x(particles_left_less_one);
     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev);
-    fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), all_prev);
-    all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-    fx_stw((uint16_t)(slot_ptr + FXREC_POOL), all_next);
+    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev);
+    all_next = (uint16_t)(int16_t)fx_spray_y(particles_left_less_one);
+    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), all_next);
     seed_rot = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
     seed_next = (uint16_t)((uint16_t)(seed_rot + seed) + seed + ((uint32_t)seed_rot + seed > 0xFFFF));
     life_offset = (uint16_t)((0x003F & seed_next) - 0x001F);
     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)life_offset);
-    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), life_offset);
+    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), life_offset);
     frame_byte = 4;
     if ((1 & count) == 0) {
     } else {
@@ -1782,9 +1590,9 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                     if ((uint16_t)(slot_in_use_byte & 0xFF) != 0) {
                         continue;
                     } else {
-                        fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), 0);
-                        fx_stw((uint16_t)(slot_ptr + FXREC_POOL), 0);
-                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), 0);
+                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), 0);
+                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), 0);
+                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), 0);
                         fx_stw((uint16_t)(slot_ptr + 0x000C), place_y);
                         fx_stb(slot_ptr, (uint8_t)place_x);
                         if ((uint16_t)((uint16_t)(0 - effect_kind) + 1) != 0) {
@@ -1803,20 +1611,17 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                                     fx_stb(slot_ptr, (uint8_t)(uint16_t)((uint16_t)(place_x + (particles_left & 0x000F)) - 7));
                                                     fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                                     kind7_count_less_one = (uint16_t)(particles_left - 1);
-                                                    kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                                    fx_r14(kind7_table_addr);
-                                                    all_prev_2 = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                    fx_r14((uint16_t)(kind7_table_addr + 1));
+                                                    all_prev_2 = (uint16_t)(int16_t)fx_spray_x(kind7_count_less_one);
                                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev_2);
-                                                    fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), all_prev_2);
-                                                    all_next_2 = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next_2);
-                                                    fx_stw((uint16_t)(slot_ptr + FXREC_POOL), all_next_2);
+                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev_2);
+                                                    all_next_2 = (uint16_t)(int16_t)fx_spray_y(kind7_count_less_one);
+                                                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next_2);
+                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), all_next_2);
                                                     kind7_seed_rot = (uint16_t)((uint16_t)(seed_next << 8 | seed_next >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                                     seed_next = (uint16_t)((uint16_t)(kind7_seed_rot + seed_next) + seed_next + ((uint32_t)kind7_seed_rot + seed_next > 0xFFFF));
                                                     kind7_life_offset = (uint16_t)((0x003F & seed_next) - 0x001F);
                                                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind7_life_offset);
-                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                                     kind7_frame_byte = 4;
                                                     if ((1 & count) == 0) {
                                                     } else {
@@ -1830,22 +1635,19 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                                 fx_stb(slot_ptr, (uint8_t)(uint16_t)((uint16_t)(place_x + (particles_left & 0x000F)) - 7));
                                                 fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                                 kind6_count_less_one = (uint16_t)(particles_left - 1);
-                                                kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                                fx_r14(kind6_table_addr);
-                                                kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                fx_r14((uint16_t)(kind6_table_addr + 1));
+                                                kind6_speed_x = (uint16_t)(int16_t)fx_spray_x(kind6_count_less_one);
                                                 kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                 fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                                fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
-                                                kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), kind6_speed_x_half);
+                                                kind6_speed_y = (uint16_t)(int16_t)fx_spray_y(kind6_count_less_one);
                                                 kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                                fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                                fx_stw((uint16_t)(slot_ptr + FXREC_POOL), kind6_speed_y_half);
+                                                fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                                 kind6_seed_rot = (uint16_t)((uint16_t)(seed_next << 8 | seed_next >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                                 seed_next = (uint16_t)((uint16_t)(kind6_seed_rot + seed_next) + seed_next + ((uint32_t)kind6_seed_rot + seed_next > 0xFFFF));
                                                 kind6_life_offset = (uint16_t)((0x001F & seed_next) - 0x000F);
                                                 fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind6_life_offset);
-                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                                 kind6_frame_byte = 4;
                                                 if ((1 & count) == 0) {
                                                 } else {
@@ -1870,7 +1672,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                         fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                                         kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                                        fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                                        fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                                         kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                                         fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -1891,7 +1693,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_2) - 7));
                                     kind3_seed_rot_3 = (uint16_t)((uint16_t)(kind3_seed_next_2 << 8 | kind3_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                                     kind3_seed_next_3 = (uint16_t)((uint16_t)(kind3_seed_rot_3 + kind3_seed_next_2) + kind3_seed_next_2 + ((uint32_t)kind3_seed_rot_3 + kind3_seed_next_2 > 0xFFFF));
-                                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
+                                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
                                     kind3_seed_rot_4 = (uint16_t)((uint16_t)(kind3_seed_next_3 << 8 | kind3_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                                     kind3_seed_next_4 = (uint16_t)((uint16_t)(kind3_seed_rot_4 + kind3_seed_next_3) + kind3_seed_next_3 + ((uint32_t)kind3_seed_rot_4 + kind3_seed_next_3 > 0xFFFF));
                                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & kind3_seed_next_4) + 1));
@@ -1912,7 +1714,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                 fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                                 kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                                fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                                fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                                 kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                                 fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -1938,7 +1740,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
             break;
         }
     }
-    fx_stw(0x01D0, seed_next);
+    fx_work.effects_seed = seed_next;
     fx_unspill(stack);
     return (FxEffectsAddUnusedResult){1};
 }
@@ -1989,9 +1791,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
     uint16_t kind4_seed_rot_5;
     uint16_t kind4_seed_sum_1;
     uint16_t kind6_frame_byte;
-    uint16_t kind6_table_addr;
     uint16_t kind7_frame_byte;
-    uint16_t kind7_table_addr;
     uint16_t slot_in_use_byte;
     uint16_t kind2_seed_next_1;
     uint16_t kind2_seed_next_2;
@@ -2020,7 +1820,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
         fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)(uint16_t)((0x000F & seed_2) - 7));
         seed_swapped_3 = (uint16_t)((uint16_t)(seed_2 << 8 | seed_2 >> 8) >> 1 | ((uint32_t)3 + particle_ptr > 0xFFFF) << 15);
         seed_3 = (uint16_t)((uint16_t)(seed_swapped_3 + seed_2) + seed_2 + ((uint32_t)seed_swapped_3 + seed_2 > 0xFFFF));
-        fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & seed_3) - 7));
+        fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & seed_3) - 7));
         seed_swapped_4 = (uint16_t)((uint16_t)(seed_3 << 8 | seed_3 >> 8) >> 1 | ((uint32_t)4 + particle_ptr > 0xFFFF) << 15);
         seed_4 = (uint16_t)((uint16_t)(seed_swapped_4 + seed_3) + seed_3 + ((uint32_t)seed_swapped_4 + seed_3 > 0xFFFF));
         fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & seed_4) + 1));
@@ -2041,9 +1841,9 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                         if ((uint16_t)(slot_in_use_byte & 0xFF) != 0) {
                             continue;
                         } else {
-                            fx_stw((uint16_t)(particle_ptr + FXREC_ALL_PREV), 0);
-                            fx_stw((uint16_t)(particle_ptr + FXREC_POOL), 0);
-                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_LIFE), 0);
+                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), 0);
+                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), 0);
+                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), 0);
                             fx_stw((uint16_t)(particle_ptr + 0x000C), place_y);
                             fx_stb(particle_ptr, (uint8_t)base_color);
                             if ((uint16_t)((uint16_t)(0 - effect_kind) + 1) != 0) {
@@ -2062,20 +1862,17 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                                         fx_stb(particle_ptr, (uint8_t)(uint16_t)((uint16_t)(base_color + (effect_kind_2 & 0x000F)) - 7));
                                                         fx_stb((uint16_t)(particle_ptr + 1), (uint8_t)0x0010);
                                                         kind7_count_less_one = (uint16_t)(effect_kind_2 - 1);
-                                                        kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                                        fx_r14(kind7_table_addr);
-                                                        all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                        fx_r14((uint16_t)(kind7_table_addr + 1));
+                                                        all_prev = (uint16_t)(int16_t)fx_spray_x(kind7_count_less_one);
                                                         fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)all_prev);
-                                                        fx_stw((uint16_t)(particle_ptr + FXREC_ALL_PREV), all_prev);
-                                                        all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                        fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-                                                        fx_stw((uint16_t)(particle_ptr + FXREC_POOL), all_next);
+                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), all_prev);
+                                                        all_next = (uint16_t)(int16_t)fx_spray_y(kind7_count_less_one);
+                                                        fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), all_next);
                                                         kind7_seed_rot = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | ((uint32_t)8 + particle_ptr > 0xFFFF) << 15);
                                                         seed = (uint16_t)((uint16_t)(kind7_seed_rot + seed) + seed + ((uint32_t)kind7_seed_rot + seed > 0xFFFF));
                                                         kind7_life_offset = (uint16_t)((0x003F & seed) - 0x001F);
                                                         fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)kind7_life_offset);
-                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                                         kind7_frame_byte = 4;
                                                         if ((1 & count) == 0) {
                                                         } else {
@@ -2089,22 +1886,19 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                                     fx_stb(particle_ptr, (uint8_t)(uint16_t)((uint16_t)(base_color + (effect_kind_2 & 0x000F)) - 7));
                                                     fx_stb((uint16_t)(particle_ptr + 1), (uint8_t)0x0010);
                                                     kind6_count_less_one = (uint16_t)(effect_kind_2 - 1);
-                                                    kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                                    fx_r14(kind6_table_addr);
-                                                    kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                    fx_r14((uint16_t)(kind6_table_addr + 1));
+                                                    kind6_speed_x = (uint16_t)(int16_t)fx_spray_x(kind6_count_less_one);
                                                     kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                     fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                                    fx_stw((uint16_t)(particle_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
-                                                    kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), kind6_speed_x_half);
+                                                    kind6_speed_y = (uint16_t)(int16_t)fx_spray_y(kind6_count_less_one);
                                                     kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                                    fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                                    fx_stw((uint16_t)(particle_ptr + FXREC_POOL), kind6_speed_y_half);
+                                                    fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                                     kind6_seed_rot = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | ((uint32_t)8 + particle_ptr > 0xFFFF) << 15);
                                                     seed = (uint16_t)((uint16_t)(kind6_seed_rot + seed) + seed + ((uint32_t)kind6_seed_rot + seed > 0xFFFF));
                                                     kind6_life_offset = (uint16_t)((0x001F & seed) - 0x000F);
                                                     fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)kind6_life_offset);
-                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                                     kind6_frame_byte = 4;
                                                     if ((1 & count) == 0) {
                                                     } else {
@@ -2129,7 +1923,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                             fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                                             kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_ptr > 0xFFFF) << 15);
                                             kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                                            fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                                            fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                                             kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_ptr > 0xFFFF) << 15);
                                             kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                                             fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -2154,7 +1948,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                     fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                                     kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_ptr > 0xFFFF) << 15);
                                     kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                                    fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                                    fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                                     kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_ptr > 0xFFFF) << 15);
                                     kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                                     fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -2188,7 +1982,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
         }
         break;
     }
-    fx_stw(0x01D0, seed);
+    fx_work.effects_seed = seed;
     fx_unspill(stack);
     return (FxEffectsAddKindsResult){1};
 }
@@ -2217,7 +2011,7 @@ uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
     uint16_t drop_phase;
     uint16_t drops_left;
 
-    fx_stw(FX_INIT_2B94, weather);
+    fx_work.weather = weather;
     fx_spill(stack);
     drop_count = 0x0050;
     drop_ptr = 0x2864;
@@ -2245,8 +2039,8 @@ uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
             break;
         }
     }
-    fx_stw(FX_WEATHER_TURN, 0);
-    fx_stw(FX_WEATHER_DRIFT, 0);
+    fx_work.weather_turn = 0;
+    fx_work.weather_drift = 0;
     table_ptr = 0x2688;
     count_2 = 0x0030;
     for (;;) {
@@ -2278,9 +2072,8 @@ uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
  */
 uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16_t *stack)
 {
-    int run_lBC97 = 0;
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
+    int drop_x_in_box = 0;
+    int drop_y_in_box = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -2355,7 +2148,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
     uint16_t weather_colour;
@@ -2370,7 +2162,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
     uint16_t half_dx_minus_dy;
     uint16_t half_dy_minus_dx;
     uint16_t line_error_steep;
-    uint16_t recip_table_addr;
     uint16_t perspective_index;
     uint16_t view_center_y_new;
     uint16_t drop_extra_ptr_new;
@@ -2382,25 +2173,22 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
     uint16_t drop_z_ptr_after_x_reset;
     uint16_t drop_extra_ptr_after_y_reset;
 
-    init_2b94 = fx_ldw(FX_INIT_2B94);
+    init_2b94 = fx_work.weather;
     if (weather != init_2b94) {
         return FxWeatherReset(weather, stack);
     }
     if (weather == 1) {
-        run_lBC97 = 1;
     } else {
         if (weather == 2) {
-            run_lBC97 = 1;
         } else {
             return plot_y;
         }
     }
     fx_spill(stack);
     fx_weather_begin(weather);          /* the drops drawn at the window's pixels and across the view (fx_weather.c) */
-    effect_seed = fx_ldw(0x01D0);
+    effect_seed = fx_work.effects_seed;
     count = drops;
     if (drops != 0) {
-        fx_ramb(0);
         fx_romb(0x0014);
         fx_cmode(1);
         weather_ge_rain = (weather >= 1);
@@ -2409,17 +2197,17 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
             drift_mask = 0x003F;
             drift_bias = 0x001F;
             haze_x8 = 0x0028;
-            fx_stw(FX_WEATHER_COLOUR, 0x002A);
-            fx_stw(0x26FC, 0x001E);
+            fx_work.weather_colour = 0x002A;
+            fx_work.me_velocity = 0x001E;
         } else {
             seed_mask = 0x001F;
             drift_mask = 0x000F;
             drift_bias = 7;
             haze_x8 = 5;
-            fx_stw(FX_WEATHER_COLOUR, 0x0020);
-            fx_stw(0x26FC, 0x0064);
+            fx_work.weather_colour = 0x0020;
+            fx_work.me_velocity = 0x0064;
         }
-        plot_y = fx_ldw(FX_WEATHER_DRIFT);
+        plot_y = fx_work.weather_drift;
         seed_rotated = (uint16_t)((uint16_t)(effect_seed << 8 | effect_seed >> 8) >> 1 | weather_ge_rain << 15);
         seed_sum = (uint16_t)(seed_rotated + effect_seed);
         effect_seed = (uint16_t)(seed_sum + effect_seed + ((uint32_t)seed_rotated + effect_seed > 0xFFFF));
@@ -2427,20 +2215,20 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
         } else {
             plot_y = (uint16_t)(((uint16_t)(seed_sum >> 8) & drift_mask) - drift_bias);
         }
-        weather_drift = fx_ldw(FX_WEATHER_DRIFT);
-        fx_sbk((uint16_t)(fx_div2(fx_div2(fx_div2((uint16_t)(plot_y - weather_drift)))) + weather_drift));
-        param_00e0 = fx_ldw(GSU_PARAM_00E0);
-        weather_turn = fx_ldw(FX_WEATHER_TURN);
-        fx_stw(FX_WEATHER_TURN, param_00e0);
-        weather_drift_2 = fx_ldw(FX_WEATHER_DRIFT);
-        fx_stw(0x26F6, (uint16_t)((uint16_t)((uint16_t)~fx_div2(fx_div2(fx_div2(fx_div2(fx_div2((uint16_t)(param_00e0 - weather_turn)))))) + weather_drift_2) + 1));
-        fx_stw(FX_HAZE_X8, haze_x8);
-        me_record_ptr = fx_ldw(0x247A);
-        speed = fx_ldw((uint16_t)(me_record_ptr + FXREC_SPEED));
+        weather_drift = fx_work.weather_drift;
+        fx_work.weather_drift = (uint16_t)(fx_div2(fx_div2(fx_div2((uint16_t)(plot_y - weather_drift)))) + weather_drift);
+        param_00e0 = fx_work.view_angles[1];
+        weather_turn = fx_work.weather_turn;
+        fx_work.weather_turn = param_00e0;
+        weather_drift_2 = fx_work.weather_drift;
+        fx_work.turned_point[0] = (uint16_t)((uint16_t)((uint16_t)~fx_div2(fx_div2(fx_div2(fx_div2(fx_div2((uint16_t)(param_00e0 - weather_turn)))))) + weather_drift_2) + 1);
+        fx_work.turned_point[1] = haze_x8;
+        me_record_ptr = fx_work.view_record;
+        speed = fx_rec(me_record_ptr)->speed;
         if (!(speed & 0x8000)) {
             approach_speed = fx_div2(fx_div2((uint16_t)((uint16_t)~speed + 1)));
             seed_carry = (approach_speed & 1);
-            fx_stw(FX_ME_Z, fx_div2(approach_speed));
+            fx_work.turned_point[2] = fx_div2(approach_speed);
             drop_ptr = 0x2864;
             loop_addr = 0xBD52;
             for (;;) {
@@ -2448,14 +2236,14 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                 drop_life = (uint16_t)(int16_t)(int8_t)drop_life_raw;
                 drop_life_less_one = (uint16_t)(drop_life - 1);
                 if (drop_life == 0) {
-                    new_life = fx_ldw(0x26FC);
+                    new_life = fx_work.me_velocity;
                     fx_stb(drop_ptr, (uint8_t)new_life);
                     drop_colour_ptr = (uint16_t)(drop_ptr + 1);
                     seed_rotated_2 = (uint16_t)((uint16_t)(effect_seed << 8 | effect_seed >> 8) >> 1 | seed_carry << 15);
                     seed_sum_2 = (uint16_t)(seed_rotated_2 + effect_seed);
                     seed_carry_2 = ((uint32_t)seed_rotated_2 + effect_seed > 0xFFFF);
                     seed_next_1 = (uint16_t)(seed_sum_2 + effect_seed + seed_carry_2);
-                    weather_colour = fx_ldw(FX_WEATHER_COLOUR);
+                    weather_colour = fx_work.weather_colour;
                     fx_stb(drop_colour_ptr, (uint8_t)weather_colour);
                     drop_x_ptr_new = (uint16_t)(drop_colour_ptr + 1);
                     new_drop_z = (weather_colour & 0x01FF);
@@ -2464,7 +2252,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                     effect_seed = (uint16_t)(seed_sum_3 + seed_next_1 + ((uint32_t)seed_rotated_3 + seed_next_1 > 0xFFFF));
                     fx_stw(drop_x_ptr_new, (uint16_t)((seed_sum_3 & 0x03FF) - 0x01FF));
                     drop_y_ptr_new = (uint16_t)(drop_x_ptr_new + 2);
-                    view_center_y_new = fx_ldw(0x0036);
+                    view_center_y_new = fx_work.view_centre_y;
                     fx_stw(drop_y_ptr_new, (uint16_t)((uint16_t)~(uint16_t)(fx_div2(new_drop_z) + view_center_y_new) + 1));
                     drop_z_ptr_new = (uint16_t)(drop_y_ptr_new + 2);
                     fx_stw(drop_z_ptr_new, new_drop_z);
@@ -2479,7 +2267,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                         drop_colour = fx_ldb(drop_colour_ptr_move);
                         drop_x_ptr = (uint16_t)(drop_colour_ptr_move + 1);
                         fx_color((uint8_t)drop_colour);
-                        drift_x_delta = fx_ldw(0x26F6);
+                        drift_x_delta = fx_work.turned_point[0];
                         drop_x = fx_ldw(drop_x_ptr);
                         drop_y_ptr = (uint16_t)(drop_x_ptr + 2);
                         drop_x_moved = (uint16_t)(drop_x + drift_x_delta);
@@ -2487,10 +2275,10 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                             drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                             if (drop_x_over_max & 0x8000) {
-                                run_lBDDD = 1;
+                                drop_x_in_box = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 seed_carry = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -2500,21 +2288,21 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                             drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                             if (!(drop_x_biased & 0x8000)) {
-                                run_lBDDD = 1;
+                                drop_x_in_box = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 seed_carry = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
                                 drop_ptr = (uint16_t)(drop_z_ptr_after_x_reset + 2);
                             }
                         }
-                        if (run_lBDDD) {
-                            run_lBDDD = 0;
-                            fx_sbk(drop_x_wrapped);
+                        if (drop_x_in_box) {
+                            drop_x_in_box = 0;
+                            fx_stw(drop_x_ptr, drop_x_wrapped);
                             drop_x_clamped = drop_x_wrapped;
-                            haze_x8_2 = fx_ldw(FX_HAZE_X8);
+                            haze_x8_2 = fx_work.turned_point[1];
                             drop_y = fx_ldw(drop_y_ptr);
                             drop_z_ptr = (uint16_t)(drop_y_ptr + 2);
                             drop_y_moved = (uint16_t)(drop_y + haze_x8_2);
@@ -2522,10 +2310,10 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                                 drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                                 if (drop_y_over_max & 0x8000) {
-                                    run_lBE0C = 1;
+                                    drop_y_in_box = 1;
                                 } else {
                                     drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                                    fx_sbk(drop_y_low_bound);
+                                    fx_stw(drop_y_ptr, drop_y_low_bound);
                                     drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                     seed_carry = 1;
                                     fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -2535,48 +2323,44 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                                 drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                                 if (!(drop_y_biased & 0x8000)) {
-                                    run_lBE0C = 1;
+                                    drop_y_in_box = 1;
                                 } else {
                                     drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                                    fx_sbk(drop_y_low_bound);
+                                    fx_stw(drop_y_ptr, drop_y_low_bound);
                                     drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                     seed_carry = 1;
                                     fx_stw(drop_extra_ptr_after_y_reset, 0);
                                     drop_ptr = (uint16_t)(drop_extra_ptr_after_y_reset + 2);
                                 }
                             }
-                            if (run_lBE0C) {
-                                run_lBE0C = 0;
-                                fx_sbk(drop_y_wrapped);
+                            if (drop_y_in_box) {
+                                drop_y_in_box = 0;
+                                fx_stw(drop_y_ptr, drop_y_wrapped);
                                 drop_y_clamped = drop_y_wrapped;
-                                me_z = fx_ldw(FX_ME_Z);
+                                me_z = fx_work.turned_point[2];
                                 drop_z = fx_ldw(drop_z_ptr);
                                 drop_extra_ptr = (uint16_t)(drop_z_ptr + 2);
                                 drop_z_moved = (uint16_t)(drop_z + me_z);
                                 if (!(drop_z_moved & 0x8000)) {
                                     if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                                        fx_sbk(drop_z_moved);
+                                        fx_stw(drop_z_ptr, drop_z_moved);
                                         perspective_index = (uint16_t)(drop_z_moved + 0x012C);
-                                        recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                                        fx_r14(recip_table_addr);
-                                        recip_low_byte = fx_getb();
-                                        fx_r14((uint16_t)(recip_table_addr + 1));
-                                        recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                                        recip_scale = fx_depth_scale(perspective_index);
                                         /* the drop drawn from where its move began to where it ended */
                                         fx_weather_drop((int16_t)drop_x, (int16_t)drop_y, drop_z, (int16_t)drop_x_clamped, (int16_t)drop_y_clamped, drop_z_moved);
                                         screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
-                                        view_center_x = fx_ldw(0x0034);
+                                        view_center_x = fx_work.view_centre_x;
                                         screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
-                                        clip_left = fx_ldw(0x0038);
+                                        clip_left = fx_work.view_left;
                                         if ((uint16_t)(clip_left - screen_x) & 0x8000) {
-                                            clip_right = fx_ldw(0x003A);
+                                            clip_right = fx_work.view_right;
                                             if (!((uint16_t)((uint16_t)(clip_right - screen_x) - 2) & 0x8000)) {
                                                 screen_y_prod = (uint32_t)((int32_t)(int16_t)drop_y_clamped * (int16_t)recip_scale);
-                                                view_center_y = fx_ldw(0x0036);
+                                                view_center_y = fx_work.view_centre_y;
                                                 plot_y = (uint16_t)((uint16_t)(view_center_y + (uint16_t)((uint16_t)(screen_y_prod >> 16) << 1 | (int)(screen_y_prod >> 15 & 1))) - 0x0014);
-                                                clip_top = fx_ldw(0x003C);
+                                                clip_top = fx_work.view_top;
                                                 if ((uint16_t)(clip_top - plot_y) & 0x8000) {
-                                                    clip_bottom = fx_ldw(0x003E);
+                                                    clip_bottom = fx_work.view_bottom;
                                                     if (!((uint16_t)((uint16_t)(clip_bottom - plot_y) - 4) & 0x8000)) {
                                                         seed_carry = (weather >= 1);
                                                         if (weather == 1) {
@@ -2700,14 +2484,14 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                         }
                                     } else {
                                         drop_z_bound = 0;
-                                        fx_sbk(drop_z_bound);
+                                        fx_stw(drop_z_ptr, drop_z_bound);
                                         seed_carry = 1;
                                         fx_stw(drop_extra_ptr, 0);
                                         drop_ptr = (uint16_t)(drop_extra_ptr + 2);
                                     }
                                 } else {
                                     drop_z_bound = 0x01FF;
-                                    fx_sbk(drop_z_bound);
+                                    fx_stw(drop_z_ptr, drop_z_bound);
                                     seed_carry = 1;
                                     fx_stw(drop_extra_ptr, 0);
                                     drop_ptr = (uint16_t)(drop_extra_ptr + 2);
@@ -2727,12 +2511,10 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                     break;
                 }
             }
-        } else {
         }
-    } else {
     }
     fx_weather_end();
-    fx_stw(0x01D0, effect_seed);
+    fx_work.effects_seed = effect_seed;
     fx_unspill(stack);
     return plot_y;
 }
@@ -2751,8 +2533,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
  */
 FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t *stack, uint16_t weather_kind, uint16_t count, int past_drop_end)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -2811,7 +2591,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -2825,7 +2604,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
     uint16_t half_dx_minus_dy;
     uint16_t half_dy_minus_dx;
     uint16_t line_error_steep;
-    uint16_t recip_table_addr;
     uint16_t perspective_index;
     uint16_t view_center_y_new;
     uint16_t drop_extra_ptr_new;
@@ -2844,14 +2622,14 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
             drop_life = (uint16_t)(int16_t)(int8_t)drop_life_raw;
             drop_life_less_one = (uint16_t)(drop_life - 1);
             if (drop_life == 0) {
-                new_life = fx_ldw(0x26FC);
+                new_life = fx_work.me_velocity;
                 fx_stb(drop_at, (uint8_t)new_life);
                 drop_colour_ptr = (uint16_t)(drop_at + 1);
                 seed_rotated_2 = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | past_drop_end << 15);
                 seed_sum_2 = (uint16_t)(seed_rotated_2 + seed);
                 seed_carry_2 = ((uint32_t)seed_rotated_2 + seed > 0xFFFF);
                 seed_next_1 = (uint16_t)(seed_sum_2 + seed + seed_carry_2);
-                weather_colour = fx_ldw(FX_WEATHER_COLOUR);
+                weather_colour = fx_work.weather_colour;
                 fx_stb(drop_colour_ptr, (uint8_t)weather_colour);
                 drop_x_ptr_new = (uint16_t)(drop_colour_ptr + 1);
                 new_drop_z = (weather_colour & 0x01FF);
@@ -2860,7 +2638,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                 seed = (uint16_t)(seed_sum_3 + seed_next_1 + ((uint32_t)seed_rotated_3 + seed_next_1 > 0xFFFF));
                 fx_stw(drop_x_ptr_new, (uint16_t)((seed_sum_3 & 0x03FF) - 0x01FF));
                 drop_y_ptr_new = (uint16_t)(drop_x_ptr_new + 2);
-                view_center_y_new = fx_ldw(0x0036);
+                view_center_y_new = fx_work.view_centre_y;
                 fx_stw(drop_y_ptr_new, (uint16_t)((uint16_t)~(uint16_t)(fx_div2(new_drop_z) + view_center_y_new) + 1));
                 drop_z_ptr_new = (uint16_t)(drop_y_ptr_new + 2);
                 fx_stw(drop_z_ptr_new, new_drop_z);
@@ -2876,7 +2654,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                     drop_colour = fx_ldb(drop_colour_ptr_move);
                     drop_x_ptr = (uint16_t)(drop_colour_ptr_move + 1);
                     fx_color((uint8_t)drop_colour);
-                    drift_x_delta = fx_ldw(0x26F6);
+                    drift_x_delta = fx_work.turned_point[0];
                     drop_x = fx_ldw(drop_x_ptr);
                     drop_y_ptr = (uint16_t)(drop_x_ptr + 2);
                     drop_x_moved = (uint16_t)(drop_x + drift_x_delta);
@@ -2884,10 +2662,9 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -2898,10 +2675,9 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -2909,9 +2685,9 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
-                    haze_x8 = fx_ldw(FX_HAZE_X8);
+                    haze_x8 = fx_work.turned_point[1];
                     drop_y = fx_ldw(drop_y_ptr);
                     drop_z_ptr = (uint16_t)(drop_y_ptr + 2);
                     drop_y_moved = (uint16_t)(drop_y + haze_x8);
@@ -2919,10 +2695,9 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -2933,10 +2708,9 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -2944,34 +2718,30 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
-                    me_z = fx_ldw(FX_ME_Z);
+                    me_z = fx_work.turned_point[2];
                     drop_z = fx_ldw(drop_z_ptr);
                     drop_extra_ptr = (uint16_t)(drop_z_ptr + 2);
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
-                            recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_depth_scale(perspective_index);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
-                            view_center_x = fx_ldw(0x0034);
+                            view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
-                            clip_left = fx_ldw(0x0038);
+                            clip_left = fx_work.view_left;
                             if ((uint16_t)(clip_left - screen_x) & 0x8000) {
-                                clip_right = fx_ldw(0x003A);
+                                clip_right = fx_work.view_right;
                                 if (!((uint16_t)((uint16_t)(clip_right - screen_x) - 2) & 0x8000)) {
                                     screen_y_prod = (uint32_t)((int32_t)(int16_t)drop_y_clamped * (int16_t)recip_scale);
-                                    view_center_y = fx_ldw(0x0036);
+                                    view_center_y = fx_work.view_centre_y;
                                     screen_y_top = (uint16_t)((uint16_t)(view_center_y + (uint16_t)((uint16_t)(screen_y_prod >> 16) << 1 | (int)(screen_y_prod >> 15 & 1))) - 0x0014);
-                                    clip_top = fx_ldw(0x003C);
+                                    clip_top = fx_work.view_top;
                                     if ((uint16_t)(clip_top - screen_y_top) & 0x8000) {
-                                        clip_bottom = fx_ldw(0x003E);
+                                        clip_bottom = fx_work.view_bottom;
                                         if (!((uint16_t)((uint16_t)(clip_bottom - screen_y_top) - 4) & 0x8000)) {
                                             past_drop_end = (weather_kind >= 1);
                                             if (weather_kind == 1) {
@@ -3103,7 +2873,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3111,7 +2881,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3128,7 +2898,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
             break;
         }
     }
-    fx_stw(0x01D0, seed);
+    fx_work.effects_seed = seed;
     fx_unspill(stack);
     return (FxWeatherUnusedResult){1};
 }
@@ -3145,8 +2915,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
  */
 FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, uint16_t *stack, uint16_t weather_kind, uint16_t count, int past_drop_end)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -3205,7 +2973,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -3219,7 +2986,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
     uint16_t half_dx_minus_dy;
     uint16_t half_dy_minus_dx;
     uint16_t line_error_steep;
-    uint16_t recip_table_addr;
     uint16_t perspective_index;
     uint16_t view_center_y_new;
     uint16_t drop_extra_ptr_new;
@@ -3238,14 +3004,14 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
             drop_life = (uint16_t)(int16_t)(int8_t)drop_life_raw;
             drop_life_less_one = (uint16_t)(drop_life - 1);
             if (drop_life == 0) {
-                new_life = fx_ldw(0x26FC);
+                new_life = fx_work.me_velocity;
                 fx_stb(drop_at, (uint8_t)new_life);
                 drop_colour_ptr = (uint16_t)(drop_at + 1);
                 seed_rotated_2 = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | past_drop_end << 15);
                 seed_sum_2 = (uint16_t)(seed_rotated_2 + seed);
                 seed_carry_2 = ((uint32_t)seed_rotated_2 + seed > 0xFFFF);
                 seed_next_1 = (uint16_t)(seed_sum_2 + seed + seed_carry_2);
-                weather_colour = fx_ldw(FX_WEATHER_COLOUR);
+                weather_colour = fx_work.weather_colour;
                 fx_stb(drop_colour_ptr, (uint8_t)weather_colour);
                 drop_x_ptr_new = (uint16_t)(drop_colour_ptr + 1);
                 new_drop_z = (weather_colour & 0x01FF);
@@ -3254,7 +3020,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                 seed = (uint16_t)(seed_sum_3 + seed_next_1 + ((uint32_t)seed_rotated_3 + seed_next_1 > 0xFFFF));
                 fx_stw(drop_x_ptr_new, (uint16_t)((seed_sum_3 & 0x03FF) - 0x01FF));
                 drop_y_ptr_new = (uint16_t)(drop_x_ptr_new + 2);
-                view_center_y_new = fx_ldw(0x0036);
+                view_center_y_new = fx_work.view_centre_y;
                 fx_stw(drop_y_ptr_new, (uint16_t)((uint16_t)~(uint16_t)(fx_div2(new_drop_z) + view_center_y_new) + 1));
                 drop_z_ptr_new = (uint16_t)(drop_y_ptr_new + 2);
                 fx_stw(drop_z_ptr_new, new_drop_z);
@@ -3270,7 +3036,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                     drop_colour = fx_ldb(drop_colour_ptr_move);
                     drop_x_ptr = (uint16_t)(drop_colour_ptr_move + 1);
                     fx_color((uint8_t)drop_colour);
-                    drift_x_delta = fx_ldw(0x26F6);
+                    drift_x_delta = fx_work.turned_point[0];
                     drop_x = fx_ldw(drop_x_ptr);
                     drop_y_ptr = (uint16_t)(drop_x_ptr + 2);
                     drop_x_moved = (uint16_t)(drop_x + drift_x_delta);
@@ -3278,10 +3044,9 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3292,10 +3057,9 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3303,9 +3067,9 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
-                    haze_x8 = fx_ldw(FX_HAZE_X8);
+                    haze_x8 = fx_work.turned_point[1];
                     drop_y = fx_ldw(drop_y_ptr);
                     drop_z_ptr = (uint16_t)(drop_y_ptr + 2);
                     drop_y_moved = (uint16_t)(drop_y + haze_x8);
@@ -3313,10 +3077,9 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3327,10 +3090,9 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3338,34 +3100,30 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
-                    me_z = fx_ldw(FX_ME_Z);
+                    me_z = fx_work.turned_point[2];
                     drop_z = fx_ldw(drop_z_ptr);
                     drop_extra_ptr = (uint16_t)(drop_z_ptr + 2);
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
-                            recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_depth_scale(perspective_index);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
-                            view_center_x = fx_ldw(0x0034);
+                            view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
-                            clip_left = fx_ldw(0x0038);
+                            clip_left = fx_work.view_left;
                             if ((uint16_t)(clip_left - screen_x) & 0x8000) {
-                                clip_right = fx_ldw(0x003A);
+                                clip_right = fx_work.view_right;
                                 if (!((uint16_t)((uint16_t)(clip_right - screen_x) - 2) & 0x8000)) {
                                     screen_y_prod = (uint32_t)((int32_t)(int16_t)drop_y_clamped * (int16_t)recip_scale);
-                                    view_center_y = fx_ldw(0x0036);
+                                    view_center_y = fx_work.view_centre_y;
                                     screen_y_top = (uint16_t)((uint16_t)(view_center_y + (uint16_t)((uint16_t)(screen_y_prod >> 16) << 1 | (int)(screen_y_prod >> 15 & 1))) - 0x0014);
-                                    clip_top = fx_ldw(0x003C);
+                                    clip_top = fx_work.view_top;
                                     if ((uint16_t)(clip_top - screen_y_top) & 0x8000) {
-                                        clip_bottom = fx_ldw(0x003E);
+                                        clip_bottom = fx_work.view_bottom;
                                         if (!((uint16_t)((uint16_t)(clip_bottom - screen_y_top) - 4) & 0x8000)) {
                                             past_drop_end = (weather_kind >= 1);
                                             if (weather_kind == 1) {
@@ -3497,7 +3255,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3505,7 +3263,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3522,7 +3280,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
             break;
         }
     }
-    fx_stw(0x01D0, seed);
+    fx_work.effects_seed = seed;
     fx_unspill(stack);
     return (FxWeatherUnusedLoopResult){1};
 }
@@ -3539,8 +3297,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
  */
 FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, uint16_t *stack, uint16_t weather_kind, uint16_t count)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -3602,7 +3358,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -3616,7 +3371,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
     uint16_t half_dx_minus_dy;
     uint16_t half_dy_minus_dx;
     uint16_t line_error_steep;
-    uint16_t recip_table_addr;
     uint16_t perspective_index;
     uint16_t view_center_y_new;
     uint16_t drop_extra_ptr_new;
@@ -3630,7 +3384,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
 
     drop_minus_10 = (uint16_t)(drop - 0x000A);
     past_drop_end = ((uint32_t)drop_minus_10 + 6 > 0xFFFF);
-    fx_stw((uint16_t)(drop_minus_10 + FXREC_ALL_PREV), 0);
+    fx_stw((uint16_t)(drop_minus_10 + 0x0006), 0);
     drop_at = drop;
     for (;;) {
         count = (uint16_t)(count - 1);
@@ -3639,14 +3393,14 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
             drop_life = (uint16_t)(int16_t)(int8_t)drop_life_raw;
             drop_life_less_one = (uint16_t)(drop_life - 1);
             if (drop_life == 0) {
-                new_life = fx_ldw(0x26FC);
+                new_life = fx_work.me_velocity;
                 fx_stb(drop_at, (uint8_t)new_life);
                 drop_colour_ptr = (uint16_t)(drop_at + 1);
                 seed_rotated_2 = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | past_drop_end << 15);
                 seed_sum_2 = (uint16_t)(seed_rotated_2 + seed);
                 seed_carry_2 = ((uint32_t)seed_rotated_2 + seed > 0xFFFF);
                 seed_next_1 = (uint16_t)(seed_sum_2 + seed + seed_carry_2);
-                weather_colour = fx_ldw(FX_WEATHER_COLOUR);
+                weather_colour = fx_work.weather_colour;
                 fx_stb(drop_colour_ptr, (uint8_t)weather_colour);
                 drop_x_ptr_new = (uint16_t)(drop_colour_ptr + 1);
                 new_drop_z = (weather_colour & 0x01FF);
@@ -3655,7 +3409,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                 seed = (uint16_t)(seed_sum_3 + seed_next_1 + ((uint32_t)seed_rotated_3 + seed_next_1 > 0xFFFF));
                 fx_stw(drop_x_ptr_new, (uint16_t)((seed_sum_3 & 0x03FF) - 0x01FF));
                 drop_y_ptr_new = (uint16_t)(drop_x_ptr_new + 2);
-                view_center_y_new = fx_ldw(0x0036);
+                view_center_y_new = fx_work.view_centre_y;
                 fx_stw(drop_y_ptr_new, (uint16_t)((uint16_t)~(uint16_t)(fx_div2(new_drop_z) + view_center_y_new) + 1));
                 drop_z_ptr_new = (uint16_t)(drop_y_ptr_new + 2);
                 fx_stw(drop_z_ptr_new, new_drop_z);
@@ -3671,7 +3425,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                     drop_colour = fx_ldb(drop_colour_ptr_move);
                     drop_x_ptr = (uint16_t)(drop_colour_ptr_move + 1);
                     fx_color((uint8_t)drop_colour);
-                    drift_x_delta = fx_ldw(0x26F6);
+                    drift_x_delta = fx_work.turned_point[0];
                     drop_x = fx_ldw(drop_x_ptr);
                     drop_y_ptr = (uint16_t)(drop_x_ptr + 2);
                     drop_x_moved = (uint16_t)(drop_x + drift_x_delta);
@@ -3679,10 +3433,9 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3693,10 +3446,9 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -3704,9 +3456,9 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
-                    haze_x8 = fx_ldw(FX_HAZE_X8);
+                    haze_x8 = fx_work.turned_point[1];
                     drop_y = fx_ldw(drop_y_ptr);
                     drop_z_ptr = (uint16_t)(drop_y_ptr + 2);
                     drop_y_moved = (uint16_t)(drop_y + haze_x8);
@@ -3714,10 +3466,9 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3728,10 +3479,9 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -3739,34 +3489,30 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
-                    me_z = fx_ldw(FX_ME_Z);
+                    me_z = fx_work.turned_point[2];
                     drop_z = fx_ldw(drop_z_ptr);
                     drop_extra_ptr = (uint16_t)(drop_z_ptr + 2);
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
-                            recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_depth_scale(perspective_index);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
-                            view_center_x = fx_ldw(0x0034);
+                            view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
-                            clip_left = fx_ldw(0x0038);
+                            clip_left = fx_work.view_left;
                             if ((uint16_t)(clip_left - screen_x) & 0x8000) {
-                                clip_right = fx_ldw(0x003A);
+                                clip_right = fx_work.view_right;
                                 if (!((uint16_t)((uint16_t)(clip_right - screen_x) - 2) & 0x8000)) {
                                     screen_y_prod = (uint32_t)((int32_t)(int16_t)drop_y_clamped * (int16_t)recip_scale);
-                                    view_center_y = fx_ldw(0x0036);
+                                    view_center_y = fx_work.view_centre_y;
                                     screen_y_top = (uint16_t)((uint16_t)(view_center_y + (uint16_t)((uint16_t)(screen_y_prod >> 16) << 1 | (int)(screen_y_prod >> 15 & 1))) - 0x0014);
-                                    clip_top = fx_ldw(0x003C);
+                                    clip_top = fx_work.view_top;
                                     if ((uint16_t)(clip_top - screen_y_top) & 0x8000) {
-                                        clip_bottom = fx_ldw(0x003E);
+                                        clip_bottom = fx_work.view_bottom;
                                         if (!((uint16_t)((uint16_t)(clip_bottom - screen_y_top) - 4) & 0x8000)) {
                                             past_drop_end = (weather_kind >= 1);
                                             if (weather_kind == 1) {
@@ -3898,7 +3644,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3906,7 +3652,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -3923,7 +3669,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
             break;
         }
     }
-    fx_stw(0x01D0, seed);
+    fx_work.effects_seed = seed;
     fx_unspill(stack);
     return (FxWeatherUnusedClearResult){1};
 }
@@ -3940,8 +3686,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
  */
 FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint16_t *stack, uint16_t weather_kind, uint16_t count)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -4003,7 +3747,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -4017,7 +3760,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
     uint16_t half_dx_minus_dy;
     uint16_t half_dy_minus_dx;
     uint16_t line_error_steep;
-    uint16_t recip_table_addr;
     uint16_t perspective_index;
     uint16_t view_center_y_new;
     uint16_t drop_extra_ptr_new;
@@ -4031,7 +3773,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
 
     drop_minus_10 = (uint16_t)(drop - 0x000A);
     past_drop_end = ((uint32_t)drop_minus_10 + 6 > 0xFFFF);
-    fx_stw((uint16_t)(drop_minus_10 + FXREC_ALL_PREV), 0x01FF);
+    fx_stw((uint16_t)(drop_minus_10 + 0x0006), 0x01FF);
     drop_at = drop;
     for (;;) {
         count = (uint16_t)(count - 1);
@@ -4040,14 +3782,14 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
             drop_life = (uint16_t)(int16_t)(int8_t)drop_life_raw;
             drop_life_less_one = (uint16_t)(drop_life - 1);
             if (drop_life == 0) {
-                new_life = fx_ldw(0x26FC);
+                new_life = fx_work.me_velocity;
                 fx_stb(drop_at, (uint8_t)new_life);
                 drop_colour_ptr = (uint16_t)(drop_at + 1);
                 seed_rotated_2 = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | past_drop_end << 15);
                 seed_sum_2 = (uint16_t)(seed_rotated_2 + seed);
                 seed_carry_2 = ((uint32_t)seed_rotated_2 + seed > 0xFFFF);
                 seed_next_1 = (uint16_t)(seed_sum_2 + seed + seed_carry_2);
-                weather_colour = fx_ldw(FX_WEATHER_COLOUR);
+                weather_colour = fx_work.weather_colour;
                 fx_stb(drop_colour_ptr, (uint8_t)weather_colour);
                 drop_x_ptr_new = (uint16_t)(drop_colour_ptr + 1);
                 new_drop_z = (weather_colour & 0x01FF);
@@ -4056,7 +3798,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                 seed = (uint16_t)(seed_sum_3 + seed_next_1 + ((uint32_t)seed_rotated_3 + seed_next_1 > 0xFFFF));
                 fx_stw(drop_x_ptr_new, (uint16_t)((seed_sum_3 & 0x03FF) - 0x01FF));
                 drop_y_ptr_new = (uint16_t)(drop_x_ptr_new + 2);
-                view_center_y_new = fx_ldw(0x0036);
+                view_center_y_new = fx_work.view_centre_y;
                 fx_stw(drop_y_ptr_new, (uint16_t)((uint16_t)~(uint16_t)(fx_div2(new_drop_z) + view_center_y_new) + 1));
                 drop_z_ptr_new = (uint16_t)(drop_y_ptr_new + 2);
                 fx_stw(drop_z_ptr_new, new_drop_z);
@@ -4072,7 +3814,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                     drop_colour = fx_ldb(drop_colour_ptr_move);
                     drop_x_ptr = (uint16_t)(drop_colour_ptr_move + 1);
                     fx_color((uint8_t)drop_colour);
-                    drift_x_delta = fx_ldw(0x26F6);
+                    drift_x_delta = fx_work.turned_point[0];
                     drop_x = fx_ldw(drop_x_ptr);
                     drop_y_ptr = (uint16_t)(drop_x_ptr + 2);
                     drop_x_moved = (uint16_t)(drop_x + drift_x_delta);
@@ -4080,10 +3822,9 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4094,10 +3835,9 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                            fx_sbk(drop_x_low_bound);
+                            fx_stw(drop_x_ptr, drop_x_low_bound);
                             drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                             past_drop_end = 1;
                             fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4105,9 +3845,9 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             continue;
                         }
                     }
-                    fx_sbk(drop_x_wrapped);
+                    fx_stw(drop_x_ptr, drop_x_wrapped);
                     drop_x_clamped = drop_x_wrapped;
-                    haze_x8 = fx_ldw(FX_HAZE_X8);
+                    haze_x8 = fx_work.turned_point[1];
                     drop_y = fx_ldw(drop_y_ptr);
                     drop_z_ptr = (uint16_t)(drop_y_ptr + 2);
                     drop_y_moved = (uint16_t)(drop_y + haze_x8);
@@ -4115,10 +3855,9 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4129,10 +3868,9 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                            fx_sbk(drop_y_low_bound);
+                            fx_stw(drop_y_ptr, drop_y_low_bound);
                             drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4140,34 +3878,30 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             continue;
                         }
                     }
-                    fx_sbk(drop_y_wrapped);
+                    fx_stw(drop_y_ptr, drop_y_wrapped);
                     drop_y_clamped = drop_y_wrapped;
-                    me_z = fx_ldw(FX_ME_Z);
+                    me_z = fx_work.turned_point[2];
                     drop_z = fx_ldw(drop_z_ptr);
                     drop_extra_ptr = (uint16_t)(drop_z_ptr + 2);
                     drop_z_moved = (uint16_t)(drop_z + me_z);
                     if (!(drop_z_moved & 0x8000)) {
                         if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                            fx_sbk(drop_z_moved);
+                            fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
-                            recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_depth_scale(perspective_index);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
-                            view_center_x = fx_ldw(0x0034);
+                            view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
-                            clip_left = fx_ldw(0x0038);
+                            clip_left = fx_work.view_left;
                             if ((uint16_t)(clip_left - screen_x) & 0x8000) {
-                                clip_right = fx_ldw(0x003A);
+                                clip_right = fx_work.view_right;
                                 if (!((uint16_t)((uint16_t)(clip_right - screen_x) - 2) & 0x8000)) {
                                     screen_y_prod = (uint32_t)((int32_t)(int16_t)drop_y_clamped * (int16_t)recip_scale);
-                                    view_center_y = fx_ldw(0x0036);
+                                    view_center_y = fx_work.view_centre_y;
                                     screen_y_top = (uint16_t)((uint16_t)(view_center_y + (uint16_t)((uint16_t)(screen_y_prod >> 16) << 1 | (int)(screen_y_prod >> 15 & 1))) - 0x0014);
-                                    clip_top = fx_ldw(0x003C);
+                                    clip_top = fx_work.view_top;
                                     if ((uint16_t)(clip_top - screen_y_top) & 0x8000) {
-                                        clip_bottom = fx_ldw(0x003E);
+                                        clip_bottom = fx_work.view_bottom;
                                         if (!((uint16_t)((uint16_t)(clip_bottom - screen_y_top) - 4) & 0x8000)) {
                                             past_drop_end = (weather_kind >= 1);
                                             if (weather_kind == 1) {
@@ -4299,7 +4033,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             }
                         } else {
                             drop_z_bound = 0;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_extra_ptr, 0);
                             drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -4307,7 +4041,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         }
                     } else {
                         drop_z_bound = 0x01FF;
-                        fx_sbk(drop_z_bound);
+                        fx_stw(drop_z_ptr, drop_z_bound);
                         past_drop_end = 1;
                         fx_stw(drop_extra_ptr, 0);
                         drop_at = (uint16_t)(drop_extra_ptr + 2);
@@ -4324,7 +4058,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
             break;
         }
     }
-    fx_stw(0x01D0, seed);
+    fx_work.effects_seed = seed;
     fx_unspill(stack);
     return (FxWeatherUnusedFullResult){1};
 }
@@ -4343,8 +4077,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
  */
 FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint16_t *stack, uint16_t weather_kind, uint16_t count)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     int escape = 0;                    /* a way out of loops within loops */
     uint16_t dx;
     uint16_t dy;
@@ -4405,7 +4137,6 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -4419,7 +4150,6 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
     uint16_t half_dx_minus_dy;
     uint16_t half_dy_minus_dx;
     uint16_t line_error_steep;
-    uint16_t recip_table_addr;
     uint16_t perspective_index;
     uint16_t view_center_y_new;
     uint16_t drop_extra_ptr_new;
@@ -4442,14 +4172,14 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                 drop_life = (uint16_t)(int16_t)(int8_t)drop_life_raw;
                 drop_life_less_one = (uint16_t)(drop_life - 1);
                 if (drop_life == 0) {
-                    new_life = fx_ldw(0x26FC);
+                    new_life = fx_work.me_velocity;
                     fx_stb(drop_at, (uint8_t)new_life);
                     drop_colour_ptr = (uint16_t)(drop_at + 1);
                     seed_rotated_2 = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | past_drop_end << 15);
                     seed_sum_2 = (uint16_t)(seed_rotated_2 + seed);
                     seed_carry_2 = ((uint32_t)seed_rotated_2 + seed > 0xFFFF);
                     seed_next_1 = (uint16_t)(seed_sum_2 + seed + seed_carry_2);
-                    weather_colour = fx_ldw(FX_WEATHER_COLOUR);
+                    weather_colour = fx_work.weather_colour;
                     fx_stb(drop_colour_ptr, (uint8_t)weather_colour);
                     drop_x_ptr_new = (uint16_t)(drop_colour_ptr + 1);
                     new_drop_z = (weather_colour & 0x01FF);
@@ -4458,7 +4188,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                     seed = (uint16_t)(seed_sum_3 + seed_next_1 + ((uint32_t)seed_rotated_3 + seed_next_1 > 0xFFFF));
                     fx_stw(drop_x_ptr_new, (uint16_t)((seed_sum_3 & 0x03FF) - 0x01FF));
                     drop_y_ptr_new = (uint16_t)(drop_x_ptr_new + 2);
-                    view_center_y_new = fx_ldw(0x0036);
+                    view_center_y_new = fx_work.view_centre_y;
                     fx_stw(drop_y_ptr_new, (uint16_t)((uint16_t)~(uint16_t)(fx_div2(new_drop_z) + view_center_y_new) + 1));
                     drop_z_ptr_new = (uint16_t)(drop_y_ptr_new + 2);
                     fx_stw(drop_z_ptr_new, new_drop_z);
@@ -4474,7 +4204,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                         drop_colour = fx_ldb(drop_colour_ptr_move);
                         drop_x_ptr = (uint16_t)(drop_colour_ptr_move + 1);
                         fx_color((uint8_t)drop_colour);
-                        drift_x_delta = fx_ldw(0x26F6);
+                        drift_x_delta = fx_work.turned_point[0];
                         drop_x = fx_ldw(drop_x_ptr);
                         drop_y_ptr = (uint16_t)(drop_x_ptr + 2);
                         drop_x_moved = (uint16_t)(drop_x + drift_x_delta);
@@ -4482,10 +4212,9 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                             if (drop_x_over_max & 0x8000) {
-                                run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 past_drop_end = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4496,10 +4225,9 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                             if (!(drop_x_biased & 0x8000)) {
-                                run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)(0 + 0x01FE);
-                                fx_sbk(drop_x_low_bound);
+                                fx_stw(drop_x_ptr, drop_x_low_bound);
                                 drop_z_ptr_after_x_reset = (uint16_t)(drop_y_ptr + 4);
                                 past_drop_end = 1;
                                 fx_stw(drop_z_ptr_after_x_reset, 0);
@@ -4507,9 +4235,9 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 continue;
                             }
                         }
-                        fx_sbk(drop_x_wrapped);
+                        fx_stw(drop_x_ptr, drop_x_wrapped);
                         drop_x_clamped = drop_x_wrapped;
-                        haze_x8 = fx_ldw(FX_HAZE_X8);
+                        haze_x8 = fx_work.turned_point[1];
                         drop_y = fx_ldw(drop_y_ptr);
                         drop_z_ptr = (uint16_t)(drop_y_ptr + 2);
                         drop_y_moved = (uint16_t)(drop_y + haze_x8);
@@ -4517,10 +4245,9 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                             drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                             if (drop_y_over_max & 0x8000) {
-                                run_lBE0C = 1;
                             } else {
                                 drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
-                                fx_sbk(drop_y_low_bound);
+                                fx_stw(drop_y_ptr, drop_y_low_bound);
                                 drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                 past_drop_end = 1;
                                 fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4531,10 +4258,9 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                             drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                             if (!(drop_y_biased & 0x8000)) {
-                                run_lBE0C = 1;
                             } else {
                                 drop_y_low_bound = (uint16_t)(0 + 0x00FE);
-                                fx_sbk(drop_y_low_bound);
+                                fx_stw(drop_y_ptr, drop_y_low_bound);
                                 drop_extra_ptr_after_y_reset = (uint16_t)(drop_z_ptr + 2);
                                 past_drop_end = 1;
                                 fx_stw(drop_extra_ptr_after_y_reset, 0);
@@ -4542,34 +4268,30 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 continue;
                             }
                         }
-                        fx_sbk(drop_y_wrapped);
+                        fx_stw(drop_y_ptr, drop_y_wrapped);
                         drop_y_clamped = drop_y_wrapped;
-                        me_z = fx_ldw(FX_ME_Z);
+                        me_z = fx_work.turned_point[2];
                         drop_z = fx_ldw(drop_z_ptr);
                         drop_ptr = (uint16_t)(drop_z_ptr + 2);
                         drop_z_moved = (uint16_t)(drop_z + me_z);
                         if (!(drop_z_moved & 0x8000)) {
                             if ((uint16_t)(drop_z_moved - 0x01FF) & 0x8000) {
-                                fx_sbk(drop_z_moved);
+                                fx_stw(drop_z_ptr, drop_z_moved);
                                 perspective_index = (uint16_t)(drop_z_moved + 0x012C);
-                                recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                                fx_r14(recip_table_addr);
-                                recip_low_byte = fx_getb();
-                                fx_r14((uint16_t)(recip_table_addr + 1));
-                                recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                                recip_scale = fx_depth_scale(perspective_index);
                                 screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
-                                view_center_x = fx_ldw(0x0034);
+                                view_center_x = fx_work.view_centre_x;
                                 screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
-                                clip_left = fx_ldw(0x0038);
+                                clip_left = fx_work.view_left;
                                 if ((uint16_t)(clip_left - screen_x) & 0x8000) {
-                                    clip_right = fx_ldw(0x003A);
+                                    clip_right = fx_work.view_right;
                                     if (!((uint16_t)((uint16_t)(clip_right - screen_x) - 2) & 0x8000)) {
                                         screen_y_prod = (uint32_t)((int32_t)(int16_t)drop_y_clamped * (int16_t)recip_scale);
-                                        view_center_y = fx_ldw(0x0036);
+                                        view_center_y = fx_work.view_centre_y;
                                         screen_y_top = (uint16_t)((uint16_t)(view_center_y + (uint16_t)((uint16_t)(screen_y_prod >> 16) << 1 | (int)(screen_y_prod >> 15 & 1))) - 0x0014);
-                                        clip_top = fx_ldw(0x003C);
+                                        clip_top = fx_work.view_top;
                                         if ((uint16_t)(clip_top - screen_y_top) & 0x8000) {
-                                            clip_bottom = fx_ldw(0x003E);
+                                            clip_bottom = fx_work.view_bottom;
                                             if (!((uint16_t)((uint16_t)(clip_bottom - screen_y_top) - 4) & 0x8000)) {
                                                 past_drop_end = (weather_kind >= 1);
                                                 if (weather_kind == 1) {
@@ -4694,7 +4416,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 }
                             } else {
                                 drop_z_bound = 0;
-                                fx_sbk(drop_z_bound);
+                                fx_stw(drop_z_ptr, drop_z_bound);
                                 past_drop_end = 1;
                                 fx_stw(drop_ptr, 0);
                                 drop_at = (uint16_t)(drop_ptr + 2);
@@ -4702,7 +4424,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             }
                         } else {
                             drop_z_bound = 0x01FF;
-                            fx_sbk(drop_z_bound);
+                            fx_stw(drop_z_ptr, drop_z_bound);
                             past_drop_end = 1;
                             fx_stw(drop_ptr, 0);
                             drop_at = (uint16_t)(drop_ptr + 2);
@@ -4730,7 +4452,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
         }
         continue;
     }
-    fx_stw(0x01D0, seed);
+    fx_work.effects_seed = seed;
     fx_unspill(stack);
     return (FxWeatherDropNextResult){1};
 }

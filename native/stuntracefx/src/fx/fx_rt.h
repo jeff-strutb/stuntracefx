@@ -13,42 +13,30 @@
 extern uint8_t fx_ram[0x20000];
 
 typedef struct {
-    uint16_t ramaddr;
-    uint8_t rambr, rombr, romdr, colr, por, scmr;
+    uint8_t rombr, colr, por, scmr;
 } FxState;
 
 extern FxState fxs;
 
-static inline uint32_t fx_ram_at(uint16_t a) { return (uint32_t)(fxs.rambr & 1) << 16 | a; }
-
 static inline uint16_t fx_ldw(uint16_t a)
 {
-    fxs.ramaddr = a;
-    return (uint16_t)(fx_ram[fx_ram_at(a)] | fx_ram[fx_ram_at((uint16_t)(a ^ 1))] << 8);
+    return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
 }
 
 static inline uint8_t fx_ldb(uint16_t a)
 {
-    fxs.ramaddr = a;
-    return fx_ram[fx_ram_at(a)];
+    return fx_ram[a];
 }
 
 static inline void fx_stw(uint16_t a, uint16_t v)
 {
-    fxs.ramaddr = a;
-    fx_ram[fx_ram_at(a)] = (uint8_t)v;
-    fx_ram[fx_ram_at((uint16_t)(a ^ 1))] = (uint8_t)(v >> 8);
+    fx_ram[a] = (uint8_t)v;
+    fx_ram[(uint16_t)(a ^ 1)] = (uint8_t)(v >> 8);
 }
 
 static inline void fx_stb(uint16_t a, uint8_t v)
 {
-    fxs.ramaddr = a;
-    fx_ram[fx_ram_at(a)] = v;
-}
-
-static inline void fx_sbk(uint16_t v)
-{
-    fx_stw(fxs.ramaddr, v);
+    fx_ram[a] = v;
 }
 
 static inline uint8_t fx_rom_read(uint8_t bank, uint16_t a)
@@ -58,16 +46,27 @@ static inline uint8_t fx_rom_read(uint8_t bank, uint16_t a)
     return cart[(bank < 0x40 ? (uint32_t)bank << 15 | (a & 0x7FFFu) : (uint32_t)(bank - 0x40) << 16 | a) & (CART_SIZE - 1)];
 }
 
-/* R14: the ROM cursor; each write fetches its byte. */
-static inline void fx_r14(uint16_t v) { fxs.romdr = fx_rom_read(fxs.rombr, v); }
-static inline uint8_t fx_getb(void) { return fxs.romdr; }
-static inline uint16_t fx_getbs(void) { return (uint16_t)(int16_t)(int8_t)fxs.romdr; }
-static inline uint16_t fx_getbh(uint16_t a) { return (uint16_t)(fxs.romdr << 8 | (a & 0xFF)); }
-static inline void fx_romb(uint16_t a) { fxs.rombr = (uint8_t)(a & 0x7F); }
-static inline void fx_ramb(uint16_t a) { fxs.rambr = (uint8_t)(a & 1); }
+/* A word of the chip's bus (a ROM bank, or RAM in banks $70/$71) */
+static inline uint16_t fx_rom_word_in(uint8_t bank, uint16_t a)
+{
+    return (uint16_t)(fx_rom_read(bank, a) | fx_rom_read(bank, (uint16_t)(a + 1)) << 8);
+}
 
-static inline void fx_push(uint16_t *sp, uint16_t v) { fx_stw(*sp, v); *sp = (uint16_t)(*sp + 2); }
-static inline uint16_t fx_pull(uint16_t *sp) { *sp = (uint16_t)(*sp - 2); return fx_ldw(*sp); }
+/* Reads in the bank the code chose (ROMBR): a byte, a signed byte, a byte into a word's high half, a little-endian
+   word */
+static inline uint8_t fx_rom_byte(uint16_t a) { return fx_rom_read(fxs.rombr, a); }
+static inline uint16_t fx_rom_sbyte(uint16_t a) { return (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, a); }
+static inline uint16_t fx_rom_high(uint16_t a, uint16_t low) { return (uint16_t)(fx_rom_read(fxs.rombr, a) << 8 | (low & 0xFF)); }
+static inline uint16_t fx_rom_word(uint16_t a) { return fx_rom_word_in(fxs.rombr, a); }
+static inline void fx_romb(uint16_t a) { fxs.rombr = (uint8_t)(a & 0x7F); }
+
+/* The R10 stack: the chip kept it in its RAM from $0240 up; here it is words of its own, reached by the same stack
+   pointer (still the RAM place the chip's R10 would hold, which the model and clip code keep and put back). Nothing
+   reads it but these. */
+extern uint16_t fx_stack_words[0x8000];
+static inline uint16_t *fx_stack_at(uint16_t sp) { return &fx_stack_words[(uint16_t)(sp - 0x0240) >> 1]; }
+static inline void fx_push(uint16_t *sp, uint16_t v) { *fx_stack_at(*sp) = v; *sp = (uint16_t)(*sp + 2); }
+static inline uint16_t fx_pull(uint16_t *sp) { *sp = (uint16_t)(*sp - 2); return *fx_stack_at(*sp); }
 static inline void fx_spill(uint16_t *sp) { fx_push(sp, 0); }
 static inline void fx_unspill(uint16_t *sp) { (void)fx_pull(sp); }
 

@@ -397,7 +397,7 @@ void VideoRegsReset(void)
     pic.palette[0] = 0;
     pic.line_tables = 0;
     g.results_page_shown = 0;           /* BG2 on the race's hills again */
-    fx16_set(GSU_SCREEN_START, FX_PICTURE_0);
+    fx_work.screen_start = FX_PICTURE_0;
     g.screen_start = FX_PICTURE_0;
 }
 
@@ -1290,7 +1290,7 @@ void RaceHudLoad(void)
     memcpy(race_pictures, fx_ram + FX_UNPACK_AREA, sizeof race_pictures);
     SoundReset();
     RaceTimeInit();
-    fx16_set(FXIN_COURSE_MODELS, course_models_word(g.course));
+    fx_work.course_models = course_models_word(g.course);
     if (g.split_screen)
         RaceHudSetupTwoPlayers();
     else
