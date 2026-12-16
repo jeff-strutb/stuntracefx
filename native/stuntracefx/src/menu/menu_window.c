@@ -5,6 +5,7 @@
  * to it (menu_draw.c); here, the 3D car's place on the picture, and the
  * count of the menus' updates the pictures between them are eased by.
  */
+#include "menu/menu_art.h"
 #include "menu/menu_look.h"
 #include "menu/menu_window.h"
 #include "video/picture.h"
@@ -37,6 +38,8 @@ void menu_window_frame_end(void)
     pic.fills_window = 1;
     if (car)
         menu_window_car_origin();       /* the window may have changed shape */
+    for (uint32_t i = 0; i < menu_pieces.count; i++)
+        menu_art_piece(&menu_pieces.p[i]);
     menu_look_keep();                   /* what this update shows, its objects' pieces */
     menu_lines_keep();                  /* and what its row tables are made from */
 }

@@ -18,6 +18,7 @@
 
 #include "nshvc/nshvc.h"
 #include "system/game.h"
+#include "video/art.h"
 #include "video/backdrop.h"
 #include "video/picture.h"
 #include "video/video.h"
@@ -28,7 +29,7 @@ static nshvc_draw_list list;
 static nshvc_image image;
 static uint8_t entries[PANO_W * PANO_H];   /* each pixel's palette entry, 0 for one of colour 0 */
 static uint32_t texels[PANO_W * PANO_H];  /* 0xAARRGGBB */
-static uint8_t art_in[0x8000];            /* what the picture was made from */
+static uint32_t art_serial;               /* what the picture was made from */
 static uint16_t map_in[PANO_ROWS * PANO_COLUMNS], palette_in[256];
 static int made;                          /* 0 none yet, 1 the pixels' entries made, 2 the picture too */
 
@@ -39,27 +40,26 @@ static uint32_t argb_of(uint16_t bgr15)
     return 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
 }
 
-/* each pixel's palette entry, from the art and the map: a 4bpp character's
-   colour n in palette row p is entry 16 p + n, colour 0 none */
-static void entries_make(const uint8_t *art, const uint16_t *map)
+/* each pixel's palette entry, from the art and the map: colour n of the colour
+   set p is entry 16 p + n, colour 0 none */
+static void entries_make(const ArtImage *art, const uint16_t *map)
 {
     int row, col, y, x;
 
     for (row = 0; row < PANO_ROWS; row++)
         for (col = 0; col < PANO_COLUMNS; col++) {
             uint16_t w = map[row * PANO_COLUMNS + col];
-            /* the panorama's characters are the race art's from $200 (race_backdrop_rows_upload) */
-            const uint8_t *c = art + (size_t)(((w & 0x3FF) + 0x200) & 0x3FF) * 32u;
+            /* the panorama's art is the race art's from $200 */
+            unsigned at = ((w & 0x3FFu) + 0x200u) & 0x3FFu;
+            const uint8_t *c = art->px + (size_t)ART_Y(at) * ART_WIDTH + ART_X(at);
             int pal = (w >> 10) & 7, hflip = (w >> 14) & 1, vflip = (w >> 15) & 1;
 
             for (y = 0; y < 8; y++) {
-                int sy = vflip ? 7 - y : y;
-                uint8_t p0 = c[sy * 2], p1 = c[sy * 2 + 1], p2 = c[16 + sy * 2], p3 = c[17 + sy * 2];
+                const uint8_t *line = c + (size_t)(vflip ? 7 - y : y) * ART_WIDTH;
                 uint8_t *out = &entries[(size_t)(row * 8 + y) * PANO_W + (size_t)col * 8];
 
                 for (x = 0; x < 8; x++) {
-                    int bit = 7 - (hflip ? 7 - x : x);
-                    int n = ((p0 >> bit) & 1) | ((p1 >> bit) & 1) << 1 | ((p2 >> bit) & 1) << 2 | ((p3 >> bit) & 1) << 3;
+                    int n = line[hflip ? 7 - x : x];
 
                     out[x] = (uint8_t)(n ? pal * 16 + n : 0);
                 }
@@ -84,7 +84,7 @@ static void texels_make(const uint16_t *palette)
 /* the picture made again where its art, map or palette changed since */
 static void picture_fit(int which)
 {
-    const uint8_t *art = race_art();
+    const ArtImage *art = race_art();
     const uint16_t *pano = race_panorama(which);
     static uint16_t map[PANO_ROWS * PANO_COLUMNS];
     int r, again;
@@ -93,11 +93,11 @@ static void picture_fit(int which)
         memcpy(map + r * PANO_COLUMNS, pano + r * MAP_STRIDE, PANO_COLUMNS * sizeof map[0]);
     if (!image.id)
         image = nshvc_image_create(PANO_W, PANO_H, NSHVC_IMAGE_RGBA);
-    again = !made || memcmp(art, art_in, sizeof art_in) || memcmp(map, map_in, sizeof map_in);
+    again = !made || art->serial != art_serial || memcmp(map, map_in, sizeof map_in);
     if (again) {
-        memcpy(art_in, art, sizeof art_in);
+        art_serial = art->serial;
         memcpy(map_in, map, sizeof map_in);
-        entries_make(art_in, map_in);
+        entries_make(art, map_in);
         made = 1;
     }
     if (again || made < 2 || memcmp(pic.palette, palette_in, sizeof palette_in)) {

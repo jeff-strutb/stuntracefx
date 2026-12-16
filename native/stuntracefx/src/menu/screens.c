@@ -12,6 +12,7 @@
 #include "fx/fx_draw.h"
 #include "menu/actors.h"
 #include "menu/menu.h"
+#include "menu/menu_art.h"
 #include "menu/menu_look.h"
 #include "menu/menu_tables.h"
 #include "menu/menu_window.h"
@@ -19,45 +20,13 @@
 #include "save/save.h"
 #include "system/game.h"
 #include "system/state.h"
-#include "video/art.h"
 #include "video/between.h"
 #include "video/picture.h"
 #include "video/video.h"
 
 MenuState menu;
 
-/* tile sets only the course menu and the championship use */
-static nshvc_tiles tiles_8bpp;          /* word 0 in mode 3 */
-static nshvc_tiles tiles_menu;          /* word $3000: BG2's in the course menu */
-static nshvc_tiles tiles_load;          /* word $7000 as 4bpp: the loading screen's */
-
-static uint8_t picture[0x8000];
-/* the animated pictures: the $7F:3FD7 and $7F:A7D7 copies of the original */
-static uint8_t frames_sprites[0x6800];
-static uint8_t frames_tiles[0x2000];
-/* the championship's selection frames, from $04:EBCB */
-static uint8_t champion_frames[0x800];
-
-const uint8_t *menu_frame_data(uint16_t art)
-{
-    uint32_t at;
-
-    if (menu_frames_place(art, &at) == MENU_FRAMES_GRANITE)
-        return &frames_tiles[at];
-    return &frames_sprites[at];
-}
-
-void menu_sets(nshvc_tiles *eight, nshvc_tiles *panels, nshvc_tiles *load)
-{
-    *eight = tiles_8bpp;
-    *panels = tiles_menu;
-    *load = tiles_load;
-}
-
-static uint32_t picture_unpack(MenuPicture p)
-{
-    return menu_picture_unpack(p, picture, sizeof picture);
-}
+static uint8_t picture[0x8000];         /* the championship's layout, unpacked */
 
 static void palette_from(MenuPalette p)
 {
@@ -65,26 +34,6 @@ static void palette_from(MenuPalette p)
 
     for (i = 0; i < 256; i++)
         pic.palette[i] = menu_palette_colour(p, i);
-}
-
-static void tiles_from_picture(nshvc_tiles set, uint32_t first, uint32_t bytes, uint32_t per_tile)
-{
-    video_tiles_write(set, first, picture, bytes / per_tile, NSHVC_TILES_PLANAR, bytes / per_tile * per_tile);
-}
-
-/* A menu page written. */
-static void page_write(int page, const void *words)
-{
-    menu_page_write(page, words);
-}
-
-/* A picture's map pages, 32 x 32 words each, from page `first` on. */
-static void pages_from_picture(int first, uint32_t bytes)
-{
-    uint32_t i;
-
-    for (i = 0; i < bytes / 0x800; i++)
-        page_write(first + (int)i, picture + i * 0x800);
 }
 
 /*
@@ -132,7 +81,7 @@ static void logo_open(void)
     menu_scroll_reset();
     palette_from(MENU_PALETTE_TITLE);
     pic.palette[0] = 0;
-    video_tiles_write(menu_video.sprites, 0, menu_tiles(MENU_TILES_LOGO_SPRITES), 0x720 / 32, NSHVC_TILES_PLANAR, 0x720);
+    menu_art_sprites(MENU_SPRITES_LOGO);
     actors.fast_animation = 0;
     actors.exit_request = 0;
     menu_objects_start(0);
@@ -144,9 +93,6 @@ static void logo_open(void)
  */
 static void title_open(void)
 {
-    uint32_t n;
-    int i;
-
     pic.blank = 1;
     frame_state.brightness = 0;
     menu_common_mode();
@@ -162,16 +108,7 @@ static void title_open(void)
     memcpy(pic.palette_saved, pic.palette, sizeof pic.palette);
     menu_palette_scale(0x40, 0x40, 1);
     menu_palette_scale(0x0C, 4, 32);
-    tiles_from_picture(menu_video.sprites, 0, picture_unpack(MENU_PIC_TITLE_SPRITES), 32);
-    pages_from_picture(2, picture_unpack(MENU_PIC_TITLE_BG2_PAGE2));
-    video_tiles_write(menu_video.tiles_text, 0, menu_tiles(MENU_TILES_TITLE_TEXT), 0x40 / 16, NSHVC_TILES_PLANAR, 0x40);
-    tiles_from_picture(menu_video.tiles_a, 0, picture_unpack(MENU_PIC_TITLE_BG1_TILES), 32);
-    pages_from_picture(0, picture_unpack(MENU_PIC_TITLE_BG1_MAP));
-    tiles_from_picture(menu_video.tiles_b, 0, picture_unpack(MENU_PIC_TITLE_BG2_TILES), 32);
-    pages_from_picture(1, picture_unpack(MENU_PIC_TITLE_BG2_PAGE1));
-    n = picture_unpack(MENU_PIC_TITLE_CHECKS_MAP);
-    for (i = 0; n >= 0x800 && i < 1; i++)
-        video_map_write(menu_video.text, 0, 0, 32, 32, (const uint16_t *)picture);
+    menu_art_sprites(MENU_SPRITES_TITLE);
     frame_state.menu_pressed[0] = 0;
     actors.fast_animation = 0;
     actors.exit_request = 0;
@@ -189,7 +126,6 @@ static void title_open(void)
  */
 void menu_load_screen_open(void)
 {
-    video_tiles_write(tiles_load, 0, menu_tiles(MENU_TILES_LOADER), 4, NSHVC_TILES_PLANAR, 4 * 32);
     menu_look.screen = LOOK_LOADER;
     menu_look.shows = SHOWS_SECOND;
     menu_lines_set(MENU_LINES_TITLE, 0);
@@ -200,64 +136,33 @@ void menu_load_screen_open(void)
  * @routine 0B:F6EA MenuPictureInsetGrid
  * @routine 0B:F6B6 MenuPictureDC8CGrid0
  * @routine 0B:F6D0 MenuPictureDC8CGrid58
- * WHAT IT DOES: The course menu's BG1 map: the picture at $DC8C with its tile
- * numbers raised by $100 and an 11 x 13 block over it numbered from
- * `first_tile`, columns $0B apart.
+ * WHAT IT DOES: The course menu's granite: its first page with the car box's
+ * blank cells from `first_tile`, its second plain (page 0) or with them too.
  */
 void menu_grid_load(uint16_t first_tile, int page)
 {
-    uint16_t w[0x400];
-    int x, y;
-
-    memset(w, 0, sizeof w);
-    picture_unpack(MENU_PIC_GRANITE_MAP);
-    memcpy(w, picture, 0x700);
-    for (y = 0; y < 28; y++)
-        for (x = 0; x < 32; x++)
-            w[y * 32 + x] = (uint16_t)(w[y * 32 + x] + 0x0100);
-    if (page == 0) {
-        page_write(1, w);
-        page_write(0, w);
-    }
-    for (y = 12; y < 23; y++)
-        for (x = 4; x < 17; x++)
-            w[y * 32 + x] = (uint16_t)((first_tile + (y - 12) + (x - 4) * 0x0B) | 0x2000);
-    page_write(page, w);
+    menu_art_grid(first_tile, page != 0);
 }
 
 /*
  * @routine 0B:D1F7 MenuLoadPictureCC78 .. @routine 0B:D476 MenuLoadBlank1800
- * WHAT IT DOES: The course menu's graphics, one step a frame: BG2's tiles,
- * its map, BG1's map, the sprites, the animated pictures and blank tiles.
+ * WHAT IT DOES: The course menu's graphics, one step a frame: the granite's
+ * pages and the menu's sprites; the other frames of the original's uploads
+ * pass.
  */
 void menu_load_step(Actor *a)
 {
-    uint32_t n;
-
     switch (a->count++) {
-    case 0:                             /* D1F7 */
-        tiles_from_picture(tiles_menu, 0, picture_unpack(MENU_PIC_MENU_BG2_TILES), 32);
-        break;
-    case 1:                             /* D234 */
-        n = picture_unpack(MENU_PIC_MENU_BG2_MAP);
-        pages_from_picture(2, n);
+    case 0: case 1:                     /* D1F7, D234: BG2's art and map, composed at the start */
         break;
     case 2:                             /* D26F */
         menu_grid_load(0x0000, 0);
         break;
     case 3:                             /* D2C9, and the next three steps upload it */
-        n = picture_unpack(MENU_PIC_MENU_SPRITES);
-        tiles_from_picture(menu_video.sprites, 0, n < 0x4000 ? n : 0x4000, 32);
+        menu_art_sprites(MENU_SPRITES_COURSE);
         break;
     case 4: case 5: case 6:             /* D304, D333, D362 */
-        break;
-    case 7:                             /* D391 */
-        n = picture_unpack(MENU_PIC_GRANITE_FRAMES);
-        memcpy(frames_tiles, picture, sizeof frames_tiles);
-        n = picture_unpack(MENU_PIC_SPRITE_FRAMES);
-        memcpy(frames_sprites, picture, sizeof frames_sprites);
-        (void)n;
-        break;
+    case 7:                             /* D391: the animation frames */
     case 8: case 9: case 10: case 11:   /* D3D8 .. D476: blank tiles under the 3D picture */
         break;
     default:
@@ -268,13 +173,12 @@ void menu_load_step(Actor *a)
 
 /*
  * @routine 7F:0CDF AnimTilesQueueNext
- * WHAT IT DOES: The next $400-byte frame of the animated tiles, stepping
- * through eight frames: 16 tiles of 8 bits at tile $100 of mode 3's BG1.
+ * WHAT IT DOES: The granite's next frame, stepping through its eight.
  */
 void menu_frames_vram_tick(void)
 {
     menu.animated_offset = (uint16_t)((menu.animated_offset + 0x0400) & 0x1FFF);
-    video_tiles_write(tiles_8bpp, 0x100, &frames_tiles[menu.animated_offset], 16, NSHVC_TILES_PLANAR, 16 * 64);
+    menu_look.granite_frame = (uint8_t)(menu.animated_offset / 0x0400);
 }
 
 /*
@@ -435,18 +339,8 @@ static void preview_open(void)
     preview_full_mode();
     menu_look.granite_x = 0x0100;       /* the second page */
     preview_palette();
-    tiles_from_picture(tiles_menu, 0, picture_unpack(MENU_PIC_MENU_BG2_TILES), 32);
-    pages_from_picture(2, picture_unpack(MENU_PIC_MENU_BG2_MAP));
     menu_grid_load(0x0000, 0);
-    {
-        uint32_t n = picture_unpack(MENU_PIC_MENU_SPRITES);
-
-        tiles_from_picture(menu_video.sprites, 0, n < 0x4000 ? n : 0x4000, 32);
-        picture_unpack(MENU_PIC_GRANITE_FRAMES);
-        memcpy(frames_tiles, picture, sizeof frames_tiles);
-        picture_unpack(MENU_PIC_SPRITE_FRAMES);
-        memcpy(frames_sprites, picture, sizeof frames_sprites);
-    }
+    menu_art_sprites(MENU_SPRITES_COURSE);
     sound_hold_a = 0;
     SoundReset();
 }
@@ -881,14 +775,11 @@ static int champion_state = C_OPEN;
 
 /*
  * @routine 0B:DF7C (its frames) MenuSelectionFramesCycle
- * WHAT IT DOES: One frame of the selection's picture, for the class, on
- * four of BG2's tiles.
+ * WHAT IT DOES: One step of the selection's picture in its panel.
  */
 void menu_champion_frames_tile(uint16_t step)
 {
-    uint16_t off = menu_champion_frame(step, g.choice_p1);
-
-    video_tiles_write(menu_video.tiles_a, 0x15C, &champion_frames[off], 4, NSHVC_TILES_PLANAR, 4 * 32);
+    menu_look.champion_step = (uint8_t)(1 + (step & 3));
 }
 
 /* A cell's attributes in the picture: `word` over the tile number. */
@@ -918,9 +809,8 @@ static void cell_attributes(uint8_t *map, uint16_t at, uint16_t word)
  */
 static void champion_open(void)
 {
-    uint32_t n;
     uint8_t *map;
-    int x, rows, rowi;
+    int rows, rowi;
 
     pic.blank = 1;
     frame_state.brightness = 0;
@@ -953,27 +843,9 @@ static void champion_open(void)
     *menu_table_byte(MENU_TABLE_CHAMPION_WINDOW_B, 5) = 0;     /* the third run's value */
     *menu_table_byte(MENU_TABLE_CHAMPION_WINDOW_B, 7) = 0;     /* the fourth run's */
 
-    picture_unpack(MENU_PIC_GRANITE_FRAMES);
-    memcpy(frames_tiles, picture, sizeof frames_tiles);
-    n = picture_unpack(MENU_PIC_GRANITE_MAP);
-    {
-        uint16_t w[0x400];
+    menu_art_sprites(MENU_SPRITES_CHAMPION);
 
-        memcpy(w, picture, n < sizeof w ? n : sizeof w);
-        for (x = 0; x < 0x400; x++)
-            w[x] = (uint16_t)(w[x] + 0x0100);
-        page_write(0, w);
-    }
-    tiles_from_picture(menu_video.sprites, 0, picture_unpack(MENU_PIC_CHAMPION_SPRITES), 32);
-    /* one picture at video word $2000, which both backgrounds read: BG1's
-       8-bit tiles from $100 and BG2's 4-bit tiles from $200 (the courses'
-       names in the panels' boxes) */
-    n = picture_unpack(MENU_PIC_CHAMPION_8BPP);
-    tiles_from_picture(tiles_8bpp, 0x100, n, 64);
-    tiles_from_picture(menu_video.tiles_a, 0x200, n, 32);
-    tiles_from_picture(menu_video.tiles_a, 0, picture_unpack(MENU_PIC_CHAMPION_BG2_TILES), 32);
-
-    n = picture_unpack(MENU_PIC_CHAMPION_MAP);
+    menu_picture_unpack(MENU_PIC_CHAMPION_MAP, picture, sizeof picture);
     map = picture;
     {
         /* the four panel entries, coloured for the class */
@@ -1017,11 +889,8 @@ static void champion_open(void)
     }
     cell_attributes(map, 0x0628, menu_champion_choice_attributes(g.choice_p1));
     cell_attributes(map, 0x052E, menu_champion_choice_attributes(g.choice_p1));
-    for (x = 0; x < 2; x++)
-        page_write(1 + x, map + x * 0x800);
-
-    picture_unpack(MENU_PIC_CHAMPION_FRAMES);
-    memcpy(champion_frames, picture, sizeof champion_frames);
+    menu_art_champion((const uint16_t *)(const void *)map, g.choice_p1);
+    menu_look.champion_step = 0;
 
     menu_state_clear();
     menu.window_mode = 3;
@@ -1082,13 +951,6 @@ int ChampionScreenRun(void)
 
 /* --- the frame's end, and until the boot's state machine takes over ---- */
 
-void menu_video_more_init(void)
-{
-    tiles_8bpp = art_tiles_create(8, 1024, 0);
-    tiles_menu = art_tiles_create(4, 512, 0);
-    tiles_load = art_tiles_create(4, 64, 0);
-}
-
 /* What the menu's stage does with the frame: which vblank stage is on. */
 int menu_on_stage20(void)
 {
@@ -1100,7 +962,7 @@ void session_start(void)
     video_between_menu_was_set(menu_between);
     state = S_SOUND_START;
     actors_load();
-    menu_video_more_init();
+    menu_art_load();
     save_load();
 }
 

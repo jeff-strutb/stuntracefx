@@ -13,7 +13,7 @@
 #include "video/video.h"
 
 /* one piece from a sprite's bytes: X (the ninth bit clear), Y (240 on above the top), tile and attribute; large
-   16 x 16, else 8 x 8 */
+   16 x 16, else 8 x 8; its rectangle of the race art at the place its tile and page name */
 static void piece_add(Pieces *out, uint8_t x, uint8_t y, uint8_t tile, uint8_t attr, int large)
 {
     Piece *p;
@@ -23,8 +23,11 @@ static void piece_add(Pieces *out, uint8_t x, uint8_t y, uint8_t tile, uint8_t a
     p = &out->p[out->count];
     p->x = (int16_t)x;
     p->y = (int16_t)(y >= 240 ? (int)y - 256 : (int)y);
-    p->w = p->h = (uint8_t)(large ? 2 : 1);
-    p->art = sprite_art_name(tile, attr);
+    p->size = (uint8_t)(large ? 16 : 8);
+    p->number = sprite_art_name(tile, attr);
+    p->art = race_art();
+    p->sx = (uint16_t)ART_X(p->number);
+    p->sy = (uint16_t)ART_Y(p->number);
     p->colours = (uint8_t)((attr >> 1) & 7);
     p->depth = (uint8_t)((attr >> 4) & 3);
     p->hflip = (uint8_t)((attr >> 6) & 1);
@@ -51,7 +54,6 @@ void course_pieces(Pieces *out)
     int n;
 
     out->count = 0;
-    out->art = sprites_art();
     if (!g.course_marker.shown)
         return;
     at = flash_group_first(g.course_marker.set);
@@ -159,7 +161,6 @@ static void results_name(Pieces *out)
 void results_pieces(Pieces *out)
 {
     out->count = 0;
-    out->art = sprites_art();
     if (g.results_car.shown)
         results_car(out);
     if (g.results_arrows.shown)

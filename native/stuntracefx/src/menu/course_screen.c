@@ -82,7 +82,6 @@ void MenuCourseScreenSetup(void)
     OamDmaAll();
     menu_picture_unpack(MENU_PIC_COURSE_PICTURES, fx_ram + FX_UNPACK_AREA, 0xC000);
     race_course_picture_write();
-    sprites_use_tiles(race_video.tiles, 0x200, 0x300);
     g.raster_chain = RASTER_TWO_PLAYERS;    /* the original's stage $08 */
     g.fx_upload_stage = 0x000C;
     g.gauge_place[0] = 0xB0;            /* $0E0E */

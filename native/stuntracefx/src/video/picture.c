@@ -9,6 +9,7 @@
 #include "race/race.h"
 #include "system/state.h"
 #include "video/art.h"
+#include "video/atlas.h"
 #include "video/between.h"
 #include "video/backdrop.h"
 #include "video/picture.h"
@@ -22,50 +23,11 @@
 
 
 Picture pic;
-MenuVideo menu_video;
 
 void video_init(void)
 {
-    /* the menus' sets and maps are the game's alone (art.c): their screens draw them as pictures (screen_2d.c) */
-    menu_video.tiles_a = art_tiles_create(4, 1024, 0);
-    menu_video.tiles_b = art_tiles_create(4, 1024, 0);
-    menu_video.tiles_text = art_tiles_create(2, 512, 0);
-    menu_video.sprites = art_tiles_create(4, 512, 0);
-    menu_video.page_0 = art_map_create(32, 32, 0);
-    menu_video.pages_0_1 = art_map_create(64, 32, 0);
-    menu_video.pages_1_2 = art_map_create(64, 32, 0);
-    menu_video.pages_2_3 = art_map_create(64, 32, 0);
-    menu_video.text = art_map_create(32, 32, 0);
     race_video_init();
     pic.blank = 1;
-}
-
-/* a menu map write: with the update's other writes once the menus draw
-   whole frames of the update before (video_between_menu_was_set) */
-static void menu_map_write(nshvc_map m, uint32_t x, const uint16_t *w)
-{
-    if (video_between_menus_whole())
-        video_map_write(m, x, 0, 32, 32, w);
-    else
-        art_map_write(m, x, 0, 32, 32, w);
-}
-
-void menu_page_write(int page, const void *words)
-{
-    const uint16_t *w = (const uint16_t *)words;
-
-    if (page == 0) {
-        menu_map_write(menu_video.page_0, 0, w);
-        menu_map_write(menu_video.pages_0_1, 0, w);
-    } else if (page == 1) {
-        menu_map_write(menu_video.pages_0_1, 32, w);
-        menu_map_write(menu_video.pages_1_2, 0, w);
-    } else if (page == 2) {
-        menu_map_write(menu_video.pages_1_2, 32, w);
-        menu_map_write(menu_video.pages_2_3, 0, w);
-    } else {
-        menu_map_write(menu_video.pages_2_3, 32, w);
-    }
 }
 
 static void layer_send(int n, const Background *b)
@@ -75,8 +37,6 @@ static void layer_send(int n, const Background *b)
     memset(&l, 0, sizeof l);
     l.enabled_main = (pic.main_screen >> n) & 1;
     l.enabled_sub = (pic.sub_screen >> n) & 1;
-    l.tiles = b->tiles;
-    l.map = b->map;
     l.draw_list = b->draw_list;
     l.tile_size = 8;
     l.scroll_x = b->scroll_x;
@@ -323,7 +283,7 @@ static void course_screen_draw(const ScreenShape *sh)
     Part2D d;
 
     s2d_begin(sh, pic.brightness, pic.palette);
-    cards = s2d_map(race_video.course_tiles, race_video.course_map, COLOURS_16, 0);
+    cards = s2d_map(race_course_cards());
     course_pieces(&pieces);
     keep = s2d_original();
     pieces_box = s2d_cut(keep, s2d_rows(55, 224));
@@ -617,7 +577,7 @@ static void results_page_draw(const ScreenShape *sh)
     nshvc_image boxes_image, readouts_image;
 
     s2d_begin(sh, pic.brightness, pic.palette);
-    page = s2d_map(race_video.tiles, race_results_map(), COLOURS_16, 0);
+    page = s2d_map(race_results_map());
     boxes_image = s2d_list_image(0, race_results_list());
     readouts_image = s2d_list_image(1, race_hud_readouts_draw());
     results_pieces(&pieces);
@@ -683,6 +643,7 @@ static void draw_picture(void)
     const ScreenShape *sh;
     int i, full, menu_full, course_full, results;
 
+    atlas_frame();
     screen_update();
     sh = screen_shape();
     full = race_full_window() || race_two_full_window();
@@ -738,8 +699,8 @@ static void draw_picture(void)
     nshvc_windows_set(&pic.windows);
     nshvc_blend_set(&pic.blend);
     nshvc_palette_write(0, 256, pic.palette);
-    nshvc_sprites_show((pic.main_screen >> 4) & 1, (pic.sub_screen >> 4) & 1);
-    nshvc_sprites_set(pic.sprites, pic.sprite_count, 0);
+    nshvc_sprites_show(0, 0);           /* the pieces are the game's own drawing: no engine sprites */
+    nshvc_sprites_set(pic.sprites, 0, 0);
     if (pic.race.on)
         race_lines_send();
 }

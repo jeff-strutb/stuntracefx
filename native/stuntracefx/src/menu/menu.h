@@ -22,9 +22,6 @@ void session_race_ended(int to_course_menu);
 /* one handler for one object, once a frame */
 void menu_actor_run(Actor *a);
 
-/* the animated sprite frames unpacked for the course menu */
-const uint8_t *menu_frame_data(uint16_t address);
-
 /* what a menu screen's objects share, by the original's addresses */
 typedef struct {
     uint16_t blink_counter;             /* $11DD: steps once per frame on 3D screens */

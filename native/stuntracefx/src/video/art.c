@@ -1,168 +1,152 @@
 /*
- * art.c: the character sets and maps the non-race screens load, kept in the
- * game (art.h). A set or map that is the game's alone has an id of its own,
- * above any the engine gives, and never reaches the engine.
+ * art.c: the game's art as images and the pictures composed from them
+ * (art.h).
  */
 #include <stdlib.h>
 #include <string.h>
 
 #include "video/art.h"
 
-enum { OWN_FIRST = 0x40000000u, KEPT = 32 };
+static uint32_t writes;                 /* the last write's stamp */
 
-typedef struct {
-    uint32_t id;
-    int engine;
-    uint8_t bpp;
-    uint32_t count;
-    uint8_t *data;
-    uint32_t *version;
-} KeptTiles;
-
-typedef struct {
-    uint32_t id;
-    int engine;
-    uint32_t width, height;
-    uint16_t *words;
-    uint32_t version;
-} KeptMap;
-
-static KeptTiles tiles[KEPT];
-static KeptMap maps[KEPT];
-static int tiles_n, maps_n;
-static uint32_t next_id = OWN_FIRST, writes;
-
-static KeptTiles *tiles_of(uint32_t id)
+void art_image_make(ArtImage *a, int places)
 {
-    int i;
-
-    for (i = 0; i < tiles_n; i++)
-        if (tiles[i].id == id)
-            return &tiles[i];
-    return NULL;
-}
-
-static KeptMap *map_of(uint32_t id)
-{
-    int i;
-
-    for (i = 0; i < maps_n; i++)
-        if (maps[i].id == id)
-            return &maps[i];
-    return NULL;
-}
-
-nshvc_tiles art_tiles_create(uint8_t bpp, uint32_t count, int engine)
-{
-    nshvc_tiles t;
-    KeptTiles *k;
-
-    if (engine)
-        t = nshvc_tiles_create(bpp, count, 1);
-    else
-        t.id = next_id++;
-    if (tiles_n == KEPT)
-        abort();                        /* the screens make a handful */
-    k = &tiles[tiles_n++];
-    k->id = t.id;
-    k->engine = engine;
-    k->bpp = bpp;
-    k->count = count;
-    k->data = (uint8_t *)calloc(count, (size_t)bpp * 8u);
-    k->version = (uint32_t *)calloc(count, sizeof *k->version);
-    if (!k->data || !k->version)
+    a->places = places;
+    a->h = (places + 15) / 16 * 8;
+    a->px = (uint8_t *)calloc((size_t)ART_WIDTH * (size_t)a->h, 1);
+    a->stamp = (uint32_t *)calloc((size_t)places, sizeof *a->stamp);
+    if (!a->px || !a->stamp)
         abort();
-    return t;
 }
 
-nshvc_map art_map_create(uint32_t width, uint32_t height, int engine)
+/* one place's 64 pixels written, stamped if any changed */
+static void place_write(ArtImage *a, unsigned n, const uint8_t px[64])
 {
-    nshvc_map m;
-    KeptMap *k;
+    uint8_t *to = a->px + (size_t)ART_Y(n) * ART_WIDTH + ART_X(n);
+    int y, changed = 0;
 
-    if (engine)
-        m = nshvc_map_create(width, height);
-    else
-        m.id = next_id++;
-    if (maps_n == KEPT)
-        abort();
-    k = &maps[maps_n++];
-    k->id = m.id;
-    k->engine = engine;
-    k->width = width;
-    k->height = height;
-    k->words = (uint16_t *)calloc((size_t)width * height, sizeof *k->words);
-    if (!k->words)
-        abort();
-    return m;
-}
-
-void art_tiles_write(nshvc_tiles set, uint32_t first, const void *data, uint32_t count, nshvc_tile_format format)
-{
-    KeptTiles *k = tiles_of(set.id);
-    uint32_t i, size;
-
-    if (!k || k->engine)
-        nshvc_tiles_write(set, first, data, count, format);
-    if (!k || format != NSHVC_TILES_PLANAR || first >= k->count)
-        return;
-    if (count > k->count - first)
-        count = k->count - first;
-    size = (uint32_t)k->bpp * 8u;
-    writes++;
-    for (i = 0; i < count; i++) {
-        uint8_t *to = k->data + (size_t)(first + i) * size;
-        const uint8_t *from = (const uint8_t *)data + (size_t)i * size;
-
-        if (memcmp(to, from, size)) {
-            memcpy(to, from, size);
-            k->version[first + i] = writes;
+    for (y = 0; y < 8; y++, to += ART_WIDTH)
+        if (memcmp(to, px + 8 * y, 8)) {
+            memcpy(to, px + 8 * y, 8);
+            changed = 1;
         }
+    if (changed)
+        a->stamp[n] = a->serial = ++writes;
+}
+
+/* the data holds 8 x 8 pieces, two bit planes by rows at a time */
+void art_decode(ArtImage *a, unsigned first, const uint8_t *data, uint32_t bytes, int bpp)
+{
+    uint32_t size = (uint32_t)bpp * 8u, i, count = bytes / size;
+
+    for (i = 0; i < count && first + i < (unsigned)a->places; i++) {
+        const uint8_t *from = data + (size_t)i * size;
+        uint8_t px[64];
+        int x, y, k;
+
+        for (y = 0; y < 8; y++)
+            for (x = 0; x < 8; x++) {
+                int bit = 7 - x, v = 0;
+
+                for (k = 0; k < bpp / 2; k++)
+                    v |= ((from[16 * k + 2 * y] >> bit) & 1) << (2 * k) | ((from[16 * k + 2 * y + 1] >> bit) & 1) << (2 * k + 1);
+                px[8 * y + x] = (uint8_t)v;
+            }
+        place_write(a, first + i, px);
     }
 }
 
-void art_map_write(nshvc_map map, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *words)
+void art_copy(ArtImage *to, unsigned first, const ArtImage *from, unsigned from_first, unsigned count)
 {
-    KeptMap *k = map_of(map.id);
-    uint32_t r;
+    unsigned i;
 
-    if (!k || k->engine)
-        nshvc_map_write_snes(map, x, y, w, h, words);
-    if (!k || x >= k->width || y >= k->height)
-        return;
-    for (r = 0; r < h && y + r < k->height; r++) {
-        uint32_t n = w < k->width - x ? w : k->width - x;
-        uint16_t *to = k->words + (size_t)(y + r) * k->width + x;
+    for (i = 0; i < count && first + i < (unsigned)to->places && from_first + i < (unsigned)from->places; i++) {
+        unsigned n = from_first + i;
+        uint8_t px[64];
+        int y;
 
-        if (memcmp(to, words + (size_t)r * w, n * sizeof *to)) {
-            memcpy(to, words + (size_t)r * w, n * sizeof *to);
-            k->version = ++writes;
-        }
+        for (y = 0; y < 8; y++)
+            memcpy(px + 8 * y, from->px + (size_t)(ART_Y(n) + y) * ART_WIDTH + ART_X(n), 8);
+        place_write(to, first + i, px);
     }
 }
 
-int art_tiles_get(nshvc_tiles set, ArtTiles *out)
+void art_picture_make(ArtPicture *p, int cols, int rows)
 {
-    KeptTiles *k = tiles_of(set.id);
-
-    if (!k || !set.id)
-        return 0;
-    out->bpp = k->bpp;
-    out->count = k->count;
-    out->data = k->data;
-    out->version = k->version;
-    return 1;
+    memset(p, 0, sizeof *p);
+    p->cols = cols;
+    p->rows = rows;
+    p->w = cols * 8;
+    p->h = rows * 8;
+    p->px = (uint16_t *)calloc((size_t)p->w * (size_t)p->h, sizeof *p->px);
+    p->cells = (uint16_t *)calloc((size_t)cols * (size_t)rows, sizeof *p->cells);
+    p->drawn = (uint32_t *)calloc((size_t)cols * (size_t)rows, sizeof *p->drawn);
+    if (!p->px || !p->cells || !p->drawn)
+        abort();
 }
 
-int art_map_get(nshvc_map map, ArtMap *out)
+/* cell (col, row) drawn from the art as its layout word says */
+static void cell_draw(ArtPicture *p, int col, int row)
 {
-    KeptMap *k = map_of(map.id);
+    size_t at = (size_t)row * (size_t)p->cols + (size_t)col;
+    uint16_t word = p->cells[at];
+    unsigned n = (word & 0x3FFu) % (unsigned)p->art->places;
+    int set = (word >> 10) & 7, x, y;
+    uint16_t front = (word & 0x2000) ? PICTURE_FRONT : 0;
+    const uint8_t *from = p->art->px + (size_t)ART_Y(n) * ART_WIDTH + ART_X(n);
+    uint16_t *to = p->px + (size_t)(row * 8) * (size_t)p->w + (size_t)col * 8;
 
-    if (!k || !map.id)
-        return 0;
-    out->width = k->width;
-    out->height = k->height;
-    out->words = k->words;
-    out->version = k->version;
-    return 1;
+    for (y = 0; y < 8; y++, to += p->w) {
+        const uint8_t *line = from + (size_t)((word & 0x8000) ? 7 - y : y) * ART_WIDTH;
+
+        for (x = 0; x < 8; x++) {
+            int v = line[(word & 0x4000) ? 7 - x : x];
+            int entry = p->colours == ART_256 ? v : p->colours * set + v;
+
+            to[x] = (uint16_t)(v ? (entry & 0xFF) | PICTURE_OPAQUE | front : 0);
+        }
+    }
+    p->drawn[at] = p->art->stamp[n] + 1;
+}
+
+void art_compose(ArtPicture *p, const ArtImage *art, int colours, int x, int y, int w, int h, const uint16_t *words)
+{
+    int r, c, all = p->art != art || p->colours != colours, changed = 0;
+
+    p->art = art;
+    p->colours = colours;
+    for (r = 0; r < h && y + r < p->rows; r++)
+        for (c = 0; c < w && x + c < p->cols; c++) {
+            size_t at = (size_t)(y + r) * (size_t)p->cols + (size_t)(x + c);
+            uint16_t word = words[(size_t)r * (size_t)w + (size_t)c];
+
+            if (!all && p->drawn[at] && p->cells[at] == word &&
+                p->drawn[at] == art->stamp[(word & 0x3FFu) % (unsigned)art->places] + 1)
+                continue;
+            p->cells[at] = word;
+            cell_draw(p, x + c, y + r);
+            changed = 1;
+        }
+    if (changed)
+        p->serial = ++writes;
+}
+
+void art_picture_refresh(ArtPicture *p)
+{
+    int r, c, changed = 0;
+
+    if (!p->art || p->art_serial == p->art->serial)
+        return;
+    p->art_serial = p->art->serial;
+    for (r = 0; r < p->rows; r++)
+        for (c = 0; c < p->cols; c++) {
+            size_t at = (size_t)r * (size_t)p->cols + (size_t)c;
+
+            if (!p->drawn[at] || p->drawn[at] == p->art->stamp[(p->cells[at] & 0x3FFu) % (unsigned)p->art->places] + 1)
+                continue;
+            cell_draw(p, c, r);
+            changed = 1;
+        }
+    if (changed)
+        p->serial = ++writes;
 }

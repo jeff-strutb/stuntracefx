@@ -14,6 +14,7 @@
 
 #include "data/cart.h"
 #include "nshvc/nshvc.h"
+#include "video/art.h"
 #include "system/state.h"
 
 /* The per-line effects all set at once, as a store of the whole of $0D45 set them. */
@@ -72,7 +73,7 @@ void screen_two_box(int player, int box, float *x, float *y, float *w, float *h)
 int race_full_window(void);                    /* the one-player race fills the window */
 int race_results_page(void);                   /* the one-player race screen shows the results' page */
 nshvc_draw_list race_results_list(void);       /* that page's panels in the whole window (BG1) */
-nshvc_map race_results_map(void);              /* its BG2: the blue texture over the window, the box in it */
+ArtPicture *race_results_map(void);              /* its BG2: the blue texture over the window, the box in it */
 int race_results_map_box_at(void);             /* where in that map the box's first pixel is, each way */
 int race_two_full_window(void);                /* two players fill the window */
 int race_course_full_window(void);             /* the course screen fills the window */
@@ -81,7 +82,7 @@ nshvc_image fx_noise_image(void);              /* fx_draw.c: the static's noise 
 uint16_t fx_static_seed(int line);             /* fx_draw.c: the seed line 0-127 of the static's block was drawn with */
 void race_two_full_window_ready(int on);       /* interim: the 3D's side turns it on with its two-player rectangles */
 void race_hills_full(void);                    /* its hills and sky for the picture shown, or one between steps */
-const uint8_t *race_art(void);                 /* the race art as loaded, 4bpp, 32 bytes a character (backdrop.c) */
+const ArtImage *race_art(void);                /* the race art as loaded: the sprites', the backdrop's and the HUD's */
 const uint16_t *race_panorama(int which);      /* the course's panorama map `which`: 32 rows of 160 entries */
 int race_panorama_shown(void);                 /* the panorama the picture shown takes */
 int race_panorama_top(void);                   /* its top on the wide map, in pixels (pic.race.wide_y scrolls it) */
@@ -93,26 +94,18 @@ uint16_t race_two_sky_colour(int player, int row);  /* two players' colour 1 on 
 int race_underwater_cells(uint8_t texels[80][64], uint16_t colours[16]); /* Aqua Tunnel's ripple cells; 0 if not loaded */
 unsigned sprite_name_of(const nshvc_sprite *s);  /* a sprite's 9-bit character name, as the original's table holds it */
 
-/* The race screen's engine objects, by role. */
+/* The race screen's images, by role. */
 typedef struct {
-    nshvc_tiles tiles;                  /* the 4bpp art the backdrop and sprites share */
-    nshvc_map backdrop_one;             /* 32 x 64 */
-    nshvc_tiles frame_tiles_two;        /* the two-player frame and panels, 4bpp */
-    nshvc_map frame_map_two;            /* and its map */
     nshvc_image backdrop_image, panel_image; /* the two-player backdrop and panel, drawn into the list */
-    nshvc_tiles course_tiles;           /* the course screen's backdrop art */
-    nshvc_map course_map;               /* and its map, 32 x 64 */
     nshvc_image frame_image;            /* the frame and panels around the 3D, at screen positions */
-    nshvc_tiles frame_tiles_one;        /* the one-player frame and panels as the original's BG1 art, 8bpp */
-    nshvc_map frame_map_one;            /* and its BG1 map (the results' page shows BG1 so) */
 } RaceVideo;
 
 extern RaceVideo race_video;
 
 void race_video_init(void);
-/* The race's tile sets and maps, written by what they are and by character
-   or row: never by the original's video addresses. The race art is one 4bpp
-   set of 1024 characters; with two players BG2 draws from its start, with
+/* The race's art and layouts, written by what they are and by place or row:
+   never by the original's video addresses. The race art is one image of 1024
+   places; with two players BG2 draws from its start, with
    one from RACE_ART_SPRITES, where the sprites' characters begin. */
 enum { RACE_ART_TWO_BACKDROP = 0x000, RACE_ART_SPRITES = 0x200, RACE_FRAME_TWO_FRAME = 0x168 };
 void race_art_write(unsigned character, const uint8_t *data, uint32_t bytes);           /* the race art */
@@ -142,7 +135,6 @@ void race_frame_map_two_write(const uint16_t *words);
 void race_two_player_list(void);
 void race_backdrop_two_write(int page, const uint16_t *words);
 void race_picture_shown(int buffer);
-void race_backdrop_rows_upload(int buffer);
 void race_panel_show(int half, uint8_t sign_of_y, uint8_t y_low, uint8_t y_high_when_plus, uint8_t y_when_minus, uint8_t x_low);
 void RaceVideoSetup(void);
 void PictureTurnStep(void);
@@ -152,6 +144,7 @@ uint16_t *race_map_buffer(void);
 void RaceHudLoad(void);
 void NmiFrameUploadSprites(void);
 extern uint8_t race_pictures[0x3000];
+ArtPicture *race_course_cards(void);              /* the course screen's cards */
 void race_screen_start(void);
 void race_screen_end(void);                    /* the race hands the screen back: its layers cleared */
 void RaceVideoUpload1P(void);
@@ -362,8 +355,6 @@ int WindowClosedDigitStep(void);
 /* ---- sprites ---- */
 
 extern nshvc_sprite sprites[128];
-/* the tile set and page starts sprite tile numbers count in: each screen sets its own */
-void sprites_use_tiles(nshvc_tiles set, uint16_t first_page, uint16_t second_page);
 /* One sprite's fields by its number (0-127), never by the original's table
    addresses: X's low eight bits (the ninth with the size, four sprites a
    call: sprite_high), Y, the character in its page, and the attributes as
@@ -381,8 +372,7 @@ uint8_t sprite_high_get(int first);
 typedef enum { SPRITE_X, SPRITE_Y, SPRITE_TILE, SPRITE_ATTRIBUTES } SpriteField;
 void sprite_field_set(int n, SpriteField field, uint8_t v);  /* for tables of sprites' fields */
 void OamDmaAll(void);
-nshvc_tiles sprites_art(void);                  /* the art the race's sprites count in */
-uint16_t sprite_art_name(uint8_t tile, uint8_t attr); /* a sprite's character from its tile and attribute bytes */
+uint16_t sprite_art_name(uint8_t tile, uint8_t attr); /* a sprite's place in the race art from its tile and attribute bytes */
 void OamDirectStage(void);
 void OamHideRange(int first, int count);
 void OamBufferClear(void);

@@ -37,8 +37,10 @@ typedef struct {
     uint8_t car;                        /* the 3D car in its box */
     int16_t granite_x;                  /* the granite page's place */
     uint16_t darken;                    /* the car's box darkened by this grey (0-31) */
+    uint8_t granite_frame;              /* the granite's animation */
     /* the championship */
     uint8_t pieces_everywhere;          /* its objects no longer kept to the rising panels' rows */
+    uint8_t champion_step;              /* the selection's picture: 0 as opened, then 1-4 */
 } MenuLook;
 
 extern MenuLook menu_look;
@@ -70,9 +72,6 @@ extern Pieces menu_pieces;
 /* the menus' update ends: what it left is kept for the pictures between it
    and the next (menu_draw.c) */
 void menu_look_keep(void);
-
-/* the course menu's and championship's sets: 8-bit art, the panels', the loader's (screens.c) */
-void menu_sets(nshvc_tiles *eight, nshvc_tiles *panels, nshvc_tiles *load);
 
 /* the menu screen drawn: one list */
 nshvc_draw_list menu_draw(const ScreenShape *sh);

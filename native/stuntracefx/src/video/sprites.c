@@ -3,7 +3,7 @@
  * is on screen is pic.sprites, which only OamDmaAll and OamDirectStage change
  * (the course screen and the results' page draw the upload's own copy).
  * Each sprite's tile counts from the race's art: the sprites' first page is
- * tile $200 on in the shared set, the second $300.
+ * place $200 on, the second $300.
  */
 #include <string.h>
 
@@ -18,21 +18,8 @@
 
 nshvc_sprite sprites[128];
 
-/* the tile set the table's tile numbers count in, and where its two pages
-   start in it: set by each screen; the race's art by default */
-static nshvc_tiles sprite_set;
-static uint16_t page_first = 0x200, page_second = 0x300;
-
-void sprites_use_tiles(nshvc_tiles set, uint16_t first_page, uint16_t second_page)
-{
-    int n;
-
-    sprite_set = set;
-    page_first = first_page;
-    page_second = second_page;
-    for (n = 0; n < 128; n++)
-        sprites[n].tiles = set;
-}
+/* where the sprites' two pages of names start in the race art */
+enum { page_first = 0x200, page_second = 0x300 };
 
 static int on_second_page(int n)
 {
@@ -43,7 +30,6 @@ static int on_second_page(int n)
 static void set_tile_byte(int n, uint8_t t)
 {
     sprites[n].tile = (uint16_t)((on_second_page(n) ? page_second : page_first) + t);
-    sprites[n].tiles = sprite_set;
 }
 
 static uint8_t tile_byte(int n)
@@ -61,7 +47,6 @@ static void set_attr(int n, uint8_t a)
     sprites[n].priority = (a >> 4) & 3;
     sprites[n].hflip = (a >> 6) & 1;
     sprites[n].vflip = (a >> 7) & 1;
-    sprites[n].tiles = sprite_set;
 }
 
 static uint8_t attr_byte(int n)
@@ -142,12 +127,7 @@ static void set_tile_word(int n, uint16_t w)
 
 /* ---- the table to the screen ---- */
 
-/* the art the table's sprites count in, and a sprite's character from its tile and attribute bytes */
-nshvc_tiles sprites_art(void)
-{
-    return sprite_set;
-}
-
+/* a sprite's place in the race art from its tile and attribute bytes */
 uint16_t sprite_art_name(uint8_t tile, uint8_t attr)
 {
     return (uint16_t)(((attr & 1) ? page_second : page_first) + tile);
@@ -231,8 +211,7 @@ void OamBufferClear(void)
     g.course_marker.shown = 0;
 
     for (n = 0; n < 128; n++) {
-        sprites[n].tiles = sprite_set;
-        set_x_byte(n, 0xF0);
+            set_x_byte(n, 0xF0);
         set_y(n, 0xF0);
         set_x_high(n, 0);
         set_large(n, 0);
@@ -246,8 +225,7 @@ void OamBufferHideLarge(void)
     g.course_marker.shown = 0;
 
     for (n = 0; n < 128; n++) {
-        sprites[n].tiles = sprite_set;
-        set_y(n, 0xF0);
+            set_y(n, 0xF0);
         set_x_high(n, 0);
         set_large(n, 1);
     }

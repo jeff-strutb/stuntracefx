@@ -10,7 +10,7 @@
  * (sprites' and layers' places, windows' edges, per-line edges and scrolls)
  * is eased from the update before's place towards the newest. The newest
  * update's steps show from the next update on. So the art and maps the game
- * writes during an update wait one update too (video_tiles_write and the
+ * writes during an update wait one update too (video_art_write and the
  * calls beside it), and every picture, headless ones (between 0) too, is a
  * whole frame of the update before, with only its moving parts on the way.
  *
@@ -23,6 +23,7 @@
 #include <stdint.h>
 
 #include "nshvc/nshvc.h"
+#include "video/art.h"
 #include "system/state.h"
 #include "video/picture.h"
 
@@ -46,13 +47,14 @@ void tween_lines(int32_t *values, const int32_t *now, int n, int32_t far, int32_
 /* main's update calls begin before the game's update and end after it:
    begin runs the update before's resource writes, then keeps the world
    that update left (pic, g, windows, palettes, gradient); while the game
-   runs, video_tiles_write and the calls beside it wait for the next
+   runs, video_art_write and the calls beside it wait for the next
    begin. */
 void video_update_begin(void);
 void video_update_end(void);
 int video_deferring(void);
-void video_tiles_write(nshvc_tiles set, uint32_t first, const void *data, uint32_t count, nshvc_tile_format format, uint32_t bytes);
-void video_map_write(nshvc_map map, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *words);
+/* the data's art into an image (art_decode), and a picture composed (art_compose) */
+void video_art_write(ArtImage *to, unsigned first, const void *data, uint32_t bytes, int bpp);
+void video_picture_write(ArtPicture *to, const ArtImage *art, int colours, int x, int y, int w, int h, const uint16_t *words);
 void video_copy(void *to, const void *from, uint32_t bytes);   /* into a copy the picture is drawn from */
 void video_fill(void *to, uint8_t byte, uint32_t bytes);
 
@@ -81,8 +83,7 @@ const Picture *video_between_newest(void);   /* during a draw, the game's newest
    is the newest, eased in place by the menus' own history. The whole-frame
    contract (video_between_menu_was_set): pic is the update before's, its
    moving parts eased towards video_between_newest(), and the menus' art
-   and maps written through video_tiles_write and the calls beside it (the
-   menus' map pages, menu_page_write, follow it then). */
+   written through video_art_write and the calls beside it. */
 void video_between_menu_set(void (*ease)(Picture *shown, float between));
 void video_between_menu_was_set(void (*ease)(Picture *shown, float between));
 int video_between_menus_whole(void);

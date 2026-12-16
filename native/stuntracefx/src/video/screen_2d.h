@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "nshvc/nshvc.h"
+#include "video/art.h"
 #include "video/video.h"
 
 /* a rectangle of the screen's pixels: x0, y0 in, x1, y1 out */
@@ -27,15 +28,14 @@ enum {
 };
 typedef struct { uint8_t how; uint16_t tint; } Light;
 
-/* a piece of an object: w x h characters of the art from `art` (16 to a row
-   of the art), in colours set `colours` (8 sets of 16 from colour 128),
-   drawn at x, y of the original's picture; depth 0-3 says which of a
-   screen's pictures it goes in front of; key names it for the pictures
-   between updates */
+/* a piece of an object: the size x size rectangle of `art` at (sx, sy), in colours set `colours` (8 sets of 16 from
+   colour 128), drawn at x, y of the original's picture; depth 0-3 says which of a screen's pictures it goes in front
+   of; key names it for the pictures between updates; number is its place in its screen's art as the data names it */
 typedef struct {
     int16_t x, y;
-    uint8_t w, h;
-    uint16_t art;
+    uint8_t size;
+    const ArtImage *art;
+    uint16_t sx, sy, number;
     uint8_t colours, depth, hflip, vflip;
     uint16_t key;
 } Piece;
@@ -44,11 +44,7 @@ enum { PIECES_MAX = 128 };
 typedef struct {
     Piece p[PIECES_MAX];
     uint32_t count;
-    nshvc_tiles art;
 } Pieces;
-
-/* how a map's cells take their colours: 16 to a set, 4 to a set, 8-bit numbers */
-enum { COLOURS_16, COLOURS_4, COLOURS_256 };
 
 typedef struct MapPicture MapPicture;
 
@@ -69,9 +65,8 @@ Box s2d_columns(Box rows, int c0, int c1);
 
 void s2d_fill(Box b, uint16_t colour, Light l);
 
-/* a map of art made into a picture (again where it changed); granite: the
-   course menu's page, its rows from 28 on the granite's 4 x 4 */
-MapPicture *s2d_map(nshvc_tiles art, nshvc_map map, int colours, int granite);
+/* a screen's picture as it is drawn (its textures made again where it or the colours changed) */
+MapPicture *s2d_map(ArtPicture *picture);
 /* its cells behind (front 0) or in front (1) over b, the map's pixel (x, y)
    at the original's top left, wrapping round */
 void s2d_map_draw(MapPicture *m, int front, Box b, int x, int y, Light l);

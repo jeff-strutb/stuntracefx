@@ -2,18 +2,14 @@
  * screen_2d.c: the 2D kit the non-race screens draw themselves with
  * (screen_2d.h; Jeff, 2026-12-16: the 2D rewrite, "true native end to end").
  *
- * Pictures. A map and the art it names are made into a picture once, and
- * again only where a cell's word or its character changes (art.c keeps
- * both, each character with a version): each pixel's colour number, and
- * whether its cell is one of the map's cells in front. From those, two RGBA
- * pictures, the cells behind and the cells in front, made again when the
- * colours change. A map wraps round, so a picture is drawn repeated where
- * its place runs past its edge.
+ * Pictures. A screen's picture (art.h: each pixel its palette entry, in front
+ * of the pieces or behind) is made into two RGBA textures, the pixels behind
+ * and the pixels in front, made again when the picture or its colours change.
+ * A picture wraps round, so it is drawn repeated where its place runs past
+ * its edge.
  *
- * Pieces. The art the pieces are drawn from is made into a picture for each
- * set of 16 colours, each character in a cell of its own with its edge texels
- * repeated round it (as race_hud.c's), and each piece's characters drawn as
- * rectangles.
+ * Pieces. Each piece is one rectangle of its art, drawn from its place in the
+ * pieces' atlas (atlas.h) in its set of 16 colours.
  *
  * Light. Darkening, black and fades are done on each picture's colours by
  * screen_2d.shade; a picture lit by another (the title's art over its glow)
@@ -24,6 +20,7 @@
 
 #include "nshvc/nshvc.h"
 #include "video/art.h"
+#include "video/atlas.h"
 #include "video/screen_2d.h"
 
 
@@ -39,150 +36,64 @@ static uint32_t argb_of(uint16_t bgr15)
     return argb5(bgr15 & 31u, (bgr15 >> 5) & 31u, (bgr15 >> 10) & 31u);
 }
 
-/* ---- pictures of maps ---- */
+/* ---- the screens' pictures as textures ---- */
 
-enum { PAL_16, PAL_4, PAL_DIRECT };
-enum { PICS = 10, OPAQUE = 0x200, FRONT = 0x100 };
+enum { PICS = 32 };
 
 struct MapPicture {
-    int used;
+    const ArtPicture *from;
+    uint32_t from_serial;
     uint32_t last;                      /* the draw it was last wanted in */
-    uint32_t tiles_id, map_id;
-    int pal_mode, granite;
-    int cols, rows, w, h;
-    uint16_t *px;                       /* colour number | FRONT | OPAQUE, 0 none */
-    uint16_t *cell_word;
-    uint32_t *cell_ver;
-    int decoded;
+    int w, h;
+    const uint16_t *px;                 /* the picture's */
     uint16_t colours[256];
-    int coloured;
     int has[2];                         /* any pixel behind, in front */
     nshvc_image img[2];
     uint32_t *rgba;
-    uint32_t serial;                    /* changes when the pictures are made again */
+    uint32_t serial;                    /* changes when the textures are made again */
 };
 typedef struct MapPicture Pic;
 
 static Pic pics[PICS];
-static uint32_t draws;
+static uint32_t draws, made;
 
-static void pic_free(Pic *p)
+/* the picture's textures, made again where it or its colours changed */
+static Pic *pic_fit(ArtPicture *from, const uint16_t *colours)
 {
-    free(p->px);
-    free(p->cell_word);
-    free(p->cell_ver);
-    free(p->rgba);
-    /* the engine's images are kept for the next picture of the same size */
-    p->px = NULL;
-    p->cell_word = NULL;
-    p->cell_ver = NULL;
-    p->rgba = NULL;
-    p->used = 0;
-}
+    Pic *p = NULL, *old = &pics[0];
+    int i;
 
-/* a character's row of colour numbers, planar */
-static void char_row(const uint8_t *c, int bpp, int y, uint8_t out[8])
-{
-    int x, k;
-
-    for (x = 0; x < 8; x++) {
-        int bit = 7 - x, n = 0;
-
-        for (k = 0; k < bpp / 2; k++)
-            n |= ((c[16 * k + 2 * y] >> bit) & 1) << (2 * k) | ((c[16 * k + 2 * y + 1] >> bit) & 1) << (2 * k + 1);
-        out[x] = (uint8_t)n;
-    }
-}
-
-/* the granite's cells: tiles $100-$10F in a 4 x 4 repeat (menu_window.c) */
-static uint16_t granite_cell(int col, int row)
-{
-    return (uint16_t)(0x0100 + ((row & 3) << 2) + (col & 3));
-}
-
-/* the picture made again where its cells changed; its colours where they did */
-static Pic *pic_fit(nshvc_tiles tiles, nshvc_map map, int pal_mode, int granite, const uint16_t *colours)
-{
-    ArtTiles t;
-    ArtMap m;
-    Pic *p = NULL;
-    int i, r, c, again = 0;
-
-    if (!art_tiles_get(tiles, &t) || !art_map_get(map, &m))
-        return NULL;
-    for (i = 0; i < PICS; i++)
-        if (pics[i].used && pics[i].tiles_id == tiles.id && pics[i].map_id == map.id && pics[i].pal_mode == pal_mode &&
-            pics[i].granite == granite) {
+    art_picture_refresh(from);
+    for (i = 0; i < PICS; i++) {
+        if (pics[i].from == from) {
             p = &pics[i];
             break;
         }
+        if (pics[i].last < old->last)
+            old = &pics[i];
+    }
     if (!p) {
-        Pic *old = NULL;
-
-        for (i = 0; i < PICS && !p; i++)
-            if (!pics[i].used)
-                p = &pics[i];
-        for (i = 0; i < PICS && !p; i++)
-            if (!old || pics[i].last < old->last)
-                old = &pics[i];
-        if (!p) {
-            p = old;
-            pic_free(p);
-        }
-        p->used = 1;
-        p->tiles_id = tiles.id;
-        p->map_id = map.id;
-        p->pal_mode = pal_mode;
-        p->granite = granite;
-        p->decoded = p->coloured = 0;
-        if (p->cols != (int)m.width || p->rows != (int)m.height) {
+        p = old;
+        if (p->w != from->w || p->h != from->h) {
+            free(p->rgba);
+            p->rgba = (uint32_t *)malloc((size_t)from->w * (size_t)from->h * sizeof *p->rgba);
+            if (!p->rgba)
+                abort();
             p->img[0].id = p->img[1].id = 0;    /* a new size: new images */
-            p->cols = (int)m.width;
-            p->rows = (int)m.height;
+            p->w = from->w;
+            p->h = from->h;
         }
-        p->w = p->cols * 8;
-        p->h = p->rows * 8;
-        p->px = (uint16_t *)calloc((size_t)p->w * (size_t)p->h, sizeof *p->px);
-        p->cell_word = (uint16_t *)calloc((size_t)p->cols * (size_t)p->rows, sizeof *p->cell_word);
-        p->cell_ver = (uint32_t *)calloc((size_t)p->cols * (size_t)p->rows, sizeof *p->cell_ver);
-        p->rgba = (uint32_t *)malloc((size_t)p->w * (size_t)p->h * sizeof *p->rgba);
-        if (!p->px || !p->cell_word || !p->cell_ver || !p->rgba)
-            abort();
+        p->from = from;
+        p->serial = 0;
     }
     p->last = draws;
-    for (r = 0; r < p->rows; r++)
-        for (c = 0; c < p->cols; c++) {
-            size_t at = (size_t)r * (size_t)p->cols + (size_t)c;
-            /* the granite page's rows from 28 on were never filled: the granite (menu_window.c) */
-            uint16_t word = granite && (r & 31) >= 28 ? granite_cell(c, r) : m.words[at];
-            uint32_t n = (word & 0x3FFu) % t.count, ver = t.version[n];
-            int pal = (word >> 10) & 7, front = (word >> 13) & 1, hf = (word >> 14) & 1, vf = (word >> 15) & 1, y, x;
-            const uint8_t *ch = t.data + (size_t)n * t.bpp * 8u;
-
-            if (p->decoded && p->cell_word[at] == word && p->cell_ver[at] == ver)
-                continue;
-            p->cell_word[at] = word;
-            p->cell_ver[at] = ver;
-            again = 1;
-            for (y = 0; y < 8; y++) {
-                uint8_t row[8];
-                uint16_t *out = p->px + (size_t)(r * 8 + y) * (size_t)p->w + (size_t)c * 8;
-
-                char_row(ch, t.bpp, vf ? 7 - y : y, row);
-                for (x = 0; x < 8; x++) {
-                    int k = row[hf ? 7 - x : x];
-                    int entry = pal_mode == PAL_DIRECT ? k : pal_mode == PAL_4 ? 4 * pal + k : 16 * pal + k;
-
-                    out[x] = (uint16_t)(k ? (entry & 0xFF) | OPAQUE | (front ? FRONT : 0) : 0);
-                }
-            }
-        }
-    p->decoded = 1;
-    if (again || !p->coloured || memcmp(p->colours, colours, sizeof p->colours)) {
+    p->px = from->px;
+    if (!p->serial || p->from_serial != from->serial || memcmp(p->colours, colours, sizeof p->colours)) {
         uint32_t lut[256];
         size_t n = (size_t)p->w * (size_t)p->h, k;
         int h;
 
+        p->from_serial = from->serial;
         memcpy(p->colours, colours, sizeof p->colours);
         for (k = 0; k < 256; k++)
             lut[k] = argb_of(colours[k]);
@@ -191,7 +102,7 @@ static Pic *pic_fit(nshvc_tiles tiles, nshvc_map map, int pal_mode, int granite,
 
             for (k = 0; k < n; k++) {
                 uint16_t v = p->px[k];
-                int in = (v & OPAQUE) && ((v & FRONT) != 0) == h;
+                int in = (v & PICTURE_OPAQUE) && ((v & PICTURE_FRONT) != 0) == h;
 
                 p->rgba[k] = in ? lut[v & 0xFF] : 0;
                 any |= in;
@@ -203,8 +114,7 @@ static Pic *pic_fit(nshvc_tiles tiles, nshvc_map map, int pal_mode, int granite,
                 nshvc_image_write(p->img[h], p->rgba);
             }
         }
-        p->coloured = 1;
-        p->serial++;
+        p->serial = ++made;
     }
     return p;
 }
@@ -260,13 +170,13 @@ static const Lit *lit_fit(const Pic *main, const Pic *sub, int dx, int dy, const
                 uint16_t c, o;
                 int r, g, bl, orr, og, ob, halve = b->half;
 
-                if (!(v & OPAQUE) || ((v & FRONT) != 0) != h) {
+                if (!(v & PICTURE_OPAQUE) || ((v & PICTURE_FRONT) != 0) != h) {
                     lit.rgba[(size_t)y * (size_t)main->w + (size_t)x] = 0;
                     continue;
                 }
                 c = main->colours[v & 0xFF];
                 s = sub->px[(size_t)mod(y + dy, sub->h) * (size_t)sub->w + (size_t)mod(x + dx, sub->w)];
-                if (s & OPAQUE) {
+                if (s & PICTURE_OPAQUE) {
                     o = sub->colours[s & 0xFF];
                 } else {
                     o = b->fixed_bgr15;
@@ -310,114 +220,6 @@ static const Lit *lit_fit(const Pic *main, const Pic *sub, int dx, int dy, const
     lit.half = b->half;
     lit.fixed = b->fixed_bgr15;
     return &lit;
-}
-
-/* ---- the pieces' art ---- */
-
-enum { CELL = 10, ATLAS_COLS = 16, ATLASES = 4 };
-
-typedef struct {
-    uint32_t tiles_id;
-    int chars, w, h;
-    nshvc_image img[8];
-    uint32_t *ver[8];                   /* each character's version as made, per colours */
-    uint16_t colours[8][16];
-    uint8_t made[8];
-    uint32_t last;
-    uint32_t checked[8];                /* the draw a colours' picture was last checked in */
-    uint32_t *texels;
-} Atlas;
-
-static Atlas atlases[ATLASES];
-
-static Atlas *atlas_for(nshvc_tiles set)
-{
-    ArtTiles t;
-    Atlas *a = NULL, *old = NULL;
-    int i, p;
-
-    if (!art_tiles_get(set, &t))
-        return NULL;
-    for (i = 0; i < ATLASES; i++)
-        if (atlases[i].tiles_id == set.id) {
-            a = &atlases[i];
-            break;
-        }
-    if (!a) {
-        for (i = 0; i < ATLASES; i++)
-            if (!old || atlases[i].last < old->last)
-                old = &atlases[i];
-        a = old;
-        for (p = 0; p < 8; p++) {
-            free(a->ver[p]);
-            a->ver[p] = NULL;
-            a->made[p] = 0;
-        }
-        free(a->texels);
-        a->tiles_id = set.id;
-        a->chars = (int)t.count;
-        a->w = ATLAS_COLS * CELL;
-        a->h = (a->chars + ATLAS_COLS - 1) / ATLAS_COLS * CELL;
-        for (p = 0; p < 8; p++) {
-            a->img[p].id = 0;
-            a->checked[p] = 0;
-        }
-        a->texels = (uint32_t *)calloc((size_t)a->w * (size_t)a->h, sizeof *a->texels);
-        if (!a->texels)
-            abort();
-    }
-    a->last = draws;
-    return a;
-}
-
-/* the art in colours p (entries 128 + 16 p on, colour 0 see-through), made again where a character or the
-   colours changed */
-static nshvc_image atlas_image(Atlas *a, nshvc_tiles set, int p, const uint16_t *palette)
-{
-    ArtTiles t;
-    uint32_t lut[16];
-    int n, k, all, changed = 0;
-
-    if (a->checked[p] == draws && a->img[p].id)
-        return a->img[p];
-    a->checked[p] = draws;
-    if (!art_tiles_get(set, &t))
-        return (nshvc_image){ 0 };
-    if (!a->ver[p]) {
-        a->ver[p] = (uint32_t *)calloc((size_t)a->chars, sizeof *a->ver[p]);
-        if (!a->ver[p])
-            abort();
-    }
-    all = !a->made[p] || memcmp(a->colours[p], &palette[128 + 16 * p], sizeof a->colours[p]);
-    if (all)
-        memcpy(a->colours[p], &palette[128 + 16 * p], sizeof a->colours[p]);
-    for (k = 0; k < 16; k++)
-        lut[k] = k ? argb_of(a->colours[p][k]) : 0;
-    /* the one texel buffer is shared by the colours: a picture is made whole when any of it changed */
-    for (n = 0; n < a->chars; n++)
-        if (all || a->ver[p][n] != t.version[n])
-            changed = 1;
-    if (!changed && a->img[p].id)
-        return a->img[p];
-    for (n = 0; n < a->chars; n++) {
-        const uint8_t *c = t.data + (size_t)n * t.bpp * 8u;
-        uint32_t *cell = &a->texels[(size_t)(n / ATLAS_COLS) * CELL * (size_t)a->w + (size_t)(n % ATLAS_COLS) * CELL];
-        int y, x;
-
-        a->ver[p][n] = t.version[n];
-        for (y = 0; y < CELL; y++) {
-            uint8_t row[8];
-
-            char_row(c, t.bpp, y < 1 ? 0 : y > 8 ? 7 : y - 1, row);
-            for (x = 0; x < CELL; x++)
-                cell[(size_t)y * (size_t)a->w + (size_t)x] = lut[row[x < 1 ? 0 : x > 8 ? 7 : x - 1] & 15];
-        }
-    }
-    if (!a->img[p].id)
-        a->img[p] = nshvc_image_create((uint32_t)a->w, (uint32_t)a->h, NSHVC_IMAGE_RGBA);
-    nshvc_image_write(a->img[p], a->texels);
-    a->made[p] = 1;
-    return a->img[p];
 }
 
 /* ---- the list, its quads gathered by picture and light ---- */
@@ -511,6 +313,7 @@ void s2d_begin(const ScreenShape *sh, int fade, const uint16_t *colours)
 nshvc_draw_list s2d_end(void)
 {
     flush();
+    atlas_flush();
     return list;
 }
 
@@ -608,9 +411,9 @@ void s2d_fill(Box b, uint16_t colour, Light l)
     quad((nshvc_image){ 0 }, 0, 0, 15, (float)b.x0, (float)b.y0, (float)b.x1, (float)b.y1, 0, 0, 0, 0, lit_colour(colour, l));
 }
 
-MapPicture *s2d_map(nshvc_tiles art, nshvc_map map, int colours, int granite)
+MapPicture *s2d_map(ArtPicture *picture)
 {
-    return pic_fit(art, map, colours, granite, now.colours);
+    return pic_fit(picture, now.colours);
 }
 
 void s2d_map_draw(MapPicture *mp, int front, Box b, int x, int y, Light l)
@@ -695,6 +498,7 @@ nshvc_image s2d_list_image(int k, nshvc_draw_list d)
         list_w[k] = now.sh->width;
         list_h[k] = now.sh->height;
     }
+    atlas_flush();
     nshvc_draw_list_to_image(d, list_images[k]);
     return list_images[k];
 }
@@ -709,44 +513,26 @@ void s2d_image_draw(nshvc_image image, Box b, Light l)
 
 void s2d_pieces(const Pieces *ps, int depth, Box b, Light l)
 {
-    Atlas *atlas;
     int sp, ox = now.sh->origin_x, oy = now.sh->origin_y;
 
-    if (!ps || !ps->count || empty(b) || !(atlas = atlas_for(ps->art)))
+    if (!ps || !ps->count || empty(b))
         return;
     for (sp = (int)(ps->count > PIECES_MAX ? PIECES_MAX : ps->count) - 1; sp >= 0; sp--) {
         const Piece *pc = &ps->p[sp];
-        int cw = pc->w, chh = pc->h, cx, cy, pw = cw * 8, what;
-        nshvc_image img;
+        int size = pc->size, sx0 = pc->x + ox, sy0 = pc->y + oy, what, u, v;
+        int qx0 = sx0 > b.x0 ? sx0 : b.x0, qx1 = sx0 + size < b.x1 ? sx0 + size : b.x1;
+        int qy0 = sy0 > b.y0 ? sy0 : b.y0, qy1 = sy0 + size < b.y1 ? sy0 + size : b.y1;
+        float u0, u1, v0, v1;
 
-        if ((depth >= 0 && pc->depth != depth) || pc->colours > 7)
-            continue;
-        if (pc->x + ox >= b.x1 || pc->x + ox + pw <= b.x0 || pc->y + oy >= b.y1 || pc->y + oy + chh * 8 <= b.y0)
+        if ((depth >= 0 && pc->depth != depth) || pc->colours > 7 || !pc->art || qx0 >= qx1 || qy0 >= qy1)
             continue;
         what = (l.how & LIGHT_BLACK) | (pc->colours >= 4 ? (l.how & 7) : 0);
-        img = atlas_image(atlas, ps->art, (int)pc->colours, now.colours);
-        if (!img.id)
-            continue;
-        for (cy = 0; cy < chh; cy++)
-            for (cx = 0; cx < cw; cx++) {
-                int rx = pc->hflip ? cw - 1 - cx : cx, ry = pc->vflip ? chh - 1 - cy : cy;
-                unsigned c = ((unsigned)pc->art & ~0xFFu & 0x7FFu) | (((pc->art & 0xF0u) + (unsigned)ry * 16u) & 0xF0u) |
-                             ((pc->art + (unsigned)rx) & 15u);
-                int sx0 = pc->x + ox + cx * 8, sy0 = pc->y + oy + cy * 8;
-                int qx0 = sx0 > b.x0 ? sx0 : b.x0, qx1 = sx0 + 8 < b.x1 ? sx0 + 8 : b.x1;
-                int qy0 = sy0 > b.y0 ? sy0 : b.y0, qy1 = sy0 + 8 < b.y1 ? sy0 + 8 : b.y1;
-                float cu, cv, u0, u1, v0, v1;
-
-                if (qx0 >= qx1 || qy0 >= qy1 || (int)c >= atlas->chars)
-                    continue;
-                cu = (float)((int)(c % ATLAS_COLS) * CELL + 1);
-                cv = (float)((int)(c / ATLAS_COLS) * CELL + 1);
-                u0 = pc->hflip ? cu + (float)(sx0 + 8 - qx0) : cu + (float)(qx0 - sx0);
-                u1 = pc->hflip ? cu + (float)(sx0 + 8 - qx1) : cu + (float)(qx1 - sx0);
-                v0 = pc->vflip ? cv + (float)(sy0 + 8 - qy0) : cv + (float)(qy0 - sy0);
-                v1 = pc->vflip ? cv + (float)(sy0 + 8 - qy1) : cv + (float)(qy1 - sy0);
-                quad(img, what, l.tint, now.fade, (float)qx0, (float)qy0, (float)qx1, (float)qy1, u0, v0, u1, v1, 1);
-            }
+        atlas_place(pc->art, pc->sx, pc->sy, size, (int)pc->colours, &now.colours[128 + 16 * pc->colours], &u, &v);
+        u0 = (float)(u + (pc->hflip ? sx0 + size - qx0 : qx0 - sx0));
+        u1 = (float)(u + (pc->hflip ? sx0 + size - qx1 : qx1 - sx0));
+        v0 = (float)(v + (pc->vflip ? sy0 + size - qy0 : qy0 - sy0));
+        v1 = (float)(v + (pc->vflip ? sy0 + size - qy1 : qy1 - sy0));
+        quad(atlas_texture(), what, l.tint, now.fade, (float)qx0, (float)qy0, (float)qx1, (float)qy1, u0, v0, u1, v1, 1);
     }
 }
 

@@ -6,14 +6,9 @@
  * a rectangle of the race art in its colours (Jeff, 2026-12-16: the 2D
  * rewrite). No sprite table: the readouts come from the race's state.
  *
- * The art is made into a picture for each set of 16 colours the readouts
- * use, made again when the art or those colours change: character n in a
- * cell of its own at column n & 15, row n >> 4, its edge texels repeated
- * once round it, so that a pixel at a character's edge mixes only its own
- * texels (the samples the edge covers do the rest). A 16 x 16 glyph shows
- * the four characters n, n + 1, n + 16, n + 17, across within a row of 16
- * and down within a page of 256; each is drawn as a rectangle of its own,
- * and neighbours from the same picture in one call.
+ * A glyph is the size x size rectangle of the race art at its number's place
+ * from $200 on, drawn from the pieces' atlas in its set of 16 colours
+ * (atlas.h); neighbours go in one call.
  *
  * The whole list is the picture's top layer and takes none of the race's
  * windows or colour maths (picture.c full_window_draw): the 3D's lighting
@@ -26,139 +21,41 @@
 #include "nshvc/nshvc.h"
 #include "hud/race_readouts.h"
 #include "race/race.h"
+#include "video/art.h"
+#include "video/atlas.h"
 #include "video/between.h"
 #include "video/picture.h"
 #include "video/race_hud.h"
 #include "video/video.h"
 
 /* PALETTES: the race's eight sets of 16 colours, and a ninth: set 6 with the second player's colours 1-3 (two players:
-   the colours the original kept for the lower half, pic.race.colours_kept[1]) */
-enum { CELL = 10, ATLAS_W = 16 * CELL, ATLAS_H = 32 * CELL, PALETTES = 9, SECOND_6 = 8, ART_FIRST = 0x200 * 32, ART_BYTES = 0x200 * 32 };
+   the colours the original kept for the lower half, pic.race.colours_kept[1]). ART_FIRST: the readouts' art starts at
+   the race art's place $200. */
+enum { PALETTES = 9, SECOND_6 = 8, ART_FIRST = 0x200 };
 
 static nshvc_draw_list list, target;                /* the one player's list; the list being drawn into */
-static nshvc_image atlas[PALETTES], flat[PALETTES];
-static uint8_t atlas_ok[PALETTES], flat_ok[PALETTES];
-static uint8_t art_in[ART_BYTES];                   /* the sprite art (characters $200-$3FF) the pictures were made from */
-static uint16_t colours_in[PALETTES][16];
-static uint32_t texels[ATLAS_W * ATLAS_H];
-/* quads waiting to be drawn, all from one picture: neighbours from the same one go in one call, in their order */
+/* quads waiting to be drawn: neighbours go in one call, in their order */
 static nshvc_vertex pending[128 * 8 * 6];
 static uint32_t pending_count;
-static nshvc_image pending_image;
-
-static uint32_t argb_of(uint16_t bgr15)
-{
-    uint32_t r = bgr15 & 31, g = (bgr15 >> 5) & 31, b = (bgr15 >> 10) & 31;
-
-    return 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
-}
-
-/* the art in colours p: entries 128 + 16 p on, colour 0 see-through */
-static nshvc_image atlas_of(int p)
-{
-    uint32_t lut[16];
-    int n, y, x, k;
-
-    if (atlas_ok[p])
-        return atlas[p];
-    for (k = 0; k < 16; k++)
-        lut[k] = k ? argb_of(colours_in[p][k]) : 0;
-    for (n = 0; n < 512; n++) {
-        const uint8_t *c = art_in + (size_t)n * 32u;
-        uint32_t *cell = &texels[(size_t)(n >> 4) * CELL * ATLAS_W + (size_t)(n & 15) * CELL];
-
-        for (y = 0; y < CELL; y++) {
-            int sy = y < 1 ? 0 : y > 8 ? 7 : y - 1;
-            uint8_t p0 = c[sy * 2], p1 = c[sy * 2 + 1], p2 = c[16 + sy * 2], p3 = c[17 + sy * 2];
-
-            for (x = 0; x < CELL; x++) {
-                int bit = 7 - (x < 1 ? 0 : x > 8 ? 7 : x - 1);
-
-                cell[(size_t)y * ATLAS_W + (size_t)x] =
-                    lut[((p0 >> bit) & 1) | ((p1 >> bit) & 1) << 1 | ((p2 >> bit) & 1) << 2 | ((p3 >> bit) & 1) << 3];
-            }
-        }
-    }
-    if (!atlas[p].id)
-        atlas[p] = nshvc_image_create(ATLAS_W, ATLAS_H, NSHVC_IMAGE_RGBA);
-    nshvc_image_write(atlas[p], texels);
-    atlas_ok[p] = 1;
-    return atlas[p];
-}
-
-/* The art in colours p as the sprites' characters lie, 128 x 256 with no cells: character n at column (n & 15) * 8,
-   row (n >> 4) * 8, so that a 16 x 16 glyph's four characters lie together, for a glyph drawn at another scale as one
-   rectangle (a two-player box's readouts), as the original's sprite was. */
-static nshvc_image flat_of(int p)
-{
-    static uint32_t px[128 * 256];
-    uint32_t lut[16];
-    int n, y, x, k;
-
-    if (flat_ok[p])
-        return flat[p];
-    for (k = 0; k < 16; k++)
-        lut[k] = k ? argb_of(colours_in[p][k]) : 0;
-    for (n = 0; n < 512; n++) {
-        const uint8_t *c = art_in + (size_t)n * 32u;
-
-        for (y = 0; y < 8; y++)
-            for (x = 0; x < 8; x++) {
-                int bit = 7 - x;
-
-                px[(size_t)((n >> 4) * 8 + y) * 128 + (size_t)((n & 15) * 8 + x)] =
-                    lut[((c[y * 2] >> bit) & 1) | ((c[y * 2 + 1] >> bit) & 1) << 1 | ((c[16 + y * 2] >> bit) & 1) << 2 |
-                        ((c[17 + y * 2] >> bit) & 1) << 3];
-            }
-    }
-    if (!flat[p].id)
-        flat[p] = nshvc_image_create(128, 256, NSHVC_IMAGE_RGBA);
-    nshvc_image_write(flat[p], px);
-    flat_ok[p] = 1;
-    return flat[p];
-}
-
-/* every picture made again if the art changed, a palette's if its colours did */
-static void atlases_check(void)
-{
-    const uint8_t *art = race_art() + ART_FIRST;
-    int p;
-
-    if (memcmp(art, art_in, sizeof art_in)) {
-        memcpy(art_in, art, sizeof art_in);
-        memset(atlas_ok, 0, sizeof atlas_ok);
-        memset(flat_ok, 0, sizeof flat_ok);
-    }
-    for (p = 0; p < PALETTES; p++) {
-        uint16_t c[16];
-
-        memcpy(c, &pic.palette[128 + 16 * (p == SECOND_6 ? 6 : p)], sizeof c);
-        if (p == SECOND_6)
-            memcpy(&c[1], pic.race.colours_kept[1], 3 * sizeof c[0]);
-        if (memcmp(colours_in[p], c, sizeof c)) {
-            memcpy(colours_in[p], c, sizeof c);
-            atlas_ok[p] = flat_ok[p] = 0;
-        }
-    }
-}
 
 static void flush(void)
 {
     nshvc_material m;
 
+    atlas_flush();
     if (!pending_count)
         return;
     memset(&m, 0, sizeof m);
-    m.image = pending_image;
+    m.image = atlas_texture();
     nshvc_draw_tris(target, pending, pending_count, &m);
     pending_count = 0;
 }
 
-/* the picture's block (u, v) to (u + uw, v + vh) over x, y to x + w, y + h, flipped as asked */
-static void quad(nshvc_image image, float x, float y, float w, float h, int u, int v, int uw, int vh, int hflip, int vflip)
+/* the atlas's block (u, v) to (u + n, v + n) over x, y to x + w, y + w, flipped as asked */
+static void quad(float x, float y, float w, int u, int v, int n, int hflip, int vflip)
 {
     nshvc_vertex *q;
-    float ul = (float)u, ur = (float)(u + uw), vt = (float)v, vb = (float)(v + vh), k;
+    float ul = (float)u, ur = (float)(u + n), vt = (float)v, vb = (float)(v + n), k;
     int i;
 
     if (hflip) {
@@ -171,42 +68,19 @@ static void quad(nshvc_image image, float x, float y, float w, float h, int u, i
         vt = vb;
         vb = k;
     }
-    if (pending_count && (pending_image.id != image.id || pending_count + 6 > sizeof pending / sizeof pending[0]))
+    if (pending_count + 6 > sizeof pending / sizeof pending[0])
         flush();
-    pending_image = image;
     q = &pending[pending_count];
     pending_count += 6;
     memset(q, 0, 6 * sizeof *q);
     q[0].x = x;     q[0].y = y;     q[0].u = ul; q[0].v = vt;
     q[1].x = x + w; q[1].y = y;     q[1].u = ur; q[1].v = vt;
-    q[2].x = x + w; q[2].y = y + h; q[2].u = ur; q[2].v = vb;
+    q[2].x = x + w; q[2].y = y + w; q[2].u = ur; q[2].v = vb;
     q[3] = q[0];
     q[4] = q[2];
-    q[5].x = x;     q[5].y = y + h; q[5].u = ul; q[5].v = vb;
+    q[5].x = x;     q[5].y = y + w; q[5].u = ul; q[5].v = vb;
     for (i = 0; i < 6; i++)
         q[i].colour = 1;
-}
-
-/* w x h characters from `name` at x, y in colours `palette`, flipped as asked: character by character. Flipped
-   across, the columns go right to left; flipped down, each square of a tall piece flips in place and the squares
-   keep their places. Atlas `palette` (SECOND_6 the second player's set 6). */
-static void glyph_draw(unsigned name, int w, int h, int palette, int hflip, int vflip, float x, float y)
-{
-    int cx, cy, sq = w < h ? w : h;
-    nshvc_image image;
-
-    if (palette < 0 || palette >= PALETTES)
-        return;
-    image = atlas_of(palette);
-    for (cy = 0; cy < h; cy++)
-        for (cx = 0; cx < w; cx++) {
-            int half = cy / sq, in = cy % sq;
-            int ry = vflip ? half * sq + (sq - 1 - in) : cy, rx = hflip ? w - 1 - cx : cx;
-            unsigned c = (name & 0x100) | (((name & 0xF0) + (unsigned)ry * 16) & 0xF0) | ((name + (unsigned)rx) & 15);
-
-            quad(image, x + (float)(cx * 8), y + (float)(cy * 8), 8.0f, 8.0f, (int)(c & 15) * CELL + 1, (int)(c >> 4) * CELL + 1,
-                 8, 8, hflip, vflip);
-        }
 }
 
 /* ---- between updates ---- */
@@ -228,13 +102,13 @@ static int same_look(const HudGlyph *a, const HudGlyph *b)
            a->vflip == b->vflip;
 }
 
-static const HudGlyph *find(const HudGlyph *list, int n, const HudGlyph *like)
+static const HudGlyph *find(const HudGlyph *among, int n, const HudGlyph *like)
 {
     int i;
 
     for (i = 0; i < n; i++)
-        if (same_look(&list[i], like))
-            return &list[i];
+        if (same_look(&among[i], like))
+            return &among[i];
     return NULL;
 }
 
@@ -301,19 +175,20 @@ int race_hud_two_readouts(HudGlyph *out, int max)
 
 void race_hud_glyph_draw(nshvc_draw_list into, const HudGlyph *o, float x, float y, float s)
 {
-    int palette = o->player && o->palette == 6 ? SECOND_6 : o->palette, size = o->size * 8;
+    int palette = o->player && o->palette == 6 ? SECOND_6 : o->palette, size = o->size * 8, u, v;
+    unsigned n = ART_FIRST + o->name;
+    uint16_t colours[16];
 
     if (target.id != into.id)
         flush();
-    atlases_check();
     target = into;
     if (palette < 0 || palette >= PALETTES)
         return;
-    if (s == 1.0f)
-        glyph_draw(o->name, o->size, o->size, palette, o->hflip, o->vflip, x, y);
-    else                                /* one rectangle, flipped whole */
-        quad(flat_of(palette), x, y, (float)size * s, (float)size * s, (int)(o->name & 15) * 8, (int)(o->name >> 4) * 8, size,
-             size, o->hflip, o->vflip);
+    memcpy(colours, &pic.palette[128 + 16 * (palette == SECOND_6 ? 6 : palette)], sizeof colours);
+    if (palette == SECOND_6)
+        memcpy(&colours[1], pic.race.colours_kept[1], 3 * sizeof colours[0]);
+    atlas_place(race_art(), ART_X(n), ART_Y(n), size, palette, colours, &u, &v);
+    quad(x, y, (float)size * s, u, v, size, o->hflip, o->vflip);
 }
 
 void race_hud_glyphs_draw(nshvc_draw_list into, const HudGlyph *glyphs, int n)

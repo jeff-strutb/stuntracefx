@@ -1,8 +1,8 @@
 /*
- * race_video.c: the race screen's picture as tile sets and maps: what it loads
- * at the start of a course and what changes each frame. The 4bpp art the
- * backdrop and the sprites share is one tile set; the frame around the 3D and
- * the HUD art another, 8bpp in the one-player screen.
+ * race_video.c: the race screen's picture: the art it loads at the start of a
+ * course, decoded into images (the race art the backdrop, the pieces and the
+ * HUD share; the frame's; the course screen's), the layouts written over them,
+ * and what changes each frame.
  */
 #include <string.h>
 
@@ -80,31 +80,31 @@ int race_results_page(void)
 
 /* ---- the objects ---- */
 
+/* The race's art as images, decoded as the data is loaded: the race art (the
+   sprites', the backdrop's and the HUD's), the one-player frame and HUD's
+   8-bit art, the two-player frame's, and the course screen's with its cards'
+   picture. */
+enum { RACE_ART_PLACES = 1024, FRAME_ART_PLACES = 1024, FRAME_TWO_PLACES = 512, COURSE_ART_PLACES = 1024 };
+static ArtImage race_art_image, frame_art_image, frame_two_image, course_art_image;
+static ArtPicture course_cards;
+
 void race_video_init(void)
 {
-    /* kept in the game too (art.c): the course screen and the results' page draw their pieces from it */
-    race_video.tiles = art_tiles_create(4, 1024, 1);
-    race_video.backdrop_one = nshvc_map_create(32, 64);
-    race_video.frame_tiles_two = nshvc_tiles_create(4, 512, 1);
-    race_video.frame_map_two = nshvc_map_create(32, 32);
+    art_image_make(&race_art_image, RACE_ART_PLACES);
+    art_image_make(&frame_art_image, FRAME_ART_PLACES);
+    art_image_make(&frame_two_image, FRAME_TWO_PLACES);
+    art_image_make(&course_art_image, COURSE_ART_PLACES);
+    art_picture_make(&course_cards, 32, 64);
     race_video.backdrop_image = nshvc_image_create(512, 512, NSHVC_IMAGE_INDEXED);
     race_video.panel_image = nshvc_image_create(256, 256, NSHVC_IMAGE_INDEXED);
-    race_video.course_tiles = art_tiles_create(4, 1024, 0);     /* the course screen's alone (screen_2d.c) */
-    race_video.course_map = art_map_create(32, 64, 0);
     race_video.frame_image = nshvc_image_create(256, 224, NSHVC_IMAGE_INDEXED);
-    race_video.frame_tiles_one = nshvc_tiles_create(8, 1024, 1);
-    race_video.frame_map_one = nshvc_map_create(32, 32);
-    sprites_use_tiles(race_video.tiles, 0x200, 0x300);
 }
 
 static void frame_art_clear(void);
 
-/* The two-player screen's backdrop and panel are drawn into the picture's
-   list as images, so the shared art and their maps are kept here too. */
-static uint8_t race_art_bytes[0x8000];
-/* the two-player frame's map and art as written, for the full window's boxes */
+/* The layouts the two-player screen's backdrop, panel and boxes are composed
+   by, as written. */
 static uint16_t frame_two_words[32 * 32];
-static uint8_t frame_two_bytes[0x4000];
 static int two_boxes_stale = 1;
 static uint16_t backdrop_two_words[4][0x400];
 static uint16_t panel_words[0x400];
@@ -119,61 +119,48 @@ static void stale(int *flag)
     video_copy(flag, &one, sizeof one);
 }
 
-/* every tile and map zero, as the original cleared VRAM */
+/* all of the art see-through and every layout empty */
 static void clear_all(void)
 {
-    static const uint8_t zero_art[1024 * 32];
-    static const uint16_t zero_words[32 * 32];
-    int p;
+    static const uint8_t zero_art[RACE_ART_PLACES * 32];
 
-    video_tiles_write(race_video.tiles, 0, zero_art, 1024, NSHVC_TILES_PLANAR, sizeof zero_art);
+    video_art_write(&race_art_image, 0, zero_art, sizeof zero_art, 4);
     frame_art_clear();
-    for (p = 0; p < 2; p++)
-        video_map_write(race_video.backdrop_one, 0, (uint32_t)p * 32u, 32, 32, zero_words);
-    video_map_write(race_video.frame_map_two, 0, 0, 32, 32, zero_words);
 }
 
-/* The race art from `character` on (32 bytes a character): the tile set
-   the layers and sprites draw from, and the copy the list's images are cut
-   from. */
+/* The race art from place `character` on. */
 void race_art_write(unsigned character, const uint8_t *data, uint32_t bytes)
 {
-    if (character * 32u + bytes > sizeof race_art_bytes)
+    if (character * 32u + bytes > RACE_ART_PLACES * 32u)
         return;
-    video_tiles_write(race_video.tiles, character, data, bytes / 32u, NSHVC_TILES_PLANAR, bytes);
-    video_copy(race_art_bytes + character * 32u, data, bytes);
+    video_art_write(&race_art_image, character, data, bytes, 4);
     stale(&two_images_stale);
 }
 
-/* The columns of the race art's character `character` that hold a pixel, as
-   bits (bit 7 its column 0, as the planes' bytes hold them), from the copy
-   the picture is drawn from; 0 past the art. */
+/* The columns of the race art's place `character` that hold a pixel, as
+   bits (bit 7 its column 0); 0 past the art. */
 unsigned race_art_columns(unsigned character)
 {
-    const uint8_t *d = race_art_bytes + character * 32u;
     unsigned mask = 0;
-    int i;
+    int x, y;
 
-    if (character >= sizeof race_art_bytes / 32u)
+    if (character >= RACE_ART_PLACES)
         return 0;
-    for (i = 0; i < 32; i++)
-        mask |= d[i];
+    for (y = 0; y < 8; y++)
+        for (x = 0; x < 8; x++)
+            if (race_art_image.px[(size_t)(ART_Y(character) + y) * ART_WIDTH + ART_X(character) + x])
+                mask |= 0x80u >> x;
     return mask;
 }
 
-static uint8_t frame_art_8[1024 * 64];       /* the one-player frame and HUD art, 8bpp, as loaded */
-static uint16_t frame_words_1p[32 * 32];     /* the one-player BG1 map, first buffer's */
+static uint16_t frame_words_1p[32 * 32];     /* the one-player frame's layout, the first buffer's */
 static int frame_image_stale = 1;
 
 static void frame_art_clear(void)
 {
-    static const uint8_t zero_art_8[1024 * 64];
-    static const uint16_t zero_words[32 * 32];
+    static const uint8_t zero_art_8[FRAME_ART_PLACES * 64];
 
-    video_tiles_write(race_video.frame_tiles_one, 0, zero_art_8, 1024, NSHVC_TILES_PLANAR, sizeof zero_art_8);
-    video_map_write(race_video.frame_map_one, 0, 0, 32, 32, zero_words);
-    video_fill(frame_art_8, 0, sizeof frame_art_8);
-    video_fill(race_art_bytes, 0, sizeof race_art_bytes);
+    video_art_write(&frame_art_image, 0, zero_art_8, sizeof zero_art_8, 8);
     video_fill(backdrop_two_words, 0, sizeof backdrop_two_words);
     video_fill(panel_words, 0, sizeof panel_words);
     stale(&two_images_stale);
@@ -181,36 +168,38 @@ static void frame_art_clear(void)
     stale(&frame_image_stale);
 }
 
-/* The one-player frame's 8bpp art from `character` on (64 bytes a character). */
+/* The one-player frame's 8-bit art from place `character` on (64 bytes a place). */
 void race_frame_art_write(unsigned character, const uint8_t *data, uint32_t bytes)
 {
-    if (character * 64u + bytes > sizeof frame_art_8)
+    if (character * 64u + bytes > FRAME_ART_PLACES * 64u)
         return;
-    video_tiles_write(race_video.frame_tiles_one, character, data, bytes / 64u, NSHVC_TILES_PLANAR, bytes);
-    video_copy(frame_art_8 + character * 64u, data, bytes);
+    video_art_write(&frame_art_image, character, data, bytes, 8);
     stale(&frame_image_stale);
 }
 
-/* With two players, BG1's art from `character` on: the halves' 3D characters
-   (0 the top's, TWO_HALF_CHARACTERS the bottom's), then the frame's from
-   RACE_FRAME_TWO_FRAME; kept too for the full window's boxes. */
+/* The two-player frame's art from `character` on: the halves' 3D places (0
+   the top's, TWO_HALF_CHARACTERS the bottom's), then the frame's from
+   RACE_FRAME_TWO_FRAME. */
 void race_frame_two_art_write(unsigned character, const uint8_t *data, uint32_t bytes)
 {
-    video_tiles_write(race_video.frame_tiles_two, character, data, bytes / 32u, NSHVC_TILES_PLANAR, bytes);
-    if (character * 32u + bytes <= sizeof frame_two_bytes)
-        video_copy(frame_two_bytes + character * 32u, data, bytes);
+    video_art_write(&frame_two_image, character, data, bytes, 4);
     stale(&two_boxes_stale);
 }
 
-/* The course screen's art from `character` on, and its map's first `rows` rows. */
+/* The course screen's art from `character` on, and its cards' first `rows` rows. */
 void race_course_screen_art_write(unsigned character, const uint8_t *data, uint32_t bytes)
 {
-    video_tiles_write(race_video.course_tiles, character, data, bytes / 32u, NSHVC_TILES_PLANAR, bytes);
+    video_art_write(&course_art_image, character, data, bytes, 4);
 }
 
 void race_course_screen_map_write(const uint16_t *words, unsigned rows)
 {
-    video_map_write(race_video.course_map, 0, 0, 32, rows, words);
+    video_picture_write(&course_cards, &course_art_image, ART_16, 0, 0, 32, (int)rows, words);
+}
+
+ArtPicture *race_course_cards(void)
+{
+    return &course_cards;
 }
 
 /* ---- the results' and the quit menu's uploads, by what they hold ---- */
@@ -281,7 +270,6 @@ void race_frame_map_two_write(const uint16_t *words)
 
     for (i = 0; i < 32 * 32; i++)
         frame_only[i] = (words[i] & 0x3FF) >= 0x168 ? words[i] : 0;
-    video_map_write(race_video.frame_map_two, 0, 0, 32, 32, frame_only);
     video_copy(frame_two_words, frame_only, sizeof frame_two_words);
     stale(&two_boxes_stale);
 }
@@ -324,13 +312,10 @@ static uint32_t course_unpacked(CourseBlock block)
 enum { FRAME_HUD = 0x2B0, FRAME_HUD_PIECES = 0x2D6, FRAME_HUD_CAR = 0x2DA };
 
 /* A frame row's word and a picture's words to the first (buffer 0) or second
-   page. The first is also BG1's map as the results' page shows it: its 3D
-   rows name characters below FRAME_HUD, which the 8-bit set never gets
-   (the 3D is the list's), so they show nothing. */
+   page; the first is the layout the frame and panels are composed by. */
 void race_map_page_write(int page, const uint16_t *words)
 {
     if (page == 0) {
-        video_map_write(race_video.frame_map_one, 0, 0, 32, 32, words);
         video_copy(frame_words_1p, words, sizeof frame_words_1p);
         stale(&frame_image_stale);
     }
@@ -602,20 +587,6 @@ void BackdropRowsUpdate(void)
     }
 }
 
-/* the backdrop rows for a buffer go to the one-player map's rows */
-void race_backdrop_rows_upload(int buffer)
-{
-    uint16_t adjusted[0x220];
-    int i;
-
-    /* the one-player backdrop's tiles are those at $200 on in the shared set;
-       its priority bit goes, because a draw list composes as priority 0 and
-       the 3D has to stay in front of it (see race_screen_layers) */
-    for (i = 0; i < 0x220; i++)
-        adjusted[i] = (uint16_t)((backdrop_rows(buffer)[i] & 0xDC00) | (((backdrop_rows(buffer)[i] & 0x3FF) + 0x200) & 0x3FF));
-    video_map_write(race_video.backdrop_one, 0, buffer ? 47 : 30, 32, 17, adjusted);
-}
-
 void BackdropAnglesFromView(void)
 {
     uint16_t v = g.view_angles[0], w;
@@ -653,7 +624,6 @@ void race_picture_shown(int buffer)
     pic.race.backdrop_y[0] = (int16_t)g.backdrop_y[buffer];
     pic.bg[1].scroll_x = pic.race.backdrop_x[0];
     pic.bg[1].scroll_y = pic.race.backdrop_y[0];
-    race_backdrop_rows_upload(buffer);
     video_copy(&shown_buffer, &buffer, sizeof shown_buffer);
 }
 
@@ -728,10 +698,10 @@ static void hills_from_angles(int buffer, uint16_t heading, uint16_t pitch)
 }
 
 /* For the backdrop drawn as the game's own 2D (backdrop.c): the race art as
-   loaded (4bpp, 32 bytes a character), the course's panorama map `which`
+   loaded, the course's panorama map `which`
    (32 rows of 160 entries), the one the picture shown takes, and its place
    on the wide map (WIDE_DROP rows down, its scroll in pic.race.wide_x/y). */
-const uint8_t *race_art(void) { return race_art_bytes; }
+const ArtImage *race_art(void) { return &race_art_image; }
 const uint16_t *race_panorama(int which) { return backdrop_map(which ? 1 : 0); }
 int race_panorama_shown(void) { return wide_band[shown_buffer].map; }
 int race_panorama_top(void) { return WIDE_DROP * 8; }
@@ -773,11 +743,8 @@ void race_screen_end(void)
     pic.race.split = 0;
     pic.race.course_screen = 0;
     fx_draw_set_palette_row(0);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++)
         pic.bg[i].draw_list.id = 0;
-        pic.bg[i].tiles.id = 0;
-        pic.bg[i].map.id = 0;
-    }
 }
 
 /* the half shows the finished player's panel: scrolls as the original set them */
@@ -1018,29 +985,17 @@ static void race_screen_layers(void)
        tiles in palette row 2 (entries $08xx at $1C00); one player's are 8-bit */
     fx_draw_set_palette_row(pic.race.split ? 2 : 0);
     if (pic.race.split) {
-        /* the frame at its own priority on BG1, tiles; the 3D, backdrop and
-           panel in the list, in BG2's place under it (race_frame_art_draw) */
-        pic.bg[0].tiles = race_video.frame_tiles_two;
-        pic.bg[0].map = race_video.frame_map_two;
+        /* the 3D, backdrop and panel in one list, under the HUD's (race_frame_art_draw) */
         pic.bg[0].draw_list.id = 0;
-        pic.bg[1].tiles.id = 0;
-        pic.bg[1].map.id = 0;
         pic.bg[1].draw_list = fx_draw_picture(0);
     } else {
-        pic.bg[0].tiles.id = 0;
-        pic.bg[0].map.id = 0;
         pic.bg[0].draw_list = fx_draw_picture(0);
-        pic.bg[1].tiles = race_video.tiles;
-        pic.bg[1].map = race_video.backdrop_one;
         pic.bg[1].draw_list.id = 0;
     }
-    pic.bg[2].tiles.id = 0;
-    pic.bg[2].map.id = 0;
     pic.bg[2].draw_list.id = 0;        /* the menus' 3D layer off: left on, the engine filled the race's list twice */
     pic.line_tables = 0;
     pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_SPRITES;
     pic.sub_screen = 0;
-    sprites_use_tiles(race_video.tiles, 0x200, 0x300);
     GradientSetup();
 }
 
@@ -1143,7 +1098,6 @@ void ResultsMapRowsUpload(void)
 
             row[i] = (uint16_t)((w & 0xDC00) | (((w & 0x3FF) + 0x200) & 0x3FF));
         }
-        video_map_write(race_video.backdrop_one, 0, (uint32_t)(32 + r), 26, 1, row);
         video_copy(results_box[r], row, sizeof row);
     }
     Bg2ScrollFromTable(0);
@@ -1212,14 +1166,13 @@ void RaceScreenSetup(void)
     pic.race.course_screen = 1;
     pic.bg[2].draw_list.id = 0;        /* the menus' 3D layer off: left on, the engine filled the race's list twice */
     pic.palette[1] = 0;
-    sprites_use_tiles(race_video.tiles, 0x200, 0x300);
 }
 
 /* What the blank lines before each picture of the course screen set: the
    sprites, the colour maths, the fixed colour, the map, the wipe. */
 void RaceCourseUpload(void)
 {
-    video_map_write(race_video.course_map, 0, 0, 32, 64, backdrop_map(0));
+    video_picture_write(&course_cards, &course_art_image, ART_16, 0, 0, 32, 64, backdrop_map(0));
     CourseWipeTable();
 }
 
@@ -1288,19 +1241,20 @@ void NmiFrameUploadSprites(void)
 
 /* ---- the frame and panels around the 3D ---- */
 
-/* One tile into an image of `w` x `h` at (x, y): colour 0 stays clear. */
-static void plot_tile(uint8_t *image, int w, int h, int x, int y, const uint8_t *data, int bpp, int palette, int hflip, int vflip)
+/* The art at `place` into an image of `w` x `h` at (x, y), in colour set
+   `set` of 16 (8-bit art: set 0): colour 0 stays clear. */
+static void plot_art(uint8_t *image, int w, int h, int x, int y, const ArtImage *art, unsigned place, int set, int hflip,
+                     int vflip)
 {
-    int px, py, p;
+    const uint8_t *from = art->px + (size_t)ART_Y(place) * ART_WIDTH + ART_X(place);
+    int px, py;
 
     for (py = 0; py < 8; py++)
         for (px = 0; px < 8; px++) {
-            int sy = vflip ? 7 - py : py, sx = hflip ? 7 - px : px, c = 0, ox = x + px, oy = y + py;
+            int c = from[(size_t)(vflip ? 7 - py : py) * ART_WIDTH + (hflip ? 7 - px : px)], ox = x + px, oy = y + py;
 
-            for (p = 0; p < bpp; p++)
-                c |= ((data[sy * 2 + (p / 2) * 16 + (p & 1)] >> (7 - sx)) & 1) << p;
             if (c && ox >= 0 && ox < w && oy >= 0 && oy < h)
-                image[oy * w + ox] = (uint8_t)(bpp == 4 ? palette * 16 + c : c);
+                image[oy * w + ox] = (uint8_t)(set * 16 + c);
         }
 }
 
@@ -1404,8 +1358,8 @@ static void panel_boxes_find(const uint8_t *image)
     nshvc_image_write(boxes_image, out);
 }
 
-/* The one-player frame and panels: the art tiles from $2B0 on, the map
-   scrolled so that its row 0 is at line 16. */
+/* The one-player frame and panels: the art from place $2B0 on, the layout's
+   row 0 at line 16. */
 static void frame_image_build(void)
 {
     static uint8_t image[224 * 256];
@@ -1418,7 +1372,7 @@ static void frame_image_build(void)
             unsigned t = w & 0x3FF;
 
             if (t >= 0x2B0)
-                plot_tile(image, 256, 224, x * 8, y * 8 + 16, frame_art_8 + t * 64u, 8, 0, (w >> 14) & 1, (w >> 15) & 1);
+                plot_art(image, 256, 224, x * 8, y * 8 + 16, &frame_art_image, t, 0, (w >> 14) & 1, (w >> 15) & 1);
         }
     panel_boxes_find(image);
     if (race_ending_running()) {
@@ -1449,15 +1403,15 @@ static void two_images_build(void)
             for (x = 0; x < 32; x++) {
                 uint16_t w = backdrop_two_words[page][y * 32 + x];
 
-                plot_tile(backdrop, 512, 512, (page & 1) * 256 + x * 8, (page >> 1) * 256 + y * 8,
-                          race_art_bytes + (w & 0x3FFu) * 32u, 4, (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
+                plot_art(backdrop, 512, 512, (page & 1) * 256 + x * 8, (page >> 1) * 256 + y * 8, &race_art_image, w & 0x3FFu,
+                         (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
             }
     for (y = 0; y < 32; y++)
         for (x = 0; x < 32; x++) {
             uint16_t w = panel_words[y * 32 + x];
 
-            plot_tile(panel, 256, 256, x * 8, y * 8, race_art_bytes + (((w & 0x3FFu) + 0x300u) & 0x3FFu) * 32u, 4,
-                      (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
+            plot_art(panel, 256, 256, x * 8, y * 8, &race_art_image, ((w & 0x3FFu) + 0x300u) & 0x3FFu, (w >> 10) & 7,
+                     (w >> 14) & 1, (w >> 15) & 1);
         }
     nshvc_image_write(race_video.backdrop_image, backdrop);
     nshvc_image_write(race_video.panel_image, panel);
@@ -1649,11 +1603,11 @@ uint16_t race_two_sky_colour(int p, int row)
 /* Aqua Tunnel's underwater backdrop as the 3D's water takes it: its ripple
    cells, the course's backdrop map rows 51-60 at 160 entries a row from the
    first map (running on into the second, as the original's did), eight
-   entries across, as 4-bit texels of the race art (BG2's characters from
-   RACE_ART_SPRITES with one player, flips kept); and palette 0's colours
-   from the course's other set (the weather's, $7F:39D7). 0 on any other
-   course (those rows hold their own art) and while the one-player race's
-   backdrop isn't loaded (two players load other maps). */
+   entries across, as 4-bit texels of the race art (from RACE_ART_SPRITES
+   with one player, flips kept); and palette 0's colours from the course's
+   other set (the weather's, $7F:39D7). 0 on any other course (those rows
+   hold their own art) and while the one-player race's backdrop isn't loaded
+   (two players load other maps). */
 enum { AQUA_TUNNEL = 1 };
 
 int race_underwater_cells(uint8_t texels[80][64], uint16_t colours[16])
@@ -1665,13 +1619,10 @@ int race_underwater_cells(uint8_t texels[80][64], uint16_t colours[16])
     for (y = 0; y < 80; y++)
         for (x = 0; x < 64; x++) {
             uint16_t e = bank7f_words[(51 + y / 8) * 160 + x / 8];
-            unsigned ch = ((e & 0x3FFu) + RACE_ART_SPRITES) & 0x3FFu, p;
+            unsigned at = ((e & 0x3FFu) + RACE_ART_SPRITES) & 0x3FFu;
             int px = (e & 0x4000) ? 7 - (x & 7) : (x & 7), py = (e & 0x8000) ? 7 - (y & 7) : (y & 7);
-            const uint8_t *d = race_art_bytes + ch * 32u;
-            uint8_t c = 0;
+            uint8_t c = race_art_image.px[(size_t)(ART_Y(at) + py) * ART_WIDTH + ART_X(at) + px];
 
-            for (p = 0; p < 4; p++)
-                c = (uint8_t)(c | ((d[py * 2 + (p / 2) * 16 + (p & 1)] >> (7 - px)) & 1) << p);
             texels[y][x] = c;
             any |= c;
         }
@@ -1782,11 +1733,11 @@ static void two_boxes_build(void)
 
             if (!(w & 0x3FF))
                 continue;
-            plot_tile(frame, 256, 256, x, y, frame_two_bytes + t * 32u, 4, (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
+            plot_art(frame, 256, 256, x, y, &frame_two_image, t, (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
             if (x > 248)
-                plot_tile(frame, 256, 256, x - 256, y, frame_two_bytes + t * 32u, 4, (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
+                plot_art(frame, 256, 256, x - 256, y, &frame_two_image, t, (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
             if (y > 248)
-                plot_tile(frame, 256, 256, x, y - 256, frame_two_bytes + t * 32u, 4, (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
+                plot_art(frame, 256, 256, x, y - 256, &frame_two_image, t, (w >> 10) & 7, (w >> 14) & 1, (w >> 15) & 1);
         }
     for (p = 0; p < 2; p++) {
         static const int step[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
@@ -2149,14 +2100,14 @@ void VramUploadGsuBuffer(void)
    (race_results_list), and the frame is not drawn at all. */
 enum { RESULTS_MAP_CELLS = 128, RESULTS_BOX_AT = 64 };   /* the map 1024 pixels each way, the box's first cell at 64 */
 
-nshvc_map race_results_map(void)
+ArtPicture *race_results_map(void)
 {
-    static nshvc_map map;
+    static ArtPicture page;
     static uint16_t cells[RESULTS_MAP_CELLS * RESULTS_MAP_CELLS];
     int r, c;
 
-    if (!map.id)
-        map = art_map_create(RESULTS_MAP_CELLS, RESULTS_MAP_CELLS, 0);     /* the page's alone (screen_2d.c) */
+    if (!page.px)
+        art_picture_make(&page, RESULTS_MAP_CELLS, RESULTS_MAP_CELLS);
     if (results_box_stale) {
         uint16_t blank = results_box[0][0];     /* the texture: the page's first entry, empty on every page */
 
@@ -2166,10 +2117,10 @@ nshvc_map race_results_map(void)
         for (r = 0; r < 17; r++)
             for (c = 0; c < 26; c++)
                 cells[(RESULTS_BOX_AT + r) * RESULTS_MAP_CELLS + RESULTS_BOX_AT + c] = results_box[r][c];
-        video_map_write(map, 0, 0, RESULTS_MAP_CELLS, RESULTS_MAP_CELLS, cells);
+        video_picture_write(&page, &race_art_image, ART_16, 0, 0, RESULTS_MAP_CELLS, RESULTS_MAP_CELLS, cells);
         results_box_stale = 0;
     }
-    return map;
+    return &page;
 }
 
 int race_results_map_box_at(void) { return RESULTS_BOX_AT * 8; }

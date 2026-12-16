@@ -8,6 +8,7 @@
 #include "data/menu_tables.h"
 #include "menu/actors.h"
 #include "menu/menu.h"
+#include "menu/menu_art.h"
 #include "system/game.h"
 #include "video/between.h"
 #include "menu/menu_look.h"
@@ -263,10 +264,10 @@ void group_palette_set(Actor *a, uint16_t palette_bits)
  * @routine 7F:1007 VramDmaQueueAdd (the sprite art rows the objects queue)
  * @routine 7F:0F77 VramDmaQueueFlush (as the menus' frame end runs it)
  * WHAT IT DOES: The rows of sprite art the objects ask for wait for the
- * frame's end, as the original's VRAM queue waited for the vertical blank:
- * a picture a screen loads after its objects run does not cover them. The
- * queue holds 64; more are dropped, as the original's were. The rows go
- * last first, so of two for the same tiles the first asked for stays.
+ * frame's end, as the original's queue waited for the vertical blank: a
+ * screen's art taken after its objects run does not cover them. The queue
+ * holds 64; more are dropped, as the original's were. The rows go last
+ * first, so of two for the same places the first asked for stays.
  */
 enum { ROWS_QUEUED = 64 };
 static struct { uint16_t tile, src; } rows[ROWS_QUEUED];
@@ -285,8 +286,7 @@ void actors_rows_flush(void)
 {
     while (rows_n > 0) {
         rows_n--;
-        video_tiles_write(menu_video.sprites, rows[rows_n].tile, menu_frame_data(rows[rows_n].src), 2,
-                          NSHVC_TILES_PLANAR, 2 * 32);
+        menu_art_frame(rows[rows_n].tile, rows[rows_n].src);
     }
 }
 
@@ -376,8 +376,9 @@ static void piece_add(uint16_t sx, uint16_t sy, uint16_t attr, int large, uint16
     s->key = key;
     s->x = (int16_t)sx;
     s->y = (int16_t)sy;
-    s->w = s->h = large ? 2 : 1;
-    s->art = attr & 0x01FF;
+    s->size = large ? 16 : 8;
+    s->number = attr & 0x01FF;
+    s->art = NULL;                      /* its rectangle at the update's end (menu_art_piece) */
     s->colours = (attr >> 9) & 7;
     s->depth = (attr >> 12) & 3;
     s->hflip = (attr >> 14) & 1;
@@ -396,7 +397,6 @@ void actors_build_pieces(void)
     int i;
 
     menu_pieces.count = 0;
-    menu_pieces.art = menu_video.sprites;
     for (i = actors.live_count - 1; i >= 0; i--) {
         const Actor *a = &actors.actor[actors.live[i]];
         uint16_t px, py, at;

@@ -81,6 +81,8 @@ in place with their digits and the box grey the same in every race picture.
 At this step the HUD's routines still said what shows where, as the original's did: pieces in `pic.sprites`, placed
 for the window by `sprites_place_full` (both gone from the race window since: below). `race_hud.c` draws them. A
 piece listed earlier shows over one listed later, so they are drawn last first. Pieces of priority 0 or 1 lay behind the 3D and the backdrop, which cover the window, so they aren't drawn.
+(Since: the art is decoded once into an image and each rectangle is taken in its colours from `video/atlas.c`; see
+"The art as the game's own images".)
 The art (characters $200-$3FF) is decoded into an RGBA picture for each set of 16 colours it is drawn in, at 128 + 16p.
 Each character sits in a 10 x 10 cell with its edge texels repeated round it, so an edge pixel mixes only its own
 texels. Each picture is remade when the art or its colours change. Each character of a piece is a rectangle. A tall
@@ -280,6 +282,29 @@ Still left:
 - The course screen's and the results' pieces are not eased between updates: a picture between shows the update
   before's.
 - Nothing of these steps has been run: every screen they touch is to be looked at.
+
+### The art as the game's own images (2026-12-16)
+
+The draws no longer index tile sets, maps or palette rows of the engine's, and nothing sends art to it in the console's
+format. The data's art is decoded as it is loaded, into images of palette places (`video/art.c`, `ArtImage`: 128
+pixels wide, a piece's number is its place), and composed or cut by name. It was compiled on macOS and not run.
+
+- **Pictures** (`ArtPicture`): a layout composed from an image, pixel by pixel. It is composed again where its cells
+  or their art change (the race results' picture, the car's, the turn's and the half characters). The menus' are
+  `menu_pictures` (`menu/menu_art.h`): the title's art, glow, falling art and checks, the loader, the course menu's
+  panels and granite (one for each animation frame), the championship's granite and panels (one for each step of the
+  selection's picture). The course screen's cards and the results' page are `race_course_cards` and
+  `race_results_map`.
+- **Pieces** name their rectangle: the image and the place in it (`screen_2d.h` `Piece`). The draw takes each
+  rectangle, in the colours it is drawn in, from one padded RGBA atlas (`video/atlas.c`), which the HUD's glyphs use
+  too.
+- **The menus' objects**: each screen names its sheet (`menu_art_sprites`). An object's animation no longer copies
+  art into the sprites' characters: the places show the frame's rectangle instead (`menu_art_frame`, taken by each
+  piece at the update's end, `menu_art_piece`).
+- Gone: `video_tiles_write` / `video_map_write`, the menus' tile sets and map pages, `sprites_use_tiles`, the
+  per-palette-row atlases of the HUD and the compositor.
+- Where `draw_picture` falls back (no full-window list is ready, as before the two-player 3D's rectangles are), no
+  tile layers or sprites are drawn.
 
 ## The race's lighting in the whole window (one player)
 

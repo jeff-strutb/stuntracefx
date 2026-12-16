@@ -19,6 +19,7 @@
 
 #include "fx/fx_draw.h"
 #include "menu/menu.h"
+#include "menu/menu_art.h"
 #include "menu/menu_look.h"
 #include "menu/menu_window.h"
 #include "video/between.h"
@@ -173,17 +174,11 @@ static void item_draw(Box b, int inside, void *ctx)
 
 static void title_draw(const MenuLook *L, const Pieces *P, const MenuRows *R)
 {
-    MapPicture *checks = s2d_map(menu_video.tiles_text, menu_video.text, COLOURS_4, 0);
-    MapPicture *art, *glow;
+    MapPicture *checks = s2d_map(&menu_pictures.checks);
+    MapPicture *art = s2d_map(L->title_drop ? &menu_pictures.title_falling : &menu_pictures.title_art);
+    MapPicture *glow = s2d_map(L->title_drop ? &menu_pictures.title_art : &menu_pictures.title_glow);
     int v0 = 0, v;
 
-    if (L->title_drop) {
-        art = s2d_map(menu_video.sprites, menu_video.pages_2_3, COLOURS_16, 0);
-        glow = s2d_map(menu_video.tiles_a, menu_video.pages_0_1, COLOURS_16, 0);
-    } else {
-        art = s2d_map(menu_video.tiles_a, menu_video.pages_0_1, COLOURS_16, 0);
-        glow = s2d_map(menu_video.tiles_b, menu_video.pages_1_2, COLOURS_16, 0);
-    }
     while (v0 < 224) {
         TitleRow r, n;
         Box rows, keep;
@@ -257,11 +252,8 @@ static void title_draw(const MenuLook *L, const Pieces *P, const MenuRows *R)
 
 static void loader_draw(const MenuLook *L)
 {
-    nshvc_tiles eight, panels, load;
-    MapPicture *m;
+    MapPicture *m = s2d_map(&menu_pictures.loader);
 
-    menu_sets(&eight, &panels, &load);
-    m = s2d_map(load, menu_video.text, COLOURS_16, 0);
     s2d_fill(s2d_whole(), pic.palette[0], none_light());
     if (L->shows & SHOWS_SECOND) {
         s2d_map_draw(m, 0, s2d_whole(), 0, 1, none_light());
@@ -295,16 +287,14 @@ static void course_row(const MenuLook *L, const MenuRows *R, int v, CourseRow *r
 
 static void course_draw(const ScreenShape *sh, const MenuLook *L, const Pieces *P, const MenuRows *R)
 {
-    nshvc_tiles eight, panel_set, load;
     MapPicture *granite, *panels, *loader;
     nshvc_image car = { 0 };
     Light dark = { LIGHT_TAKE, (uint16_t)(L->darken | L->darken << 5 | L->darken << 10) };
     int v0 = 0, v;
 
-    menu_sets(&eight, &panel_set, &load);
-    granite = s2d_map(eight, menu_video.pages_0_1, COLOURS_256, 1);
-    panels = s2d_map(panel_set, menu_video.pages_2_3, COLOURS_16, 0);
-    loader = s2d_map(load, menu_video.text, COLOURS_16, 0);
+    granite = s2d_map(&menu_pictures.granite[L->granite_frame]);
+    panels = s2d_map(&menu_pictures.panels);
+    loader = s2d_map(&menu_pictures.loader);
     if (L->car)
         car = s2d_list_image(0, fx_draw_picture(0));
     while (v0 < 224) {
@@ -401,13 +391,11 @@ static void champion_row(const MenuLook *L, const MenuRows *R, int v, ChampionRo
 
 static void champion_draw(const ScreenShape *sh, const MenuLook *L, const Pieces *P, const MenuRows *R)
 {
-    nshvc_tiles eight, panel_set, load;
     MapPicture *granite, *panels;
     int v0 = 0, v;
 
-    menu_sets(&eight, &panel_set, &load);
-    granite = s2d_map(eight, menu_video.page_0, COLOURS_256, 0);
-    panels = s2d_map(menu_video.tiles_a, menu_video.pages_1_2, COLOURS_16, 0);
+    granite = s2d_map(&menu_pictures.champion_granite[L->granite_frame]);
+    panels = s2d_map(&menu_pictures.champion_panels[L->champion_step]);
     while (v0 < 224) {
         ChampionRow r, n;
         Box rows, keep, pieces_box;

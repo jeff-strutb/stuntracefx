@@ -14,7 +14,6 @@
 #include "nshvc/nshvc.h"
 #include "race/race.h"
 #include "system/state.h"
-#include "video/art.h"
 #include "video/between.h"
 #include "video/race_hud.h"
 #include "video/video.h"
@@ -93,15 +92,15 @@ void tween_lines(int32_t *values, const int32_t *now, int n, int32_t far, int32_
 
 /* ---- the resource writes of an update, run at the next update's start ---- */
 
-enum { WRITE_TILES, WRITE_MAP, WRITE_COPY, WRITE_FILL };
+enum { WRITE_ART, WRITE_PICTURE, WRITE_COPY, WRITE_FILL };
 
 typedef struct {
     int kind;
     uint32_t bytes;                     /* the data's (a fill's: the bytes it fills) */
     uint32_t carried;                   /* the data that follows */
     union {
-        struct { nshvc_tiles set; uint32_t first, count; nshvc_tile_format format; } tiles;
-        struct { nshvc_map map; uint32_t x, y, w, h; } map;
+        struct { ArtImage *to; uint32_t first; int bpp; } art;
+        struct { ArtPicture *to; const ArtImage *art; int colours, x, y, w, h; } picture;
         struct { void *to; uint8_t byte; } copy;
     } u;
 } Write;
@@ -147,12 +146,12 @@ static void queue_run(void)
 
         memcpy(&w, queue + at, sizeof w);
         switch (w.kind) {
-        case WRITE_TILES:
-            art_tiles_write(w.u.tiles.set, w.u.tiles.first, data, w.u.tiles.count, w.u.tiles.format);
+        case WRITE_ART:
+            art_decode(w.u.art.to, w.u.art.first, data, w.bytes, w.u.art.bpp);
             break;
-        case WRITE_MAP:
-            art_map_write(w.u.map.map, w.u.map.x, w.u.map.y, w.u.map.w, w.u.map.h,
-                          (const uint16_t *)(const void *)data);
+        case WRITE_PICTURE:
+            art_compose(w.u.picture.to, w.u.picture.art, w.u.picture.colours, w.u.picture.x, w.u.picture.y, w.u.picture.w,
+                        w.u.picture.h, (const uint16_t *)(const void *)data);
             break;
         case WRITE_COPY:
             memcpy(w.u.copy.to, data, w.bytes);
@@ -171,40 +170,41 @@ int video_deferring(void)
     return deferring;
 }
 
-void video_tiles_write(nshvc_tiles set, uint32_t first, const void *data, uint32_t count, nshvc_tile_format format, uint32_t bytes)
+void video_art_write(ArtImage *to, unsigned first, const void *data, uint32_t bytes, int bpp)
 {
     Write w;
 
     if (!deferring) {
-        art_tiles_write(set, first, data, count, format);
+        art_decode(to, first, data, bytes, bpp);
         return;
     }
     memset(&w, 0, sizeof w);
-    w.kind = WRITE_TILES;
+    w.kind = WRITE_ART;
     w.bytes = w.carried = bytes;
-    w.u.tiles.set = set;
-    w.u.tiles.first = first;
-    w.u.tiles.count = count;
-    w.u.tiles.format = format;
+    w.u.art.to = to;
+    w.u.art.first = first;
+    w.u.art.bpp = bpp;
     queue_add(&w, data);
 }
 
-void video_map_write(nshvc_map map, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *words)
+void video_picture_write(ArtPicture *to, const ArtImage *art, int colours, int x, int y, int w, int h, const uint16_t *words)
 {
     Write q;
 
     if (!deferring) {
-        art_map_write(map, x, y, w, h, words);
+        art_compose(to, art, colours, x, y, w, h, words);
         return;
     }
     memset(&q, 0, sizeof q);
-    q.kind = WRITE_MAP;
-    q.bytes = q.carried = w * h * 2u;
-    q.u.map.map = map;
-    q.u.map.x = x;
-    q.u.map.y = y;
-    q.u.map.w = w;
-    q.u.map.h = h;
+    q.kind = WRITE_PICTURE;
+    q.bytes = q.carried = (uint32_t)(w * h) * 2u;
+    q.u.picture.to = to;
+    q.u.picture.art = art;
+    q.u.picture.colours = colours;
+    q.u.picture.x = x;
+    q.u.picture.y = y;
+    q.u.picture.w = w;
+    q.u.picture.h = h;
     queue_add(&q, words);
 }
 
