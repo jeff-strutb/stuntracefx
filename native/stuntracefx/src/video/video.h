@@ -258,6 +258,7 @@ typedef struct {
     WindowEdges normal;                 /* $7F:F857 */
     WindowEdges view_edges, top_view_edges, bottom_view_edges, split_edges; /* the view's window, each half's, the split's (the original's $7F:FFD1, $FFD5, $FFD9, $FFDD) */
     uint8_t setup;                      /* $19A9: 0, 2, 4, 6 or 8 */
+    uint8_t setup_shown;                /* the setup the picture shows, as WindowsSetupSelect last chose it */
     uint8_t colours[6];                 /* $19AC-$19B1: the fixed colour's three parts for each half */
     uint8_t layout_request;             /* $19BD */
     uint8_t layout_moving;              /* $19BC: $FF while it moves */
