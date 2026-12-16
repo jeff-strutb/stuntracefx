@@ -12,9 +12,10 @@
 #include "data/formats/fx.h"     /* CourseEntry, TrackPoint, CarScript */
 
 void object_tables_load(void);
+void scripts_load(void);                 /* data/fx/cars and data/fx/courses (data/scripts.c) */
 
 /* ---- the courses: each course's script and its track table
-   (data/fx/courses, fx/fx_scripts.c) ---- */
+   (data/fx/courses, data/scripts.c) ---- */
 
 /* a course's track table: its segments' points */
 typedef struct {

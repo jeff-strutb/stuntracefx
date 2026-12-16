@@ -3,9 +3,10 @@
  * (data/tables.h) named here once, and their reads. Every read is the
  * original's: the address sum kept to 16 bits, a word little-endian.
  */
+#include <stddef.h>
+
 #include "data/object_tables.h"
 #include "data/tables.h"
-#include "fx/fx_scripts.h"
 
 static DataTable
     OBJECT_DATA = DATA_TABLE("objects/data"), OBJECT_LISTS = DATA_TABLE("objects/lists"),
@@ -15,28 +16,6 @@ static DataTable
                     DATA_TABLE("objects/eye_blink_2"), DATA_TABLE("objects/eye_blink_3")},   /* by EyeBlink */
     PATHS = DATA_TABLE("objects/paths");
 
-/* each car's script's place in the original's bank $09, by which the data's words name the car */
-static const uint16_t CAR_SCRIPT_WORDS[CAR_SCRIPTS] = {
-    [CAR_F_TYPE] = 0x81B9,
-    [CAR_COUPE] = 0x853D,
-    [CAR_4WD] = 0x8411,
-    [CAR_2WD] = 0x82E5,
-    [CAR_RIVAL_F_TYPE] = 0x876E,
-    [CAR_RIVAL_COUPE] = 0x8AA8,
-    [CAR_RIVAL_4WD] = 0x8990,
-    [CAR_RIVAL_2WD] = 0x8886,
-    [CAR_BONUS_TRUCK] = 0x8669,
-};
-CarScript car_script_of(uint16_t word)
-{
-    int i;
-
-    for (i = CAR_NONE + 1; i < CAR_SCRIPTS; i++)
-        if (CAR_SCRIPT_WORDS[i] == word)
-            return (CarScript)i;
-    return CAR_NONE;
-}
-
 void object_tables_load(void)
 {
     static DataTable *const tables[] = {
@@ -45,7 +24,6 @@ void object_tables_load(void)
     };
 
     DATA_TABLES_LOAD(tables);
-    fx_scripts_load();
 }
 
 uint16_t object_entry_word(uint16_t entry, unsigned field) { return data_word(&OBJECT_DATA, (uint16_t)(entry + field)); }

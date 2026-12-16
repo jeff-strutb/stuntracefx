@@ -77,6 +77,7 @@ void data_load(void)
     race_tables_load();
     video_tables_load();
     object_tables_load();
+    scripts_load();
     menu_tables_load();
     sound_tables_load();
     fx_models_load();

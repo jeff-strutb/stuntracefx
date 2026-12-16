@@ -1,5 +1,5 @@
 /*
- * fx_scripts.h: the cars' scripts and the courses the builder converted (data/formats/fx.h, fx_scripts.c).
+ * fx_scripts.h: the cars' scripts and the courses the builder converted (data/formats/fx.h, data/scripts.c).
  */
 #ifndef STUNTRACEFX_FX_SCRIPTS_H
 #define STUNTRACEFX_FX_SCRIPTS_H
@@ -11,9 +11,6 @@
 #include "fx/fx.h"
 #include "fx/fx_models.h"
 #include "fx/fx_rt.h"
-
-/* data/fx/cars and data/fx/courses loaded (object_tables_load) */
-void fx_scripts_load(void);
 
 /* the script of a car (CarScript); the F-Type's for none */
 const FxCarScript *fx_car_script(uint16_t car);
