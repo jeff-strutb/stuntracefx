@@ -36,7 +36,7 @@ uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
     uint16_t pulled_car;
 
     fx_spill(stack);
-    cars = fx_ldw(FX_CARS);
+    cars = fx_work.cars;
     next_car = cars;
     if (cars == 0) {
     } else {
@@ -50,7 +50,7 @@ uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
                 continue;
             }
         }
-        cars_2 = fx_ldw(FX_CARS);
+        cars_2 = fx_work.cars;
         rank = 1;
         for (;;) {
             rank_car = cars_2;
@@ -103,7 +103,7 @@ uint16_t FxRankNext(uint16_t in_scratch_7, uint16_t rank)
     best_counted = 0;
     best_to_go = 0;
     best_laps = 0xFFFF;
-    cars = fx_ldw(FX_CARS);
+    cars = fx_work.cars;
     best_car = cars;
     for (;;) {
         car_ptr = cars;

@@ -51,15 +51,15 @@ uint16_t FxEffectsAge(uint16_t entry_y)
     uint16_t time_left_byte;
     uint16_t record_start_ptr;
 
-    screen_left = fx_ldw(0x0038);
+    screen_left = fx_work.view_left;
     left_limit = (uint16_t)(screen_left + 8);
-    screen_right = fx_ldw(0x003A);
+    screen_right = fx_work.view_right;
     right_limit = (uint16_t)(screen_right - 8);
-    screen_top = fx_ldw(0x003C);
+    screen_top = fx_work.view_top;
     top_limit = (uint16_t)(screen_top + 8);
-    screen_bottom = fx_ldw(0x003E);
+    screen_bottom = fx_work.view_bottom;
     bottom_limit = (uint16_t)(screen_bottom - 8);
-    player_car = fx_ldw(0x247A);
+    player_car = fx_work.view_record;
     speed = fx_rec(player_car)->speed;
     if (speed & 0x8000) {
     } else {
@@ -82,7 +82,6 @@ uint16_t FxEffectsAge(uint16_t entry_y)
             byte_ptr = (uint16_t)(effect_ptr + 1);
             fx_ldb(byte_ptr);
             x_ptr = (uint16_t)(byte_ptr + 1);
-            fx_ldw(0x0034);
             effect_x = fx_ldw(x_ptr);
             y_ptr = (uint16_t)(x_ptr + 2);
             entry_y = fx_ldw(y_ptr);
@@ -148,17 +147,17 @@ uint16_t FxEffectsRun(uint16_t entry_plot_result, uint16_t *stack)
     uint16_t player_car_record;
 
     fx_spill(stack);
-    effects_flags = fx_ldw(0x2736);
+    effects_flags = fx_work.camera_flags;
     if ((0x4000 & effects_flags) == 0) {
     } else {
         spawn_count = 0;
-        player_car_record = fx_ldw(0x247A);
+        player_car_record = fx_work.view_record;
         rC = ((uint32_t)0x004A + player_car_record > 0xFFFF);
         speed = fx_rec(player_car_record)->speed;
         if (speed & 0x8000) {
         } else {
             spawn_count = fx_div2(fx_div2(fx_div2(speed)));
-            effect_max = fx_ldw(FX_EFFECT_MAX);
+            effect_max = fx_work.effect_max;
             rC = (effect_max >= spawn_count);
             if (!((uint16_t)(effect_max - spawn_count) & 0x8000)) {
             } else {
@@ -228,8 +227,8 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
     uint16_t pattern_entry_hi_addr;
 
     fx_spill(stack);
-    fx_stw(0x26F6, x);
-    fx_stw(FX_HAZE_X8, (uint16_t)(x - 8));
+    fx_work.turned_point[0] = x;
+    fx_work.turned_point[1] = (uint16_t)(x - 8);
     sample_row_y = (uint16_t)(y - 8);
     time_doubled = (uint16_t)(time + time);
     fx_romb(8);
@@ -257,8 +256,8 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
         rows_ptr = (uint16_t)(rows_ptr + 1);
         row_screen_y = (uint16_t)(row_offset + y);
         fx_r14(rom_at);
-        sample_x = fx_ldw(0x26F6);
-        haze_x8 = fx_ldw(FX_HAZE_X8);
+        sample_x = fx_work.turned_point[0];
+        haze_x8 = fx_work.turned_point[1];
         count = 0x0010;
         for (;;) {
             col_byte = fx_getb();
@@ -381,7 +380,7 @@ uint16_t FxEffectsSpawn(uint16_t number_records, uint16_t incoming_x, int rC)
     int seed_sum_carry;
     int seed_2_sum_carry;
 
-    random_seed = fx_ldw(0x01D0);
+    random_seed = fx_work.effects_seed;
     effect_ptr = 0x2688;
     count = number_records;
     for (;;) {
@@ -422,7 +421,7 @@ uint16_t FxEffectsSpawn(uint16_t number_records, uint16_t incoming_x, int rC)
             }
         }
     }
-    fx_stw(0x01D0, random_seed);
+    fx_work.effects_seed = random_seed;
     return incoming_x;
 }
 

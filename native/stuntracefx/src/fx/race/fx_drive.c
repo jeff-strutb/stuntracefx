@@ -210,8 +210,8 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
 static uint16_t steer_analog(uint16_t analog, uint16_t control_bits, uint16_t steer_bias)
 {
     int32_t m = (int32_t)(analog & 0x7FFF) - FX_ANALOG_MIDDLE, limit, v, d = (control_bits & 1) ? 1 : -1;
-    int32_t rate = fx_ldw(FX_STEER_RATE), rate2 = fx_ldw(FX_STEER_RATE2);
-    int32_t max = fx_ldw(FX_STEER_MAX), max2 = fx_ldw(FX_STEER_MAX2);
+    int32_t rate = fx_work.steer_rate, rate2 = fx_work.steer_rate2;
+    int32_t max = fx_work.steer_max, max2 = fx_work.steer_max2;
 
     m = m < 0 ? -m : m;
     if (m > FX_ANALOG_ONE)
@@ -259,7 +259,7 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
     uint16_t speed_scaled_steer;
     uint16_t right_bias_snapshot;
 
-    steer_rate = fx_ldw(FX_STEER_RATE);
+    steer_rate = fx_work.steer_rate;
     speed_scaled_steer = 0;
     flags40 = fx_rec(car_record)->flags40;
     if ((0x0400 & flags40) == 0) {
@@ -296,7 +296,7 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
         steer_max = 0;
         if ((3 & control_bits) == 0) {
         } else {
-            steer_max = fx_ldw(FX_STEER_MAX);
+            steer_max = fx_work.steer_max;
             if ((1 & control_bits) == 0) {
                 if ((2 & control_bits) == 0) {
                 } else {
@@ -340,9 +340,9 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
         }
         if ((0x000C & control_bits) == 0) {
         } else {
-            steer_max2 = fx_ldw(FX_STEER_MAX2);
+            steer_max2 = fx_work.steer_max2;
             steer_max = (uint16_t)(steer_max + steer_max2);
-            steer_rate2 = fx_ldw(FX_STEER_RATE2);
+            steer_rate2 = fx_work.steer_rate2;
             neg_steer_rate2 = (uint16_t)((uint16_t)~steer_rate2 + 1);
             if ((4 & control_bits) == 0) {
             } else {
@@ -371,7 +371,7 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
         r_t_23 = speed_scaled_steer;
         speed_scaled_steer = r_t_23;
         if (r_t_23 == 0) {
-            steer_back = fx_ldw(FX_STEER_BACK);
+            steer_back = fx_work.steer_back;
             bias_before_decay = steer_bias;
             bias_is_negative = ((bias_before_decay & 0x8000) != 0);
             steer_bias = bias_before_decay;

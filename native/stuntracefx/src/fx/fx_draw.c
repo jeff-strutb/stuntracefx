@@ -1490,7 +1490,7 @@ uint16_t fx_sprite_magnify(uint16_t c8, uint16_t step, uint16_t left, uint16_t t
 static uint16_t sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask)
 {
     nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fxs.colr, fxs.por);
-    int x = (int16_t)left, y = (int16_t)top, count = size, skip = 0, bottom = fx_ldw(0x003E);
+    int x = (int16_t)left, y = (int16_t)top, count = size, skip = 0, bottom = fx_work.view_bottom;
     int clip_w = (int16_t)fx_ldw(FX_SPRITE_CLIP_W), j0 = 0, j1 = size;
     double du = step / 256.0, u0;
     uint16_t skipped_accum = 0;
@@ -1536,7 +1536,7 @@ static uint16_t sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_
 static uint16_t sprite_magnify(uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask)
 {
     nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fxs.colr, fxs.por);
-    int x = (int16_t)left, y = (int16_t)top, right = fx_ldw(0x003A), bottom = fx_ldw(0x003E);
+    int x = (int16_t)left, y = (int16_t)top, right = fx_work.view_right, bottom = fx_work.view_bottom;
     uint32_t visible = (uint32_t)((uint32_t)step * (uint32_t)(uint16_t)(right - x)) >> 16;
     int columns = c8 < visible ? c8 : (int)visible, skipped = 0, rows, j0 = 0, j1, width;
     uint32_t frac = 0;

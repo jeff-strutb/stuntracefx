@@ -97,10 +97,10 @@ void fx_far_pass(void)
     for (i = 0; i < 9; i++)
         m[i] = (int16_t)ram_word((uint16_t)(0x00E4 + 2 * i));
     /* the view's half-width, as the sort takes it */
-    centre = (int16_t)ram_word(0x0034);
-    half = centre - (int16_t)ram_word(0x0038);
-    if ((int16_t)ram_word(0x003A) + 1 - centre > half)
-        half = (int16_t)ram_word(0x003A) + 1 - centre;
+    centre = (int16_t)fx_work.view_centre_x;
+    half = centre - (int16_t)fx_work.view_left;
+    if ((int16_t)fx_work.view_right + 1 - centre > half)
+        half = (int16_t)fx_work.view_right + 1 - centre;
     for (i = 0; i < count; i++) {
         uint16_t rec = (uint16_t)(FX_FAR_RECORDS + i * FX_FAR_SIZE), shape = far_word((uint16_t)(rec + 0x08));
         int32_t radius = (int16_t)rom_word((uint16_t)(shape + 0x10)), bias = (int16_t)rom_word((uint16_t)(shape + 0x05));
@@ -213,7 +213,7 @@ static void merged_pass(uint16_t *stack)
     unsigned n = 0, i, j, b, k, near = 0;
     uint16_t slot;
 
-    for (slot = ram_word(GSU_DRAW_LIST); slot && near < SLOTS; slot = ram_word(slot), near++) {
+    for (slot = fx_work.draw_list; slot && near < SLOTS; slot = ram_word(slot), near++) {
         uint16_t shape = ram_word((uint16_t)(slot + 0x08));
         int32_t bias = (int16_t)rom_word((uint16_t)(shape + 0x05));
         int32_t v[3] = { (int16_t)ram_word((uint16_t)(slot + 0x12)), (int16_t)ram_word((uint16_t)(slot + 0x10)),
@@ -295,7 +295,7 @@ static void merged_pass(uint16_t *stack)
             slot_rec[k] = 0;
             slot_original[k] = (uint16_t)(SLOT_FIRST + e[b + k].at * SLOT_SIZE);
         }
-        ram_put(GSU_DRAW_LIST, SLOT_FIRST);
+        fx_work.draw_list = SLOT_FIRST;
         *stack = 0x0240;
         fx_stw(FX_MODEL_1B4, 0);
         (void)FxObjectsDraw(0, stack);

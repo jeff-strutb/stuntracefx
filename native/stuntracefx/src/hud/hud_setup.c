@@ -283,7 +283,7 @@ void RaceHudSetup(void)
     uint16_t list = 0;
 
     (void)SoundFromTableD89();
-    fx16_set(FXIN_SHADE_BASE, FX_SHADE_BASE_HUD);
+    fx_work.shade_base = FX_SHADE_BASE_HUD;
     OamBufferClear();
     OamFromList(&slot, &list);
     oam_high_table_from_list(0x01AA);
@@ -324,7 +324,7 @@ void RaceHudSetup(void)
     g.gauge_place[2] = 0xB8;
     g.fx_upload_stage = 0;
     g.fx_screen_mode = 0x03;
-    fx16_set(GSU_WORD_1C4, 1);
+    fx_work.screen_clear = 1;
     RaceVarsReset();
 }
 
@@ -337,9 +337,9 @@ void RaceHudSetupTwoPlayers(void)
 {
     uint16_t v;
 
-    fx16_set(FXIN_SHADE_BASE, FX_SHADE_BASE_RACE);
+    fx_work.shade_base = FX_SHADE_BASE_RACE;
     g.fx_screen_mode = 0x01;
-    fx16_set(GSU_WORD_1C4, 2);
+    fx_work.screen_clear = 2;
     MenuCourseScreenSetup();
     PaletteCourseLoad(g.course);
     /* the panels' eight sprites: the top half's from $2F, the bottom's from $6F */

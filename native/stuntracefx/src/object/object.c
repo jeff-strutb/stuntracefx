@@ -145,7 +145,7 @@ void BackdropPitchForCameraMode(void)
  */
 void PlayerStartleIfRecord(uint16_t value)
 {
-    if (value == fxram_get(FXIN_PLAYER1_RECORD))
+    if (value == fx_work.player1)
         obj_at(g.player_car)->car.state |= CAR_STARTLED;
 }
 
@@ -414,7 +414,7 @@ void ObjectLinkedHandlerByState(Object *o, uint8_t state)
 void ObjectAttachLinked(Object *o, Object *other)
 {
     Camera *cam = camera_of(other->link);
-    uint16_t t = fxram_get(FX_CAR_CAMERA_POINTS);
+    uint16_t t = fx_work.car_camera_points;
 
     o->link = obj_ref(other);
     other->parent = obj_ref(o);
@@ -1280,13 +1280,13 @@ void ObjectCarSpawn(Object *o)
  */
 static void ObjectCarRecordTake(Object *o)
 {
-    uint16_t rec = fxram_get(GSU_RECORD_ARG);
+    uint16_t rec = fx_work.record_arg;
 
     if (!rec)
         return;
     o->record = rec;
-    o->model = fxram_get(GSU_IN_AMOUNT);
-    o->sprite_turn[0] = (uint8_t)(fx_ram[FX_CAR_FRAME] | 0x80);
+    o->model = fx_work.amount;
+    o->sprite_turn[0] = (uint8_t)(fx_work.car_frame | 0x80);
     o->draw_flags |= 0x10;
     ObjectChildrenSpawn(o);
     ObjectAttachSpawn(o);
@@ -1302,13 +1302,13 @@ static void ObjectCarRecordTake(Object *o)
  */
 void ObjectCarRecordNew(Object *o, uint16_t amount)
 {
-    fxram_put(GSU_IN_AMOUNT, amount);
-    fxram_put(FX_NEW_CAR_X, o->x);
-    fxram_put(FX_NEW_CAR_Y, o->y);
-    fxram_put(FX_NEW_CAR_Z, o->z);
-    fxram_put(FX_NEW_CAR_HEADING, (uint16_t)(o->heading << 8));
-    fxram_put(FX_CAR_ATTACHMENTS, o->car.attachments);
-    fxram_put(GSU_RECORD_ARG, o->car.car_script);
+    fx_work.amount = amount;
+    fx_work.vector_x = o->x;
+    fx_work.vector_y = o->y;
+    fx_work.vector_z = o->z;
+    fx_work.angles[1] = (uint16_t)(o->heading << 8);
+    fx_work.car_attachments = o->car.attachments;
+    fx_work.record_arg = o->car.car_script;
     FxCarNew();
     ObjectCarRecordTake(o);
 }

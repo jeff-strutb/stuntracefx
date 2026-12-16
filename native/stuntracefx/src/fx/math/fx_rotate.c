@@ -151,7 +151,7 @@ FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix)
     uint32_t sin2_interp_prod;
 
     fx_romb(0);
-    angle0 = fx_ldw(0x0020);
+    angle0 = fx_work.angles[0];
     sin0_index = (uint16_t)(angle0 >> 8);
     sin0_table_addr = (uint16_t)((uint16_t)(sin0_index + sin0_index) - 0x67C2);
     fx_r14(sin0_table_addr);
@@ -182,7 +182,7 @@ FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix)
     cos0_next_entry = (uint16_t)((cos0_next_lo & 0xFF) | fx_getb() << 8);
     cos0_interp_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)((uint16_t)((uint16_t)(angle0_quarter & 0xFF) << 8 | (uint16_t)(angle0_quarter & 0xFF) >> 8) >> 1) * (int16_t)(uint16_t)(cos0_next_entry - cos0_entry));
     cos0 = (uint16_t)((uint16_t)((uint16_t)(cos0_interp_prod >> 16) << 1 | (int)(cos0_interp_prod >> 15 & 1)) + cos0_entry);
-    angle1 = fx_ldw(0x0022);
+    angle1 = fx_work.angles[1];
     sin1_index = (uint16_t)(angle1 >> 8);
     sin1_table_addr = (uint16_t)((uint16_t)(sin1_index + sin1_index) - 0x67C2);
     fx_r14(sin1_table_addr);
@@ -213,7 +213,7 @@ FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix)
     cos1_next_entry = (uint16_t)((cos1_next_lo & 0xFF) | fx_getb() << 8);
     cos1_interp_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)((uint16_t)((uint16_t)(angle1_quarter & 0xFF) << 8 | (uint16_t)(angle1_quarter & 0xFF) >> 8) >> 1) * (int16_t)(uint16_t)(cos1_next_entry - cos1_entry));
     cos1 = (uint16_t)((uint16_t)((uint16_t)(cos1_interp_prod >> 16) << 1 | (int)(cos1_interp_prod >> 15 & 1)) + cos1_entry);
-    angle2 = fx_ldw(0x0024);
+    angle2 = fx_work.angles[2];
     sin2_index = (uint16_t)(angle2 >> 8);
     sin2_table_addr = (uint16_t)((uint16_t)(sin2_index + sin2_index) - 0x67C2);
     fx_r14(sin2_table_addr);

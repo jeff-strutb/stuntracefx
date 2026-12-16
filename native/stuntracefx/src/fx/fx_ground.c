@@ -890,8 +890,7 @@ static void survey_record(const uint8_t *record, double at[3], uint16_t *stack)
     fx_ram[0x0AAA + 0x10] = fx_ram[0x0AAA + 0x11] = 0;
     fx_ram[0x0AAA + 0x14] = (uint8_t)SURVEY_AHEAD;
     fx_ram[0x0AAA + 0x15] = (uint8_t)(SURVEY_AHEAD >> 8);
-    fx_ram[GSU_DRAW_LIST] = 0xAA;
-    fx_ram[GSU_DRAW_LIST + 1] = 0x0A;
+    fx_work.draw_list = 0x0AAA;         /* the first of the frame's draw records (FXIN_RECORDS) */
     {
         int from = survey_points, i, kept_n = from;
         float lowest = -1e9f;
@@ -1425,7 +1424,7 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     static int queue[GRID_MOST * GRID_MOST];
     FxState state = fxs;
     uint16_t stack_top = 0x0240;
-    unsigned n = fx_ram[GSU_RECORDS_N], far_n = (uint16_t)(fx_ram[FX_FAR_BANK + FX_FAR_COUNT] | fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] << 8);
+    unsigned n = (uint8_t)fx_work.frame_record_count, far_n = (uint16_t)(fx_ram[FX_FAR_BANK + FX_FAR_COUNT] | fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] << 8);
     unsigned i, k;
     double xmin = 1e9, xmax = -1e9, zmin = 1e9, zmax = -1e9;
     int x, z, it, head = 0, tail = 0;
@@ -1705,8 +1704,8 @@ static double land_height(const double (*t)[3][3], int n, double x, double z)
 
 static void land_draw(int kind, const double eye[3], const double m[9], int p)
 {
-    double top = (int16_t)ram_word(0x003C), bottom = (int16_t)ram_word(0x003E);
-    double vcx = (int16_t)ram_word(0x0034), vcy = (int16_t)ram_word(0x0036);
+    double top = (int16_t)fx_work.view_top, bottom = (int16_t)fx_work.view_bottom;
+    double vcx = (int16_t)fx_work.view_centre_x, vcy = (int16_t)fx_work.view_centre_y;
     double h_eye;
     static double world[LAND_TRIS][3][3], view[LAND_TRIS][3][3];
     static FxCorner c[64];
@@ -1729,8 +1728,8 @@ static void land_draw(int kind, const double eye[3], const double m[9], int p)
     memset(land_words, 0, sizeof(uint32_t) * (size_t)(T_GRID + grid.nx * grid.nz));
     for (i = 0; i < 9; i++)
         land_words[T_MATRIX + i] = float_word((float)m[i]);
-    land_words[T_CX] = float_word((float)(int16_t)ram_word(0x0034));
-    land_words[T_CY] = float_word((float)(int16_t)ram_word(0x0036));
+    land_words[T_CX] = float_word((float)(int16_t)fx_work.view_centre_x);
+    land_words[T_CY] = float_word((float)(int16_t)fx_work.view_centre_y);
     land_words[T_X0] = float_word((float)grid.x0);
     land_words[T_Z0] = float_word((float)grid.z0);
     land_words[T_CELLSIZE] = float_word((float)grid.cell);
@@ -1744,8 +1743,8 @@ static void land_draw(int kind, const double eye[3], const double m[9], int p)
         hz_x -= (float)ox;
         hz_row -= (float)oy;
     } else {
-        hz_x = (float)(int16_t)ram_word(0x0034);
-        hz_row = (float)(int16_t)ram_word(0x0036);
+        hz_x = (float)(int16_t)fx_work.view_centre_x;
+        hz_row = (float)(int16_t)fx_work.view_centre_y;
         hz_slope = 0;
     }
     land_words[T_HZ_X] = float_word(hz_x);
@@ -2865,8 +2864,8 @@ static void forest_draw(unsigned course, const double eye[3], const double m[9],
             view.rot[3 * k + i] = (float)m[3 * i + k];
     }
     view.f = 128;
-    view.cx = (int16_t)ram_word(0x0034);
-    view.cy = (int16_t)ram_word(0x0036);
+    view.cx = (int16_t)fx_work.view_centre_x;
+    view.cy = (int16_t)fx_work.view_centre_y;
     view.near = 1;
     view_depth(&view);
     fx_face_view_rect(&left, &right, &top, &bottom);
@@ -2907,8 +2906,8 @@ static void land_view(const double eye[3], const double m[9], nshvc_view *view, 
             view->rot[3 * k + i] = (float)m[3 * i + k];
     }
     view->f = 128;
-    view->cx = (int16_t)ram_word(0x0034);
-    view->cy = (int16_t)ram_word(0x0036);
+    view->cx = (int16_t)fx_work.view_centre_x;
+    view->cy = (int16_t)fx_work.view_centre_y;
     view->near = 1;
     view_depth(view);
     fx_face_view_rect(&left, &right, &top, &bottom);
@@ -3575,7 +3574,7 @@ static void band_read(int p)
 {
     float x, row, slope;
     int have = fx_draw_horizon_now(p, &x, &row, &slope), i, k;
-    int rows = (int16_t)ram_word(0x003E) - (int16_t)ram_word(0x0036) - BAND_FROM;      /* the view's bottom less its centre */
+    int rows = (int16_t)fx_work.view_bottom - (int16_t)fx_work.view_centre_y - BAND_FROM;      /* the view's bottom less its centre */
 
     if (rows < 1)
         rows = 1;
@@ -3670,7 +3669,7 @@ static void ocean_draw(int cls, int under, int first, const double eye[3], const
     static FxCorner c[64];
     uint32_t words[OCEAN_IMAGE_W] = { 0 }, nb = 0, nc, j, deep;
     double dh = water_y - eye[1], reach, q[4][3], up[3], light[3], l[3], ex, ez, bed_y, ox = 0, oy = 0;
-    double vcx = (int16_t)ram_word(0x0034), vcy = (int16_t)ram_word(0x0036), ra[3], rb[3], rc[3], c1;
+    double vcx = (int16_t)fx_work.view_centre_x, vcy = (int16_t)fx_work.view_centre_y, ra[3], rb[3], rc[3], c1;
     double water_k = -fabs(grid.light_k);       /* WATER_LIGHT */
     float in[8], sx, sy, scale;
     int i, k, slot;
@@ -3871,10 +3870,10 @@ static void ground_draw(void)
         }
         return;
     }
-    cx = (int16_t)ram_word(0x0034);
-    cy = (int16_t)ram_word(0x0036);
-    top = (int16_t)ram_word(0x003C);
-    bottom = (int16_t)ram_word(0x003E);
+    cx = (int16_t)fx_work.view_centre_x;
+    cy = (int16_t)fx_work.view_centre_y;
+    top = (int16_t)fx_work.view_top;
+    bottom = (int16_t)fx_work.view_bottom;
     fx_draw_world_scale(&sx, &sy);
     scale = sx > sy ? sx : sy;
     /* the plane's corners in view space: world axis k turns to row k

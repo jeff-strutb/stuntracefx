@@ -194,7 +194,7 @@ static void records_between(const uint8_t *was, const uint8_t *end, float t)
     uint16_t rec;
     int n;
 
-    for (rec = rd(end, FX_RECORDS), n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rec_in(end, rec)->all_next, n++) {
+    for (rec = ((const FxWork *)(const void *)end)->records, n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rec_in(end, rec)->all_next, n++) {
         const FxRecord *w = rec_in(was, rec), *e = rec_in(end, rec);
         FxRecord *r = fx_rec(rec);
         uint16_t part;

@@ -231,7 +231,7 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
     fx_romb(3);
     fx_stw(FX_LIST_END, 0x08AA);
     fx_romb(3);
-    rom_at = fx_ldw(0x0050);
+    rom_at = fx_work.course_models;
     fx_r14(rom_at);
     model_1b6 = fx_ldw(FX_MODEL_1B6);
     model_index = (uint16_t)(model_1b6 & 0xFF);
@@ -242,9 +242,9 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
         rom_at = (uint16_t)((uint16_t)(model_offset_doubled + model_offset_doubled) - 0x51BB);
         fx_r14(rom_at);
     }
-    lod_mode_flags = fx_ldw(0x108C);
+    lod_mode_flags = fx_work.not_menu;
     if ((uint16_t)(lod_mode_flags & 0xFF) == 0) {
-        lod_bias = fx_far_depth(fx_ldw(0x002A));     /* a far object's tier by its true depth (fx_far.c) */
+        lod_bias = fx_far_depth(fx_work.turned[2]);     /* a far object's tier by its true depth (fx_far.c) */
         lod_near_limit = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
         lod_rom_ptr_1 = (uint16_t)(rom_at + 1);
         fx_r14(lod_rom_ptr_1);
@@ -271,10 +271,10 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
             shade_offset = 0;
         }
         fx_stw(FX_SHADE_TABLE, shade_table);
-        shade_base = fx_ldw(0x004E);
+        shade_base = fx_work.shade_base;
         fx_stw(FX_SHADE_AT, (uint16_t)(shade_base + shade_offset));
     } else {
-        lod_bias_far = fx_far_depth(fx_ldw(0x002A));
+        lod_bias_far = fx_far_depth(fx_work.turned[2]);
         lod_near_limit_far = (uint16_t)((0 & 0xFF) | fx_getb() << 8);
         lod_rom_ptr_far_1 = (uint16_t)(rom_at + 1);
         fx_r14(lod_rom_ptr_far_1);
@@ -301,7 +301,7 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
             shade_offset_far = 0;
         }
         fx_stw(FX_SHADE_TABLE, shade_table_2);
-        shade_base_far = fx_ldw(0x004E);
+        shade_base_far = fx_work.shade_base;
         fx_stw(FX_SHADE_AT, (uint16_t)(shade_base_far + shade_offset_far));
     }
     scale_bit = 1;
@@ -322,12 +322,12 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
     fx_stw(0x0030, scale_bit);
     /* each angle byte made a word, negated; in a picture between steps the
        byte's 256ths come with it (fx_tween.c) */
-    object_angle_x = fx_ldw(0x0020);
-    fx_stw(0x0020, (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_x & 0xFF) << 8 | fx_angle_fraction(0)) + 1));
-    object_angle_y = fx_ldw(0x0022);
-    fx_stw(0x0022, (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_y & 0xFF) << 8 | fx_angle_fraction(1)) + 1));
-    object_angle_z = fx_ldw(0x0024);
-    fx_stw(0x0024, (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_z & 0xFF) << 8 | fx_angle_fraction(2)) + 1));
+    object_angle_x = fx_work.angles[0];
+    fx_work.angles[0] = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_x & 0xFF) << 8 | fx_angle_fraction(0)) + 1);
+    object_angle_y = fx_work.angles[1];
+    fx_work.angles[1] = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_y & 0xFF) << 8 | fx_angle_fraction(1)) + 1);
+    object_angle_z = fx_work.angles[2];
+    fx_work.angles[2] = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)(object_angle_z & 0xFF) << 8 | fx_angle_fraction(2)) + 1);
     angle_xz_or = (object_angle_x | object_angle_z);
     if (angle_xz_or == 0 && !fx_angle_fraction(0) && !fx_angle_fraction(1) && !fx_angle_fraction(2)) {
         if ((angle_xz_or | object_angle_y) != 0) {
@@ -346,30 +346,30 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
                         FxMatrixApplyVectors(0x0132, 0x876C);
                     }
                 } else {
-                    object_matrix_0 = fx_ldw(0x00E4);
-                    fx_stw(FX_VIEW_MATRIX_0, (uint16_t)((uint16_t)~object_matrix_0 + 1));
-                    object_matrix_1 = fx_ldw(FX_OBJECT_MATRIX_1);
-                    fx_stw(FX_VIEW_MATRIX_1, (uint16_t)((uint16_t)~object_matrix_1 + 1));
-                    object_matrix_2 = fx_ldw(FX_OBJECT_MATRIX_2);
-                    fx_stw(FX_VIEW_MATRIX_2, (uint16_t)((uint16_t)~object_matrix_2 + 1));
-                    object_matrix_3 = fx_ldw(FX_OBJECT_MATRIX_3);
-                    fx_stw(FX_VIEW_MATRIX_3, object_matrix_3);
-                    object_matrix_4 = fx_ldw(FX_OBJECT_MATRIX_4);
-                    fx_stw(FX_VIEW_MATRIX_4, object_matrix_4);
-                    object_matrix_5 = fx_ldw(FX_OBJECT_MATRIX_5);
-                    fx_stw(FX_VIEW_MATRIX_5, object_matrix_5);
-                    object_matrix_6 = fx_ldw(FX_OBJECT_MATRIX_6);
-                    fx_stw(FX_VIEW_MATRIX_6, (uint16_t)((uint16_t)~object_matrix_6 + 1));
-                    object_matrix_7 = fx_ldw(FX_OBJECT_MATRIX_7);
-                    fx_stw(FX_VIEW_MATRIX_7, (uint16_t)((uint16_t)~object_matrix_7 + 1));
-                    object_matrix_8 = fx_ldw(FX_OBJECT_MATRIX_8);
-                    fx_stw(FX_VIEW_MATRIX_8, (uint16_t)((uint16_t)~object_matrix_8 + 1));
+                    object_matrix_0 = fx_work.object_matrix[0];
+                    fx_work.view_matrix[0] = (uint16_t)((uint16_t)~object_matrix_0 + 1);
+                    object_matrix_1 = fx_work.object_matrix[1];
+                    fx_work.view_matrix[1] = (uint16_t)((uint16_t)~object_matrix_1 + 1);
+                    object_matrix_2 = fx_work.object_matrix[2];
+                    fx_work.view_matrix[2] = (uint16_t)((uint16_t)~object_matrix_2 + 1);
+                    object_matrix_3 = fx_work.object_matrix[3];
+                    fx_work.view_matrix[3] = object_matrix_3;
+                    object_matrix_4 = fx_work.object_matrix[4];
+                    fx_work.view_matrix[4] = object_matrix_4;
+                    object_matrix_5 = fx_work.object_matrix[5];
+                    fx_work.view_matrix[5] = object_matrix_5;
+                    object_matrix_6 = fx_work.object_matrix[6];
+                    fx_work.view_matrix[6] = (uint16_t)((uint16_t)~object_matrix_6 + 1);
+                    object_matrix_7 = fx_work.object_matrix[7];
+                    fx_work.view_matrix[7] = (uint16_t)((uint16_t)~object_matrix_7 + 1);
+                    object_matrix_8 = fx_work.object_matrix[8];
+                    fx_work.view_matrix[8] = (uint16_t)((uint16_t)~object_matrix_8 + 1);
                     flags_2 = fx_ldw(FX_MODEL_FLAGS);
                     if ((flags_2 & 0x2000) == 0) {
                     } else {
-                        fx_stw(FX_VIEW_MATRIX_3, 0);
-                        fx_stw(FX_VIEW_MATRIX_4, 0);
-                        fx_stw(FX_VIEW_MATRIX_5, 0);
+                        fx_work.view_matrix[3] = 0;
+                        fx_work.view_matrix[4] = 0;
+                        fx_work.view_matrix[5] = 0;
                     }
                 }
             } else {
@@ -386,30 +386,30 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
                 }
             }
         } else {
-            view_matrix_0 = fx_ldw(0x00E4);
-            fx_stw(FX_VIEW_MATRIX_0, view_matrix_0);
-            object_matrix_1_2 = fx_ldw(FX_OBJECT_MATRIX_1);
-            fx_stw(FX_VIEW_MATRIX_1, object_matrix_1_2);
-            object_matrix_2_2 = fx_ldw(FX_OBJECT_MATRIX_2);
-            fx_stw(FX_VIEW_MATRIX_2, object_matrix_2_2);
-            object_matrix_3_2 = fx_ldw(FX_OBJECT_MATRIX_3);
-            fx_stw(FX_VIEW_MATRIX_3, object_matrix_3_2);
-            object_matrix_4_2 = fx_ldw(FX_OBJECT_MATRIX_4);
-            fx_stw(FX_VIEW_MATRIX_4, object_matrix_4_2);
-            object_matrix_5_2 = fx_ldw(FX_OBJECT_MATRIX_5);
-            fx_stw(FX_VIEW_MATRIX_5, object_matrix_5_2);
-            object_matrix_6_2 = fx_ldw(FX_OBJECT_MATRIX_6);
-            fx_stw(FX_VIEW_MATRIX_6, object_matrix_6_2);
-            object_matrix_7_2 = fx_ldw(FX_OBJECT_MATRIX_7);
-            fx_stw(FX_VIEW_MATRIX_7, object_matrix_7_2);
-            object_matrix_8_2 = fx_ldw(FX_OBJECT_MATRIX_8);
-            fx_stw(FX_VIEW_MATRIX_8, object_matrix_8_2);
+            view_matrix_0 = fx_work.object_matrix[0];
+            fx_work.view_matrix[0] = view_matrix_0;
+            object_matrix_1_2 = fx_work.object_matrix[1];
+            fx_work.view_matrix[1] = object_matrix_1_2;
+            object_matrix_2_2 = fx_work.object_matrix[2];
+            fx_work.view_matrix[2] = object_matrix_2_2;
+            object_matrix_3_2 = fx_work.object_matrix[3];
+            fx_work.view_matrix[3] = object_matrix_3_2;
+            object_matrix_4_2 = fx_work.object_matrix[4];
+            fx_work.view_matrix[4] = object_matrix_4_2;
+            object_matrix_5_2 = fx_work.object_matrix[5];
+            fx_work.view_matrix[5] = object_matrix_5_2;
+            object_matrix_6_2 = fx_work.object_matrix[6];
+            fx_work.view_matrix[6] = object_matrix_6_2;
+            object_matrix_7_2 = fx_work.object_matrix[7];
+            fx_work.view_matrix[7] = object_matrix_7_2;
+            object_matrix_8_2 = fx_work.object_matrix[8];
+            fx_work.view_matrix[8] = object_matrix_8_2;
             flags_3 = fx_ldw(FX_MODEL_FLAGS);
             if ((flags_3 & 0x2000) == 0) {
             } else {
-                fx_stw(FX_VIEW_MATRIX_3, 0);
-                fx_stw(FX_VIEW_MATRIX_4, 0);
-                fx_stw(FX_VIEW_MATRIX_5, 0);
+                fx_work.view_matrix[3] = 0;
+                fx_work.view_matrix[4] = 0;
+                fx_work.view_matrix[5] = 0;
             }
         }
     } else {
@@ -433,37 +433,35 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
     light_x = fx_ldw(FX_LIGHT_X);
     light_y = fx_ldw(FX_LIGHT_Y);
     light_z = fx_ldw(FX_LIGHT_Z);
-    view_matrix_0_2 = fx_ldw(FX_VIEW_MATRIX_0);
+    view_matrix_0_2 = fx_work.view_matrix[0];
     light_x_by_m0 = (uint32_t)((int32_t)(int16_t)light_x * (int16_t)view_matrix_0_2);
-    view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
+    view_matrix_1 = fx_work.view_matrix[1];
     light_y_by_m1 = (uint32_t)((int32_t)(int16_t)light_y * (int16_t)view_matrix_1);
-    view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+    view_matrix_2 = fx_work.view_matrix[2];
     light_z_by_m2 = (uint32_t)((int32_t)(int16_t)light_z * (int16_t)view_matrix_2);
     fx_stw(FX_LIGHT_LOCAL_X, (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m2 >> 16) << 1 | (int)(light_z_by_m2 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m0 >> 16) << 1 | (int)(light_x_by_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m1 >> 16) << 1 | (int)(light_y_by_m1 >> 15 & 1))) >> 8));
-    view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
+    view_matrix_3 = fx_work.view_matrix[3];
     light_x_by_m3 = (uint32_t)((int32_t)(int16_t)light_x * (int16_t)view_matrix_3);
-    view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
+    view_matrix_4 = fx_work.view_matrix[4];
     light_y_by_m4 = (uint32_t)((int32_t)(int16_t)light_y * (int16_t)view_matrix_4);
-    view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+    view_matrix_5 = fx_work.view_matrix[5];
     light_z_by_m5 = (uint32_t)((int32_t)(int16_t)light_z * (int16_t)view_matrix_5);
     fx_stw(FX_LIGHT_LOCAL_Y, (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m5 >> 16) << 1 | (int)(light_z_by_m5 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m3 >> 16) << 1 | (int)(light_x_by_m3 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m4 >> 16) << 1 | (int)(light_y_by_m4 >> 15 & 1))) >> 8));
-    view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
+    view_matrix_6 = fx_work.view_matrix[6];
     light_x_by_m6 = (uint32_t)((int32_t)(int16_t)light_x * (int16_t)view_matrix_6);
-    view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+    view_matrix_7 = fx_work.view_matrix[7];
     light_y_by_m7 = (uint32_t)((int32_t)(int16_t)light_y * (int16_t)view_matrix_7);
-    view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+    view_matrix_8 = fx_work.view_matrix[8];
     light_z_by_m8 = (uint32_t)((int32_t)(int16_t)light_z * (int16_t)view_matrix_8);
     fx_stw(FX_LIGHT_LOCAL_Z, (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint16_t)(light_z_by_m8 >> 16) << 1 | (int)(light_z_by_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(light_x_by_m6 >> 16) << 1 | (int)(light_x_by_m6 >> 15 & 1))) + (uint16_t)((uint16_t)(light_y_by_m7 >> 16) << 1 | (int)(light_y_by_m7 >> 15 & 1))) >> 8));
     if (fx_far_shift()) {               /* a far object drawn halved with its place (fx_far.c), its light as it is */
-        uint16_t at;
-
-        for (at = FX_VIEW_MATRIX_0; at <= FX_VIEW_MATRIX_8; at = (uint16_t)(at + 2))
-            fx_stw(at, (uint16_t)((int16_t)fx_ldw(at) >> fx_far_shift()));
+        for (int i = 0; i < 9; i++)
+            fx_work.view_matrix[i] = (uint16_t)((int16_t)fx_work.view_matrix[i] >> fx_far_shift());
     }
     detail_level = fx_ldw(0x0032);
     if (!((uint16_t)(detail_level - 3) & 0x8000)) {
     } else {
-        packed_low_0 = fx_ldb(0x0133);
+        packed_low_0 = (uint8_t)(fx_work.view_matrix[0] >> 8);
         packed_src_1 = (uint16_t)(0 + 0x0135);
         packed_high_0 = fx_ldb(packed_src_1);
         fx_stw(FX_MATRIX_PACKED_0, ((uint16_t)(packed_high_0 << 8 | packed_high_0 >> 8) | packed_low_0));
@@ -659,12 +657,12 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
     fx_stw(FX_POINTS_TOTAL, (uint16_t)(points_total + count));
     out_point_ptr = fx_ldw(0x001E);
     fx_stw(0x0012, (*stack));
-    view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
-    view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
-    view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
-    view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
-    view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
-    view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+    view_matrix_0 = fx_work.view_matrix[0];
+    view_matrix_3 = fx_work.view_matrix[3];
+    view_matrix_6 = fx_work.view_matrix[6];
+    view_matrix_1 = fx_work.view_matrix[1];
+    view_matrix_4 = fx_work.view_matrix[4];
+    view_matrix_7 = fx_work.view_matrix[7];
     for (;;) {
         model_x_lo = fx_getb();
         rom_ptr_x_hi = (uint16_t)(rom_at_2 + 1);
@@ -695,11 +693,11 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
         prod_z_view7 = (uint32_t)((int32_t)(int16_t)model_z * (int16_t)view_matrix_7);
         fx_stw(out_ptr_view_y, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_view7 >> 16) << 1 | (int)(prod_z_view7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_view1 >> 16) << 1 | (int)(prod_x_view1 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_view4 >> 16) << 1 | (int)(prod_y_view4 >> 15 & 1))));
         out_ptr_view_z = (uint16_t)(out_ptr_view_y + 2);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+        view_matrix_2 = fx_work.view_matrix[2];
         prod_x_view2 = (uint32_t)((int32_t)(int16_t)model_x * (int16_t)view_matrix_2);
-        view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+        view_matrix_5 = fx_work.view_matrix[5];
         prod_y_view5 = (uint32_t)((int32_t)(int16_t)model_y * (int16_t)view_matrix_5);
-        view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+        view_matrix_8 = fx_work.view_matrix[8];
         prod_z_view8 = (uint32_t)((int32_t)(int16_t)model_z * (int16_t)view_matrix_8);
         fx_stw(out_ptr_view_z, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_view8 >> 16) << 1 | (int)(prod_z_view8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_view2 >> 16) << 1 | (int)(prod_x_view2 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_view5 >> 16) << 1 | (int)(prod_y_view5 >> 15 & 1))));
         points_left = (uint16_t)(count - 1);
@@ -809,36 +807,36 @@ FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *
         fx_r14(rom_at_2);
         fx_face_source(out_ptr, (int16_t)point_x, (int16_t)point_y, (int16_t)point_z);   /* the point and its mirror exactly (fx_face.c) */
         fx_face_source((uint16_t)(out_ptr + 6), -(int16_t)point_x, (int16_t)point_y, (int16_t)point_z);
-        view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
+        view_matrix_0 = fx_work.view_matrix[0];
         x_by_m0_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_0);
         x_by_m0_term = (uint16_t)((uint16_t)(x_by_m0_prod >> 16) << 1 | (int)(x_by_m0_prod >> 15 & 1));
-        view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
+        view_matrix_3 = fx_work.view_matrix[3];
         y_by_m3_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_3);
-        view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
+        view_matrix_6 = fx_work.view_matrix[6];
         z_by_m6_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_6);
         view_x = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m6_prod >> 16) << 1 | (int)(z_by_m6_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m3_prod >> 16) << 1 | (int)(y_by_m3_prod >> 15 & 1))) + x_by_m0_term);
         fx_stw(out_ptr, view_x);
         mirror_x_ptr = (uint16_t)(out_ptr + 6);
         fx_stw(mirror_x_ptr, (uint16_t)((uint16_t)(view_x - x_by_m0_term) - x_by_m0_term));
         out_y_ptr = (uint16_t)(mirror_x_ptr - 4);
-        view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
+        view_matrix_1 = fx_work.view_matrix[1];
         x_by_m1_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_1);
         x_by_m1_term = (uint16_t)((uint16_t)(x_by_m1_prod >> 16) << 1 | (int)(x_by_m1_prod >> 15 & 1));
-        view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
+        view_matrix_4 = fx_work.view_matrix[4];
         y_by_m4_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_4);
-        view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+        view_matrix_7 = fx_work.view_matrix[7];
         z_by_m7_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_7);
         view_y = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m7_prod >> 16) << 1 | (int)(z_by_m7_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m4_prod >> 16) << 1 | (int)(y_by_m4_prod >> 15 & 1))) + x_by_m1_term);
         fx_stw(out_y_ptr, view_y);
         mirror_y_ptr = (uint16_t)(out_y_ptr + 6);
         fx_stw(mirror_y_ptr, (uint16_t)((uint16_t)(view_y - x_by_m1_term) - x_by_m1_term));
         out_z_ptr = (uint16_t)(mirror_y_ptr - 4);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+        view_matrix_2 = fx_work.view_matrix[2];
         x_by_m2_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_2);
         x_by_m2_term = (uint16_t)((uint16_t)(x_by_m2_prod >> 16) << 1 | (int)(x_by_m2_prod >> 15 & 1));
-        view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+        view_matrix_5 = fx_work.view_matrix[5];
         y_by_m5_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_5);
-        view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+        view_matrix_8 = fx_work.view_matrix[8];
         z_by_m8_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_8);
         view_z = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m8_prod >> 16) << 1 | (int)(z_by_m8_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m5_prod >> 16) << 1 | (int)(y_by_m5_prod >> 15 & 1))) + x_by_m2_term);
         fx_stw(out_z_ptr, view_z);
@@ -987,12 +985,12 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
     } else {
         out_ptr_view = fx_ldw(0x001E);
         fx_stw(0x0012, (*stack));
-        view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
-        view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
-        view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
-        view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
-        view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+        view_matrix_3 = fx_work.view_matrix[3];
+        view_matrix_6 = fx_work.view_matrix[6];
+        view_matrix_1 = fx_work.view_matrix[1];
+        view_matrix_4 = fx_work.view_matrix[4];
+        view_matrix_7 = fx_work.view_matrix[7];
+        view_matrix_2 = fx_work.view_matrix[2];
         count_2 = fx_getb();
         rom_at_3 = (uint16_t)(rom_at + 1);
         fx_r14(rom_at_3);
@@ -1007,7 +1005,7 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
             point_byte_y_view = fx_getb();
             rom_ptr_z_view = (uint16_t)(rom_ptr_y_view + 1);
             fx_r14(rom_ptr_z_view);
-            view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
+            view_matrix_0 = fx_work.view_matrix[0];
             scaled_y = (uint16_t)((int8_t)point_byte_y_view * (int8_t)model_scale_view);
             point_byte_z_view = fx_getb();
             rom_at_3 = (uint16_t)(rom_ptr_z_view + 1);
@@ -1025,9 +1023,9 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
             fx_stw(out_y_ptr_view, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_times_m7 >> 16) << 1 | (int)(z_times_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(x_times_m1 >> 16) << 1 | (int)(x_times_m1 >> 15 & 1))) + (uint16_t)((uint16_t)(y_times_m4 >> 16) << 1 | (int)(y_times_m4 >> 15 & 1))));
             out_z_ptr_view = (uint16_t)(out_y_ptr_view + 2);
             x_times_m2 = (uint32_t)((int32_t)(int16_t)scaled_x * (int16_t)view_matrix_2);
-            view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+            view_matrix_5 = fx_work.view_matrix[5];
             y_times_m5 = (uint32_t)((int32_t)(int16_t)scaled_y * (int16_t)view_matrix_5);
-            view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+            view_matrix_8 = fx_work.view_matrix[8];
             z_times_m8 = (uint32_t)((int32_t)(int16_t)scaled_z * (int16_t)view_matrix_8);
             fx_stw(out_z_ptr_view, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_times_m8 >> 16) << 1 | (int)(z_times_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(x_times_m2 >> 16) << 1 | (int)(x_times_m2 >> 15 & 1))) + (uint16_t)((uint16_t)(y_times_m5 >> 16) << 1 | (int)(y_times_m5 >> 15 & 1))));
             points_left = (uint16_t)(count_2 - 1);
@@ -1217,11 +1215,11 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
     } else {
         out_ptr = fx_ldw(0x001E);
         fx_stw(0x0012, (*stack));
-        view_matrix_3 = fx_ldw(FX_VIEW_MATRIX_3);
-        view_matrix_6 = fx_ldw(FX_VIEW_MATRIX_6);
-        view_matrix_1 = fx_ldw(FX_VIEW_MATRIX_1);
-        view_matrix_4 = fx_ldw(FX_VIEW_MATRIX_4);
-        view_matrix_2 = fx_ldw(FX_VIEW_MATRIX_2);
+        view_matrix_3 = fx_work.view_matrix[3];
+        view_matrix_6 = fx_work.view_matrix[6];
+        view_matrix_1 = fx_work.view_matrix[1];
+        view_matrix_4 = fx_work.view_matrix[4];
+        view_matrix_2 = fx_work.view_matrix[2];
         count_2 = fx_getb();
         rom_at_3 = (uint16_t)(rom_at + 1);
         fx_r14(rom_at_3);
@@ -1236,7 +1234,7 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
             point_y_raw = fx_getb();
             next_point_ptr_2 = (uint16_t)(next_point_ptr + 1);
             fx_r14(next_point_ptr_2);
-            view_matrix_0 = fx_ldw(FX_VIEW_MATRIX_0);
+            view_matrix_0 = fx_work.view_matrix[0];
             point_y_scaled = (uint16_t)((int8_t)point_y_raw * (int8_t)point_scale);
             point_z_raw = fx_getb();
             rom_at_3 = (uint16_t)(next_point_ptr_2 + 1);
@@ -1256,7 +1254,7 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
             prod_x_m1 = (uint32_t)((int32_t)(int16_t)point_x_scaled * (int16_t)view_matrix_1);
             term_x_m1 = (uint16_t)((uint16_t)(prod_x_m1 >> 16) << 1 | (int)(prod_x_m1 >> 15 & 1));
             prod_y_m4 = (uint32_t)((int32_t)(int16_t)point_y_scaled * (int16_t)view_matrix_4);
-            view_matrix_7 = fx_ldw(FX_VIEW_MATRIX_7);
+            view_matrix_7 = fx_work.view_matrix[7];
             prod_z_m7 = (uint32_t)((int32_t)(int16_t)point_z_scaled * (int16_t)view_matrix_7);
             view_y = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m7 >> 16) << 1 | (int)(prod_z_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_y_m4 >> 16) << 1 | (int)(prod_y_m4 >> 15 & 1))) + term_x_m1);
             fx_stw(view_y_ptr, view_y);
@@ -1265,9 +1263,9 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
             view_z_ptr = (uint16_t)(mirror_y_ptr - 4);
             prod_x_m2 = (uint32_t)((int32_t)(int16_t)point_x_scaled * (int16_t)view_matrix_2);
             term_x_m2 = (uint16_t)((uint16_t)(prod_x_m2 >> 16) << 1 | (int)(prod_x_m2 >> 15 & 1));
-            view_matrix_5 = fx_ldw(FX_VIEW_MATRIX_5);
+            view_matrix_5 = fx_work.view_matrix[5];
             prod_y_m5 = (uint32_t)((int32_t)(int16_t)point_y_scaled * (int16_t)view_matrix_5);
-            view_matrix_8 = fx_ldw(FX_VIEW_MATRIX_8);
+            view_matrix_8 = fx_work.view_matrix[8];
             prod_z_m8 = (uint32_t)((int32_t)(int16_t)point_z_scaled * (int16_t)view_matrix_8);
             view_z = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m8 >> 16) << 1 | (int)(prod_z_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_y_m5 >> 16) << 1 | (int)(prod_y_m5 >> 15 & 1))) + term_x_m2);
             fx_stw(view_z_ptr, view_z);
@@ -1365,13 +1363,13 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
     uint16_t next_command_byte;
     uint16_t saved_rom_bank_end;
 
-    screen_max_x = fx_ldw(0x003A);
-    screen_max_y = fx_ldw(0x003E);
-    center_x = fx_ldw(0x0034);
-    center_y = fx_ldw(0x0036);
-    cam_offset_x = fx_ldw(0x0026);
-    cam_offset_y = fx_ldw(0x0028);
-    cam_offset_z = fx_ldw(0x002A);
+    screen_max_x = fx_work.view_right;
+    screen_max_y = fx_work.view_bottom;
+    center_x = fx_work.view_centre_x;
+    center_y = fx_work.view_centre_y;
+    cam_offset_x = fx_work.turned[0];
+    cam_offset_y = fx_work.turned[1];
+    cam_offset_z = fx_work.turned[2];
     points_total = fx_ldw(FX_POINTS_TOTAL);
     fx_stw(0x0012, (*stack));
     stack_2 = 0;
@@ -1454,9 +1452,9 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
             outcodes = stack_2;
             (*stack) = fx_ldw(0x0012);
             fx_stw(FX_OUTCODES, outcodes);
-            view_offset_z = fx_ldw(0x002A);
-            view_offset_x = fx_ldw(0x0026);
-            view_offset_y = fx_ldw(0x0028);
+            view_offset_z = fx_work.turned[2];
+            view_offset_x = fx_work.turned[0];
+            view_offset_y = fx_work.turned[1];
             for (;;) {
                 vertex_x = fx_ldw(next_vertex_ptr);
                 vertex_y_addr = (uint16_t)(next_vertex_ptr + 2);
@@ -1562,9 +1560,9 @@ FxModelProjectEachResult FxModelProjectEach(uint16_t *stack, uint16_t rom_at)
     fx_stw(0x001A, rom_at);
     projected_out_ptr = 0x04E4;
     fx_stw(FX_OUTCODES, 0);
-    origin_z = fx_ldw(0x002A);
-    origin_x = fx_ldw(0x0026);
-    origin_y = fx_ldw(0x0028);
+    origin_z = fx_work.turned[2];
+    origin_x = fx_work.turned[0];
+    origin_y = fx_work.turned[1];
     for (;;) {
         vertex_x = fx_ldw(vertex_src_ptr);
         vertex_y_ptr = (uint16_t)(vertex_src_ptr + 2);
@@ -2408,7 +2406,7 @@ FxModelSpriteResult FxModelSprite(uint16_t draw_list_start, uint16_t draw_list_e
     bc = fx_ldw((uint16_t)(sprite_rec_ptr + 2));
     fx_stw(FX_MODEL_BC, bc);
     sprite_depth_base = fx_ldw((uint16_t)(sprite_offset + 0x0344));
-    depth_bias = fx_ldw(0x002A);
+    depth_bias = fx_work.turned[2];
     sprite_depth = (uint16_t)(sprite_depth_base + depth_bias);
     fx_stw(FX_MODEL_BE, sprite_depth);
     if ((uint16_t)(sprite_depth - 0x0020) & 0x8000) {
@@ -3603,18 +3601,18 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
             left_next_y_addr = (uint16_t)(left_next_x_addr + 2);
             divisor_made = fx_ldw(left_next_y_addr);
             left_vertex_ptr_init = (uint16_t)(left_next_y_addr - 2);
-            left_edge_pos_a = fx_ldw(0x0038);
+            left_edge_pos_a = fx_work.view_left;
             if (((((uint16_t)(left_cur_x - left_edge_pos_a) & 0x8000) != 0) != (((left_cur_x ^ left_edge_pos_a) & (left_cur_x ^ (uint16_t)(left_cur_x - left_edge_pos_a - 0)) & 0x8000) != 0))) {
-                left_edge_pos_b = fx_ldw(0x0038);
+                left_edge_pos_b = fx_work.view_left;
                 if (((((uint16_t)(left_next_x - left_edge_pos_b) & 0x8000) != 0) != (((left_next_x ^ left_edge_pos_b) & (left_next_x ^ (uint16_t)(left_next_x - left_edge_pos_b - 0)) & 0x8000) != 0))) {
                     vertex_count_save = fx_ldw(FX_VERTEX_COUNT_SAVE);
                     fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save - 1));
                 } else {
                     left_x_span = (uint16_t)(left_next_x - left_cur_x);
-                    left_edge_pos_d = fx_ldw(0x0038);
+                    left_edge_pos_d = fx_work.view_left;
                     left_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_d - left_cur_x) * (int16_t)(uint16_t)(divisor_made - left_cur_y));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_y_prod, (uint16_t)(left_y_prod >> 16), left_x_span); quotient = r_.quotient; };
-                    left_edge_pos_out = fx_ldw(0x0038);
+                    left_edge_pos_out = fx_work.view_left;
                     fx_stw(left_out_ptr, left_edge_pos_out);
                     left_cross_y_addr = (uint16_t)(left_out_ptr + 2);
                     fx_stw(left_cross_y_addr, (uint16_t)(quotient + left_cur_y));
@@ -3624,7 +3622,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_cur_u_addr = (uint16_t)(left_next_u_addr - 8);
                     left_cur_u = fx_ldw(left_cur_u_addr);
                     left_cur_v_addr = (uint16_t)(left_cur_u_addr + 2);
-                    left_edge_pos_e = fx_ldw(0x0038);
+                    left_edge_pos_e = fx_work.view_left;
                     left_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_e - left_cur_x) * (int16_t)(uint16_t)(left_next_u - left_cur_u));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_u_prod, (uint16_t)(left_u_prod >> 16), left_x_span); quotient_2 = r_.quotient; };
                     fx_stw(left_cross_u_addr, (uint16_t)(quotient_2 + left_cur_u));
@@ -3633,14 +3631,14 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_next_v_addr = (uint16_t)(left_cur_v_addr + 8);
                     left_next_v = fx_ldw(left_next_v_addr);
                     left_vertex_ptr_init = (uint16_t)(left_next_v_addr - 6);
-                    left_edge_pos_f = fx_ldw(0x0038);
+                    left_edge_pos_f = fx_work.view_left;
                     left_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_f - left_cur_x) * (int16_t)(uint16_t)(left_next_v - left_cur_v));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_v_prod, (uint16_t)(left_v_prod >> 16), left_x_span); quotient_3 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                     fx_stw(left_cross_v_addr, (uint16_t)(quotient_3 + left_cur_v));
                     left_out_ptr = (uint16_t)(left_cross_v_addr + 2);
                 }
             } else {
-                left_edge_pos_c = fx_ldw(0x0038);
+                left_edge_pos_c = fx_work.view_left;
                 if (((((uint16_t)(left_next_x - left_edge_pos_c) & 0x8000) != 0) != (((left_next_x ^ left_edge_pos_c) & (left_next_x ^ (uint16_t)(left_next_x - left_edge_pos_c - 0)) & 0x8000) != 0))) {
                     vertex_count_save_2 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                     fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_2 + 1));
@@ -3658,10 +3656,10 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     fx_stw(left_emit_v_addr, left_emit_src_v);
                     left_out_ptr = (uint16_t)(left_emit_v_addr + 2);
                     left_x_span = (uint16_t)(left_next_x - left_cur_x);
-                    left_edge_pos_d = fx_ldw(0x0038);
+                    left_edge_pos_d = fx_work.view_left;
                     left_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_d - left_cur_x) * (int16_t)(uint16_t)(divisor_made - left_cur_y));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_y_prod, (uint16_t)(left_y_prod >> 16), left_x_span); quotient = r_.quotient; };
-                    left_edge_pos_out = fx_ldw(0x0038);
+                    left_edge_pos_out = fx_work.view_left;
                     fx_stw(left_out_ptr, left_edge_pos_out);
                     left_cross_y_addr = (uint16_t)(left_out_ptr + 2);
                     fx_stw(left_cross_y_addr, (uint16_t)(quotient + left_cur_y));
@@ -3671,7 +3669,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_cur_u_addr = (uint16_t)(left_next_u_addr - 8);
                     left_cur_u = fx_ldw(left_cur_u_addr);
                     left_cur_v_addr = (uint16_t)(left_cur_u_addr + 2);
-                    left_edge_pos_e = fx_ldw(0x0038);
+                    left_edge_pos_e = fx_work.view_left;
                     left_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_e - left_cur_x) * (int16_t)(uint16_t)(left_next_u - left_cur_u));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_u_prod, (uint16_t)(left_u_prod >> 16), left_x_span); quotient_2 = r_.quotient; };
                     fx_stw(left_cross_u_addr, (uint16_t)(quotient_2 + left_cur_u));
@@ -3680,7 +3678,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     left_next_v_addr = (uint16_t)(left_cur_v_addr + 8);
                     left_next_v = fx_ldw(left_next_v_addr);
                     left_vertex_ptr_init = (uint16_t)(left_next_v_addr - 6);
-                    left_edge_pos_f = fx_ldw(0x0038);
+                    left_edge_pos_f = fx_work.view_left;
                     left_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_edge_pos_f - left_cur_x) * (int16_t)(uint16_t)(left_next_v - left_cur_v));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_v_prod, (uint16_t)(left_v_prod >> 16), left_x_span); quotient_3 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                     fx_stw(left_cross_v_addr, (uint16_t)(quotient_3 + left_cur_v));
@@ -3740,20 +3738,20 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                 right_next_y_addr = (uint16_t)(right_next_x_addr + 2);
                 divisor_made = fx_ldw(right_next_y_addr);
                 right_vertex_ptr_init = (uint16_t)(right_next_y_addr - 2);
-                right_edge_pos_a = fx_ldw(0x003A);
+                right_edge_pos_a = fx_work.view_right;
                 right_x_diff_a = (uint16_t)(right_cur_x - right_edge_pos_a);
                 if (((((uint16_t)(right_x_diff_a - 1) & 0x8000) != 0) == (((right_x_diff_a ^ 1) & (right_x_diff_a ^ (uint16_t)(right_x_diff_a - 1 - 0)) & 0x8000) != 0))) {
-                    right_edge_pos_b = fx_ldw(0x003A);
+                    right_edge_pos_b = fx_work.view_right;
                     right_x_diff_b = (uint16_t)(right_next_x - right_edge_pos_b);
                     if (((((uint16_t)(right_x_diff_b - 1) & 0x8000) != 0) == (((right_x_diff_b ^ 1) & (right_x_diff_b ^ (uint16_t)(right_x_diff_b - 1 - 0)) & 0x8000) != 0))) {
                         vertex_count_save_4 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                         fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_4 - 1));
                     } else {
                         right_x_span = (uint16_t)(right_next_x - right_cur_x);
-                        right_edge_pos_d = fx_ldw(0x003A);
+                        right_edge_pos_d = fx_work.view_right;
                         right_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_d - right_cur_x) * (int16_t)(uint16_t)(divisor_made - right_cur_y));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_y_prod, (uint16_t)(right_y_prod >> 16), right_x_span); quotient_4 = r_.quotient; };
-                        right_edge_pos_out = fx_ldw(0x003A);
+                        right_edge_pos_out = fx_work.view_right;
                         fx_stw(right_out_ptr, right_edge_pos_out);
                         right_cross_y_addr = (uint16_t)(right_out_ptr + 2);
                         fx_stw(right_cross_y_addr, (uint16_t)(quotient_4 + right_cur_y));
@@ -3763,7 +3761,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_cur_u_addr = (uint16_t)(right_next_u_addr - 8);
                         right_cur_u = fx_ldw(right_cur_u_addr);
                         right_cur_v_addr = (uint16_t)(right_cur_u_addr + 2);
-                        right_edge_pos_e = fx_ldw(0x003A);
+                        right_edge_pos_e = fx_work.view_right;
                         right_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_e - right_cur_x) * (int16_t)(uint16_t)(right_next_u - right_cur_u));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_u_prod, (uint16_t)(right_u_prod >> 16), right_x_span); quotient_5 = r_.quotient; };
                         fx_stw(right_cross_u_addr, (uint16_t)(quotient_5 + right_cur_u));
@@ -3772,14 +3770,14 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_next_v_addr = (uint16_t)(right_cur_v_addr + 8);
                         right_next_v = fx_ldw(right_next_v_addr);
                         right_vertex_ptr_init = (uint16_t)(right_next_v_addr - 6);
-                        right_edge_pos_f = fx_ldw(0x003A);
+                        right_edge_pos_f = fx_work.view_right;
                         right_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_f - right_cur_x) * (int16_t)(uint16_t)(right_next_v - right_cur_v));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_v_prod, (uint16_t)(right_v_prod >> 16), right_x_span); quotient_6 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                         fx_stw(right_cross_v_addr, (uint16_t)(quotient_6 + right_cur_v));
                         right_out_ptr = (uint16_t)(right_cross_v_addr + 2);
                     }
                 } else {
-                    right_edge_pos_c = fx_ldw(0x003A);
+                    right_edge_pos_c = fx_work.view_right;
                     right_x_diff_c = (uint16_t)(right_next_x - right_edge_pos_c);
                     if (((((uint16_t)(right_x_diff_c - 1) & 0x8000) != 0) == (((right_x_diff_c ^ 1) & (right_x_diff_c ^ (uint16_t)(right_x_diff_c - 1 - 0)) & 0x8000) != 0))) {
                         vertex_count_save_5 = fx_ldw(FX_VERTEX_COUNT_SAVE);
@@ -3798,10 +3796,10 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         fx_stw(right_emit_v_addr, right_emit_src_v);
                         right_out_ptr = (uint16_t)(right_emit_v_addr + 2);
                         right_x_span = (uint16_t)(right_next_x - right_cur_x);
-                        right_edge_pos_d = fx_ldw(0x003A);
+                        right_edge_pos_d = fx_work.view_right;
                         right_y_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_d - right_cur_x) * (int16_t)(uint16_t)(divisor_made - right_cur_y));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_y_prod, (uint16_t)(right_y_prod >> 16), right_x_span); quotient_4 = r_.quotient; };
-                        right_edge_pos_out = fx_ldw(0x003A);
+                        right_edge_pos_out = fx_work.view_right;
                         fx_stw(right_out_ptr, right_edge_pos_out);
                         right_cross_y_addr = (uint16_t)(right_out_ptr + 2);
                         fx_stw(right_cross_y_addr, (uint16_t)(quotient_4 + right_cur_y));
@@ -3811,7 +3809,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_cur_u_addr = (uint16_t)(right_next_u_addr - 8);
                         right_cur_u = fx_ldw(right_cur_u_addr);
                         right_cur_v_addr = (uint16_t)(right_cur_u_addr + 2);
-                        right_edge_pos_e = fx_ldw(0x003A);
+                        right_edge_pos_e = fx_work.view_right;
                         right_u_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_e - right_cur_x) * (int16_t)(uint16_t)(right_next_u - right_cur_u));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_u_prod, (uint16_t)(right_u_prod >> 16), right_x_span); quotient_5 = r_.quotient; };
                         fx_stw(right_cross_u_addr, (uint16_t)(quotient_5 + right_cur_u));
@@ -3820,7 +3818,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         right_next_v_addr = (uint16_t)(right_cur_v_addr + 8);
                         right_next_v = fx_ldw(right_next_v_addr);
                         right_vertex_ptr_init = (uint16_t)(right_next_v_addr - 6);
-                        right_edge_pos_f = fx_ldw(0x003A);
+                        right_edge_pos_f = fx_work.view_right;
                         right_v_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_edge_pos_f - right_cur_x) * (int16_t)(uint16_t)(right_next_v - right_cur_v));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_v_prod, (uint16_t)(right_v_prod >> 16), right_x_span); quotient_6 = r_.quotient; divisor_made = r_.divisor_made; quotient_sign_in = r_.sign_word; };
                         fx_stw(right_cross_v_addr, (uint16_t)(quotient_6 + right_cur_v));
@@ -3881,20 +3879,20 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     top_next_y_addr = (uint16_t)(top_next_x_addr + 2);
                     divisor_made = fx_ldw(top_next_y_addr);
                     top_vertex_ptr_init = (uint16_t)(top_next_y_addr - 2);
-                    top_edge_pos_a = fx_ldw(0x003C);
+                    top_edge_pos_a = fx_work.view_top;
                     if (((((uint16_t)(top_cur_y - top_edge_pos_a) & 0x8000) != 0) != (((top_cur_y ^ top_edge_pos_a) & (top_cur_y ^ (uint16_t)(top_cur_y - top_edge_pos_a - 0)) & 0x8000) != 0))) {
-                        top_edge_pos_b = fx_ldw(0x003C);
+                        top_edge_pos_b = fx_work.view_top;
                         if (((((uint16_t)(divisor_made - top_edge_pos_b) & 0x8000) != 0) != (((divisor_made ^ top_edge_pos_b) & (divisor_made ^ (uint16_t)(divisor_made - top_edge_pos_b - 0)) & 0x8000) != 0))) {
                             vertex_count_save_7 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                             fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_7 - 1));
                         } else {
                             top_y_span = (uint16_t)(divisor_made - top_cur_y);
-                            top_edge_pos_d = fx_ldw(0x003C);
+                            top_edge_pos_d = fx_work.view_top;
                             top_edge_offset = (uint16_t)(top_edge_pos_d - top_cur_y);
                             fx_stw(FX_MODEL_96, top_edge_offset);
                             top_x_prod = (uint32_t)((int32_t)(int16_t)top_edge_offset * (int16_t)(uint16_t)(top_next_x - top_cur_x));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_x_prod, (uint16_t)(top_x_prod >> 16), top_y_span); quotient_7 = r_.quotient; };
-                            top_edge_pos_out = fx_ldw(0x003C);
+                            top_edge_pos_out = fx_work.view_top;
                             fx_stw(top_out_ptr, (uint16_t)(quotient_7 + top_cur_x));
                             top_cross_y_addr = (uint16_t)(top_out_ptr + 2);
                             fx_stw(top_cross_y_addr, top_edge_pos_out);
@@ -3920,7 +3918,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             top_out_ptr = (uint16_t)(top_cross_v_addr + 2);
                         }
                     } else {
-                        top_edge_pos_c = fx_ldw(0x003C);
+                        top_edge_pos_c = fx_work.view_top;
                         if (((((uint16_t)(divisor_made - top_edge_pos_c) & 0x8000) != 0) != (((divisor_made ^ top_edge_pos_c) & (divisor_made ^ (uint16_t)(divisor_made - top_edge_pos_c - 0)) & 0x8000) != 0))) {
                             vertex_count_save_8 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                             fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_8 + 1));
@@ -3938,12 +3936,12 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                             fx_stw(top_emit_v_addr, top_emit_src_v);
                             top_out_ptr = (uint16_t)(top_emit_v_addr + 2);
                             top_y_span = (uint16_t)(divisor_made - top_cur_y);
-                            top_edge_pos_d = fx_ldw(0x003C);
+                            top_edge_pos_d = fx_work.view_top;
                             top_edge_offset = (uint16_t)(top_edge_pos_d - top_cur_y);
                             fx_stw(FX_MODEL_96, top_edge_offset);
                             top_x_prod = (uint32_t)((int32_t)(int16_t)top_edge_offset * (int16_t)(uint16_t)(top_next_x - top_cur_x));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_x_prod, (uint16_t)(top_x_prod >> 16), top_y_span); quotient_7 = r_.quotient; };
-                            top_edge_pos_out = fx_ldw(0x003C);
+                            top_edge_pos_out = fx_work.view_top;
                             fx_stw(top_out_ptr, (uint16_t)(quotient_7 + top_cur_x));
                             top_cross_y_addr = (uint16_t)(top_out_ptr + 2);
                             fx_stw(top_cross_y_addr, top_edge_pos_out);
@@ -4022,22 +4020,22 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                         bottom_next_y_addr = (uint16_t)(bottom_next_x_addr + 2);
                         divisor_made = fx_ldw(bottom_next_y_addr);
                         bottom_vertex_ptr_init = (uint16_t)(bottom_next_y_addr - 2);
-                        bottom_edge_pos_a = fx_ldw(0x003E);
+                        bottom_edge_pos_a = fx_work.view_bottom;
                         bottom_y_diff_a = (uint16_t)(bottom_cur_y - bottom_edge_pos_a);
                         if (((((uint16_t)(bottom_y_diff_a - 1) & 0x8000) != 0) == (((bottom_y_diff_a ^ 1) & (bottom_y_diff_a ^ (uint16_t)(bottom_y_diff_a - 1 - 0)) & 0x8000) != 0))) {
-                            bottom_edge_pos_b = fx_ldw(0x003E);
+                            bottom_edge_pos_b = fx_work.view_bottom;
                             bottom_y_diff_b = (uint16_t)(divisor_made - bottom_edge_pos_b);
                             if (((((uint16_t)(bottom_y_diff_b - 1) & 0x8000) != 0) == (((bottom_y_diff_b ^ 1) & (bottom_y_diff_b ^ (uint16_t)(bottom_y_diff_b - 1 - 0)) & 0x8000) != 0))) {
                                 vertex_count_save_10 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                                 fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_10 - 1));
                             } else {
                                 bottom_y_span = (uint16_t)(divisor_made - bottom_cur_y);
-                                bottom_edge_pos_d = fx_ldw(0x003E);
+                                bottom_edge_pos_d = fx_work.view_bottom;
                                 bottom_edge_offset = (uint16_t)(bottom_edge_pos_d - bottom_cur_y);
                                 fx_stw(FX_MODEL_96, bottom_edge_offset);
                                 bottom_x_prod = (uint32_t)((int32_t)(int16_t)bottom_edge_offset * (int16_t)(uint16_t)(bottom_next_x - bottom_cur_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_x_prod, (uint16_t)(bottom_x_prod >> 16), bottom_y_span); quotient_10 = r_.quotient; };
-                                bottom_edge_pos_out = fx_ldw(0x003E);
+                                bottom_edge_pos_out = fx_work.view_bottom;
                                 fx_stw(bottom_out_ptr, (uint16_t)(quotient_10 + bottom_cur_x));
                                 bottom_cross_y_addr = (uint16_t)(bottom_out_ptr + 2);
                                 fx_stw(bottom_cross_y_addr, bottom_edge_pos_out);
@@ -4063,7 +4061,7 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 bottom_out_ptr = (uint16_t)(bottom_cross_v_addr + 2);
                             }
                         } else {
-                            bottom_edge_pos_c = fx_ldw(0x003E);
+                            bottom_edge_pos_c = fx_work.view_bottom;
                             bottom_y_diff_c = (uint16_t)(divisor_made - bottom_edge_pos_c);
                             if (((((uint16_t)(bottom_y_diff_c - 1) & 0x8000) != 0) == (((bottom_y_diff_c ^ 1) & (bottom_y_diff_c ^ (uint16_t)(bottom_y_diff_c - 1 - 0)) & 0x8000) != 0))) {
                                 vertex_count_save_11 = fx_ldw(FX_VERTEX_COUNT_SAVE);
@@ -4082,12 +4080,12 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                                 fx_stw(bottom_emit_v_addr, bottom_emit_src_v);
                                 bottom_out_ptr = (uint16_t)(bottom_emit_v_addr + 2);
                                 bottom_y_span = (uint16_t)(divisor_made - bottom_cur_y);
-                                bottom_edge_pos_d = fx_ldw(0x003E);
+                                bottom_edge_pos_d = fx_work.view_bottom;
                                 bottom_edge_offset = (uint16_t)(bottom_edge_pos_d - bottom_cur_y);
                                 fx_stw(FX_MODEL_96, bottom_edge_offset);
                                 bottom_x_prod = (uint32_t)((int32_t)(int16_t)bottom_edge_offset * (int16_t)(uint16_t)(bottom_next_x - bottom_cur_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_x_prod, (uint16_t)(bottom_x_prod >> 16), bottom_y_span); quotient_10 = r_.quotient; };
-                                bottom_edge_pos_out = fx_ldw(0x003E);
+                                bottom_edge_pos_out = fx_work.view_bottom;
                                 fx_stw(bottom_out_ptr, (uint16_t)(quotient_10 + bottom_cur_x));
                                 bottom_cross_y_addr = (uint16_t)(bottom_out_ptr + 2);
                                 fx_stw(bottom_cross_y_addr, bottom_edge_pos_out);

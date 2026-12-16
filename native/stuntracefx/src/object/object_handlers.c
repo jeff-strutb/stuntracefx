@@ -105,7 +105,7 @@ void ObjectBurstPieceStart(Object *o)
 /* the player 1 record's +$42, then the object synced with +$36 = 3 */
 static void player1_record_42(uint16_t v, Object *o)
 {
-    fx_rec(fxram_get(FXIN_PLAYER1_RECORD))->sides = v;
+    fx_rec(fx_work.player1)->sides = v;
     ObjectSyncFromRecord(o);
     o->timer = 3;
 }
@@ -121,7 +121,7 @@ void ObjectBlinkerFade(Object *o)
     uint8_t v;
 
     if (count_down(o)) {
-        uint16_t rec = fxram_get(FXIN_PLAYER1_RECORD);
+        uint16_t rec = fx_work.player1;
 
         fx_rec(rec)->sides &= 0xEFFF;
         ObjectRelease(obj_at(o->parent));
@@ -789,7 +789,7 @@ static void offset_on_parent(Object *o, const Object *p, int sh, int with14)
  */
 void ObjectAttachSpawn(Object *o)
 {
-    uint16_t i = fxram_get(FX_CAR_ATTACHMENTS);
+    uint16_t i = fx_work.car_attachments;
     unsigned n = object_list_byte(i);
 
     i = (uint16_t)(i + 1);
@@ -1081,7 +1081,7 @@ void ObjectExhaustStep(Object *o)
 void ObjectExhaustStart(Object *o)
 {
     if (!(fx_rec(obj_at(o->parent)->record)->direction & 0x0008)
-        && (fxram_get(FX_COURSE_FLAGS) & 0x0100) && g.hud_mode != 1 && g.hud_mode != 2 && g.hud_mode != 3) {
+        && (fx_work.course_flags & 0x0100) && g.hud_mode != 1 && g.hud_mode != 2 && g.hud_mode != 3) {
         int clear;
 
         ObjectSetHandler(o, H_EXHAUST_STEP);
@@ -1136,7 +1136,7 @@ void PlayerCarEvents(Object *o)
                 } while (r);
                 if (found) {
                     if (!g.split_screen)
-                        fxram_put(FX_EFFECT_MAX, 0x0010);
+                        fx_work.effect_max = 0x0010;
                     SoundAtRateForLevel(abs16(fx_rec(rec)->speed));
                 }
             } else {
@@ -1477,7 +1477,7 @@ static const uint16_t ring_vx[4] = {0xFF90, 0xFFDB, 0x0025, 0x0070};
 /* The ring's Y, its parts, spin or idle. Returns 1 if the ring spins. */
 static int ring_parts(Object *o)
 {
-    uint16_t rec = fxram_get(FXIN_PLAYER1_RECORD);
+    uint16_t rec = fx_work.player1;
     unsigned made = 0;
 
     if (!rec)                           /* the original then runs off an 8-bit store as 16 bits */
@@ -1764,7 +1764,7 @@ static void director_track_start(Object *o)
 {
     ObjectSetHandler(o, H_DIRECTOR_TRACK);
     director_mode(o, 0x0003);
-    fxram_put(FX_REPLAY_FLAGS, (uint16_t)(fxram_get(FX_REPLAY_FLAGS) & 0xFFFE));
+    fx_work.replay_flags = (uint16_t)(fx_work.replay_flags & 0xFFFE);
     director_still(o);
     CameraDirectorTrack(o);
 }
@@ -1929,7 +1929,7 @@ void CameraOnMarkedCar(Object *o)
 /* the camera table a course's record follows (gsu/params.c) */
 uint16_t TrackTableEntryNext(uint16_t entry)
 {
-    uint16_t last = track_table_last(cart_ref(fx_ram[FX_TRACK_TABLE_BANK], fxram_get(FX_TRACK_TABLE)));
+    uint16_t last = track_table_last(cart_ref((uint8_t)fx_work.track_table_bank, fx_work.track_table));
 
     if (entry == last)
         entry = 0;
@@ -1938,5 +1938,5 @@ uint16_t TrackTableEntryNext(uint16_t entry)
 
 void TrackTableEntryPlace(uint16_t entry, uint16_t out[3])
 {
-    track_table_place(cart_ref(fx_ram[FX_TRACK_TABLE_BANK], fxram_get(FX_TRACK_TABLE)), entry, out);
+    track_table_place(cart_ref((uint8_t)fx_work.track_table_bank, fx_work.track_table), entry, out);
 }

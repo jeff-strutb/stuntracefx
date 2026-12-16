@@ -73,9 +73,9 @@ FxPointsGatherResult FxPointsGather(uint16_t count, uint16_t rom_at)
             break;
         }
     }
-    vector_x = fx_ldw(0x0026);
-    vector_y = fx_ldw(0x0028);
-    vector_3_2 = fx_ldw(0x002A);
+    vector_x = fx_work.turned[0];
+    vector_y = fx_work.turned[1];
+    vector_3_2 = fx_work.turned[2];
     point_dst_ptr = 0x082A;
     count_3 = count;
     for (;;) {

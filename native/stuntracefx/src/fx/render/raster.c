@@ -127,9 +127,9 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
     uint16_t visible_vertex_count;
 
     fx_spill(stack);
-    offset_x = fx_ldw(0x0026);
-    offset_y = fx_ldw(0x0028);
-    offset_z = fx_ldw(0x002A);
+    offset_x = fx_work.turned[0];
+    offset_y = fx_work.turned[1];
+    offset_z = fx_work.turned[2];
     gather_dest_ptr = fx_ldw(0x005A);
     count_2 = count;
     for (;;) {
@@ -223,9 +223,9 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
         }
         clipped_vertex_count = fx_ldw(0x0040);
         if (!((uint16_t)(clipped_vertex_count - 3) & 0x8000)) {
-            offset_x_reload = fx_ldw(0x0026);
-            offset_y_reload = fx_ldw(0x0028);
-            offset_z_reload = fx_ldw(0x002A);
+            offset_x_reload = fx_work.turned[0];
+            offset_y_reload = fx_work.turned[1];
+            offset_z_reload = fx_work.turned[2];
             fx_romb(0x0014);
             fx_stw(FX_OUTCODES, 0);
             fx_stw(0x001A, rom_at);
@@ -295,9 +295,9 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
         fx_stw(single_out_y2_ptr, kept_y_2);
         fx_stw((uint16_t)(single_out_y2_ptr + 2), kept_z_2);
         fx_stw(0x0040, 2);
-        offset_x_reload = fx_ldw(0x0026);
-        offset_y_reload = fx_ldw(0x0028);
-        offset_z_reload = fx_ldw(0x002A);
+        offset_x_reload = fx_work.turned[0];
+        offset_y_reload = fx_work.turned[1];
+        offset_z_reload = fx_work.turned[2];
         fx_romb(0x0014);
         fx_stw(FX_OUTCODES, 0);
         fx_stw(0x001A, rom_at);
@@ -716,9 +716,9 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                 left_end_y_ptr = (uint16_t)(left_end_x_ptr + 2);
                 prev_end_y = fx_ldw(left_end_y_ptr);
                 left_edge_ptr = (uint16_t)(left_end_y_ptr - 2);
-                left_limit_1 = fx_ldw(0x0038);
+                left_limit_1 = fx_work.view_left;
                 if (((((uint16_t)(left_start_x - left_limit_1) & 0x8000) != 0) == (((left_start_x ^ left_limit_1) & (left_start_x ^ (uint16_t)(left_start_x - left_limit_1 - 0)) & 0x8000) != 0))) {
-                    left_limit_4 = fx_ldw(0x0038);
+                    left_limit_4 = fx_work.view_left;
                     if (((((uint16_t)(left_end_x - left_limit_4) & 0x8000) != 0) == (((left_end_x ^ left_limit_4) & (left_end_x ^ (uint16_t)(left_end_x - left_limit_4 - 0)) & 0x8000) != 0))) {
                         fx_stw(left_dst_buf_ptr, left_start_x);
                         left_dst_y_ptr_3 = (uint16_t)(left_dst_buf_ptr + 2);
@@ -731,26 +731,26 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                         left_dst_y_ptr_2 = (uint16_t)(left_dst_buf_ptr + 2);
                         fx_stw(left_dst_y_ptr_2, left_start_y);
                         left_cross_x_ptr = (uint16_t)(left_dst_y_ptr_2 + 2);
-                        left_limit_5 = fx_ldw(0x0038);
+                        left_limit_5 = fx_work.view_left;
                         left_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_limit_5 - left_start_x) * (int16_t)(uint16_t)(prev_end_y - left_start_y));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_cross_prod_2, (uint16_t)(left_cross_prod_2 >> 16), (uint16_t)(left_end_x - left_start_x)); quotient = r_.quotient; divide_remainder_in = r_.sign_word; };
-                        prev_end_y = fx_ldw(0x0038);
+                        prev_end_y = fx_work.view_left;
                         fx_stw(left_cross_x_ptr, prev_end_y);
                         left_cross_y_ptr = (uint16_t)(left_cross_x_ptr + 2);
                         fx_stw(left_cross_y_ptr, (uint16_t)(quotient + left_start_y));
                         left_dst_buf_ptr = (uint16_t)(left_cross_y_ptr + 2);
                     }
                 } else {
-                    left_limit_2 = fx_ldw(0x0038);
+                    left_limit_2 = fx_work.view_left;
                     if (((((uint16_t)(left_end_x - left_limit_2) & 0x8000) != 0) != (((left_end_x ^ left_limit_2) & (left_end_x ^ (uint16_t)(left_end_x - left_limit_2 - 0)) & 0x8000) != 0))) {
                         vertex_count_save_2 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                         fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_2 - 1));
                     } else {
                         left_end_y_copy = prev_end_y;
-                        left_limit_3 = fx_ldw(0x0038);
+                        left_limit_3 = fx_work.view_left;
                         left_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(left_limit_3 - left_end_x) * (int16_t)(uint16_t)(left_start_y - left_end_y_copy));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)left_cross_prod_1, (uint16_t)(left_cross_prod_1 >> 16), (uint16_t)(left_start_x - left_end_x)); quotient_2 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                        prev_end_y = fx_ldw(0x0038);
+                        prev_end_y = fx_work.view_left;
                         fx_stw(left_dst_buf_ptr, prev_end_y);
                         left_dst_y_ptr_1 = (uint16_t)(left_dst_buf_ptr + 2);
                         fx_stw(left_dst_y_ptr_1, (uint16_t)(quotient_2 + left_end_y_copy));
@@ -805,10 +805,10 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                     right_end_y_ptr = (uint16_t)(right_end_x_ptr + 2);
                     prev_end_y = fx_ldw(right_end_y_ptr);
                     right_edge_ptr = (uint16_t)(right_end_y_ptr - 2);
-                    right_limit_1 = fx_ldw(0x003A);
+                    right_limit_1 = fx_work.view_right;
                     right_start_gap = (uint16_t)(right_start_x - right_limit_1);
                     if (((((uint16_t)(right_start_gap - 1) & 0x8000) != 0) != (((right_start_gap ^ 1) & (right_start_gap ^ (uint16_t)(right_start_gap - 1 - 0)) & 0x8000) != 0))) {
-                        right_limit_4 = fx_ldw(0x003A);
+                        right_limit_4 = fx_work.view_right;
                         right_end_gap_2 = (uint16_t)(right_end_x - right_limit_4);
                         if (((((uint16_t)(right_end_gap_2 - 1) & 0x8000) != 0) != (((right_end_gap_2 ^ 1) & (right_end_gap_2 ^ (uint16_t)(right_end_gap_2 - 1 - 0)) & 0x8000) != 0))) {
                             fx_stw(right_dst_buf_ptr, right_start_x);
@@ -822,27 +822,27 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                             right_dst_y_ptr_2 = (uint16_t)(right_dst_buf_ptr + 2);
                             fx_stw(right_dst_y_ptr_2, right_start_y);
                             right_cross_x_ptr = (uint16_t)(right_dst_y_ptr_2 + 2);
-                            right_limit_5 = fx_ldw(0x003A);
+                            right_limit_5 = fx_work.view_right;
                             right_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_limit_5 - right_start_x) * (int16_t)(uint16_t)(prev_end_y - right_start_y));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_cross_prod_2, (uint16_t)(right_cross_prod_2 >> 16), (uint16_t)(right_end_x - right_start_x)); quotient_3 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                            prev_end_y = fx_ldw(0x003A);
+                            prev_end_y = fx_work.view_right;
                             fx_stw(right_cross_x_ptr, prev_end_y);
                             right_cross_y_ptr = (uint16_t)(right_cross_x_ptr + 2);
                             fx_stw(right_cross_y_ptr, (uint16_t)(quotient_3 + right_start_y));
                             right_dst_buf_ptr = (uint16_t)(right_cross_y_ptr + 2);
                         }
                     } else {
-                        right_limit_2 = fx_ldw(0x003A);
+                        right_limit_2 = fx_work.view_right;
                         right_end_gap_1 = (uint16_t)(right_end_x - right_limit_2);
                         if (((((uint16_t)(right_end_gap_1 - 1) & 0x8000) != 0) == (((right_end_gap_1 ^ 1) & (right_end_gap_1 ^ (uint16_t)(right_end_gap_1 - 1 - 0)) & 0x8000) != 0))) {
                             vertex_count_save_5 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                             fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_5 - 1));
                         } else {
                             right_end_y_copy = prev_end_y;
-                            right_limit_3 = fx_ldw(0x003A);
+                            right_limit_3 = fx_work.view_right;
                             right_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(right_limit_3 - right_end_x) * (int16_t)(uint16_t)(right_start_y - right_end_y_copy));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)right_cross_prod_1, (uint16_t)(right_cross_prod_1 >> 16), (uint16_t)(right_start_x - right_end_x)); quotient_4 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                            prev_end_y = fx_ldw(0x003A);
+                            prev_end_y = fx_work.view_right;
                             fx_stw(right_dst_buf_ptr, prev_end_y);
                             right_dst_y_ptr_1 = (uint16_t)(right_dst_buf_ptr + 2);
                             fx_stw(right_dst_y_ptr_1, (uint16_t)(quotient_4 + right_end_y_copy));
@@ -897,9 +897,9 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                         top_end_y_ptr = (uint16_t)(top_end_x_ptr + 2);
                         prev_end_y = fx_ldw(top_end_y_ptr);
                         top_edge_ptr = (uint16_t)(top_end_y_ptr - 2);
-                        top_limit_1 = fx_ldw(0x003C);
+                        top_limit_1 = fx_work.view_top;
                         if (((((uint16_t)(top_start_y - top_limit_1) & 0x8000) != 0) == (((top_start_y ^ top_limit_1) & (top_start_y ^ (uint16_t)(top_start_y - top_limit_1 - 0)) & 0x8000) != 0))) {
-                            top_limit_4 = fx_ldw(0x003C);
+                            top_limit_4 = fx_work.view_top;
                             if (((((uint16_t)(prev_end_y - top_limit_4) & 0x8000) != 0) == (((prev_end_y ^ top_limit_4) & (prev_end_y ^ (uint16_t)(prev_end_y - top_limit_4 - 0)) & 0x8000) != 0))) {
                                 fx_stw(top_dst_buf_ptr, top_start_x);
                                 top_dst_y_ptr_3 = (uint16_t)(top_dst_buf_ptr + 2);
@@ -912,26 +912,26 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                                 top_dst_y_ptr_2 = (uint16_t)(top_dst_buf_ptr + 2);
                                 fx_stw(top_dst_y_ptr_2, top_start_y);
                                 top_cross_x_ptr = (uint16_t)(top_dst_y_ptr_2 + 2);
-                                top_limit_5 = fx_ldw(0x003C);
+                                top_limit_5 = fx_work.view_top;
                                 top_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(top_limit_5 - top_start_y) * (int16_t)(uint16_t)(top_end_x - top_start_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_cross_prod_2, (uint16_t)(top_cross_prod_2 >> 16), (uint16_t)(prev_end_y - top_start_y)); quotient_5 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                                prev_end_y = fx_ldw(0x003C);
+                                prev_end_y = fx_work.view_top;
                                 fx_stw(top_cross_x_ptr, (uint16_t)(quotient_5 + top_start_x));
                                 top_cross_y_ptr = (uint16_t)(top_cross_x_ptr + 2);
                                 fx_stw(top_cross_y_ptr, prev_end_y);
                                 top_dst_buf_ptr = (uint16_t)(top_cross_y_ptr + 2);
                             }
                         } else {
-                            top_limit_2 = fx_ldw(0x003C);
+                            top_limit_2 = fx_work.view_top;
                             if (((((uint16_t)(prev_end_y - top_limit_2) & 0x8000) != 0) != (((prev_end_y ^ top_limit_2) & (prev_end_y ^ (uint16_t)(prev_end_y - top_limit_2 - 0)) & 0x8000) != 0))) {
                                 vertex_count_save_8 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                                 fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_8 - 1));
                             } else {
                                 top_end_y_copy = prev_end_y;
-                                top_limit_3 = fx_ldw(0x003C);
+                                top_limit_3 = fx_work.view_top;
                                 top_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(top_limit_3 - top_end_y_copy) * (int16_t)(uint16_t)(top_start_x - top_end_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)top_cross_prod_1, (uint16_t)(top_cross_prod_1 >> 16), (uint16_t)(top_start_y - top_end_y_copy)); quotient_6 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                                prev_end_y = fx_ldw(0x003C);
+                                prev_end_y = fx_work.view_top;
                                 fx_stw(top_dst_buf_ptr, (uint16_t)(quotient_6 + top_end_x));
                                 top_dst_y_ptr_1 = (uint16_t)(top_dst_buf_ptr + 2);
                                 fx_stw(top_dst_y_ptr_1, prev_end_y);
@@ -986,10 +986,10 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                             bottom_end_y_ptr = (uint16_t)(bottom_end_x_ptr + 2);
                             prev_end_y = fx_ldw(bottom_end_y_ptr);
                             bottom_edge_ptr = (uint16_t)(bottom_end_y_ptr - 2);
-                            bottom_limit_1 = fx_ldw(0x003E);
+                            bottom_limit_1 = fx_work.view_bottom;
                             bottom_start_gap = (uint16_t)(bottom_start_y - bottom_limit_1);
                             if (((((uint16_t)(bottom_start_gap - 1) & 0x8000) != 0) != (((bottom_start_gap ^ 1) & (bottom_start_gap ^ (uint16_t)(bottom_start_gap - 1 - 0)) & 0x8000) != 0))) {
-                                bottom_limit_4 = fx_ldw(0x003E);
+                                bottom_limit_4 = fx_work.view_bottom;
                                 bottom_end_gap_2 = (uint16_t)(prev_end_y - bottom_limit_4);
                                 if (((((uint16_t)(bottom_end_gap_2 - 1) & 0x8000) != 0) != (((bottom_end_gap_2 ^ 1) & (bottom_end_gap_2 ^ (uint16_t)(bottom_end_gap_2 - 1 - 0)) & 0x8000) != 0))) {
                                     fx_stw(bottom_dst_buf_ptr, bottom_start_x);
@@ -1003,27 +1003,27 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                                     bottom_dst_y_ptr_2 = (uint16_t)(bottom_dst_buf_ptr + 2);
                                     fx_stw(bottom_dst_y_ptr_2, bottom_start_y);
                                     bottom_cross_x_ptr = (uint16_t)(bottom_dst_y_ptr_2 + 2);
-                                    bottom_limit_5 = fx_ldw(0x003E);
+                                    bottom_limit_5 = fx_work.view_bottom;
                                     bottom_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(bottom_limit_5 - bottom_start_y) * (int16_t)(uint16_t)(bottom_end_x - bottom_start_x));
                                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_cross_prod_2, (uint16_t)(bottom_cross_prod_2 >> 16), (uint16_t)(prev_end_y - bottom_start_y)); quotient_7 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                                    prev_end_y = fx_ldw(0x003E);
+                                    prev_end_y = fx_work.view_bottom;
                                     fx_stw(bottom_cross_x_ptr, (uint16_t)(quotient_7 + bottom_start_x));
                                     bottom_cross_y_ptr = (uint16_t)(bottom_cross_x_ptr + 2);
                                     fx_stw(bottom_cross_y_ptr, prev_end_y);
                                     bottom_dst_buf_ptr = (uint16_t)(bottom_cross_y_ptr + 2);
                                 }
                             } else {
-                                bottom_limit_2 = fx_ldw(0x003E);
+                                bottom_limit_2 = fx_work.view_bottom;
                                 bottom_end_gap_1 = (uint16_t)(prev_end_y - bottom_limit_2);
                                 if (((((uint16_t)(bottom_end_gap_1 - 1) & 0x8000) != 0) == (((bottom_end_gap_1 ^ 1) & (bottom_end_gap_1 ^ (uint16_t)(bottom_end_gap_1 - 1 - 0)) & 0x8000) != 0))) {
                                     vertex_count_save_11 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                                     fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_11 - 1));
                                 } else {
                                     bottom_end_y_copy = prev_end_y;
-                                    bottom_limit_3 = fx_ldw(0x003E);
+                                    bottom_limit_3 = fx_work.view_bottom;
                                     bottom_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(bottom_limit_3 - bottom_end_y_copy) * (int16_t)(uint16_t)(bottom_start_x - bottom_end_x));
                                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)bottom_cross_prod_1, (uint16_t)(bottom_cross_prod_1 >> 16), (uint16_t)(bottom_start_y - bottom_end_y_copy)); quotient_8 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                                    prev_end_y = fx_ldw(0x003E);
+                                    prev_end_y = fx_work.view_bottom;
                                     fx_stw(bottom_dst_buf_ptr, (uint16_t)(quotient_8 + bottom_end_x));
                                     bottom_dst_y_ptr_1 = (uint16_t)(bottom_dst_buf_ptr + 2);
                                     fx_stw(bottom_dst_y_ptr_1, prev_end_y);
@@ -1128,9 +1128,9 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
             line_left_end_y_ptr = (uint16_t)(line_left_end_x_ptr + 2);
             prev_end_y = fx_ldw(line_left_end_y_ptr);
             line_left_edge_ptr = (uint16_t)(line_left_end_y_ptr - 2);
-            line_left_limit_1 = fx_ldw(0x0038);
+            line_left_limit_1 = fx_work.view_left;
             if (((((uint16_t)(line_left_start_x - line_left_limit_1) & 0x8000) != 0) == (((line_left_start_x ^ line_left_limit_1) & (line_left_start_x ^ (uint16_t)(line_left_start_x - line_left_limit_1 - 0)) & 0x8000) != 0))) {
-                line_left_limit_4 = fx_ldw(0x0038);
+                line_left_limit_4 = fx_work.view_left;
                 if (((((uint16_t)(line_left_end_x - line_left_limit_4) & 0x8000) != 0) == (((line_left_end_x ^ line_left_limit_4) & (line_left_end_x ^ (uint16_t)(line_left_end_x - line_left_limit_4 - 0)) & 0x8000) != 0))) {
                     fx_stw(line_left_dst_buf_ptr, line_left_start_x);
                     line_left_dst_y_ptr_3 = (uint16_t)(line_left_dst_buf_ptr + 2);
@@ -1143,26 +1143,26 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                     line_left_dst_y_ptr_2 = (uint16_t)(line_left_dst_buf_ptr + 2);
                     fx_stw(line_left_dst_y_ptr_2, line_left_start_y);
                     line_left_cross_x_ptr = (uint16_t)(line_left_dst_y_ptr_2 + 2);
-                    line_left_limit_5 = fx_ldw(0x0038);
+                    line_left_limit_5 = fx_work.view_left;
                     line_left_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_left_limit_5 - line_left_start_x) * (int16_t)(uint16_t)(prev_end_y - line_left_start_y));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_left_cross_prod_2, (uint16_t)(line_left_cross_prod_2 >> 16), (uint16_t)(line_left_end_x - line_left_start_x)); quotient_9 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                    prev_end_y = fx_ldw(0x0038);
+                    prev_end_y = fx_work.view_left;
                     fx_stw(line_left_cross_x_ptr, prev_end_y);
                     line_left_cross_y_ptr = (uint16_t)(line_left_cross_x_ptr + 2);
                     fx_stw(line_left_cross_y_ptr, (uint16_t)(quotient_9 + line_left_start_y));
                     line_left_dst_buf_ptr = (uint16_t)(line_left_cross_y_ptr + 2);
                 }
             } else {
-                line_left_limit_2 = fx_ldw(0x0038);
+                line_left_limit_2 = fx_work.view_left;
                 if (((((uint16_t)(line_left_end_x - line_left_limit_2) & 0x8000) != 0) != (((line_left_end_x ^ line_left_limit_2) & (line_left_end_x ^ (uint16_t)(line_left_end_x - line_left_limit_2 - 0)) & 0x8000) != 0))) {
                     vertex_count_save_14 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                     fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_14 - 1));
                 } else {
                     line_left_end_y_copy = prev_end_y;
-                    line_left_limit_3 = fx_ldw(0x0038);
+                    line_left_limit_3 = fx_work.view_left;
                     line_left_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_left_limit_3 - line_left_end_x) * (int16_t)(uint16_t)(line_left_start_y - line_left_end_y_copy));
                     { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_left_cross_prod_1, (uint16_t)(line_left_cross_prod_1 >> 16), (uint16_t)(line_left_start_x - line_left_end_x)); quotient_10 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                    prev_end_y = fx_ldw(0x0038);
+                    prev_end_y = fx_work.view_left;
                     fx_stw(line_left_dst_buf_ptr, prev_end_y);
                     line_left_dst_y_ptr_1 = (uint16_t)(line_left_dst_buf_ptr + 2);
                     fx_stw(line_left_dst_y_ptr_1, (uint16_t)(quotient_10 + line_left_end_y_copy));
@@ -1200,10 +1200,10 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                 line_right_end_y_ptr = (uint16_t)(line_right_end_x_ptr + 2);
                 prev_end_y = fx_ldw(line_right_end_y_ptr);
                 line_right_edge_ptr = (uint16_t)(line_right_end_y_ptr - 2);
-                line_right_limit_1 = fx_ldw(0x003A);
+                line_right_limit_1 = fx_work.view_right;
                 line_right_start_gap = (uint16_t)(line_right_start_x - line_right_limit_1);
                 if (((((uint16_t)(line_right_start_gap - 1) & 0x8000) != 0) != (((line_right_start_gap ^ 1) & (line_right_start_gap ^ (uint16_t)(line_right_start_gap - 1 - 0)) & 0x8000) != 0))) {
-                    line_right_limit_4 = fx_ldw(0x003A);
+                    line_right_limit_4 = fx_work.view_right;
                     line_right_end_gap_2 = (uint16_t)(line_right_end_x - line_right_limit_4);
                     if (((((uint16_t)(line_right_end_gap_2 - 1) & 0x8000) != 0) != (((line_right_end_gap_2 ^ 1) & (line_right_end_gap_2 ^ (uint16_t)(line_right_end_gap_2 - 1 - 0)) & 0x8000) != 0))) {
                         fx_stw(line_right_dst_buf_ptr, line_right_start_x);
@@ -1217,27 +1217,27 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                         line_right_dst_y_ptr_2 = (uint16_t)(line_right_dst_buf_ptr + 2);
                         fx_stw(line_right_dst_y_ptr_2, line_right_start_y);
                         line_right_cross_x_ptr = (uint16_t)(line_right_dst_y_ptr_2 + 2);
-                        line_right_limit_5 = fx_ldw(0x003A);
+                        line_right_limit_5 = fx_work.view_right;
                         line_right_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_right_limit_5 - line_right_start_x) * (int16_t)(uint16_t)(prev_end_y - line_right_start_y));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_right_cross_prod_2, (uint16_t)(line_right_cross_prod_2 >> 16), (uint16_t)(line_right_end_x - line_right_start_x)); quotient_11 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                        prev_end_y = fx_ldw(0x003A);
+                        prev_end_y = fx_work.view_right;
                         fx_stw(line_right_cross_x_ptr, prev_end_y);
                         line_right_cross_y_ptr = (uint16_t)(line_right_cross_x_ptr + 2);
                         fx_stw(line_right_cross_y_ptr, (uint16_t)(quotient_11 + line_right_start_y));
                         line_right_dst_buf_ptr = (uint16_t)(line_right_cross_y_ptr + 2);
                     }
                 } else {
-                    line_right_limit_2 = fx_ldw(0x003A);
+                    line_right_limit_2 = fx_work.view_right;
                     line_right_end_gap_1 = (uint16_t)(line_right_end_x - line_right_limit_2);
                     if (((((uint16_t)(line_right_end_gap_1 - 1) & 0x8000) != 0) == (((line_right_end_gap_1 ^ 1) & (line_right_end_gap_1 ^ (uint16_t)(line_right_end_gap_1 - 1 - 0)) & 0x8000) != 0))) {
                         vertex_count_save_17 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                         fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_17 - 1));
                     } else {
                         line_right_end_y_copy = prev_end_y;
-                        line_right_limit_3 = fx_ldw(0x003A);
+                        line_right_limit_3 = fx_work.view_right;
                         line_right_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_right_limit_3 - line_right_end_x) * (int16_t)(uint16_t)(line_right_start_y - line_right_end_y_copy));
                         { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_right_cross_prod_1, (uint16_t)(line_right_cross_prod_1 >> 16), (uint16_t)(line_right_start_x - line_right_end_x)); quotient_12 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                        prev_end_y = fx_ldw(0x003A);
+                        prev_end_y = fx_work.view_right;
                         fx_stw(line_right_dst_buf_ptr, prev_end_y);
                         line_right_dst_y_ptr_1 = (uint16_t)(line_right_dst_buf_ptr + 2);
                         fx_stw(line_right_dst_y_ptr_1, (uint16_t)(quotient_12 + line_right_end_y_copy));
@@ -1276,9 +1276,9 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                     line_top_end_y_ptr = (uint16_t)(line_top_end_x_ptr + 2);
                     prev_end_y = fx_ldw(line_top_end_y_ptr);
                     line_top_edge_ptr = (uint16_t)(line_top_end_y_ptr - 2);
-                    line_top_limit_1 = fx_ldw(0x003C);
+                    line_top_limit_1 = fx_work.view_top;
                     if (((((uint16_t)(line_top_start_y - line_top_limit_1) & 0x8000) != 0) == (((line_top_start_y ^ line_top_limit_1) & (line_top_start_y ^ (uint16_t)(line_top_start_y - line_top_limit_1 - 0)) & 0x8000) != 0))) {
-                        line_top_limit_4 = fx_ldw(0x003C);
+                        line_top_limit_4 = fx_work.view_top;
                         if (((((uint16_t)(prev_end_y - line_top_limit_4) & 0x8000) != 0) == (((prev_end_y ^ line_top_limit_4) & (prev_end_y ^ (uint16_t)(prev_end_y - line_top_limit_4 - 0)) & 0x8000) != 0))) {
                             fx_stw(line_top_dst_buf_ptr, line_top_start_x);
                             line_top_dst_y_ptr_3 = (uint16_t)(line_top_dst_buf_ptr + 2);
@@ -1291,26 +1291,26 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                             line_top_dst_y_ptr_2 = (uint16_t)(line_top_dst_buf_ptr + 2);
                             fx_stw(line_top_dst_y_ptr_2, line_top_start_y);
                             line_top_cross_x_ptr = (uint16_t)(line_top_dst_y_ptr_2 + 2);
-                            line_top_limit_5 = fx_ldw(0x003C);
+                            line_top_limit_5 = fx_work.view_top;
                             line_top_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_top_limit_5 - line_top_start_y) * (int16_t)(uint16_t)(line_top_end_x - line_top_start_x));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_top_cross_prod_2, (uint16_t)(line_top_cross_prod_2 >> 16), (uint16_t)(prev_end_y - line_top_start_y)); quotient_13 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                            prev_end_y = fx_ldw(0x003C);
+                            prev_end_y = fx_work.view_top;
                             fx_stw(line_top_cross_x_ptr, (uint16_t)(quotient_13 + line_top_start_x));
                             line_top_cross_y_ptr = (uint16_t)(line_top_cross_x_ptr + 2);
                             fx_stw(line_top_cross_y_ptr, prev_end_y);
                             line_top_dst_buf_ptr = (uint16_t)(line_top_cross_y_ptr + 2);
                         }
                     } else {
-                        line_top_limit_2 = fx_ldw(0x003C);
+                        line_top_limit_2 = fx_work.view_top;
                         if (((((uint16_t)(prev_end_y - line_top_limit_2) & 0x8000) != 0) != (((prev_end_y ^ line_top_limit_2) & (prev_end_y ^ (uint16_t)(prev_end_y - line_top_limit_2 - 0)) & 0x8000) != 0))) {
                             vertex_count_save_20 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                             fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_20 - 1));
                         } else {
                             line_top_end_y_copy = prev_end_y;
-                            line_top_limit_3 = fx_ldw(0x003C);
+                            line_top_limit_3 = fx_work.view_top;
                             line_top_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_top_limit_3 - line_top_end_y_copy) * (int16_t)(uint16_t)(line_top_start_x - line_top_end_x));
                             { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_top_cross_prod_1, (uint16_t)(line_top_cross_prod_1 >> 16), (uint16_t)(line_top_start_y - line_top_end_y_copy)); quotient_14 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                            prev_end_y = fx_ldw(0x003C);
+                            prev_end_y = fx_work.view_top;
                             fx_stw(line_top_dst_buf_ptr, (uint16_t)(quotient_14 + line_top_end_x));
                             line_top_dst_y_ptr_1 = (uint16_t)(line_top_dst_buf_ptr + 2);
                             fx_stw(line_top_dst_y_ptr_1, prev_end_y);
@@ -1348,10 +1348,10 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                         line_bottom_end_y_ptr = (uint16_t)(line_bottom_end_x_ptr + 2);
                         prev_end_y = fx_ldw(line_bottom_end_y_ptr);
                         line_bottom_edge_ptr = (uint16_t)(line_bottom_end_y_ptr - 2);
-                        line_bottom_limit_1 = fx_ldw(0x003E);
+                        line_bottom_limit_1 = fx_work.view_bottom;
                         line_bottom_start_gap = (uint16_t)(line_bottom_start_y - line_bottom_limit_1);
                         if (((((uint16_t)(line_bottom_start_gap - 1) & 0x8000) != 0) != (((line_bottom_start_gap ^ 1) & (line_bottom_start_gap ^ (uint16_t)(line_bottom_start_gap - 1 - 0)) & 0x8000) != 0))) {
-                            line_bottom_limit_4 = fx_ldw(0x003E);
+                            line_bottom_limit_4 = fx_work.view_bottom;
                             line_bottom_end_gap_2 = (uint16_t)(prev_end_y - line_bottom_limit_4);
                             if (((((uint16_t)(line_bottom_end_gap_2 - 1) & 0x8000) != 0) != (((line_bottom_end_gap_2 ^ 1) & (line_bottom_end_gap_2 ^ (uint16_t)(line_bottom_end_gap_2 - 1 - 0)) & 0x8000) != 0))) {
                                 fx_stw(line_bottom_dst_buf_ptr, line_bottom_start_x);
@@ -1365,10 +1365,10 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                                 line_bottom_dst_y_ptr_2 = (uint16_t)(line_bottom_dst_buf_ptr + 2);
                                 fx_stw(line_bottom_dst_y_ptr_2, line_bottom_start_y);
                                 line_bottom_cross_x_ptr = (uint16_t)(line_bottom_dst_y_ptr_2 + 2);
-                                line_bottom_limit_5 = fx_ldw(0x003E);
+                                line_bottom_limit_5 = fx_work.view_bottom;
                                 line_bottom_cross_prod_2 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_bottom_limit_5 - line_bottom_start_y) * (int16_t)(uint16_t)(line_bottom_end_x - line_bottom_start_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_bottom_cross_prod_2, (uint16_t)(line_bottom_cross_prod_2 >> 16), (uint16_t)(prev_end_y - line_bottom_start_y)); quotient_15 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                                line_bottom_clip_coord_2 = fx_ldw(0x003E);
+                                line_bottom_clip_coord_2 = fx_work.view_bottom;
                                 prev_end_y = (uint16_t)(line_bottom_clip_coord_2 - 1);
                                 fx_stw(line_bottom_cross_x_ptr, (uint16_t)(quotient_15 + line_bottom_start_x));
                                 line_bottom_cross_y_ptr = (uint16_t)(line_bottom_cross_x_ptr + 2);
@@ -1376,17 +1376,17 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                                 line_bottom_dst_buf_ptr = (uint16_t)(line_bottom_cross_y_ptr + 2);
                             }
                         } else {
-                            line_bottom_limit_2 = fx_ldw(0x003E);
+                            line_bottom_limit_2 = fx_work.view_bottom;
                             line_bottom_end_gap_1 = (uint16_t)(prev_end_y - line_bottom_limit_2);
                             if (((((uint16_t)(line_bottom_end_gap_1 - 1) & 0x8000) != 0) == (((line_bottom_end_gap_1 ^ 1) & (line_bottom_end_gap_1 ^ (uint16_t)(line_bottom_end_gap_1 - 1 - 0)) & 0x8000) != 0))) {
                                 vertex_count_save_23 = fx_ldw(FX_VERTEX_COUNT_SAVE);
                                 fx_stw(FX_VERTEX_COUNT_SAVE, (uint16_t)(vertex_count_save_23 - 1));
                             } else {
                                 line_bottom_end_y_copy = prev_end_y;
-                                line_bottom_limit_3 = fx_ldw(0x003E);
+                                line_bottom_limit_3 = fx_work.view_bottom;
                                 line_bottom_cross_prod_1 = (uint32_t)((int32_t)(int16_t)(uint16_t)(line_bottom_limit_3 - line_bottom_end_y_copy) * (int16_t)(uint16_t)(line_bottom_start_x - line_bottom_end_x));
                                 { FxDivideSignedResult r_ = FxDivideSigned((uint16_t)line_bottom_cross_prod_1, (uint16_t)(line_bottom_cross_prod_1 >> 16), (uint16_t)(line_bottom_start_y - line_bottom_end_y_copy)); quotient_16 = r_.quotient; divide_remainder_in = r_.sign_word; };
-                                line_bottom_clip_coord_1 = fx_ldw(0x003E);
+                                line_bottom_clip_coord_1 = fx_work.view_bottom;
                                 prev_end_y = (uint16_t)(line_bottom_clip_coord_1 - 1);
                                 fx_stw(line_bottom_dst_buf_ptr, (uint16_t)(quotient_16 + line_bottom_end_x));
                                 line_bottom_dst_y_ptr_1 = (uint16_t)(line_bottom_dst_buf_ptr + 2);

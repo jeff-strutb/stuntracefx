@@ -43,35 +43,35 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
     uint16_t message_table_addr;
 
     fx_spill(stack);
-    notice_flags = fx_ldw(0x273C);
+    notice_flags = fx_work.replay_flags;
     end_x = 1;
     if ((notice_flags & end_x) != 0) {
-        near_car = fx_ldw(FX_NEAR_CAR);
+        near_car = fx_work.near_car;
         if (near_car != 0) {
-            end_x = fx_ldw(0x2476);
+            end_x = fx_work.player1;
             if (near_car != end_x) {
-                end_x = fx_ldw(GSU_MATCH_2478);
+                end_x = fx_work.player2;
                 if (near_car != end_x) {
                     prev_text_arg = near_car;
-                    near_x = fx_ldw(FX_NEAR_X);
+                    near_x = fx_work.near_x;
                     if (!(near_x & 0x8000)) {
-                        near_z = fx_ldw(FX_NEAR_Z);
-                        view_center_x = fx_ldw(0x0034);
+                        near_z = fx_work.near_z;
+                        view_center_x = fx_work.view_centre_x;
                         text_x_raw = (uint16_t)(fx_div2(near_z) + view_center_x);
                         text_x = text_x_raw;
                         if (!(text_x_raw & 0x8000)) {
                         } else {
                             text_x = 0;
                         }
-                        view_right = fx_ldw(0x003A);
+                        view_right = fx_work.view_right;
                         text_x_max = (uint16_t)(view_right - 0x0011);
                         if ((uint16_t)(text_x - text_x_max) & 0x8000) {
                         } else {
                             text_x = text_x_max;
                         }
-                        fx_stw(FX_TEXT_X, text_x);
-                        fx_stw(FX_TEXT_Y, 0x0068);
-                        fx_stw(FX_TEXT_BANK, 1);
+                        fx_work.text_x = text_x;
+                        fx_work.text_y = 0x0068;
+                        fx_work.text_bank = 1;
                         fx_romb(1);
                         car_message_index = fx_rec(prev_text_arg)->car_number;
                         fx_r14(0xD1CB);
@@ -80,9 +80,9 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
                         message_ptr_low = fx_getb();
                         fx_r14((uint16_t)(message_table_addr + 1));
                         message_ptr = (uint16_t)((message_ptr_low & 0xFF) | fx_getb() << 8);
-                        fx_stw(0x2732, message_ptr);
+                        fx_work.text_notice = message_ptr;
                         { FxTextDrawResult r_ = FxTextDraw(text_x_max, stack); end_x = r_.end_x; prev_text_arg = r_.end_y; };
-                        fx_stw(0x2732, 0);
+                        fx_work.text_notice = 0;
                     } else {
                     }
                 } else {
@@ -186,18 +186,18 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
     uint16_t small_font_for_advance;
 
     fx_spill(stack);
-    text_x = fx_ldw(FX_TEXT_X);
-    bottom_row_y = fx_ldw(FX_TEXT_Y);
+    text_x = fx_work.text_x;
+    bottom_row_y = fx_work.text_y;
     small_font = 0;
     line_height = 0x0020;
     fx_cmode(0);
     palette_ptr = 0x2702;
-    text_script_ptr = fx_ldw(0x2732);
+    text_script_ptr = fx_work.text_notice;
     script_ptr = text_script_ptr;
     if (text_script_ptr != 0) {
         start_x = text_x;
         for (;;) {
-            text_bank = fx_ldw(FX_TEXT_BANK);
+            text_bank = fx_work.text_bank;
             fx_romb((uint16_t)(text_bank & 0xFF));
             rom_at = script_ptr;
             fx_r14(rom_at);

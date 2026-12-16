@@ -106,9 +106,9 @@ void CourseScriptRun(CartRef script)
             g.spawn_counter = 0;
             objects.place_count = 0;
             objects.list_length = 0;
-            fxram_put(FX_COURSE_FLAGS, 0);
+            fx_work.course_flags = 0;
             g.course_flags = 0;
-            fxram_put(FX_DRIVE_LEVEL, g.course);
+            fx_work.drive_level = g.course;
             g.frame_record_count = 0;
             g.course_options = 0;
             g.rivals_left = 0;            /* and pace_signal, the same byte */
@@ -157,7 +157,7 @@ void CourseScriptRun(CartRef script)
         case SCRIPT_COURSE_FLAGS: {
             uint16_t flags = (uint16_t)(g.course_flags | course_script_word(entry, WORD_VALUE));
 
-            fxram_put(FX_COURSE_FLAGS, flags);
+            fx_work.course_flags = flags;
             g.course_flags = flags;
             at = course_script_next(entry, 3);
             break;
@@ -177,8 +177,8 @@ void CourseScriptRun(CartRef script)
         case SCRIPT_END: {
             CartRef track = course_script_next(entry, 1);
 
-            fxram_put(FX_TRACK_TABLE, cart_ref_address(track));
-            fxram_put(FX_TRACK_TABLE_BANK, cart_ref_bank(track));
+            fx_work.track_table = cart_ref_address(track);
+            fx_work.track_table_bank = cart_ref_bank(track);
             return;
         }
         case SCRIPT_RESTART:

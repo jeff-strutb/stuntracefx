@@ -100,7 +100,7 @@ void RaceFrameStep(int step_only)
     g.frames_last_step = g.frames_since_step;
     g.frames_since_step = 0;
     g.draw_side = 0;
-    fx16_set(GSU_VIEW_246C, 0xFFFF);
+    fx_work.physics_on = 0xFFFF;
     ObjectsRunHandlers();
     cam->word37 = (uint16_t)(cam->word37 + 0x0400);
     CameraFollowStep(cam);
@@ -131,13 +131,13 @@ void RaceStart(void)
 {
     g.fx_screen_mode = 3;
     g.split_screen = 0;
-    fx16_set(FXIN_SHADE_BASE, FX_SHADE_BASE_RACE);
+    fx_work.shade_base = FX_SHADE_BASE_RACE;
     ObjectPoolInit();
     ViewDefaults();
-    fx16_set(GSU_SCREEN_START, FX_PICTURE_0);
+    fx_work.screen_start = FX_PICTURE_0;
     g.screen_start = FX_PICTURE_0;
-    fx16_set(GSU_WORD_1C4, 2);
-    fx16_set(FXIN_NOT_MENU, 0);
+    fx_work.screen_clear = 2;
+    fx_work.not_menu = 0;
     FxInit();
     g.demo_car_count = 0;
     step_clock_restart();
@@ -164,7 +164,7 @@ static Camera *view_camera(uint16_t car)
 static void frame_side0(void)
 {
     g.draw_side = 0;
-    fx16_set(GSU_VIEW_246C, 0xFFFF);
+    fx_work.physics_on = 0xFFFF;
     FramePhysicsAndObjects();
     FxTimersProgram();
 }
@@ -275,9 +275,9 @@ void RaceFrameRun(void)
     g.draw_side = 1;
     fx_draw_begin(g.fx_buffer);
     frame_picture_panel_b();
-    SpeedGaugeUpdate(fx16(FXIN_PLAYER1_RECORD));
+    SpeedGaugeUpdate(fx_work.player1);
     NearCarSoundUpdate();
-    if (fx16(FXIN_TEXT_NOTICE))
+    if (fx_work.text_notice)
         FxTextProgram(0);
     else
         RaceSoundsAndHud();
@@ -317,7 +317,7 @@ static void two_players_first_half(void)
     g.backdrop_heading = (uint16_t)(g.backdrop_heading - 0x0140);
     fx_draw_begin(g.fx_buffer);
     frame_picture_panel_a();
-    SpeedGauge2Update(fx16(FXIN_PLAYER2_RECORD));
+    SpeedGauge2Update(fx_work.player2);
     two_players_second_half();
 }
 
@@ -339,7 +339,7 @@ void RaceFrameRunTwoPlayers(void)
     g.draw_side = 1;
     fx_draw_begin(g.fx_buffer);
     frame_picture_panel_b();
-    SpeedGaugeUpdate(fx16(FXIN_PLAYER1_RECORD));
+    SpeedGaugeUpdate(fx_work.player1);
     two_players_first_half();
 }
 
@@ -387,7 +387,7 @@ int RaceViewForPicture(int panel)
         if (panel)
             return 0;
         g.draw_side = 0;
-        fx16_set(GSU_VIEW_246C, 0xFFFF);
+        fx_work.physics_on = 0xFFFF;
         ObjectFaceTied(&cameras[0]);
         ViewFromRecord(&cameras[0]);
         picture_objects();
@@ -400,7 +400,7 @@ int RaceViewForPicture(int panel)
         ViewFromRecord(view_camera(g.player_car));
         race_overhead_view();           /* the view from above in the game's place, when chosen (overhead.c) */
         g.draw_side = 0;
-        fx16_set(GSU_VIEW_246C, 0xFFFF);
+        fx_work.physics_on = 0xFFFF;
         picture_objects();
         ViewUpdateAndSort();
         BackdropAnglesFromView();
@@ -411,7 +411,7 @@ int RaceViewForPicture(int panel)
         if (panel == 0) {
             ViewFromRecord(view_camera(g.player_car));
             g.draw_side = 0;
-            fx16_set(GSU_VIEW_246C, 0xFFFF);
+            fx_work.physics_on = 0xFFFF;
             picture_objects();
             ViewUpdateAndSort();
             BackdropAnglesFromView();
@@ -507,7 +507,7 @@ void RaceVarsReset(void)
     g.fade_level = 0;
     g.clock_step = 0x0166;
     g.fx_buffer = 0;
-    fx16_set(GSU_SCREEN_START, FX_PICTURE_0);
+    fx_work.screen_start = FX_PICTURE_0;
     g.screen_start = FX_PICTURE_0;
     g.clock_fraction = 0;
     g.clock_seconds = 0;
@@ -646,9 +646,9 @@ static void view_words_follow(void)
 /* @routine 7E:F29F AttractViewStart: the race view's parameters, the setup tail. */
 static void attract_view_start(void)
 {
-    fx16_set(FXIN_EFFECTS_SEED, 0x1234);
-    fx16_set(GSU_WORD_1C4, 1);
-    fx8_set(FXIN_NOT_MENU, g.split_screen);
+    fx_work.effects_seed = 0x1234;
+    fx_work.screen_clear = 1;
+    fx_work.not_menu = (uint16_t)((fx_work.not_menu & 0xFF00) | (uint8_t)g.split_screen);
     g.view_ef = 0xFF;
     g.frame_stage_00 = 0;
     view_params_by_players();

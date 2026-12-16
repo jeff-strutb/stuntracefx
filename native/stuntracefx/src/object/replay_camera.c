@@ -137,7 +137,7 @@ void CameraOverhead(Object *o)
 void CameraPathStep(Object *o)
 {
     if (CameraApproachTarget(o)) {
-        fxram_put(FX_REPLAY_FLAGS, (uint16_t)(fxram_get(FX_REPLAY_FLAGS) | 0x0001));
+        fx_work.replay_flags = (uint16_t)(fx_work.replay_flags | 0x0001);
         CameraDirectorTableStart(o);
         return;
     }

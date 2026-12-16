@@ -56,48 +56,17 @@ typedef enum {
 
 
 #define FX_ATAN_TABLE 0x9E40
-#define FX_CARS 0x262E
-#define FX_CAR_FRAME 0x2394
-#define FX_CAR_LAST 0x2474
-#define FX_CAR_POS 0x2354
 #define FX_CLIP_END1_ATTR2 0x008E
 #define FX_CLIP_END2_ATTR1 0x008C
 #define FX_CLIP_KEPT_X 0x009A
 #define FX_CLIP_KEPT_Y 0x009C
 #define FX_CLIP_KEPT_Z 0x009E
 #define FX_CLIP_STACK 0x00A0
-#define FX_COLLIDE_MODEL 0x2486
 #define FX_CONTACT_BYTES 0x0012
-#define FX_CONTACT_DEPTH 0x237E
-#define FX_CONTACT_FORCE 0x2386
-#define FX_CONTACT_FORCE_SIDE 0x239E
-#define FX_CONTACT_FORCE_UP 0x23A0
-#define FX_CONTACT_SUM 0x2388
-#define FX_DRIVE_LEVEL 0x26F4
-#define FX_EFFECT_MAX 0x26EE
-#define FX_FACE_FLAGS 0x237C
-#define FX_FACE_NORMAL 0x2372
-#define FX_FACE_PLANE 0x237A
-#define FX_FACE_SCALE 0x2384
 #define FX_GAUGE_LEFT 0x01CA
 #define FX_GAUGE_RIGHT 0x01CE
 #define FX_GAUGE_TOP 0x01AC
 #define FX_GAUGE_TOP_INNER 0x01AE
-#define FX_HAZE_X8 0x26F8
-#define FX_HIT 0x2334
-#define FX_HIT_DEPTH 0x239C
-#define FX_HIT_ON 0x263C
-#define FX_HIT_SCALE 0x2678
-#define FX_HIT_SUM 0x263E
-#define FX_INIT_2380 0x2380
-#define FX_INIT_2382 0x2382
-#define FX_INIT_2470 0x2470
-#define FX_INIT_2472 0x2472
-#define FX_INIT_2636 0x2636
-#define FX_INIT_2684 0x2684
-#define FX_INIT_2686 0x2686
-#define FX_INIT_2B92 0x2B92
-#define FX_INIT_2B94 0x2B94
 #define FX_LEFT_DU 0x0078
 #define FX_LEFT_DV 0x0084
 #define FX_LEFT_U_PREV 0x0074
@@ -109,9 +78,7 @@ typedef enum {
 #define FX_LIGHT_X 0x0100
 #define FX_LIGHT_Y 0x0102
 #define FX_LIGHT_Z 0x0104
-#define FX_LIST_422 0x2398
 #define FX_LIST_END 0x005C
-#define FX_LOCAL_SUM 0x2346
 #define FX_MATERIAL_MASK 0x0046
 #define FX_MATRIX_PACKED_0 0x0128
 #define FX_MATRIX_PACKED_1 0x012A
@@ -119,8 +86,6 @@ typedef enum {
 #define FX_MATRIX_PACKED_3 0x012E
 #define FX_MATRIX_PACKED_4 0x0130
 #define FX_MATRIX_W 0x00E4
-#define FX_ME_VZ 0x2700
-#define FX_ME_Z 0x26FA
 #define FX_MODEL_118 0x0118
 #define FX_MODEL_11E 0x011E
 #define FX_MODEL_124 0x0124
@@ -141,53 +106,12 @@ typedef enum {
 #define FX_NEAR_BAND 0x2646
 #define FX_NEAR_CAR 0x2648
 #define FX_NEAR_SIDE 0x2644
-#define FX_NEAR_X 0x264C
-#define FX_NEAR_Z 0x264A
 #define FX_OBJECT_KIND 0x0048
-#define FX_OBJECT_MATRIX_1 0x00E6
-#define FX_OBJECT_MATRIX_2 0x00E8
-#define FX_OBJECT_MATRIX_3 0x00EA
-#define FX_OBJECT_MATRIX_4 0x00EC
-#define FX_OBJECT_MATRIX_5 0x00EE
-#define FX_OBJECT_MATRIX_6 0x00F0
-#define FX_OBJECT_MATRIX_7 0x00F2
-#define FX_OBJECT_MATRIX_8 0x00F4
 #define FX_OUTCODES 0x014A
-#define FX_PARAM_BOUNCE 0x2656
-#define FX_PARAM_CURVE_A 0x267A
-#define FX_PARAM_CURVE_B 0x267C
-#define FX_PARAM_GRIP_AHEAD 0x2676
-#define FX_PARAM_GRIP_FREE 0x266C
-#define FX_PARAM_GRIP_SIDE 0x2674
-#define FX_PARAM_GRIP_SLIDE 0x266E
-#define FX_PARAM_HIT 0x2652
-#define FX_PARAM_JUMP 0x2682
-#define FX_PARAM_LIFT 0x2672
-#define FX_PARAM_PUSH 0x2654
-#define FX_PARAM_REVERSE 0x265C
-#define FX_PARAM_SLIDE_LIMIT 0x2680
-#define FX_PARAM_SPEED_CAP 0x267E
-#define FX_PARAM_SPIN_DAMP 0x2670
-#define FX_PARAM_THRUST 0x265A
-#define FX_PARAM_THRUST_BOOST 0x2658
-#define FX_PARAM_TURN_GRIP 0x2660
-#define FX_PARAM_WHEEL_48 0x265E
 #define FX_PART_BYTES 0x0052
-#define FX_PART_Z_SPEED 0x235E
-#define FX_PHYSICS_BUSY 0x246E
 #define FX_POINTS_TOTAL 0x0144
 #define FX_POINTS_W 0x2488
 #define FX_POINT_COUNT 0x0146
-#define FX_POOL_FIRST 0x1098
-#define FX_POOL_SECOND 0x1D70
-#define FX_PUSH 0x23A4
-#define FX_PUSHES 0x23AE
-#define FX_PUSH_AMOUNT 0x2378
-#define FX_PUSH_FLAGS 0x2480
-#define FX_PUSH_TURN 0x247E
-#define FX_RAM_TEST 0x235C
-#define FX_RAM_TEST_W 0x235C
-#define FX_RECORDS 0x2332
 #define FX_RIGHT_DV 0x0086
 #define FX_RIGHT_SLOPE 0x006E
 #define FX_RIGHT_U 0x0072
@@ -196,8 +120,6 @@ typedef enum {
 #define FX_SHADE_AT 0x0052
 #define FX_SHADE_TABLE 0x004C
 #define FX_SINE_TABLE 0x983E
-#define FX_SIZES 0x236C
-#define FX_SPIN 0x233A
 #define FX_SPRITE_CLIP_W 0x00B4
 #define FX_SPRITE_CLIP_X 0x00B2
 #define FX_SPRITE_COLOUR 0x00AC
@@ -206,55 +128,15 @@ typedef enum {
 #define FX_SPRITE_X 0x01D2
 #define FX_SPRITE_Y 0x01D4
 #define FX_STACK 0x0240
-#define FX_STEER_BACK 0x266A
-#define FX_STEER_MAX 0x2666
-#define FX_STEER_MAX2 0x2668
-#define FX_STEER_RATE 0x2662
-#define FX_STEER_RATE2 0x2664
-#define FX_TEXT_BANK 0x2734
-#define FX_TEXT_X 0x2738
-#define FX_TEXT_Y 0x273A
 #define FX_TEX_BANK 0x00A6
 #define FX_TEX_BASE 0x00A8
 #define FX_TEX_MASK 0x00D4
 #define FX_TEX_U_OFF 0x00C0
 #define FX_TEX_V_OFF 0x00C2
-#define FX_TRAFFIC_CLOSE 0x2638
-#define FX_TRAFFIC_DIST 0x263A
 #define FX_VERTEX_COUNT_SAVE 0x0098
-#define FX_VIEW_MATRIX_0 0x0132
-#define FX_VIEW_MATRIX_1 0x0134
-#define FX_VIEW_MATRIX_2 0x0136
-#define FX_VIEW_MATRIX_3 0x0138
-#define FX_VIEW_MATRIX_4 0x013A
-#define FX_VIEW_MATRIX_5 0x013C
-#define FX_VIEW_MATRIX_6 0x013E
-#define FX_VIEW_MATRIX_7 0x0140
-#define FX_VIEW_MATRIX_8 0x0142
-#define FX_WEATHER_COLOUR 0x26FE
-#define FX_WEATHER_DRIFT 0x2B90
-#define FX_WEATHER_TURN 0x2B8E
-#define FX_WHEEL_AHEAD 0x236A
-#define FX_WHEEL_CONTACT 0x2640
-#define FX_WHEEL_FLAGS 0x2484
-#define FX_WHEEL_LOAD 0x2364
-#define FX_WHEEL_SIDE 0x2366
-#define FX_WORLD_SUM 0x2340
-#define GSU_DRAW_LIST 0x023C
 #define GSU_IN_A2 0x00A2
 #define GSU_IN_A4 0x00A4
-#define GSU_IN_AMOUNT 0x2390
-#define GSU_MATCH_2478 0x2478
-#define GSU_PARAM_00D8 0x00D8
-#define GSU_PARAM_00DC 0x00DC
-#define GSU_PARAM_00E0 0x00E0
-#define GSU_PARAM_108A 0x108A
-#define GSU_RECORDS_N 0x01C8
-#define GSU_RECORD_ARG 0x238E
-#define GSU_SCREEN_START 0x021A
 #define GSU_VECTORS 0x0116
-#define GSU_VIEW_246C 0x246C
-#define GSU_WORD_1C4 0x01C4
 #define ROT_COS_TABLE 0x973E
 #define ROT_SIN_TABLE 0x96FE
 
@@ -391,6 +273,200 @@ void fx_check_record(uint16_t h, const char *file, int line);
 static inline FxRecord *fx_rec(uint16_t h) { return (FxRecord *)(void *)&fx_ram[h]; }
 static inline FxContact *fx_contact(uint16_t h) { return (FxContact *)(void *)&fx_ram[h]; }
 #endif
+
+/*
+ * The chip's working words by name (PLAN.md, stage 5, "The Super FX state", step 3): the words the main CPU and the
+ * chip exchange (the view, the vectors, the matrices, the program arguments) and the race's state the physics keeps
+ * from step to step ($1080-$2BFF), as fields. Like the records, they are still laid over the chip's RAM at the
+ * original's places ($xxxx in the comments), because code still reaches some by a computed place (FX_AT names a
+ * field's place for it) and the pictures between steps copy the RAM whole; they leave it, as the plan's FxShared,
+ * once nothing does. The renderer's own scratch in $0000-$03FF is not here: it becomes locals when the drawing is
+ * converted.
+ */
+typedef struct __attribute__((may_alias)) FxWork {
+    uint8_t pad_0000[0x0020];
+    uint16_t angles[3];                     /* $0020-$0024: the angles a matrix is made from (FXIN_ANGLES): x, y, z */
+    uint16_t turned[3];                     /* $0026-$002A: a vector turned by the view (FXIN_ROTATED), the view's offset for the particles */
+    uint16_t vector_y;                      /* $002C: a vector's y (FXIN_VECTOR_Y), a new car's y */
+    uint16_t vector_z;                      /* $002E: its z (FXIN_VECTOR_Z), a new car's z */
+    uint8_t pad_0030[0x0004];
+    uint16_t view_centre_x;                 /* $0034 */
+    uint16_t view_centre_y;                 /* $0036 */
+    uint16_t view_left;                     /* $0038-$003E: the view's edges */
+    uint16_t view_right;
+    uint16_t view_top;
+    uint16_t view_bottom;
+    uint8_t pad_0040[0x000E];
+    uint16_t shade_base;                    /* $004E: the faces' colour tables' base */
+    uint16_t course_models;                 /* $0050: the course's model table in bank 3 */
+    uint8_t pad_0052[0x0016];
+    uint16_t vector_x;                      /* $0068: a vector's x (FXIN_VECTOR_X), a new car's x */
+    uint8_t pad_006A[0x0028];
+    uint16_t view_scale_a;                  /* $0092, $0094: the view's scales */
+    uint16_t view_scale_b;
+    uint8_t pad_0096[0x0042];
+    uint16_t view_pos[3];                   /* $00D8-$00DC: the view's place */
+    uint16_t view_angles[3];                /* $00DE-$00E2: the view's angles */
+    uint16_t object_matrix[9];              /* $00E4-$00F4: the object matrix (FX_MATRIX_W) */
+    uint8_t pad_00F6[0x003C];
+    uint16_t view_matrix[9];                /* $0132-$0142: the view matrix */
+    uint8_t pad_0144[0x0080];
+    uint16_t screen_clear;                  /* $01C4: the low byte not 0, the frame program clears the screen first */
+    uint8_t pad_01C6[0x0002];
+    uint16_t frame_record_count;            /* $01C8: the frame's draw records at $0AAA (GSU_RECORDS_N) */
+    uint8_t pad_01CA[0x0006];
+    uint16_t effects_seed;                  /* $01D0: the effects' random seed */
+    uint8_t pad_01D2[0x0048];
+    uint16_t screen_start;                  /* $021A: the picture buffer drawn into */
+    uint8_t pad_021C[0x0020];
+    uint16_t draw_list;                     /* $023C: the first draw record by depth */
+    uint8_t pad_023E[0x0E4C];
+    uint16_t material_override;             /* $108A: a material table used for the default one when not 0 (nothing writes it) */
+    uint16_t not_menu;                      /* $108C: 0 for the course menu's view, else the players' */
+    uint16_t step_frames;                   /* $108E: the frames of the last step */
+    uint16_t init_1090;                     /* $1090: cleared by FxInit, read by nothing in fx/ */
+    uint16_t track_table;                   /* $1092, $1094: the course's track table, its address and bank */
+    uint16_t track_table_bank;
+    uint8_t pad_1096[0x0002];
+    uint16_t pool_first[2];                 /* $1098: the first record pool's free chain: its first block, the pool's size */
+    uint8_t pad_109C[0x0CD4];
+    uint16_t pool_second[2];                /* $1D70: the second pool's */
+    uint8_t pad_1D74[0x05BE];
+    uint16_t records;                       /* $2332: the first of all records */
+    uint16_t hit[3];                        /* $2334-$2338: the push a hit gives, x, y, z (FX_HIT) */
+    uint16_t spin[3];                       /* $233A-$233E: the turn a hit gives (FX_SPIN) */
+    uint16_t world_sum[3];                  /* $2340-$2344: a sum in the world's axes */
+    uint16_t local_sum[3];                  /* $2346-$234A: a sum in the car's axes */
+    uint8_t pad_234C[0x0008];
+    uint16_t car_pos[3];                    /* $2354-$2358: a car's place as its parts are placed */
+    uint16_t car_state_flags;
+    uint16_t ram_test;                      /* $235C: FxInit's test word, then a part's pull */
+    uint16_t part_z_speed;
+    uint8_t pad_2360[0x0004];
+    uint16_t wheel_load;
+    uint16_t wheel_side;
+    uint8_t pad_2368[0x0002];
+    uint16_t wheel_ahead;
+    uint16_t slot_normal[3];                /* $236C-$2370: a contact slot's normal (+0 also its sizes, FX_SIZES) */
+    uint16_t face_normal[3];                /* $2372-$2376: the touched face's normal */
+    uint16_t push_amount;
+    uint16_t face_plane;
+    uint16_t face_flags;
+    uint16_t contact_depth;
+    uint16_t points_model;                  /* $2380, $2382: the collision model and frame whose points the point table holds */
+    uint16_t points_frame;
+    uint16_t face_scale;
+    uint16_t contact_force;
+    uint16_t contact_sum[3];                /* $2388-$238C */
+    uint16_t record_arg;                    /* $238E: a record program's record, in and out (GSU_RECORD_ARG) */
+    uint16_t amount;                        /* $2390: a program's amount (GSU_IN_AMOUNT) */
+    uint16_t car_attachments;               /* $2392: in, the car object's +$4A; out, its attachment list */
+    uint16_t car_frame;
+    uint16_t car_camera_points;             /* $2396: the made car's camera point list */
+    uint16_t stills;                        /* $2398: the first still record */
+    uint8_t pad_239A[0x0002];
+    uint16_t hit_depth;
+    uint16_t contact_force_side;
+    uint16_t contact_force_up;
+    uint8_t pad_23A2[0x0002];
+    uint16_t push[100];                     /* $23A4-$246B: the pushes, five words each (on, amount, x, y, z): the record push, then the pushes table (FX_PUSHES) */
+    uint16_t physics_on;                    /* $246C: the physics steps while not 0 */
+    uint16_t physics_busy;
+    uint16_t steps;                         /* $2470: counted up each physics step */
+    uint16_t touch_wait;                    /* $2472: counted down each step; touches are found once it is 0 */
+    uint16_t car_last;
+    uint16_t player1;                       /* $2476, $2478: the players' car records */
+    uint16_t player2;
+    uint16_t view_record;                   /* $247A: the record the view follows */
+    uint8_t pad_247C[0x0002];
+    uint16_t push_turn;
+    uint16_t push_flags;
+    uint16_t still_count;                   /* $2482: the stills made (FxRecordNew422) */
+    uint16_t wheel_flags;
+    uint16_t collide_model;
+    uint8_t pad_2488[0x01A6];
+    uint16_t cars;                          /* $262E: the first car */
+    uint8_t pad_2630[0x0006];
+    uint16_t init_2636;                     /* $2636: set to $0100 by FxInit, read by nothing in fx/ */
+    uint16_t traffic_close;
+    uint16_t traffic_dist;
+    uint16_t hit_on;
+    uint16_t hit_sum;
+    uint16_t wheel_contact;
+    uint16_t smoothed_gap;
+    uint16_t near_side;                     /* $2644-$264C: the car nearest the view's */
+    uint16_t near_band;
+    uint16_t near_car;
+    uint16_t near_z;
+    uint16_t near_x;
+    uint8_t pad_264E[0x0002];
+    uint16_t car_made;                      /* $2650: the last record FxCarNew made */
+    uint16_t param_hit;                     /* $2652-$2686: the car class's physics parameters */
+    uint16_t param_push;
+    uint16_t param_bounce;
+    uint16_t param_thrust_boost;
+    uint16_t param_thrust;
+    uint16_t param_reverse;
+    uint16_t param_wheel_drag;
+    uint16_t param_turn_grip;
+    uint16_t steer_rate;
+    uint16_t steer_rate2;
+    uint16_t steer_max;
+    uint16_t steer_max2;
+    uint16_t steer_back;
+    uint16_t param_grip_free;
+    uint16_t param_grip_slide;
+    uint16_t param_spin_damp;
+    uint16_t param_lift;
+    uint16_t param_grip_side;
+    uint16_t param_grip_ahead;
+    uint16_t hit_scale;
+    uint16_t param_curve_a;
+    uint16_t param_curve_b;
+    uint16_t param_speed_cap;
+    uint16_t param_slide_limit;
+    uint16_t param_jump;
+    uint16_t init_2684;                     /* $2684, $2686: cleared by FxInit */
+    uint16_t init_2686;
+    uint8_t pad_2688[0x0066];
+    uint16_t effect_max;
+    uint16_t ram_fault;                     /* $26F0: $000F when FxInit's RAM test failed */
+    uint16_t course_flags;
+    uint16_t drive_level;
+    uint16_t turned_point[3];               /* $26F6-$26FA: a point the sums turn (also the weather's drift, the course's entry, the view car's z) */
+    uint16_t me_velocity;
+    uint16_t weather_colour;
+    uint16_t me_vz;
+    uint8_t pad_2702[0x0030];
+    uint16_t text_notice;                   /* $2732: 0 no notice, else the text to draw */
+    uint16_t text_bank;
+    uint16_t camera_flags;
+    uint16_t text_x;
+    uint16_t text_y;
+    uint16_t replay_flags;
+    uint8_t pad_273E[0x0450];
+    uint16_t weather_turn;
+    uint16_t weather_drift;
+    uint16_t weather_2b92;                  /* $2B92: cleared by FxInit */
+    uint16_t weather;
+} FxWork;
+
+#define fx_work (*(FxWork *)(void *)fx_ram)
+/* a field's place in the chip's RAM, for the code that still walks to it */
+#define FX_AT(field) ((uint16_t)offsetof(FxWork, field))
+_Static_assert(offsetof(FxWork, angles) == 0x0020
+               && offsetof(FxWork, vector_x) == 0x0068
+               && offsetof(FxWork, material_override) == 0x108A
+               && offsetof(FxWork, local_sum) == 0x2346
+               && offsetof(FxWork, face_flags) == 0x237C
+               && offsetof(FxWork, stills) == 0x2398
+               && offsetof(FxWork, view_record) == 0x247A
+               && offsetof(FxWork, wheel_contact) == 0x2640
+               && offsetof(FxWork, param_thrust) == 0x265A
+               && offsetof(FxWork, param_lift) == 0x2672
+               && offsetof(FxWork, ram_fault) == 0x26F0
+               && offsetof(FxWork, replay_flags) == 0x273C
+               && offsetof(FxWork, weather) == 0x2B94, "FxWork's places");
 
 typedef struct { uint16_t touch_pos_result; uint16_t record_z_out; uint16_t last_contact_ptr_out; uint16_t last_contact_flags_out; } FxAllTouchesResult;
 typedef struct { uint16_t angle; uint16_t xor_negative; uint16_t swap_marker_out; } FxAngleOfResult;

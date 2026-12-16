@@ -30,8 +30,8 @@ void FxAngleProgram(uint16_t rom_at)
     uint16_t vector_y;
 
     *stack = 0x0240;
-    vector_x = fx_ldw(0x0068);
-    vector_y = fx_ldw(0x002C);
+    vector_x = fx_work.vector_x;
+    vector_y = fx_work.vector_y;
     angle = FxAtan2(vector_x, vector_y, stack, rom_at);
     fx_stw(0x0040, angle);
     return;

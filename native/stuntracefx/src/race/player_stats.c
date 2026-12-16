@@ -85,8 +85,8 @@ double PlayerRaceProgress(int player)
     static int n;
     static int16_t sx[RACE_SEGMENTS + 1], sz[RACE_SEGMENTS + 1];
     static double start[RACE_SEGMENTS + 2], length[RACE_SEGMENTS + 1], lap;
-    uint16_t rec = fx16(player ? FXIN_PLAYER2_RECORD : FXIN_PLAYER1_RECORD), table = fx16(0x1092), laps;
-    uint8_t bank = (uint8_t)fx16(0x1094);
+    uint16_t rec = player ? fx_work.player2 : fx_work.player1, table = fx_work.track_table, laps;
+    uint8_t bank = (uint8_t)fx_work.track_table_bank;
     double x, z, t, d;
     int k, i;
 
@@ -189,13 +189,13 @@ void PlayerStatsFromRecord(uint16_t rec, int player)
 static void player_one_stats(void)
 {
     if (!race_resuming())
-        PlayerStatsFromRecord(fx16(FXIN_PLAYER1_RECORD), 0);
+        PlayerStatsFromRecord(fx_work.player1, 0);
 }
 
 /* @routine 07:DD47 PlayerStatsAndPaletteAnimate */
 void PlayerStatsAndPaletteAnimate(void)
 {
-    PlayerStatsFromRecord(fx16(FXIN_PLAYER1_RECORD), 0);
+    PlayerStatsFromRecord(fx_work.player1, 0);
     g.palette_animate = 0xFF;
 }
 
@@ -289,8 +289,8 @@ void RaceSoundsPlayer1(void)
 {
     if (!race_resuming()) {
         SoftResetCheck();
-        PlayerStatsFromRecord(fx16(FXIN_PLAYER1_RECORD), 0);
-        PlayerStatsFromRecord(fx16(FXIN_PLAYER2_RECORD), 1);
+        PlayerStatsFromRecord(fx_work.player1, 0);
+        PlayerStatsFromRecord(fx_work.player2, 1);
         g.current_player = 0;
         EngineSoundsPlayer1(0, frame_state.pressed_copy[0], frame_state.held[0]);
     }

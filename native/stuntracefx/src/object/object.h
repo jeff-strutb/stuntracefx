@@ -170,17 +170,6 @@ typedef struct {
 
 extern RecordContacts record_contacts;
 
-/* Super FX RAM the object code shares with the chip's programs */
-enum {
-    FX_NEW_CAR_X = 0x0068, FX_NEW_CAR_Y = 0x002C, FX_NEW_CAR_Z = 0x002E, /* FxCarNew's place */
-    FX_NEW_CAR_HEADING = 0x0022,        /* and its heading, as the high byte */
-    FX_CAR_ATTACHMENTS = 0x2392,        /* in: the car object's +$4A; out: its attachment list, in the object lists */
-    FX_CAR_CAMERA_POINTS = 0x2396,      /* the made car's camera point list, in the object lists */
-    FX_RECORDS_422 = 0x2482,            /* the number of mode $0422 records made (FxRecordNew422) */
-    FX_REPLAY_FLAGS = 0x273C,
-    FX_COURSE_FLAGS = 0x26F2, FX_TRACK_TABLE = 0x1092, FX_TRACK_TABLE_BANK = 0x1094
-};
-
 /* an entry of the object data (data/object_tables' object_entry_word): a
    child's or an attachment's */
 enum { DATA_MODEL = 0, DATA_LOOK = 2, DATA_SIZE = 4, DATA_HANDLER = 6, DATA_HANDLER_BANK = 8 };

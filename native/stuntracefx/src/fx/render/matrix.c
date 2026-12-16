@@ -99,27 +99,27 @@ uint16_t FxMatrixApply(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, 
     uint16_t object_matrix_7;
     uint16_t object_matrix_8;
 
-    matrix_elem_0 = fx_ldw(0x00E4);
+    matrix_elem_0 = fx_work.object_matrix[0];
     col0_x_prod = (uint32_t)((int32_t)(int16_t)vector_x * (int16_t)matrix_elem_0);
-    object_matrix_3 = fx_ldw(FX_OBJECT_MATRIX_3);
+    object_matrix_3 = fx_work.object_matrix[3];
     col0_y_prod = (uint32_t)((int32_t)(int16_t)vector_y * (int16_t)object_matrix_3);
-    object_matrix_6 = fx_ldw(FX_OBJECT_MATRIX_6);
+    object_matrix_6 = fx_work.object_matrix[6];
     col0_z_prod = (uint32_t)((int32_t)(int16_t)vector_z * (int16_t)object_matrix_6);
     fx_stw(where_store, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(col0_z_prod >> 16) << 1 | (int)(col0_z_prod >> 15 & 1)) + (uint16_t)((uint16_t)(col0_x_prod >> 16) << 1 | (int)(col0_x_prod >> 15 & 1))) + (uint16_t)((uint16_t)(col0_y_prod >> 16) << 1 | (int)(col0_y_prod >> 15 & 1))));
     col1_store_ptr = (uint16_t)(where_store + 2);
-    object_matrix_1 = fx_ldw(FX_OBJECT_MATRIX_1);
+    object_matrix_1 = fx_work.object_matrix[1];
     col1_x_prod = (uint32_t)((int32_t)(int16_t)vector_x * (int16_t)object_matrix_1);
-    object_matrix_4 = fx_ldw(FX_OBJECT_MATRIX_4);
+    object_matrix_4 = fx_work.object_matrix[4];
     col1_y_prod = (uint32_t)((int32_t)(int16_t)vector_y * (int16_t)object_matrix_4);
-    object_matrix_7 = fx_ldw(FX_OBJECT_MATRIX_7);
+    object_matrix_7 = fx_work.object_matrix[7];
     col1_z_prod = (uint32_t)((int32_t)(int16_t)vector_z * (int16_t)object_matrix_7);
     fx_stw(col1_store_ptr, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(col1_z_prod >> 16) << 1 | (int)(col1_z_prod >> 15 & 1)) + (uint16_t)((uint16_t)(col1_x_prod >> 16) << 1 | (int)(col1_x_prod >> 15 & 1))) + (uint16_t)((uint16_t)(col1_y_prod >> 16) << 1 | (int)(col1_y_prod >> 15 & 1))));
     col2_store_ptr = (uint16_t)(col1_store_ptr + 2);
-    object_matrix_2 = fx_ldw(FX_OBJECT_MATRIX_2);
+    object_matrix_2 = fx_work.object_matrix[2];
     col2_x_prod = (uint32_t)((int32_t)(int16_t)vector_x * (int16_t)object_matrix_2);
-    object_matrix_5 = fx_ldw(FX_OBJECT_MATRIX_5);
+    object_matrix_5 = fx_work.object_matrix[5];
     col2_y_prod = (uint32_t)((int32_t)(int16_t)vector_y * (int16_t)object_matrix_5);
-    object_matrix_8 = fx_ldw(FX_OBJECT_MATRIX_8);
+    object_matrix_8 = fx_work.object_matrix[8];
     col2_z_prod = (uint32_t)((int32_t)(int16_t)vector_z * (int16_t)object_matrix_8);
     fx_stw(col2_store_ptr, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(col2_z_prod >> 16) << 1 | (int)(col2_z_prod >> 15 & 1)) + (uint16_t)((uint16_t)(col2_x_prod >> 16) << 1 | (int)(col2_x_prod >> 15 & 1))) + (uint16_t)((uint16_t)(col2_y_prod >> 16) << 1 | (int)(col2_y_prod >> 15 & 1))));
     return (uint16_t)((uint16_t)(col2_store_ptr + 1) + 1);
@@ -200,30 +200,30 @@ void FxMatrixRotateBackProgram(void)
     uint16_t object_matrix_7;
     uint16_t object_matrix_8;
 
-    vec_x = fx_ldw(0x0068);
-    vec_y = fx_ldw(0x002C);
-    vec_z = fx_ldw(0x002E);
-    matrix_elem_0 = fx_ldw(0x00E4);
+    vec_x = fx_work.vector_x;
+    vec_y = fx_work.vector_y;
+    vec_z = fx_work.vector_z;
+    matrix_elem_0 = fx_work.object_matrix[0];
     prod_x_m0 = (uint32_t)((int32_t)(int16_t)vec_x * (int16_t)matrix_elem_0);
-    object_matrix_3 = fx_ldw(FX_OBJECT_MATRIX_3);
+    object_matrix_3 = fx_work.object_matrix[3];
     prod_y_m3 = (uint32_t)((int32_t)(int16_t)vec_y * (int16_t)object_matrix_3);
-    object_matrix_6 = fx_ldw(FX_OBJECT_MATRIX_6);
+    object_matrix_6 = fx_work.object_matrix[6];
     prod_z_m6 = (uint32_t)((int32_t)(int16_t)vec_z * (int16_t)object_matrix_6);
-    fx_stw(0x0026, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m6 >> 16) << 1 | (int)(prod_z_m6 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_m0 >> 16) << 1 | (int)(prod_x_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_m3 >> 16) << 1 | (int)(prod_y_m3 >> 15 & 1))));
-    object_matrix_1 = fx_ldw(FX_OBJECT_MATRIX_1);
+    fx_work.turned[0] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m6 >> 16) << 1 | (int)(prod_z_m6 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_m0 >> 16) << 1 | (int)(prod_x_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_m3 >> 16) << 1 | (int)(prod_y_m3 >> 15 & 1)));
+    object_matrix_1 = fx_work.object_matrix[1];
     prod_x_m1 = (uint32_t)((int32_t)(int16_t)vec_x * (int16_t)object_matrix_1);
-    object_matrix_4 = fx_ldw(FX_OBJECT_MATRIX_4);
+    object_matrix_4 = fx_work.object_matrix[4];
     prod_y_m4 = (uint32_t)((int32_t)(int16_t)vec_y * (int16_t)object_matrix_4);
-    object_matrix_7 = fx_ldw(FX_OBJECT_MATRIX_7);
+    object_matrix_7 = fx_work.object_matrix[7];
     prod_z_m7 = (uint32_t)((int32_t)(int16_t)vec_z * (int16_t)object_matrix_7);
-    fx_stw(0x0028, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m7 >> 16) << 1 | (int)(prod_z_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_m1 >> 16) << 1 | (int)(prod_x_m1 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_m4 >> 16) << 1 | (int)(prod_y_m4 >> 15 & 1))));
-    object_matrix_2 = fx_ldw(FX_OBJECT_MATRIX_2);
+    fx_work.turned[1] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m7 >> 16) << 1 | (int)(prod_z_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_m1 >> 16) << 1 | (int)(prod_x_m1 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_m4 >> 16) << 1 | (int)(prod_y_m4 >> 15 & 1)));
+    object_matrix_2 = fx_work.object_matrix[2];
     prod_x_m2 = (uint32_t)((int32_t)(int16_t)vec_x * (int16_t)object_matrix_2);
-    object_matrix_5 = fx_ldw(FX_OBJECT_MATRIX_5);
+    object_matrix_5 = fx_work.object_matrix[5];
     prod_y_m5 = (uint32_t)((int32_t)(int16_t)vec_y * (int16_t)object_matrix_5);
-    object_matrix_8 = fx_ldw(FX_OBJECT_MATRIX_8);
+    object_matrix_8 = fx_work.object_matrix[8];
     prod_z_m8 = (uint32_t)((int32_t)(int16_t)vec_z * (int16_t)object_matrix_8);
-    fx_stw(0x002A, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m8 >> 16) << 1 | (int)(prod_z_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_m2 >> 16) << 1 | (int)(prod_x_m2 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_m5 >> 16) << 1 | (int)(prod_y_m5 >> 15 & 1))));
+    fx_work.turned[2] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m8 >> 16) << 1 | (int)(prod_z_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_m2 >> 16) << 1 | (int)(prod_x_m2 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_m5 >> 16) << 1 | (int)(prod_y_m5 >> 15 & 1)));
     return;
 }
 
@@ -268,32 +268,32 @@ FxMatrixRotateProgramResult FxMatrixRotateProgram(void)
     uint16_t object_matrix_7;
     uint16_t object_matrix_8;
 
-    vector_x = fx_ldw(0x0068);
-    vector_y = fx_ldw(0x002C);
-    vector_z = fx_ldw(0x002E);
-    matrix_0 = fx_ldw(0x00E4);
+    vector_x = fx_work.vector_x;
+    vector_y = fx_work.vector_y;
+    vector_z = fx_work.vector_z;
+    matrix_0 = fx_work.object_matrix[0];
     x_by_m0 = (uint32_t)((int32_t)(int16_t)vector_x * (int16_t)matrix_0);
-    object_matrix_1 = fx_ldw(FX_OBJECT_MATRIX_1);
+    object_matrix_1 = fx_work.object_matrix[1];
     y_by_m1 = (uint32_t)((int32_t)(int16_t)vector_y * (int16_t)object_matrix_1);
-    object_matrix_2 = fx_ldw(FX_OBJECT_MATRIX_2);
+    object_matrix_2 = fx_work.object_matrix[2];
     z_by_m2 = (uint32_t)((int32_t)(int16_t)vector_z * (int16_t)object_matrix_2);
-    fx_stw(0x0026, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m2 >> 16) << 1 | (int)(z_by_m2 >> 15 & 1)) + (uint16_t)((uint16_t)(x_by_m0 >> 16) << 1 | (int)(x_by_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(y_by_m1 >> 16) << 1 | (int)(y_by_m1 >> 15 & 1))));
-    object_matrix_3 = fx_ldw(FX_OBJECT_MATRIX_3);
+    fx_work.turned[0] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m2 >> 16) << 1 | (int)(z_by_m2 >> 15 & 1)) + (uint16_t)((uint16_t)(x_by_m0 >> 16) << 1 | (int)(x_by_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(y_by_m1 >> 16) << 1 | (int)(y_by_m1 >> 15 & 1)));
+    object_matrix_3 = fx_work.object_matrix[3];
     x_by_m3 = (uint32_t)((int32_t)(int16_t)vector_x * (int16_t)object_matrix_3);
-    object_matrix_4 = fx_ldw(FX_OBJECT_MATRIX_4);
+    object_matrix_4 = fx_work.object_matrix[4];
     y_by_m4 = (uint32_t)((int32_t)(int16_t)vector_y * (int16_t)object_matrix_4);
-    object_matrix_5 = fx_ldw(FX_OBJECT_MATRIX_5);
+    object_matrix_5 = fx_work.object_matrix[5];
     z_by_m5 = (uint32_t)((int32_t)(int16_t)vector_z * (int16_t)object_matrix_5);
-    fx_stw(0x0028, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m5 >> 16) << 1 | (int)(z_by_m5 >> 15 & 1)) + (uint16_t)((uint16_t)(x_by_m3 >> 16) << 1 | (int)(x_by_m3 >> 15 & 1))) + (uint16_t)((uint16_t)(y_by_m4 >> 16) << 1 | (int)(y_by_m4 >> 15 & 1))));
-    object_matrix_6 = fx_ldw(FX_OBJECT_MATRIX_6);
+    fx_work.turned[1] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m5 >> 16) << 1 | (int)(z_by_m5 >> 15 & 1)) + (uint16_t)((uint16_t)(x_by_m3 >> 16) << 1 | (int)(x_by_m3 >> 15 & 1))) + (uint16_t)((uint16_t)(y_by_m4 >> 16) << 1 | (int)(y_by_m4 >> 15 & 1)));
+    object_matrix_6 = fx_work.object_matrix[6];
     x_by_m6 = (uint32_t)((int32_t)(int16_t)vector_x * (int16_t)object_matrix_6);
-    object_matrix_7 = fx_ldw(FX_OBJECT_MATRIX_7);
+    object_matrix_7 = fx_work.object_matrix[7];
     y_by_m7 = (uint32_t)((int32_t)(int16_t)vector_y * (int16_t)object_matrix_7);
     r_t_19 = (uint16_t)((uint16_t)((uint16_t)(x_by_m6 >> 16) << 1 | (int)(x_by_m6 >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m7 >> 16) << 1 | (int)(y_by_m7 >> 15 & 1)));
-    object_matrix_8 = fx_ldw(FX_OBJECT_MATRIX_8);
+    object_matrix_8 = fx_work.object_matrix[8];
     z_by_m8 = (uint32_t)((int32_t)(int16_t)vector_z * (int16_t)object_matrix_8);
     r_t_22 = (uint16_t)((uint16_t)((uint16_t)(z_by_m8 >> 16) << 1 | (int)(z_by_m8 >> 15 & 1)) + r_t_19);
-    fx_stw(0x002A, r_t_22);
+    fx_work.turned[2] = r_t_22;
     return (FxMatrixRotateProgramResult){r_t_22, vector_x, vector_y, vector_z, r_t_19, object_matrix_8};
 }
 
@@ -427,7 +427,7 @@ FxMatrixFromAngles01Result FxMatrixFromAngles01(uint16_t where_store)
     uint32_t sinxcosy_sinz_prod;
 
     fx_romb(0);
-    angle_z = fx_ldw(0x0020);
+    angle_z = fx_work.angles[0];
     sin_z_index = (uint16_t)(angle_z >> 8);
     sin_z_entry_ptr = (uint16_t)((uint16_t)(sin_z_index + sin_z_index) + FX_SINE_TABLE);
     fx_r14(sin_z_entry_ptr);
@@ -458,7 +458,7 @@ FxMatrixFromAngles01Result FxMatrixFromAngles01(uint16_t where_store)
     cos_z_upper_value = (uint16_t)((cos_z_upper_low & 0xFF) | fx_getb() << 8);
     cos_z_interp_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)((uint16_t)((uint16_t)(z_cos_phase & 0xFF) << 8 | (uint16_t)(z_cos_phase & 0xFF) >> 8) >> 1) * (int16_t)(uint16_t)(cos_z_upper_value - cos_z_lower_value));
     cos_z = (uint16_t)((uint16_t)((uint16_t)(cos_z_interp_prod >> 16) << 1 | (int)(cos_z_interp_prod >> 15 & 1)) + cos_z_lower_value);
-    angle_x = fx_ldw(0x0022);
+    angle_x = fx_work.angles[1];
     sin_x_index = (uint16_t)(angle_x >> 8);
     sin_x_entry_ptr = (uint16_t)((uint16_t)(sin_x_index + sin_x_index) + FX_SINE_TABLE);
     fx_r14(sin_x_entry_ptr);
@@ -489,7 +489,7 @@ FxMatrixFromAngles01Result FxMatrixFromAngles01(uint16_t where_store)
     cos_x_upper_value = (uint16_t)((cos_x_upper_low & 0xFF) | fx_getb() << 8);
     cos_x_interp_prod = (uint32_t)((int32_t)(int16_t)(uint16_t)((uint16_t)((uint16_t)(x_cos_phase & 0xFF) << 8 | (uint16_t)(x_cos_phase & 0xFF) >> 8) >> 1) * (int16_t)(uint16_t)(cos_x_upper_value - cos_x_lower_value));
     cos_x = (uint16_t)((uint16_t)((uint16_t)(cos_x_interp_prod >> 16) << 1 | (int)(cos_x_interp_prod >> 15 & 1)) + cos_x_lower_value);
-    angle_y = fx_ldw(0x0024);
+    angle_y = fx_work.angles[2];
     sin_y_index = (uint16_t)(angle_y >> 8);
     sin_y_entry_ptr = (uint16_t)((uint16_t)(sin_y_index + sin_y_index) + FX_SINE_TABLE);
     fx_r14(sin_y_entry_ptr);
@@ -1223,7 +1223,7 @@ FxPolygonClipTopResult FxPolygonClipTop(uint16_t next_vertex_z, uint16_t *stack,
 
     fx_spill(stack);
     fx_push(stack, rom_at);
-    slope = fx_ldw(0x0094);
+    slope = fx_work.view_scale_b;
     rom_at_2 = fx_ldw(0x0040);
     fx_r14(rom_at_2);
     fx_stw(0x0040, 0);
@@ -1427,7 +1427,7 @@ FxPolygonClipRightResult FxPolygonClipRight(uint16_t entry_end2_z, uint16_t *sta
 
     fx_spill(stack);
     fx_push(stack, rom_at);
-    clip_slope = fx_ldw(0x0092);
+    clip_slope = fx_work.view_scale_a;
     rom_at_2 = fx_ldw(0x0040);
     fx_r14(rom_at_2);
     fx_stw(0x0040, 0);
@@ -1628,7 +1628,7 @@ FxPolygonClipLeftResult FxPolygonClipLeft(uint16_t entry_z, uint16_t *stack, uin
 
     fx_spill(stack);
     fx_push(stack, rom_at);
-    slope_scale = fx_ldw(0x0092);
+    slope_scale = fx_work.view_scale_a;
     rom_at_2 = fx_ldw(0x0040);
     fx_r14(rom_at_2);
     fx_stw(0x0040, 0);
@@ -1832,7 +1832,7 @@ FxPolygonClipBottomResult FxPolygonClipBottom(uint16_t entry_r7_word, uint16_t *
 
     fx_spill(stack);
     fx_push(stack, rom_at);
-    slope_scale = fx_ldw(0x0094);
+    slope_scale = fx_work.view_scale_b;
     rom_at_2 = fx_ldw(0x0040);
     fx_r14(rom_at_2);
     fx_stw(0x0040, 0);

@@ -24,12 +24,12 @@
  */
 void GsuParamsUpdate(void)
 {
-    fx16_set(GSU_PARAM_108A, 0);        /* the original's $0D12, which nothing writes */
+    fx_work.material_override = 0;        /* the original's $0D12, which nothing writes */
     for (int i = 0; i < 3; i++) {
-        fx16_set((uint16_t)(FXIN_VIEW_POS + 2 * i), g.view_pos[i]);
-        fx16_set((uint16_t)(FXIN_VIEW_ANGLES + 2 * i), g.view_angles[i]);
+        fx_work.view_pos[i] = g.view_pos[i];
+        fx_work.view_angles[i] = g.view_angles[i];
     }
-    fx16_set(FXIN_CAMERA_FLAGS, g.camera_flags);
+    fx_work.camera_flags = g.camera_flags;
 }
 
 /*
@@ -40,14 +40,14 @@ void GsuParamsUpdate(void)
 void GsuParamsFromDp(void)
 {
     g.view_ef = 0xFF;
-    fx16_set(FXIN_VIEW_CENTRE_X, g.view_centre_x);
-    fx16_set(FXIN_VIEW_CENTRE_Y, g.view_centre_y);
-    fx16_set(FXIN_VIEW_LEFT, g.view_left);
-    fx16_set(FXIN_VIEW_RIGHT, g.view_right);
-    fx16_set(FXIN_VIEW_TOP, g.view_top);
-    fx16_set(FXIN_VIEW_BOTTOM, g.view_bottom);
-    fx16_set(FXIN_VIEW_SCALE_A, g.view_scale_32);
-    fx16_set(FXIN_VIEW_SCALE_B, g.view_scale_34);
+    fx_work.view_centre_x = g.view_centre_x;
+    fx_work.view_centre_y = g.view_centre_y;
+    fx_work.view_left = g.view_left;
+    fx_work.view_right = g.view_right;
+    fx_work.view_top = g.view_top;
+    fx_work.view_bottom = g.view_bottom;
+    fx_work.view_scale_a = g.view_scale_32;
+    fx_work.view_scale_b = g.view_scale_34;
 }
 
 /*
@@ -57,7 +57,7 @@ void GsuParamsFromDp(void)
  */
 void GsuRecordsUpload(void)
 {
-    fx16_set(GSU_RECORDS_N, g.frame_record_count);
+    fx_work.frame_record_count = g.frame_record_count;
     memcpy(&fx_ram[FXIN_RECORDS], g.frame_records, (size_t)g.frame_record_count * 30u);
 }
 
@@ -66,13 +66,13 @@ void GsuRecordsUpload(void)
  * WHAT IT DOES: The length of an object's offset from a point
  * (FxVectorLength). Interim: the two words are still written where the
  * original put them, because other jobs read those words for their own
- * values (FX_NEW_CAR_X, FX_FAR_LIFT and the rest, kept between programs);
+ * values (a new car's place in FxWork's vector_x, FX_FAR_LIFT and the rest, kept between programs);
  * they go when the measurement shows no later job reads what these leave.
  */
 uint16_t VectorLength(uint16_t x, uint16_t z)
 {
-    fx16_set(FXIN_VECTOR_X, x);
-    fx16_set(FXIN_VECTOR_Z, z);
+    fx_work.vector_x = x;
+    fx_work.vector_z = z;
     return FxVectorLength(x, z);
 }
 
@@ -83,8 +83,8 @@ uint16_t VectorLength(uint16_t x, uint16_t z)
  */
 uint16_t VectorAngle(uint16_t x, uint16_t y)
 {
-    fx16_set(FXIN_VECTOR_X, x);
-    fx16_set(FXIN_VECTOR_Y, y);
+    fx_work.vector_x = x;
+    fx_work.vector_y = y;
     FxAngleProgram(0);
     return fx16(FXIN_ANGLE_RESULT);
 }
@@ -96,12 +96,12 @@ uint16_t VectorAngle(uint16_t x, uint16_t y)
  */
 void ViewRotateVector(uint16_t x, uint16_t y, uint16_t z)
 {
-    fx16_set(FXIN_VECTOR_X, x);
-    fx16_set(FXIN_VECTOR_Y, y);
-    fx16_set(FXIN_VECTOR_Z, z);
+    fx_work.vector_x = x;
+    fx_work.vector_y = y;
+    fx_work.vector_z = z;
     (void)FxMatrixRotateProgram();
     for (int i = 0; i < 3; i++)
-        g.view_rotated[i] = fx16((uint16_t)(FXIN_ROTATED + 2 * i));
+        g.view_rotated[i] = fx_work.turned[i];
 }
 
 /*
@@ -112,10 +112,10 @@ void ViewRotateVector(uint16_t x, uint16_t y, uint16_t z)
 void ViewMatrixMake(void)
 {
     for (int i = 0; i < 3; i++)
-        fx16_set((uint16_t)(FXIN_ANGLES + 2 * i), g.view_angles_kept[i]);
+        fx_work.angles[i] = g.view_angles_kept[i];
     (void)FxMatrixFromAnglesProgram();
     for (int i = 0; i < 9; i++)
-        g.view_matrix[i] = (int16_t)fx16((uint16_t)(FX_MATRIX_W + 2 * i));
+        g.view_matrix[i] = (int16_t)fx_work.object_matrix[i];
 }
 
 /*
@@ -167,9 +167,9 @@ void ViewSetupTail(void)
  */
 void ViewDefaults(void)
 {
-    fx16_set(FXIN_EFFECTS_SEED, 0x1234);
-    fx16_set(GSU_WORD_1C4, 1);
-    fx16_set(FXIN_NOT_MENU, 0);
+    fx_work.effects_seed = 0x1234;
+    fx_work.screen_clear = 1;
+    fx_work.not_menu = 0;
     g.view_ef = 0xFF;
     g.view_left = 0x0000;
     g.view_right = 0x0067;
@@ -236,7 +236,7 @@ void FramePicture(void)
    `$9400` ($25); the frame program reads the start from its RAM. */
 static void screen_start_set(uint16_t start)
 {
-    fx16_set(GSU_SCREEN_START, start);
+    fx_work.screen_start = start;
     g.screen_start = start;
 }
 

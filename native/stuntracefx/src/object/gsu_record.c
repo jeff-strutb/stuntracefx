@@ -223,8 +223,8 @@ void ObjectVelocityFromRecordScaled(Object *o)
  */
 void GsuRecordBobTriggers(void)
 {
-    g.bob_trigger[0] = fx_rec(fxram_get(FXIN_PLAYER1_RECORD))->flags40 & 0x0060;
-    g.bob_trigger[1] = fx_rec(fxram_get(FXIN_PLAYER2_RECORD))->flags40 & 0x0060;
+    g.bob_trigger[0] = fx_rec(fx_work.player1)->flags40 & 0x0060;
+    g.bob_trigger[1] = fx_rec(fx_work.player2)->flags40 & 0x0060;
 }
 
 /* the tail of the record-making routines: the new record becomes the
@@ -232,7 +232,7 @@ void GsuRecordBobTriggers(void)
    object. Returns 1 when the object got one. */
 static int record_new(Object *o, FxHandler run)
 {
-    uint16_t rec = fxram_get(GSU_RECORD_ARG);
+    uint16_t rec = fx_work.record_arg;
 
     o->record = rec;
     if (!rec)
@@ -260,8 +260,8 @@ int GsuRecordNewFallingPart(Object *o) { FxRecordNew426(); return record_new(o, 
 /* the record and the amount (as the high byte) go to the Super FX */
 static void record_amount_args(uint16_t rec, uint8_t amount)
 {
-    fxram_put(GSU_IN_AMOUNT, (uint16_t)(amount << 8));
-    fxram_put(GSU_RECORD_ARG, rec);
+    fx_work.amount = (uint16_t)(amount << 8);
+    fx_work.record_arg = rec;
 }
 
 /*
@@ -294,7 +294,7 @@ void GsuRecordBoostRaise(uint16_t rec, uint8_t amount)
     record_amount_args(rec, amount);
     if (fx_rec(rec)->flags40 & 0x0001)
         return;
-    PlayerStartleIfRecord(fxram_get(GSU_RECORD_ARG));
+    PlayerStartleIfRecord(fx_work.record_arg);
     FxRecordRaise6A();
 }
 
@@ -411,7 +411,7 @@ void GsuRecordLand(Object *o)
 {
     uint16_t rec;
 
-    if (!fxram_get(FX_RECORDS_422))
+    if (!fx_work.still_count)
         return;
     rec = o->record;
     if (!(fx_rec(rec)->contact_flags & 0x0040) || !(fx_rec(rec)->flags8a & 0x0010) || (fx_rec(rec)->flags40 & 0x0100))
@@ -472,7 +472,7 @@ uint16_t RecordContactSummary(const Object *o)
     c->summary = 0;
     if (fx_rec(rec)->flags1c & 0x0001) {
         c->summary |= 0x0010;
-        if (fxram_get(FX_COURSE_FLAGS) & 0x0020)
+        if (fx_work.course_flags & 0x0020)
             c->summary |= 0x0080;
     }
     c->summary |= fx_rec(rec)->contact_flags & 0x0020;

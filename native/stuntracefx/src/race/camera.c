@@ -85,7 +85,7 @@ void CameraFollowStep(Camera *cam)
         g.view_angles_kept[0] = a;
         g.view_angles_kept[2] = 0;
     } else {
-        uint16_t view = fx16(FXIN_VIEW_RECORD);
+        uint16_t view = fx_work.view_record;
         uint16_t lag = (uint16_t)((uint16_t)-heading_hi - cam->word16);
 
         if ((fx_rec(view)->sides & 0x000C) && !(flags & 0x0200)) {

@@ -28,7 +28,7 @@ FxTableEntryWordsResult FxTableEntryWords(uint16_t entry)
     uint16_t entry_out_2;
 
     entry_out_2 = (uint16_t)(uint32_t)((int32_t)(int16_t)(uint16_t)(entry - 1) * (int16_t)8);
-    table_base = fx_ldw(0x1092);
+    table_base = fx_work.track_table;
     return (FxTableEntryWordsResult){entry_out_2, (uint16_t)((uint16_t)(table_base + 2) + entry_out_2)};
 }
 

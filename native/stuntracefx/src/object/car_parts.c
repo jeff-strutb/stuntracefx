@@ -270,13 +270,13 @@ void PlayerCar1Step(Object *o)
         o->draw_flags |= 0x02;
 }
 
-/* A player car's record; with one, it is the record at `match` and gets
+/* A player car's record; with one, it is the player's (`match`) and gets
    bit 3 of +$1C. */
-static void player_record(Object *o, uint16_t n, uint16_t match)
+static void player_record(Object *o, uint16_t n, uint16_t *match)
 {
     ObjectCarRecordNew(o, n);
     if (o->record) {
-        fxram_put(match, o->record);
+        *match = o->record;
         fx_rec(o->record)->flags1c |= 0x0008;
     }
 }
@@ -304,7 +304,7 @@ void PlayerCar1(Object *o)
     o->y = (uint16_t)(o->y + 0xFF60);
     if (g.hud_mode == 0 && obj_at(g.director[0])->handler == object_handler_word(H_DIRECTOR_PATH_START))
         o->car.car_script = car_script_word(CAR_BONUS_TRUCK);
-    player_record(o, 0x0001, FXIN_PLAYER1_RECORD);
+    player_record(o, 0x0001, &fx_work.player1);
     player_attach(o, H_PLAYER_CAR_1_STEP, g.director[0]);
     PlayerCar1Step(o);
 }
@@ -332,7 +332,7 @@ void PlayerCar2(Object *o)
     o->list_kind = 0x02;
     ObjectListAppend(o);
     o->y = (uint16_t)(o->y + 0xFF60);
-    player_record(o, 0x0002, FXIN_PLAYER2_RECORD);
+    player_record(o, 0x0002, &fx_work.player2);
     player_attach(o, H_PLAYER_CAR_2_STEP, g.director[1]);
     PlayerCar2Step(o);
 }

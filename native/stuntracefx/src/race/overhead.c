@@ -419,14 +419,14 @@ static void window_words(float zoom)
     up = (int)ceilf((float)up / zoom) + 1;
     down = (int)ceilf((float)down / zoom) + 1;
     w = fx_view_words(cx - half, cy - up, 2 * half, up + down, cy);
-    fx16_set(FXIN_VIEW_CENTRE_X, w.centre_x);
-    fx16_set(FXIN_VIEW_CENTRE_Y, w.centre_y);
-    fx16_set(FXIN_VIEW_LEFT, w.left);
-    fx16_set(FXIN_VIEW_RIGHT, w.right);
-    fx16_set(FXIN_VIEW_TOP, w.top);
-    fx16_set(FXIN_VIEW_BOTTOM, w.bottom);
-    fx16_set(FXIN_VIEW_SCALE_A, w.scale_32);
-    fx16_set(FXIN_VIEW_SCALE_B, w.scale_34);
+    fx_work.view_centre_x = w.centre_x;
+    fx_work.view_centre_y = w.centre_y;
+    fx_work.view_left = w.left;
+    fx_work.view_right = w.right;
+    fx_work.view_top = w.top;
+    fx_work.view_bottom = w.bottom;
+    fx_work.view_scale_a = w.scale_32;
+    fx_work.view_scale_b = w.scale_34;
 }
 
 static int16_t word_of(double v)

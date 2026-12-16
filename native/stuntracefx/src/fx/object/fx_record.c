@@ -31,11 +31,11 @@ uint16_t FxPushSet(uint16_t amount)
     } else {
         push = 1;
     }
-    fx_stw(FX_PUSH, push);
-    fx_stw(0x23A6, amount);
-    fx_stw(0x23A8, 0);
-    fx_stw(0x23AC, 0);
-    fx_stw(0x23AA, 0x8100);
+    fx_work.push[0] = push;
+    fx_work.push[1] = amount;
+    fx_work.push[2] = 0;
+    fx_work.push[4] = 0;
+    fx_work.push[3] = 0x8100;
     return push;
 }
 
@@ -188,14 +188,14 @@ FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, ui
     vector_y = fx_rec(record)->vel_y;
     vector_z = fx_rec(record)->vel_z;
     { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)velocity, (int16_t)vector_y, (int16_t)vector_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; k = (uint16_t)n_.shift; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; k = normalize_work_reg; } };
-    object_matrix_6 = fx_ldw(FX_OBJECT_MATRIX_6);
+    object_matrix_6 = fx_work.object_matrix[6];
     dot_x_prod = (uint32_t)((int32_t)(int16_t)scaled_vector_x * (int16_t)object_matrix_6);
     dot_x_low = (uint16_t)dot_x_prod;
-    object_matrix_7 = fx_ldw(FX_OBJECT_MATRIX_7);
+    object_matrix_7 = fx_work.object_matrix[7];
     dot_y_prod = (uint32_t)((int32_t)(int16_t)scaled_vector_y * (int16_t)object_matrix_7);
     dot_y_low = (uint16_t)dot_y_prod;
     dot_xy_low_sum = (uint16_t)(dot_x_low + dot_y_low);
-    object_matrix_8 = fx_ldw(FX_OBJECT_MATRIX_8);
+    object_matrix_8 = fx_work.object_matrix[8];
     dot_z_prod = (uint32_t)((int32_t)(int16_t)scaled_vector_z * (int16_t)object_matrix_8);
     dot_z_high = (uint16_t)(dot_z_prod >> 16);
     last_product_hi_2 = (uint16_t)dot_z_prod;
@@ -239,8 +239,8 @@ void FxRecordRaise6A(void)
     uint16_t raised_6a_value;
 
     fx_romb(0);
-    record_arg = fx_ldw(GSU_RECORD_ARG);
-    amount = fx_ldw(GSU_IN_AMOUNT);
+    record_arg = fx_work.record_arg;
+    amount = fx_work.amount;
     fxrec_6a = fx_rec(record_arg)->boost;
     raised_6a_value = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(0 + 0x0300) * (int16_t)amount) >> 16) + fxrec_6a);
     if ((uint16_t)(raised_6a_value - 0x0180) & 0x8000) {
@@ -274,8 +274,8 @@ void FxRecordLower82(void)
     uint16_t lowered_value_82;
 
     fx_romb(0);
-    record_arg = fx_ldw(GSU_RECORD_ARG);
-    amount = fx_ldw(GSU_IN_AMOUNT);
+    record_arg = fx_work.record_arg;
+    amount = fx_work.amount;
     fxrec_82 = fx_rec(record_arg)->damage;
     lowered_value_82 = (uint16_t)(fxrec_82 - (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(0 + 0x0400) * (int16_t)amount) >> 16));
     new_value_82 = lowered_value_82;
@@ -478,19 +478,19 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
             all_prev = fx_ldw((uint16_t)(particle_ptr + FX_PARTICLE_X));
             particle_x = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_x_byte + all_prev);
             fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), particle_x);
-            view_offset_x = fx_ldw(0x0026);
+            view_offset_x = fx_work.turned[0];
             rel_x = (uint16_t)(particle_x + view_offset_x);
             all_next = fx_ldb((uint16_t)(particle_ptr + FX_PARTICLE_DY));
             pool = fx_ldw((uint16_t)(particle_ptr + FX_PARTICLE_Y));
             particle_y = (uint16_t)((uint16_t)(int16_t)(int8_t)all_next + pool);
             fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), particle_y);
-            view_offset_y = fx_ldw(0x0028);
+            view_offset_y = fx_work.turned[1];
             rel_y = (uint16_t)(particle_y + view_offset_y);
             delta_z_byte = fx_ldb((uint16_t)(particle_ptr + 5));
             fxcar_0a = fx_ldw((uint16_t)(particle_ptr + FX_PARTICLE_Z));
             particle_z = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_z_byte + fxcar_0a);
             fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), particle_z);
-            view_offset_z = fx_ldw(0x002A);
+            view_offset_z = fx_work.turned[2];
             rel_z = (uint16_t)(particle_z + view_offset_z);
             particle_flags = fx_ldb((uint16_t)(particle_ptr + 1));
             fx_stb((uint16_t)(particle_ptr + 1), (uint8_t)(particle_flags | 1));
@@ -522,13 +522,13 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                     recip_lo = fx_getb();
                     fx_r14((uint16_t)(recip_ptr + 1));
                     perspective_scale = (uint16_t)((recip_lo & 0xFF) | fx_getb() << 8);
-                    screen_center_x = fx_ldw(0x0034);
+                    screen_center_x = fx_work.view_centre_x;
                     screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)rel_x * (int16_t)perspective_scale) >> 16) + screen_center_x);
-                    screen_x_limit = fx_ldw(0x003A);
+                    screen_x_limit = fx_work.view_right;
                     if (screen_x < screen_x_limit) {
-                        screen_center_y = fx_ldw(0x0036);
+                        screen_center_y = fx_work.view_centre_y;
                         screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)rel_y * (int16_t)perspective_scale) >> 16) + screen_center_y);
-                        screen_y_limit = fx_ldw(0x003E);
+                        screen_y_limit = fx_work.view_bottom;
                         if (screen_y < screen_y_limit) {
                             fx_cmode(0);
                             particle_color = fx_ldb((uint16_t)(particle_ptr + 2));
@@ -536,11 +536,11 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                             fx_cmode(8);
                             particle_draw_flags = fx_ldb((uint16_t)(particle_ptr + 1));
                             if ((particle_draw_flags & 4) != 0) {
-                                tail_view_offset_x = fx_ldw(0x0026);
+                                tail_view_offset_x = fx_work.turned[0];
                                 tail_rel_x = (uint16_t)(tail_view_offset_x + all_prev);
-                                tail_view_offset_y = fx_ldw(0x0028);
+                                tail_view_offset_y = fx_work.turned[1];
                                 tail_rel_y = (uint16_t)(tail_view_offset_y + pool);
-                                tail_view_offset_z = fx_ldw(0x002A);
+                                tail_view_offset_z = fx_work.turned[2];
                                 tail_depth = (uint16_t)(tail_view_offset_z + fxcar_0a);
                                 if (!((uint16_t)((uint16_t)(0 - tail_depth) + 0x4400) & 0x8000)) {
                                 } else {
@@ -562,13 +562,13 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                                     tail_recip_lo = fx_getb();
                                     fx_r14((uint16_t)(tail_recip_ptr + 1));
                                     tail_scale = (uint16_t)((tail_recip_lo & 0xFF) | fx_getb() << 8);
-                                    tail_center_x = fx_ldw(0x0034);
+                                    tail_center_x = fx_work.view_centre_x;
                                     tail_screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)tail_rel_x * (int16_t)tail_scale) >> 16) + tail_center_x);
-                                    tail_x_limit = fx_ldw(0x003A);
+                                    tail_x_limit = fx_work.view_right;
                                     if (tail_screen_x < tail_x_limit) {
-                                        tail_center_y = fx_ldw(0x0036);
+                                        tail_center_y = fx_work.view_centre_y;
                                         tail_screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)tail_rel_y * (int16_t)tail_scale) >> 16) + tail_center_y);
-                                        tail_y_limit = fx_ldw(0x003E);
+                                        tail_y_limit = fx_work.view_bottom;
                                         if (tail_screen_y < tail_y_limit) {
                                             fx_stw(0x0040, count);
                                             line_x_step = 1;

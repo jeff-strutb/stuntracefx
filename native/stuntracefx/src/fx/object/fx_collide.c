@@ -73,30 +73,30 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
     half_x = fx_rec(record)->pos_x;
     fxhit_x = fx_contact(contact_words)->other_pos_x;
     offset_x = (uint16_t)(half_x - fxhit_x);
-    fx_stw(0x0020, offset_x);
-    fx_stw(0x0022, 0);
+    fx_work.angles[0] = offset_x;
+    fx_work.angles[1] = 0;
     record_z = fx_rec(record)->pos_z;
     fxcar_0a = fx_contact(contact_words)->other_pos_z;
     offset_z = (uint16_t)(record_z - fxcar_0a);
-    fx_stw(0x0024, offset_z);
+    fx_work.angles[2] = offset_z;
     fx_push(stack, other_record);
     fx_push(stack, record);
     fx_push(stack, contact_words);
     { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)offset_x, (int16_t)0, (int16_t)offset_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; } };
-    fx_stw(0x0068, scaled_vector_x);
-    fx_stw(0x002C, scaled_vector_y);
-    fx_stw(0x002E, scaled_vector_z);
+    fx_work.vector_x = scaled_vector_x;
+    fx_work.vector_y = scaled_vector_y;
+    fx_work.vector_z = scaled_vector_z;
     contact_ptr = fx_pull(stack);
     record_ptr = fx_pull(stack);
     other_ptr = fx_pull(stack);
     fxhit_velocity = fx_contact(contact_ptr)->other_vel_x;
     velocity = fx_rec(record_ptr)->vel_x;
     rel_velocity_x = (uint16_t)(fxhit_velocity - velocity);
-    normal_x = fx_ldw(0x0068);
+    normal_x = fx_work.vector_x;
     all_prev = fx_contact(contact_ptr)->other_vel_z;
     record_prev_z = fx_rec(record_ptr)->vel_z;
     rel_velocity_z = (uint16_t)(all_prev - record_prev_z);
-    normal_z = fx_ldw(0x002E);
+    normal_z = fx_work.vector_z;
     closing_speed = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(rel_velocity_x + rel_velocity_x) * (int16_t)normal_x) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(rel_velocity_z + rel_velocity_z) * (int16_t)normal_z) >> 16));
     closing_speed_clamped = closing_speed;
     if (closing_speed & 0x8000) {
@@ -106,7 +106,7 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
             closing_speed_clamped = 0x04B0;
         }
     }
-    fx_stw(0x26F6, closing_speed_clamped);
+    fx_work.turned_point[0] = closing_speed_clamped;
     fx_push(stack, other_ptr);
     fx_push(stack, record_ptr);
     fx_push(stack, closing_speed_clamped);
@@ -117,18 +117,18 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
     fx_unspill(stack);
     fx_unspill(stack);
     push_amount = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(closing_speed_pulled + closing_speed_pulled) * (int16_t)(uint16_t)(quotient >> 1)) >> 16);
-    normal_x_saved = fx_ldw(0x0068);
-    normal_z_saved = fx_ldw(0x002E);
+    normal_x_saved = fx_work.vector_x;
+    normal_z_saved = fx_work.vector_z;
     push = 0;
     if (push_amount & 0x8000) {
     } else {
         push = 1;
     }
-    fx_stw(FX_PUSH, push);
-    fx_stw(0x23A6, push_amount);
-    fx_stw(0x23A8, normal_x_saved);
-    fx_stw(0x23AA, 0);
-    fx_stw(0x23AC, normal_z_saved);
+    fx_work.push[0] = push;
+    fx_work.push[1] = push_amount;
+    fx_work.push[2] = normal_x_saved;
+    fx_work.push[3] = 0;
+    fx_work.push[4] = normal_z_saved;
     fx_unspill(stack);
     fx_unspill(stack);
     fx_unspill(stack);
@@ -188,19 +188,19 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
     half_x = fx_rec(records_1)->pos_x;
     half_x_2 = fx_rec(records_2)->pos_x;
     delta_x = (uint16_t)(half_x - half_x_2);
-    fx_stw(0x0068, delta_x);
+    fx_work.vector_x = delta_x;
     record1_z = fx_rec(records_1)->pos_z;
     record2_z = fx_rec(records_2)->pos_z;
     delta_z = (uint16_t)(record1_z - record2_z);
-    fx_stw(0x002E, delta_z);
+    fx_work.vector_z = delta_z;
     fx_push(stack, records_2);
     fx_push(stack, records_1);
     { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)delta_x, (int16_t)0, (int16_t)delta_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_z = (uint16_t)n_.unit.z; k = (uint16_t)n_.shift; } else { scaled_vector_x = 0; scaled_vector_z = 0; k = normalize_aux_in; } };
     record1_ptr = fx_pull(stack);
     record2_ptr = fx_pull(stack);
-    delta_x_saved = fx_ldw(0x0068);
-    delta_z_saved = fx_ldw(0x002E);
-    fx_stw(0x0068, (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(delta_z_saved + delta_z_saved) * (int16_t)scaled_vector_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(delta_x_saved + delta_x_saved) * (int16_t)scaled_vector_x) >> 16)));
+    delta_x_saved = fx_work.vector_x;
+    delta_z_saved = fx_work.vector_z;
+    fx_work.vector_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(delta_z_saved + delta_z_saved) * (int16_t)scaled_vector_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(delta_x_saved + delta_x_saved) * (int16_t)scaled_vector_x) >> 16));
     velocity = fx_rec(record1_ptr)->vel_x;
     velocity_2 = fx_rec(record2_ptr)->vel_x;
     record1_word_32 = fx_rec(record1_ptr)->vel_z;
@@ -215,7 +215,7 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
         touch_distance = 0;
     }
     closing_speed = fx_ldw(0x006A);
-    separation = fx_ldw(0x0068);
+    separation = fx_work.vector_x;
     if ((uint16_t)((uint16_t)(touch_distance + closing_speed) - separation) & 0x8000) {
         fx_unspill(stack);
         fx_unspill(stack);
@@ -326,7 +326,7 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
             run_lA375 = 1;
         }
         fx_push(stack, other);
-        pool_block_ptr = FX_POOL_FIRST;
+        pool_block_ptr = FX_AT(pool_first);
         contact_bytes = FX_CONTACT_BYTES;
         fx_push(stack, pool_block_ptr);
         for (;;) {
@@ -430,7 +430,7 @@ FxAllTouchesResult FxAllTouches(uint16_t touch_pos_scratch, uint16_t prior_recor
     uint16_t current_record_ptr;
 
     fx_spill(stack);
-    records = fx_ldw(FX_RECORDS);
+    records = fx_work.records;
     for (;;) {
         current_record_ptr = records;
         if (current_record_ptr == 0) {
@@ -504,18 +504,18 @@ FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a,
     y = fx_rec(record)->pos_y;
     record_z = fx_rec(record)->pos_z;
     size = fx_rec(record)->touch_x;
-    fx_stw(FX_SIZES, size);
+    fx_work.slot_normal[0] = size;
     next = fx_rec(record)->touch_y;
-    fx_stw(0x236E, next);
+    fx_work.slot_normal[1] = next;
     flags10 = fx_rec(record)->touch_z;
-    fx_stw(0x2370, flags10);
+    fx_work.slot_normal[2] = flags10;
     other_record = record;
     for (;;) {
         all_next = fx_rec(other_record)->all_next;
         other_record = all_next;
         if (all_next != 0) {
             flags10_2 = fx_rec(other_record)->touch_z;
-            record_z_size = fx_ldw(0x2370);
+            record_z_size = fx_work.slot_normal[2];
             z_size_sum = (uint16_t)(flags10_2 + record_z_size);
             other_z = fx_rec(other_record)->pos_z;
             z_dist = (uint16_t)(other_z - record_z);
@@ -528,7 +528,7 @@ FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a,
                 continue;
             } else {
                 other_x_size = fx_rec(other_record)->touch_x;
-                sizes = fx_ldw(FX_SIZES);
+                sizes = fx_work.slot_normal[0];
                 x_size_sum = (uint16_t)(other_x_size + sizes);
                 half_x_2 = fx_rec(other_record)->pos_x;
                 x_dist = (uint16_t)(half_x_2 - half_x);
@@ -541,7 +541,7 @@ FxRecordTouchesResult FxRecordTouches(uint16_t record, uint16_t entry_scratch_a,
                     continue;
                 } else {
                     next_2 = fx_rec(other_record)->touch_y;
-                    record_y_size = fx_ldw(0x236E);
+                    record_y_size = fx_work.slot_normal[1];
                     y_size_sum = (uint16_t)(next_2 + record_y_size);
                     y_2 = fx_rec(other_record)->pos_y;
                     y_dist = (uint16_t)(y_2 - y);

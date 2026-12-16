@@ -557,9 +557,9 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
     uint16_t src_extra_b_ptr;
 
     fx_spill(stack);
-    offset_x = fx_ldw(0x0026);
-    offset_y = fx_ldw(0x0028);
-    offset_z = fx_ldw(0x002A);
+    offset_x = fx_work.turned[0];
+    offset_y = fx_work.turned[1];
+    offset_z = fx_work.turned[2];
     fx_romb(0x0014);
     fx_stw(FX_OUTCODES, 0);
     fx_stw(0x001A, rom_at);
@@ -583,23 +583,22 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
             outcode_bit_1 = (outcode_shift_1 & 1);
             if (!(outcode_low & 1)) {
             } else {
-                screen_y = fx_ldw(0x003C);
+                screen_y = fx_work.view_top;
             }
             outcode_shift_3 = (uint16_t)(outcode_shift_2 >> 1);
             outcode_bit_2 = (outcode_shift_2 & 1);
             if (!outcode_bit_1) {
             } else {
-                screen_y = fx_ldw(0x003E);
+                screen_y = fx_work.view_bottom;
             }
             outcode_bit_3 = (outcode_shift_3 & 1);
             if (!outcode_bit_2) {
             } else {
-                fx_ldw(0x0038);
                 screen_x = 0;
             }
             if (!outcode_bit_3) {
             } else {
-                screen_x = fx_ldw(0x003A);
+                screen_x = fx_work.view_right;
             }
         }
         outcode_pulled = fx_pull(stack);
