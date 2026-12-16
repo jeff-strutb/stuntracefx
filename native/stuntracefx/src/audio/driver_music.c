@@ -6,7 +6,7 @@
  */
 #include <string.h>
 
-#include "audio/samples.h"
+#include "audio/envelope.h"
 #include "driver.h"
 #include "driver_sfx.h"
 

@@ -19,7 +19,6 @@
 #include "audio/music.h"
 #include "audio/sound.h"
 #include "data/sound_tables.h"
-#include "data/unpack.h"
 #include "system/state.h"
 
 static SoundBank loaded;        /* what the loads so far have put in */
@@ -126,14 +125,6 @@ void sound_frame(void)
 
 /* ---- the loads' parts ---- */
 
-/* The sequences' positions: where each kind of them is loaded. */
-enum {
-    EFFECT_SEQUENCES = 0xBCA0,
-    COUNTDOWN_SEQUENCES = 0xCB10,
-    ALTERNATE_SEQUENCES = 0xE0C0,
-    SONG_SEQUENCES = 0xEE40
-};
-
 /* The sample directory: whose entries go where. */
 enum {
     SAMPLES_BASE = 0,
@@ -158,38 +149,34 @@ void sound_upload_end(void)
 
 /*
  * @routine 04:D720 ApuUpload, 03:F05E SoundDataLoad
- * WHAT THEY DO: Put a load's data into the sound: here a song's sequences
- * (unpacked where the data is packed), and below the samples, instruments and
- * notes of a set.
+ * WHAT THEY DO: Put a load's data into the sound: here a song's sequences,
+ * and below the samples, instruments and notes of a set.
  */
-static void song_load(int which)
+static void sequences_load(const SoundFile *f)
 {
-    static uint8_t unpacked[0x8000];
-    SoundSong *song = &sound_songs[which];
-    uint16_t at = which == SOUND_SONG_ALTERNATE ? ALTERNATE_SEQUENCES :
-                  which == SOUND_SONG_STUNT_COUNTDOWN ? COUNTDOWN_SEQUENCES : SONG_SEQUENCES;
+    const SrfxSequences *s = f->body;
 
-    if (song->packed) {
-        uint32_t n = unpack_table(&song->data, unpacked, sizeof unpacked);
-        uint32_t length = n < 4 ? 0 : (uint32_t)(unpacked[0] | unpacked[1] << 8);
-
-        bank_sequences(&loaded, at, unpacked + 4, length < n - 4 ? length : n - 4);
-    } else {
-        bank_sequences(&loaded, at, song->data.bytes, song->data.size);
-    }
+    bank_sequences(&loaded, s->at, (const uint8_t *)(s + 1), f->count);
 }
+
+static void song_load(int which) { sequences_load(&sound_songs[which]); }
 
 static void samples_load(int first, const SoundSamples *s)
 {
-    bank_samples(&loaded, first, s->directory.bytes, s->directory.size, s->samples.bytes, s->samples.size, s->start);
+    bank_samples(&loaded, first, s->sample, s->count);
+}
+
+static void instruments_load(int first, const SoundFile *f)
+{
+    bank_instruments(&loaded, first, f->body, f->count);
 }
 
 static void effects_load(int which)
 {
     const SoundEffects *e = &sound_effects[which];
 
-    bank_instruments(&loaded, INSTRUMENTS_EFFECTS, e->instruments.bytes, e->instruments.size);
-    bank_notes(&loaded, e->notes.bytes, e->notes.size);
+    instruments_load(INSTRUMENTS_EFFECTS, &e->instruments);
+    bank_notes(&loaded, e->notes.body);
     samples_load(SAMPLES_EFFECTS, &e->samples);
 }
 
@@ -200,26 +187,22 @@ static void extra_load(int which)
 }
 
 /* The sound program's own: the tables, the base instruments and samples, the
-   effects' and the countdown's sequences; the race's driver. */
+   effects' noise, and the effects' and the countdown's sequences; the race's
+   driver. */
 static void base_load(void)
 {
-    int i, k;
+    const SrfxSoundTables *t = sound_program.body;
 
-    for (i = 0; i < 128; i++)
-        loaded.effects[i] = data_word(&sound_effect_table, (uint32_t)i * 2);
-    for (i = 0; i < 8; i++) {
-        loaded.songs[i] = data_word(&sound_song_table, (uint32_t)i * 2);
-        loaded.position_pitch[i] = data_word(&sound_positions, (uint32_t)i * 2);
-        loaded.position_sides[i][0] = data_byte(&sound_positions, (uint32_t)(16 + i * 2));
-        loaded.position_sides[i][1] = data_byte(&sound_positions, (uint32_t)(17 + i * 2));
-    }
-    for (i = 0; i < (int)(sound_echo_filters.size / 8); i++)
-        for (k = 0; k < 8; k++)
-            loaded.fir_sets[i][k] = (int8_t)sound_echo_filters.bytes[i * 8 + k];
-    bank_instruments(&loaded, 0, sound_base_instruments.bytes, sound_base_instruments.size);
+    memcpy(loaded.effects, t->effects, sizeof t->effects);
+    memcpy(loaded.songs, t->songs, sizeof t->songs);
+    memcpy(loaded.position_pitch, t->position_pitch, sizeof t->position_pitch);
+    memcpy(loaded.position_sides, t->position_sides, sizeof t->position_sides);
+    memcpy(loaded.fir_sets, t->fir_sets, sizeof t->fir_sets);
+    instruments_load(0, &sound_base_instruments);
     samples_load(SAMPLES_BASE, &sound_base_samples);
-    bank_sequences(&loaded, EFFECT_SEQUENCES, sound_effect_sequences.bytes, sound_effect_sequences.size);
-    bank_sequences(&loaded, COUNTDOWN_SEQUENCES, sound_countdown_sequences.bytes, sound_countdown_sequences.size);
+    bank_noise(&loaded, sound_noise.sample, sound_noise.count);
+    sequences_load(&sound_effect_sequences);
+    sequences_load(&sound_countdown_sequences);
     battle = 0;
 }
 
