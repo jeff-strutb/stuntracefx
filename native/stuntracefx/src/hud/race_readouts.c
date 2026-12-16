@@ -31,8 +31,6 @@
  * (hud_time_hidden, hud_boost_hidden); the panel band's in the ending.
  *
  * The glyphs are the race art's characters: a digit d is 2d over 2d + 1.
- * Not yet here, still drawn from the sprite table: the start lamp, the
- * map and its markers, Stunt Trax's score and the best times.
  */
 #include "data/video_tables.h"
 #include "hud/race_readouts.h"

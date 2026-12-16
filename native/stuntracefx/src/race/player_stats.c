@@ -337,7 +337,7 @@ static void player_one_phase_race(void)
     }
     music_play(SONG_WIN);
     sound_play(SND_CAR_FINISHED_ALT);
-    OamHideForHudMode();
+    HudModeHide();
     g.player_phase[0] = 0x0A;
     g.freeze = 0x0A;
     g.finish_lines = 0;
@@ -486,7 +486,7 @@ static void stunt_panel_wait(void)
     g.finish_mark = 0;
     g.end_panel_in = 0;
     g.banner_timer[0] = 0x20;
-    OamHideForHudMode();
+    HudModeHide();
     StuntRecordTime();
     RecordsLoadSpecialCourse();
     stunt_course_mark();
@@ -547,7 +547,7 @@ static void stunt_phase_race(void)
         g.player_phase[0] = 0x0E;
         g.finish_timer = 0x0C;
         g.end_ready = 0x0C;
-        HudSpritesHide();
+        HudRaceEndHide();
         SoundReset();
         sound_play(SND_RACE_OVER);
         return;
@@ -700,9 +700,6 @@ static void time_up_phase_race(void)
     g.finish_mark = 0;
     g.end_timer = 0x30;
     sound_play(SND_TIME_UP_STOP);
-    sprite_high_set(0x74, 0x55);        /* sprites $74-$7F: X's ninth bit, small */
-    sprite_high_set(0x78, 0x55);
-    sprite_high_set(0x7C, 0x55);
     TimeUpRecordUpdate();
 }
 

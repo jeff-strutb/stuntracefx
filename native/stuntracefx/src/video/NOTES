@@ -13,10 +13,8 @@ Folded into other converted code
   03:ED34 GradientExpandFirst -> gradient.c expand_runs (GradientBuildColours)
   03:ED46 GradientExpandSecond -> gradient.c expand_runs (GradientBuildColours)
   0B:FB1C GradientFillCgaddB -> gradient.c GradientSetup
-  7E:ADFD OamWriteSprites36To46 -> sprites.c OamDirectStage
-  03:FEF5 OamBufferHideLargeLong -> sprites.c OamBufferHideLarge
-  07:AC08 OamFillEvery4 -> sprites.c OamHideForHudMode
-  04:E06E OverlaySpritesState0 -> sprites.c OverlaySpritesStep, state 0 (its jump table's entry)
+  7E:ADFD OamWriteSprites36To46 -> hud/hud_frame.c HudStartStageStep
+  04:E06E OverlaySpritesState0 -> race/results.c results_car_step
   7E:B31E RasterColoursCycling -> palette.c raster_colours_cycling
   7E:B39A RasterColoursE4 -> palette.c RasterColoursUnlessSplitStages
   03:EDC6 PaletteCopy16To7F39D7 -> palette.c PaletteCourseLoad
@@ -26,9 +24,6 @@ Folded into other converted code
   09:EF52 Records7FFromF170 -> windows.c records_one_player (WindowsInit)
   03:EC6D VideoStartUploads -> race_video.c clear_all (its two transfers fill
          VRAM $0000-$5FFF and $7C00-$7FFF with zero, from $03:F881)
-  02:D928 SpriteSlotFirstLong -> sprites.c SpriteSlotFirst
-  07:AA60 OamTextLineLong -> sprites.c OamTextLine
-  02:FBFA SpriteTextAt8152B -> sprites.c StuntBattleRecordsTextLine (the same entry)
   03:ED89 TilemapRowFromGsuRam -> race_video.c course_map_rows
   03:EAF3 VramFillGradient -> race_video.c screen_frame_and_pictures
   03:EA76 VramFrameRows2B0 -> race_video.c screen_frame_and_pictures
@@ -38,8 +33,8 @@ Folded into other converted code
   03:EA2E ScreenFrameAndPictures -> race_video.c screen_frame_and_pictures
   03:DCC0 VramDmaTileFromGsuRam -> race_video.c hud_tile (RaceHudLoad)
   7E:E8F4 TilemapRowToE3D7 -> race_video.c BackdropRowsUpdate
-  7E:B2B6 TilemapDmaE817 -> race_video.c race_backdrop_rows_upload
-  7E:B2CF TilemapDmaE3D7 -> race_video.c race_backdrop_rows_upload
+  7E:B2B6 TilemapDmaE817 -> backdrop.c (the sky and hills drawn from the course's picture)
+  7E:B2CF TilemapDmaE3D7 -> backdrop.c (the sky and hills drawn from the course's picture)
   7E:B236 Bg2Band2TilemapE817 -> race_video.c RaceVideoUpload1P
   7E:B241 Bg2Band0TilemapE3D7 -> race_video.c RaceVideoUpload1P
   03:FE06 WindowStep3437 -> windows.c WindowEdgesStep
@@ -80,7 +75,7 @@ and map, the maps' own calls); no call takes a VRAM address.
   7E:ABB6 VramDmaFromBank7F -> the named destination at each use
   7E:ABD7 VramDmaFromGsuRam -> the named destination at each use
   7E:AC08 VramDmaRowsFromGsuRam -> the named destination at each use
-  7E:ACF7 OamDma -> sprites.c OamDmaAll (the sprite table is the engine's)
+  7E:ACF7 OamDma -> none: no sprite table, each screen draws its own pieces
   7E:B0F6 CgramDma -> palette.c CgramDmaAll, RasterPaletteUpload
   03:ECA8 DmaFromDescriptor -> race_video.c clear_all (its only use, VideoStartUploads)
   7F:08C7 VramDmaWideRowsFromGsuRam -> none: the two-player pictures' rows;
@@ -90,8 +85,8 @@ and map, the maps' own calls); no call takes a VRAM address.
          session's), the stages by role
   0B:F567 WindowHdmaChannelsSetup -> menu/screens.c ChampionScreenOpen (the
          menus session's per-line tables)
-  03:ED7F GradientFillCgadd -> picture.c race_lines_send: the gradient is a
-         per-line table of colour 0, so the CGADD table it fills has no
+  03:ED7F GradientFillCgadd -> picture.c: the gradient is colour 0 by
+         line in the sky's drawing, so the CGADD table it fills has no
          counterpart (its caller RaceHudSetup leaves it to the video side)
 
 Converted by other sessions, with the code that drives them

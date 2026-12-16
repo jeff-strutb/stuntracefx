@@ -16,6 +16,7 @@
 #include "video/picture.h"
 #include "video/race_hud.h"
 #include "video/screen_2d.h"
+#include "video/screen_pieces.h"
 #include "menu/menu.h"
 #include "menu/menu_look.h"
 #include "menu/menu_window.h"
@@ -352,7 +353,7 @@ uint16_t race_ground_colour(int panel, float row)
    scene rendering"). */
 static void full_window_draw(void)
 {
-    nshvc_draw_list hud = race_hud_draw(), scene = pic.bg[0].draw_list, back = backdrop_draw(), lists[3];
+    nshvc_draw_list hud = race_hud_draw(), scene = pic.scene, back = backdrop_draw(), lists[3];
 
     race_light_lists(hud, &scene, &back);
     lists[0] = back;
@@ -375,7 +376,7 @@ static void full_two_draw(void)
 
     race_two_player_list();
     hud = race_two_boxes_list();
-    scene = pic.bg[1].draw_list;
+    scene = pic.scene;
     race_light_two_scene(&scene);
     lists[0] = scene;
     lists[1] = hud;

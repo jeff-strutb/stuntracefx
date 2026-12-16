@@ -25,9 +25,6 @@ static DataTable
     CAR_PICTURES = DATA_TABLE("results/car_pictures"), CAR_CHOICES = DATA_TABLE("results/car_choices"),
     CHAMPION_PALETTE = DATA_TABLE("results/champion_palette"),
     TOTALS_WORD_LETTERS = DATA_TABLE("results/totals_word_letters"),
-    SPRITE_LISTS = DATA_TABLE("hud/sprite_lists"),
-    SPLIT_PANEL_SPRITES = DATA_TABLE("hud/split_panel_sprites"), SPLIT_MAP_SPRITES = DATA_TABLE("hud/split_map_sprites"),
-    SPLIT_SPRITE_SIZES = DATA_TABLE("hud/split_sprite_sizes"),
     CLASS_NAME_TILES = DATA_TABLE("hud/class_name_tiles"),
     BIG_DIGIT_GLYPHS = DATA_TABLE("hud/big_digit_glyphs"), SMALL_DIGIT_GLYPHS = DATA_TABLE("hud/small_digit_glyphs"),
     DIGIT_GROW_SIZES = DATA_TABLE("hud/digit_grow_sizes"), FRAME_X_OFFSETS = DATA_TABLE("hud/frame_x_offsets"),
@@ -81,8 +78,7 @@ void race_tables_load(void)
         &SINE, &DEMO_SCRIPTS, &COURSE_SCRIPTS, &STUNT_COURSES, &BATTLE_COURSES, &ZOOM_BOXES, &ZOOM_TARGETS,
         &FLASH_SPRITE_PLACES, &COURSE_PALETTE, &COURSE_TIMES, &CLASS_TIMES, &STUNT_TIMES, &START_TIME_SIZES,
         &BANNER_SIZES, &TALLY_GLYPHS, &TALLY_X_ENDS, &STUNT_COUNT_STEPS, &CAR_PICTURES, &CAR_CHOICES,
-        &CHAMPION_PALETTE, &TOTALS_WORD_LETTERS, &SPRITE_LISTS, &SPLIT_PANEL_SPRITES, &SPLIT_MAP_SPRITES,
-        &SPLIT_SPRITE_SIZES, &CLASS_NAME_TILES, &BIG_DIGIT_GLYPHS, &SMALL_DIGIT_GLYPHS, &DIGIT_GROW_SIZES,
+        &CHAMPION_PALETTE, &TOTALS_WORD_LETTERS, &CLASS_NAME_TILES, &BIG_DIGIT_GLYPHS, &SMALL_DIGIT_GLYPHS, &DIGIT_GROW_SIZES,
         &FRAME_X_OFFSETS, &FRAME_TAIL_A_WIDTHS, &FRAME_TAIL_A_STEPS, &FRAME_TAIL_B_WIDTHS, &FRAME_TAIL_B_STEPS,
         &FRAME_MIDDLE_WIDTHS, &FRAME_MIDDLE_STEPS, &LAPS_TO_GO_HEIGHTS, &COUNTDOWN_SHAPES, &GLYPH_SPRITE_XS,
         &GLYPH_SPRITE_GLYPHS, &GROW_SIZES, &GROW_SCALES, &GROW_X_OFFSETS, &GROW_Y_OFFSETS, &MESSAGES,
@@ -156,10 +152,6 @@ uint8_t results_car_choice(uint16_t i) { return data_byte(&CAR_CHOICES, i); }
 uint16_t champion_palette_colour(int i) { return data_word(&CHAMPION_PALETTE, (unsigned)(2 * i)); }
 uint8_t results_totals_word_letter(int i) { return data_byte(&TOTALS_WORD_LETTERS, (unsigned)i); }
 
-uint8_t hud_sprite_list_byte(uint16_t at) { return data_byte(&SPRITE_LISTS, at); }
-uint16_t split_panel_sprite_word(uint16_t at) { return data_word(&SPLIT_PANEL_SPRITES, at); }
-uint16_t split_map_sprite_word(uint16_t at) { return data_word(&SPLIT_MAP_SPRITES, at); }
-uint8_t split_sprite_size(uint16_t i) { return data_byte(&SPLIT_SPRITE_SIZES, i); }
 uint8_t class_name_tile(uint16_t at) { return data_byte(&CLASS_NAME_TILES, at); }
 uint16_t hud_big_digit_glyph(uint16_t at) { return data_word(&BIG_DIGIT_GLYPHS, at); }
 uint16_t hud_small_digit_glyph(uint16_t at) { return data_word(&SMALL_DIGIT_GLYPHS, at); }

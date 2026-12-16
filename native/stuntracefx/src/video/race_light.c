@@ -169,10 +169,10 @@ static void light_take(Light *l, const ScreenShape *sh)
     /* the fixed colour, row by row from the level table's bands, else the frame's one colour; rows above and below
        the original's 224 lines take its first and last */
     if (g.line_effects.fixed_bands)
-        race_fixed_lines(pic.blend.fixed_bgr15, lines);
+        race_fixed_lines(pic.fixed_bgr15, lines);
     for (r = 0; r < sh->height; r++) {
         int line = r - sh->origin_y;
-        uint16_t c = g.line_effects.fixed_bands ? (uint16_t)lines[line < 0 ? 0 : line > 223 ? 223 : line] : pic.blend.fixed_bgr15;
+        uint16_t c = g.line_effects.fixed_bands ? (uint16_t)lines[line < 0 ? 0 : line > 223 ? 223 : line] : pic.fixed_bgr15;
 
         if (l->runs && l->run[l->runs - 1].colour == c) {
             l->run[l->runs - 1].row1 = r + 1;
@@ -401,7 +401,7 @@ static void two_take(int p, Light *l)
 {
     int32_t l1[224], r1[224], l2[224], r2[224];
     int line, open1 = 0, open2 = 0;
-    uint16_t c = p ? pic.race.fixed[1] : pic.blend.fixed_bgr15;
+    uint16_t c = p ? pic.race.fixed[1] : pic.fixed_bgr15;
 
     race_window_lines(l1, r1, l2, r2);
     for (line = p ? 112 : 0; line < (p ? 224 : 112); line++) {

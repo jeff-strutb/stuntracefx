@@ -42,8 +42,9 @@ The game's logic (what the original computed) stays. What changes is how its res
 | race | the view from above | nothing to do: a camera of the 3D, no 2D of its own (`race/overhead.c`) |
 | race | the ending | on the one-player full window (its three demos), so drawn as the race is; no 2D of its own |
 | race | results page after a race (and the championship's pages between races, the same page) | **drawn from its own state** (`picture.c results_page_draw`): its pieces from what their routines drew (`screen_pieces.c`), the readouts from the race's state, window 1 by the window setup, its bands as black rectangles |
-| course screen | static, cards, records' box, wipe | **drawn from its own state** (`course_screen_draw`): the wipe's rows and level, the cards' bands; the wipe out as rectangles, no overlays; pieces still from the race's slot table |
+| course screen | static, cards, records' box, wipe | **drawn from its own state** (`course_screen_draw`): the wipe's rows and level, the cards' bands; the wipe out as rectangles, no overlays; pieces from the screen's state (`screen_pieces.c`) |
 | menus | logo, title, loader, selects, records, between-screens, the championship's close | **drawn from their own state** (`menu/menu_draw.c`, `menu_look.h`), pieces their own (`menu_pieces`); not yet seen in a run |
+| records screen | the seven pages of records | pieces from the page shown, the save's records and the cursor (`menu/records_screen.c`); not yet seen in a run |
 | pause | its own screen (already its own drawing, over the blurred picture) | **checked**: images, overlays and shaders of its own, no `pic` |
 
 ### The race's sky and hills (2026-12-16)
@@ -213,11 +214,9 @@ layer: no tile layers, no sprite table, no windows, no colour maths and no per-l
   (`menu_window.c`): the compositor draws the strip under the page. `course_lines_send` and `results_bg1_send` are
   gone.
 
-What is still console-shaped: the screens describe themselves in `pic` (layers, windows, the per-line values), which
-the compositor turns into runs of rectangles. The pieces come from the objects' piece list (`pic.sprites`,
-`actors_build_sprites`), and for the results' page from the slot-written table (`sprites_place_results`). The course
-wipe's state $0A and the results' bands use the engine's overlays (`course_wipe.c`). Next: each screen draws from its
-own state (choices, records, the course's cards) as the HUD does, and `pic` goes.
+The sprite table, its slot writers and the console picture's fields (BG layers, mode, main and sub screens, windows,
+colour maths, sprites) are gone. Each screen's pieces come from its own state; `pic` holds the 3D's list, the palette,
+the brightness, the fixed colour and the race's per-half values. Compiled on macOS, not run.
 
 What changed on screen:
 - On the game selection's slide-in (7 pictures), the black box no longer overhangs the picture's right edge by up to 6

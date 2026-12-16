@@ -2,19 +2,17 @@
  * screen_pieces.c: the course screen's and the results' page's pieces, made
  * from what their routines drew (state.h: g.course_marker, g.results_car,
  * g.results_arrows, g.results_*_shown), each piece where the routine put
- * it and in its art, colours and depth, as the original's sprites were.
- * The list's first piece is drawn over the later ones (the lower sprite
- * over the higher), so each list runs in the original's sprite order.
+ * it and in its art, colours and depth. The list's first piece is drawn
+ * over the later ones.
  */
 #include "data/race_tables.h"
 #include "data/video_tables.h"
 #include "system/state.h"
-#include "video/screen_2d.h"
+#include "video/screen_pieces.h"
 #include "video/video.h"
 
-/* one piece from a sprite's bytes: X (the ninth bit clear), Y (240 on above the top), tile and attribute; large
-   16 x 16, else 8 x 8; its rectangle of the race art at the place its tile and page name */
-static void piece_add(Pieces *out, uint8_t x, uint8_t y, uint8_t tile, uint8_t attr, int large)
+/* the attribute's bit 0 picks the art's page: the race art's characters $200 or $300 on */
+void piece_add(Pieces *out, uint8_t x, uint8_t y, uint8_t tile, uint8_t attr, int large)
 {
     Piece *p;
 
@@ -24,7 +22,7 @@ static void piece_add(Pieces *out, uint8_t x, uint8_t y, uint8_t tile, uint8_t a
     p->x = (int16_t)x;
     p->y = (int16_t)(y >= 240 ? (int)y - 256 : (int)y);
     p->size = (uint8_t)(large ? 16 : 8);
-    p->number = sprite_art_name(tile, attr);
+    p->number = (uint16_t)(((attr & 1) ? RACE_ART_SPRITES + 0x100 : RACE_ART_SPRITES) + tile);
     p->art = race_art();
     p->sx = (uint16_t)ART_X(p->number);
     p->sy = (uint16_t)ART_Y(p->number);
@@ -36,9 +34,34 @@ static void piece_add(Pieces *out, uint8_t x, uint8_t y, uint8_t tile, uint8_t a
     out->count++;
 }
 
+/* a glyph a byte after the name's length; a byte with bit 7 is a space */
+int course_name_pieces(int course, uint8_t tile_base, uint8_t x, uint8_t y, uint8_t attr, SpritePiece *out, int max)
+{
+    unsigned at = 0;
+    uint8_t n = course_name_byte(course, at), pen = (uint8_t)(x - (uint8_t)(n * 4));
+    int guard = 64, count = 0;
+
+    at++;
+    while (guard-- && count < max) {
+        uint8_t c = course_name_byte(course, at);
+
+        at++;
+        if (c & 0x80) {
+            pen = (uint8_t)(pen + 8);
+            n--;
+            continue;
+        }
+        out[count++] = (SpritePiece){ pen, y, (uint8_t)(c + tile_base), attr, 0 };
+        pen = (uint8_t)(pen + 8);
+        if (!--n)
+            break;
+    }
+    return count;
+}
+
 /* ---- the course screen ---- */
 
-/* the flashing group's colours by phase: sets 4, 5 and 3 in turn (FlashingMetaspriteDraw) */
+/* the flashing group's colours by phase: sets 4, 5 and 3 in turn */
 static uint8_t cycled_attr(uint8_t attr, uint8_t phase)
 {
     static const uint8_t pal[2][3] = {{0x04, 0x08, 0x06}, {0x06, 0x04, 0x08}};
@@ -47,13 +70,23 @@ static uint8_t cycled_attr(uint8_t attr, uint8_t phase)
     return (uint8_t)((attr & 0xF1) | pal[phase == 1][k]);
 }
 
-/* The course screen's one group: the flashing pieces at the cursor's course, every one large. */
+void course_pieces_hide(void)
+{
+    g.course_marker.shown = 0;
+    g.records_page = 0;
+}
+
+/* The records page where one is up, else the flashing pieces at the cursor's course, every one large. */
 void course_pieces(Pieces *out)
 {
     uint16_t at;
     int n;
 
     out->count = 0;
+    if (g.records_page) {
+        records_pieces(out);
+        return;
+    }
     if (!g.course_marker.shown)
         return;
     at = flash_group_first(g.course_marker.set);
@@ -70,8 +103,7 @@ void course_pieces(Pieces *out)
 
 /* ---- the results' page ---- */
 
-/* sprites 36-47: the page's car, twelve large pieces of its picture, those off the right or left left out
-   (OverlaySpritesStep) */
+/* the page's car: twelve large pieces of its picture, those off the right or left left out */
 static void results_car(Pieces *out)
 {
     unsigned at = g.results_car.attr ? 0x24 : 0;
@@ -88,15 +120,15 @@ static void results_car(Pieces *out)
     }
 }
 
-/* sprites 52 and 53: the car choice's arrows either side of the car (ResultsMenu) */
+/* the car choice's arrows either side of the car (ResultsMenu) */
 static void results_arrows(Pieces *out)
 {
     piece_add(out, (uint8_t)(g.results_arrows.x - 0x08), g.results_arrows.y, 0x19, 0x76, 0);
     piece_add(out, (uint8_t)(g.results_arrows.x + 0x40), g.results_arrows.y, 0x19, 0x36, 0);
 }
 
-/* sprites 76 on, four to a row: the records' cars, three pieces each (the third large), in the colours of set 7, a
-   frame by the record's tag, the four frames turning (records_wait, SpritePieces3) */
+/* the records' cars, three pieces each (the third large), in the colours of set 7, a frame by the record's tag, the
+   four frames turning (records_wait) */
 static void results_cars(Pieces *out)
 {
     static const uint8_t ys[3] = {0x54, 0x6C, 0x84};
@@ -112,7 +144,7 @@ static void results_cars(Pieces *out)
 
         if (g.record_times[row] == empty)
             continue;
-        i = (uint16_t)(piece_set_of(g.piece_selector) + ((g.piece_set & 0xFF00) | frame));
+        i = (uint16_t)(piece_set_of(g.piece_selector) + frame);
         i = piece_set_first(i);
         for (k = 0; k < 3; k++, i = (uint16_t)(i + 5)) {
             SpritePiece p = piece_set_piece(i);
@@ -123,7 +155,7 @@ static void results_cars(Pieces *out)
     }
 }
 
-/* sprites 91-95: the five letters of the word over the totals (OamWordRow5) */
+/* the five letters of the word over the totals */
 static void results_word(Pieces *out)
 {
     int i;
@@ -132,32 +164,18 @@ static void results_word(Pieces *out)
         piece_add(out, (uint8_t)(0xA5 + 8 * i), 0x4E, (uint8_t)(results_totals_word_letter(i) + 0xC0), 0x38, 0);
 }
 
-/* sprites 96 on: the course's name, centred on $67 at line $2F, a byte with bit 7 a space (OamTextLine) */
+/* the course's name, centred on $67 at line $2F */
 static void results_name(Pieces *out)
 {
-    unsigned at = 0;
-    uint8_t n = course_name_byte(g.course, at), pen = (uint8_t)(0x67 - (uint8_t)(n * 4));
-    int guard = 64;
+    SpritePiece name[32];
+    int i, n = course_name_pieces(g.course, 0xC0, 0x67, 0x2F, 0x38, name, 32);
 
-    at++;
-    while (guard--) {
-        uint8_t c = course_name_byte(g.course, at);
-
-        at++;
-        if (c & 0x80) {
-            pen = (uint8_t)(pen + 8);
-            n--;
-            continue;
-        }
-        piece_add(out, pen, 0x2F, (uint8_t)(c + 0xC0), 0x38, 0);
-        pen = (uint8_t)(pen + 8);
-        if (!--n)
-            break;
-    }
+    for (i = 0; i < n; i++)
+        piece_add(out, name[i].x, name[i].y, name[i].tile, name[i].attr, 0);
 }
 
-/* The results' page's pieces in the original's sprite order: the page's car, the arrows, the records' cars, the
-   word, the course's name. */
+/* The results' page's pieces, front first: the page's car, the arrows, the records' cars, the word, the course's
+   name. */
 void results_pieces(Pieces *out)
 {
     out->count = 0;

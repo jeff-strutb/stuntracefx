@@ -21,6 +21,7 @@
 #include "system/game.h"
 #include "system/state.h"
 #include "video/picture.h"
+#include "video/screen_pieces.h"
 #include "video/video.h"
 
 /* The window's zoom: the four scaled words' targets and bases ($7F:343A,
@@ -119,13 +120,32 @@ static int scroll_step(int hide)
             v = 0;
     }
     scroll_low_set(v);
-    if (hide) {
-        OamBufferHideLarge();
-    }
+    if (hide)
+        course_pieces_hide();
     return 1;
 }
 
 static void move_sound(void) { sound_play(SND_CURSOR); }
+
+/* The flashing pieces of group set `set` at the cursor's course (none while it has no place), their colours a
+   step on every fourth frame. */
+static void marker_show(uint16_t set)
+{
+    if (!g.flash_sprite_pos)
+        return;
+    if (!(g.frame_count & 3)) {
+        uint16_t ph = (uint16_t)(g.flash_phase + 1);
+
+        g.flash_phase = ph < 3 ? ph : 0;
+    }
+    g.course_marker.shown = 1;
+    g.course_marker.set = set;
+    g.course_marker.pos = g.flash_sprite_pos;
+    g.course_marker.phase = (uint8_t)g.flash_phase;
+}
+
+/* the set the courses' selects show by the mode's time setting */
+static uint16_t marker_set_by_mode(void) { return g.time_override ? 0x14 : 0x0E; }
 
 static int fade_full(void) { return g.fade_level == 0x0F; }
 
@@ -160,7 +180,7 @@ static void course_zoom(uint16_t box, uint16_t target)
     windows.fixed_step = 0;
     CourseWipeTable();
     ColourFadeBg12();
-    OamBufferHideLarge();
+    course_pieces_hide();
     g.course_screen_state = 0x04;
     sound_play(SND_ZOOM);
 }
@@ -404,7 +424,7 @@ static void SpeedCourseSelectStep(void)
     TilemapLevelColumns();
     if (!fade_full() || scroll_step(1))
         return;
-    FlashingMetaspriteDrawByMode();
+    marker_show(marker_set_by_mode());
     if (!g.course_page) {
         if (!g.course_class) {
             if (group_open(0x02) && pressed(0x0800)) {
@@ -459,7 +479,7 @@ static void StuntCourseSelectStep(void)
         return;
     if (!g.course_page) {
         FlashSpriteToStage();
-        FlashingMetaspriteDraw();
+        marker_show(8);
         if (pressed(0x9000))
             CourseZoomStunt();
         else
@@ -467,7 +487,7 @@ static void StuntCourseSelectStep(void)
         return;
     }
     TimeUpSelectDraw();
-    FlashingMetaspriteDraw();
+    marker_show(8);
     if (pressed(0x9000)) {
         if (g.hud_blank)
             CourseZoomTimeUpNext();
@@ -484,7 +504,7 @@ static void BattleCourseSelectStep(void)
     if (!fade_full())
         return;
     FlashSpriteToStage();
-    FlashingMetaspriteDraw();
+    marker_show(8);
     if (pressed(0x9000))
         CourseZoomBattle();
     else
@@ -504,8 +524,7 @@ static int records_key(void)
     g.cursor_column_x = 0x30;
     if (!g.records_panel_up) {
         if (!pressed(0x9000)) {
-            g.metasprite_set = (uint16_t)(g.metasprite_set & 0xFF00);
-            FlashingMetaspriteDraw0();
+            marker_show(0);
             return 0;
         }
         sound_play(SND_SELECT);
@@ -955,7 +974,7 @@ void RaceLoad(void)
     for (i = 0; i < 256; i++)
         palettes.buffer[i] = course_palette_colour(i);
     CgramDmaAll();
-    OamBufferClear();
+    course_pieces_hide();
     VideoRegsReset();
     RaceVarsReset();
     race_course_screen_art_write(0, fx_ram + FX_UNPACK_AREA, unpacked(RACE_BLOCK_COURSE_ART));
@@ -1050,22 +1069,20 @@ void CourseScreenRasterLine55(void)
 /*
  * @routine 02:E289 RaceLoop (its loop), 02:E33D LoopLeaveWhenEnded
  * WHAT IT DOES: One frame of the course screen: the static asked for, every
- * eighth frame the next of four sprite pieces, the soft reset check, the
- * scroll table, the large sprites hidden and the screen's step; 1 once its
+ * eighth frame the records' cars turn, the soft reset check, the
+ * scroll table, the pieces put away and the screen's step; 1 once its
  * fade out is done and the race goes on.
  */
 int CourseScreenUpdate(void)
 {
     if ((g.frame_count & 0x07) == 0x07)
         g.piece_selector = (uint8_t)(g.piece_selector + 1 >= 4 ? 0 : g.piece_selector + 1);
-    g.piece_palette = 0;
-    g.piece_tile = 0;
     g.fx_buffer = 0x01;
     SoftResetCheck();
     if (race_flow_stopped())
         return 0;
     ScrollHdmaSet();
-    OamBufferHideLarge();
+    course_pieces_hide();
     if (g.fade_out && (g.fade_level & 0x80))
         return 1;
     CourseScreenStep();

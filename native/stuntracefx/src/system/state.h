@@ -217,34 +217,29 @@ typedef struct {
     uint8_t level_columns[12];          /* $0F05: the screen's level columns */
     uint16_t time_shown_2;              /* $0E6E */
     uint8_t race_time_best[3];          /* $0EEA-$0EEC */
-    uint16_t records_group_slot[6];     /* $0D71-$0D7B: the sprite slot each of a records page's metasprite groups
-                                           starts at; the pages' palettes run from them */
-    uint8_t sprite_origin[2];           /* $0D3B, $0D3C: a metasprite's origin */
-    uint16_t metasprite_set;            /* $0D35 */
     uint16_t flash_sprite_pos;          /* $0D37-$0D38 as a word, the flashing metasprite's position */
     uint16_t flash_phase;               /* $0D39 */
-    uint8_t piece_selector, piece_tile, piece_palette; /* $10BB, $10C1, $10C5 */
-    uint8_t piece_x, piece_y;           /* $10BD, $10BF */
-    uint16_t piece_set;                 /* $10C3 */
+    uint8_t piece_selector;             /* $10BB: the records' cars' turn */
     uint8_t overlay_state, overlay_attr; /* $10A2, $10A8 */
     uint16_t overlay_x, overlay_y, overlay_picture; /* $10A4, $10A6, $10A0 */
-    /* what the course screen's and the results' sprites show, as their routines drew them (video/screen_pieces.c) */
+    /* what the course screen and the results' page show, made into pieces as each picture is drawn
+       (video/screen_pieces.c, menu/records_screen.c) */
+    uint8_t records_page;               /* the records page up, 0 none */
     struct {
-        uint8_t shown, phase;           /* FlashingMetaspriteDraw: its group at `pos`, its colours by `phase` */
+        uint8_t shown, phase;           /* the flashing group `set` at `pos`, its colours by `phase` */
         uint16_t set, pos;
     } course_marker;
     struct {
-        uint8_t shown, y, step, colours; /* OverlaySpritesStep: the page's car, `y` with the bob, `step` its frame */
+        uint8_t shown, y, step, colours; /* the results' page's car, `y` with the bob, `step` its frame */
         uint16_t x;
         uint8_t attr;
     } results_car;
     struct { uint8_t shown, x, y; } results_arrows;   /* ResultsMenu: the car choice's arrows about `x` */
-    uint8_t results_name_shown;         /* total_line: the course's name (OamTextLine from 96) */
-    uint8_t results_word_shown;         /* OamWordRow5: the word over the totals (91-95) */
-    uint8_t results_cars_shown;         /* records_wait: the records' cars (76 on) */
+    uint8_t results_name_shown;         /* total_line: the course's name */
+    uint8_t results_word_shown;         /* the word over the totals */
+    uint8_t results_cars_shown;         /* records_wait: the records' cars */
     uint8_t slot_mask, slot_count, slot1_finished; /* $05D5, $08FB, $7E:FF65 */
     struct { uint8_t first, unused1, unused2, unused3, unused4, unused5, unused6, value; } slot[8]; /* $0595: colour-flash records */
-    uint8_t oam_upload_wanted;          /* $0D28: the sprites go out with the next stage that has room */
     uint16_t course_scroll_top;         /* $0E33 (its high byte $0E34 also the low band's): the course screen's upper BG2 scroll */
     uint16_t course_scroll_low;         /* $0E37 */
     uint8_t course_scroll_table[16];    /* $10AA: its per-line table, a line count and two scroll bytes an entry */
@@ -288,14 +283,14 @@ typedef struct {
                                            while panel B is out (end_panel_in 0), as the original's sprites kept them */
     uint8_t hud_damage_held, hud_boost_held;    /* those values */
     uint8_t hud_rest;                   /* the tries left as the HUD was set up: its REST, as the original drew it once */
-    uint8_t hud_rank;                   /* the rank the HUD last took (set up, then each frame of the race: HudDigitSprites62) */
+    uint8_t hud_rank;                   /* the rank the HUD last took (set up, then each frame of the race: HudRankTake) */
     uint8_t hud_box;                    /* what the panel row's right box shows, as the HUD's set-up chose (HUD_BOX_*) */
     uint8_t hud_best[3];                /* the best time it shows: minutes, seconds, hundredths, BCD (HudBestTimeDigits) */
     uint8_t hud_lamp_lights;            /* the start lamp's lights lit, 0-3 (ResultsPanelSteps' lines) */
     uint8_t hud_lamp_go;                /* they have turned to go (its marks) */
-    uint8_t hud_lamp_hidden;            /* the lamp put out of sight (OamHideForHudMode, ChampionshipSpritesHide) */
+    uint8_t hud_lamp_hidden;            /* the lamp put out of sight (HudModeHide, HudChampionshipHide) */
     uint8_t hud_lamp_slid;              /* its place taken from the slide (until then parked off the screen as the HUD's list put it) */
-    uint8_t hud_map_hidden;             /* the course map and its dots the same (OamHideForHudMode, HudSpritesHide) */
+    uint8_t hud_map_hidden;             /* the course map and its dots the same (HudModeHide, HudRaceEndHide) */
     uint8_t hud_dots;                   /* the map's dots as MapMarkersPanelB last plotted them: how many, */
     uint8_t hud_dot_x[32], hud_dot_y[32];   /* their places on the original's screen (Y $F0 on above the top), */
     uint16_t hud_dot_look[32];          /* their character and attributes */
@@ -310,8 +305,8 @@ typedef struct {
     uint8_t hud_two_gauges_held[2];     /* the gauges drawn once (HudGaugesPanelB, A): before, as the set-up left them */
     uint8_t hud_two_damage[2], hud_two_boost[2];        /* the gauges' values as last drawn, */
     uint16_t hud_two_damage_at[2], hud_two_boost_at[2]; /* and their places (X low, Y high) */
-    uint8_t hud_two_gauges_off[2];      /* the boost row put out of sight (Top/BottomGaugeSpritesOff) */
-    uint8_t hud_two_panel_off[2];       /* the lamp's housing too, from its second piece (Top/BottomHudSpritesOff) */
+    uint8_t hud_two_gauges_off[2];      /* the boost row put out of sight (Top/BottomGaugesOff) */
+    uint8_t hud_two_panel_off[2];       /* the lamp's housing too, from its second piece (Top/BottomHudOff) */
     uint16_t slide_value, slide_step, slide_target, slide_direction; /* $19F6, $19F8, $19FA, $19FC */
     uint16_t hud_point_index;           /* $0D6B */
     uint16_t hud_point_x, hud_point_y;  /* $0D6D, $0D6F */

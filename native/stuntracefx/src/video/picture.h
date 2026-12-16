@@ -1,7 +1,6 @@
 /*
- * picture.h: what the screen shows. The game's code sets these fields as
- * the original's screens set theirs; video_draw hands them to the engine
- * once per picture.
+ * picture.h: what the screen shows that is not a screen's own state, set by
+ * the game's code and read by video_draw once per picture.
  */
 #ifndef STUNTRACEFX_PICTURE_H
 #define STUNTRACEFX_PICTURE_H
@@ -9,14 +8,6 @@
 #include <stdint.h>
 
 #include "nshvc/nshvc.h"
-
-/* on the main or sub screen: one bit a layer */
-enum { SHOW_BG1 = 1, SHOW_BG2 = 2, SHOW_BG3 = 4, SHOW_SPRITES = 16 };
-
-typedef struct {
-    nshvc_draw_list draw_list;          /* the 3D layer */
-    int32_t scroll_x, scroll_y;
-} Background;
 
 /* What the race screen shows beyond the layers: per half and per line. */
 typedef struct {
@@ -34,18 +25,11 @@ typedef struct {
 
 typedef struct {
     uint8_t blank, brightness;
-    uint8_t mode, bg3_priority;
-    Background bg[3];
-    uint8_t main_screen, sub_screen;
-    nshvc_blend blend;
-    nshvc_windows windows;
+    nshvc_draw_list scene;              /* the race's 3D */
+    uint16_t fixed_bgr15;               /* the fixed colour */
     uint16_t palette[256];
     uint16_t palette_saved[256];
-    nshvc_sprite sprites[128];
-    uint32_t sprite_count;
-    uint8_t line_tables;                /* LINES_ bits */
     uint8_t fills_window;               /* a menu screen over the whole window, the original's picture at the origin */
-    uint8_t layer_clip[5];              /* and its layers kept to that picture: BG1-4, sprites */
     RacePicture race;
 } Picture;
 
