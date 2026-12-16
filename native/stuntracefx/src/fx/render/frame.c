@@ -158,8 +158,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t angle_x_ptr;
     uint16_t angle_y_ptr;
     uint16_t angle_z_ptr;
-    uint16_t lod_far_low;
-    uint16_t lod_mid_low;
     uint16_t model_148_2;
     uint16_t model_148_3;
     uint16_t object_kind;
@@ -170,7 +168,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t effect_count;
     uint16_t field_44_ptr;
     uint16_t geometry_ptr;
-    uint16_t lod_near_low;
     uint16_t object_pos_x;
     uint16_t object_pos_y;
     uint16_t object_pos_z;
@@ -183,7 +180,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t model_1b6_ptr;
     uint16_t effect_rec_ptr;
     uint16_t material_table;
-    uint16_t points_ptr_low;
     uint16_t points_ptr_ptr;
     uint16_t points_total_2;
     uint16_t effect_byte_14e;
@@ -196,9 +192,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
     uint16_t object_kind_ptr;
     uint16_t sprite_material;
     uint16_t sprite_offset_y;
-    uint16_t sprite_size_low;
     uint16_t sprite_size_ptr;
-    uint16_t geometry_ptr_low;
     uint16_t lod_near_ptr_ptr;
     uint16_t model_header_ptr;
     uint16_t default_table_low;
@@ -263,10 +257,8 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                         } else {
                             fx_r14(0x0012);
                             default_table_ptr = (uint16_t)(selected_model_ptr + 0x0012);
-                            fx_r14(default_table_ptr);
-                            default_table_low = fx_getb();
-                            fx_r14((uint16_t)(default_table_ptr + 1));
-                            material_table = (uint16_t)((default_table_low & 0xFF) | fx_getb() << 8);
+                            default_table_low = fx_rom_byte(default_table_ptr);
+                            material_table = (uint16_t)((default_table_low & 0xFF) | fx_rom_byte((uint16_t)(default_table_ptr + 1)) << 8);
                             if ((uint16_t)(material_table + 0x706F) != 0) {
                             } else {
                                 param_108a = fx_work.material_override;
@@ -285,10 +277,8 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             } else {
                                 fx_r14(0x0012);
                                 default_table_ptr = (uint16_t)(selected_model_ptr + 0x0012);
-                                fx_r14(default_table_ptr);
-                                default_table_low = fx_getb();
-                                fx_r14((uint16_t)(default_table_ptr + 1));
-                                material_table = (uint16_t)((default_table_low & 0xFF) | fx_getb() << 8);
+                                default_table_low = fx_rom_byte(default_table_ptr);
+                                material_table = (uint16_t)((default_table_low & 0xFF) | fx_rom_byte((uint16_t)(default_table_ptr + 1)) << 8);
                                 if ((uint16_t)(material_table + 0x706F) != 0) {
                                 } else {
                                     param_108a = fx_work.material_override;
@@ -305,54 +295,37 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                     }
                     object_kind_ptr = (uint16_t)(table_override_ptr + 2);
                     fx_r14(7);
-                    fx_r14((uint16_t)(selected_model_ptr + 7));
-                    model_detail_byte = fx_getb();
+                    model_detail_byte = fx_rom_byte((uint16_t)(selected_model_ptr + 7));
                     fx_work.detail_level = model_detail_byte;
                     fx_push(stack, selected_model_ptr);
                     lod_depth = fx_far_depth(object_pos_z);     /* a far object's by its true depth */
                     if (lod_depth >= 0x0BB8) {
                         fx_r14(0x001A);
                         lod_far_ptr_ptr = (uint16_t)(selected_model_ptr + 0x001A);
-                        fx_r14(lod_far_ptr_ptr);
-                        lod_far_low = fx_getb();
-                        fx_r14((uint16_t)(lod_far_ptr_ptr + 1));
-                        selected_model_ptr = (uint16_t)((lod_far_low & 0xFF) | fx_getb() << 8);
+                        selected_model_ptr = fx_rom_word(lod_far_ptr_ptr);
                     } else {
                         if (lod_depth >= 0x07D0) {
                             fx_r14(0x0018);
                             lod_mid_ptr_ptr = (uint16_t)(selected_model_ptr + 0x0018);
-                            fx_r14(lod_mid_ptr_ptr);
-                            lod_mid_low = fx_getb();
-                            fx_r14((uint16_t)(lod_mid_ptr_ptr + 1));
-                            selected_model_ptr = (uint16_t)((lod_mid_low & 0xFF) | fx_getb() << 8);
+                            selected_model_ptr = fx_rom_word(lod_mid_ptr_ptr);
                         } else {
                             if (lod_depth >= 0x03E8) {
                                 fx_r14(0x0016);
                                 lod_near_ptr_ptr = (uint16_t)(selected_model_ptr + 0x0016);
-                                fx_r14(lod_near_ptr_ptr);
-                                lod_near_low = fx_getb();
-                                fx_r14((uint16_t)(lod_near_ptr_ptr + 1));
-                                selected_model_ptr = (uint16_t)((lod_near_low & 0xFF) | fx_getb() << 8);
+                                selected_model_ptr = fx_rom_word(lod_near_ptr_ptr);
                             }
                         }
                     }
                     fx_r14(0);
                     lod_model_ptr = selected_model_ptr;
-                    fx_r14(lod_model_ptr);
-                    geometry_ptr_low = fx_getb();
-                    fx_r14((uint16_t)(lod_model_ptr + 1));
-                    geometry_ptr = (uint16_t)((geometry_ptr_low & 0xFF) | fx_getb() << 8);
+                    geometry_ptr = fx_rom_word(lod_model_ptr);
                     fx_work.geometry = geometry_ptr;
                     fx_r14(2);
-                    fx_r14((uint16_t)(selected_model_ptr + 2));
-                    model_bank = fx_getb();
+                    model_bank = fx_rom_byte((uint16_t)(selected_model_ptr + 2));
                     fx_work.model_bank = model_bank;
                     fx_r14(3);
                     points_ptr_ptr = (uint16_t)(selected_model_ptr + 3);
-                    fx_r14(points_ptr_ptr);
-                    points_ptr_low = fx_getb();
-                    fx_r14((uint16_t)(points_ptr_ptr + 1));
-                    points_ptr = (uint16_t)((points_ptr_low & 0xFF) | fx_getb() << 8);
+                    points_ptr = fx_rom_word(points_ptr_ptr);
                     fx_work.points = points_ptr;
                     restored_model_ptr = fx_pull(stack);
                     object_kind = fx_ldb(object_kind_ptr);
@@ -402,10 +375,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             fx_romb(0);
                             fx_r14(0x0010);
                             sprite_size_ptr = (uint16_t)(restored_model_ptr + 0x0010);
-                            fx_r14(sprite_size_ptr);
-                            sprite_size_low = fx_getb();
-                            fx_r14((uint16_t)(sprite_size_ptr + 1));
-                            sprite_size = (uint16_t)((sprite_size_low & 0xFF) | fx_getb() << 8);
+                            sprite_size = fx_rom_word(sprite_size_ptr);
                             fx_work.sprite_size = sprite_size;
                             sprite_material = fx_ldb(model_1b6_ptr);
                             fx_work.sprite_material = sprite_material;
@@ -510,7 +480,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t y_2;
     uint16_t ba_2;
     uint16_t bc_2;
-    uint16_t c8_2;
     uint16_t ce_2;
     uint16_t ce_3;
     uint16_t ce_4;
@@ -518,26 +487,17 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t scale;
     uint16_t size_1;
     uint16_t count_2;
-    uint16_t count_3;
-    uint16_t count_4;
-    uint16_t count_5;
-    uint16_t count_6;
     uint16_t size_sum;
     uint16_t tex_bank;
     uint16_t tex_base;
     uint16_t tex_mask;
-    uint16_t rows_left;
     uint16_t clip_width;
     uint16_t scale_word;
     uint16_t tex_mask_2;
     uint16_t texel_step;
-    uint16_t clip_bottom;
-    uint16_t pixel_count;
     uint16_t pulled_size;
     uint16_t sprite_size;
     uint16_t doubled_size;
-    uint16_t next_start_x;
-    uint16_t plot_start_x;
     uint16_t size_negated;
     uint32_t scale_product;
     uint16_t size_headroom;
@@ -546,29 +506,15 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t sprite_colour;
     uint16_t sprite_left_x;
     uint16_t depth_positive;
-    uint16_t mirror_start_x;
     uint16_t sprite_visible;
-    uint16_t width_overflow;
-    uint16_t plot_x_mirrored;
-    uint16_t sprite_clip_w_2;
     uint16_t sprite_material;
-    uint16_t mirror_col_accum;
-    uint16_t mirror_rows_left;
     uint16_t projection_scale;
-    uint16_t source_col_accum;
     uint16_t source_row_accum;
-    int start_x_negative;
-    uint16_t texture_end_addr;
     uint16_t screen_position_x;
     uint16_t screen_position_y;
     uint16_t sprite_size_field;
     uint16_t clip_width_recheck;
-    uint16_t mirror_clip_bottom;
-    uint16_t mirror_next_start_x;
     uint16_t screen_position_x_2;
-    uint16_t mirror_width_overflow;
-    int mirror_start_x_negative;
-    uint16_t source_col_accum_clipped;
 
     fx_spill(stack);
     depth_positive = fx_work.turned[2];
@@ -701,9 +647,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                         texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
                         bc_2 = fx_work.model_bc;
                         source_row_accum = 0;
-                        source_col_accum_clipped = source_row_accum;
                         ce_4 = fx_work.model_ce;
-                        pixel_count = ce_4;
                         tex_bank = fx_work.tex_bank;
                         fx_romb(tex_bank);
                         tex_base = fx_work.tex_base;
@@ -1092,63 +1036,15 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     uint16_t ba;
     uint16_t bc;
     uint16_t c8;
-    uint16_t c8_2;
-    uint16_t c8_3;
-    uint16_t count;
-    uint16_t left_x;
-    uint16_t rom_at;
-    uint16_t count_2;
     uint16_t divisor;
-    uint16_t rom_at_2;
-    uint16_t screen_y;
     uint16_t tex_bank;
     uint16_t tex_base;
     uint16_t tex_mask;
-    uint16_t tex_rows;
     uint16_t row_error;
-    uint16_t rows_left;
-    uint32_t skip_prod;
-    uint16_t tail_frac;
-    uint16_t texel_row;
     uint16_t texel_step;
-    uint16_t column_frac;
     int row_error_ok;
-    uint16_t rows_to_draw;
-    uint16_t rows_visible;
-    uint16_t skip_prod_lo;
-    int tail_wrapped;
-    uint16_t left_x_mirror;
-    uint16_t texels_in_row;
-    int column_wrapped;
-    uint16_t mirror_tex_end;
-    uint16_t screen_right_x;
-    uint16_t texels_skipped;
-    uint32_t prod_step_width;
-    uint16_t rows_after_skip;
-    uint16_t screen_bottom_y;
-    uint16_t screen_y_mirror;
-    uint16_t tex_rows_mirror;
     uint16_t texel_step_even;
-    uint16_t rows_left_mirror;
-    uint32_t skip_prod_mirror;
-    uint16_t tail_frac_mirror;
-    uint16_t texel_row_mirror;
-    uint16_t column_start_frac;
-    uint16_t column_frac_mirror;
     int row_error_ok_mirror;
-    uint16_t rows_to_draw_mirror;
-    uint16_t rows_visible_mirror;
-    uint16_t screen_right_x_tail;
-    uint16_t skip_prod_lo_mirror;
-    int tail_wrapped_mirror;
-    uint16_t texels_in_row_mirror;
-    int column_wrapped_mirror;
-    uint16_t screen_right_x_mirror;
-    uint16_t texels_skipped_mirror;
-    uint32_t prod_step_width_mirror;
-    uint16_t rows_after_skip_mirror;
-    uint16_t screen_bottom_y_mirror;
-    uint16_t screen_right_x_tail_mirror;
 
     divisor = sprite_size;
     if (scale != divisor) {
@@ -1160,7 +1056,6 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     ba = fx_work.model_ba;
     bc = fx_work.model_bc;
     row_error = 0;
-    column_start_frac = 0;
     tex_bank = fx_work.tex_bank;
     fx_romb(tex_bank);
     tex_base = fx_work.tex_base;
@@ -1283,8 +1178,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                         fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                         kind7_count_less_one = (uint16_t)(particles_left - 1);
                                         kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                        fx_r14(kind7_table_addr);
-                                        all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                        all_prev = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind7_table_addr);
                                         fx_r14((uint16_t)(kind7_table_addr + 1));
                                         fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev);
                                         fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev);
@@ -1308,8 +1202,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                     fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                     kind6_count_less_one = (uint16_t)(particles_left - 1);
                                     kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                    fx_r14(kind6_table_addr);
-                                    kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                    kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind6_table_addr);
                                     fx_r14((uint16_t)(kind6_table_addr + 1));
                                     kind6_speed_x_half = fx_div2(kind6_speed_x);
                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)kind6_speed_x_half);
@@ -1511,8 +1404,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                                     fx_stb((uint16_t)(particle_slot_ptr + 1), (uint8_t)0x0010);
                                                     kind7_count_less_one = (uint16_t)(particles_left - 1);
                                                     kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                                    fx_r14(kind7_table_addr);
-                                                    all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                    all_prev = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind7_table_addr);
                                                     fx_r14((uint16_t)(kind7_table_addr + 1));
                                                     fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)all_prev);
                                                     fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_X), all_prev);
@@ -1538,8 +1430,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                                 fx_stb((uint16_t)(particle_slot_ptr + 1), (uint8_t)0x0010);
                                                 kind6_count_less_one = (uint16_t)(particles_left - 1);
                                                 kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                                fx_r14(kind6_table_addr);
-                                                kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind6_table_addr);
                                                 fx_r14((uint16_t)(kind6_table_addr + 1));
                                                 kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                 fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)kind6_speed_x_half);
@@ -1730,8 +1621,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
     fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
     particles_left_less_one = (uint16_t)(particles_left - 1);
     table_addr = (uint16_t)((uint16_t)(particles_left_less_one + particles_left_less_one) - 0x2F24);
-    fx_r14(table_addr);
-    all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
+    all_prev = (uint16_t)(int16_t)(int8_t)fx_rom_byte(table_addr);
     fx_r14((uint16_t)(table_addr + 1));
     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev);
     fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev);
@@ -1785,8 +1675,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                                     fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                                     kind7_count_less_one = (uint16_t)(particles_left - 1);
                                                     kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                                    fx_r14(kind7_table_addr);
-                                                    all_prev_2 = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                    all_prev_2 = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind7_table_addr);
                                                     fx_r14((uint16_t)(kind7_table_addr + 1));
                                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev_2);
                                                     fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev_2);
@@ -1812,8 +1701,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                                 fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)0x0010);
                                                 kind6_count_less_one = (uint16_t)(particles_left - 1);
                                                 kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                                fx_r14(kind6_table_addr);
-                                                kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind6_table_addr);
                                                 fx_r14((uint16_t)(kind6_table_addr + 1));
                                                 kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                 fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)kind6_speed_x_half);
@@ -2044,8 +1932,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                                         fx_stb((uint16_t)(particle_ptr + 1), (uint8_t)0x0010);
                                                         kind7_count_less_one = (uint16_t)(effect_kind_2 - 1);
                                                         kind7_table_addr = (uint16_t)((uint16_t)(kind7_count_less_one + kind7_count_less_one) - 0x2F24);
-                                                        fx_r14(kind7_table_addr);
-                                                        all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                        all_prev = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind7_table_addr);
                                                         fx_r14((uint16_t)(kind7_table_addr + 1));
                                                         fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)all_prev);
                                                         fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), all_prev);
@@ -2071,8 +1958,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                                     fx_stb((uint16_t)(particle_ptr + 1), (uint8_t)0x0010);
                                                     kind6_count_less_one = (uint16_t)(effect_kind_2 - 1);
                                                     kind6_table_addr = (uint16_t)((uint16_t)(kind6_count_less_one + kind6_count_less_one) - 0x2F24);
-                                                    fx_r14(kind6_table_addr);
-                                                    kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_getb();
+                                                    kind6_speed_x = (uint16_t)(int16_t)(int8_t)fx_rom_byte(kind6_table_addr);
                                                     fx_r14((uint16_t)(kind6_table_addr + 1));
                                                     kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                     fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)kind6_speed_x_half);
@@ -2335,7 +2221,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
     uint16_t weather_colour;
@@ -2535,10 +2420,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                         fx_stw(drop_z_ptr, drop_z_moved);
                                         perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                                         recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                                        fx_r14(recip_table_addr);
-                                        recip_low_byte = fx_getb();
-                                        fx_r14((uint16_t)(recip_table_addr + 1));
-                                        recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                                        recip_scale = fx_rom_word(recip_table_addr);
                                         /* the drop drawn from where its move began to where it ended */
                                         fx_weather_drop((int16_t)drop_x, (int16_t)drop_y, drop_z, (int16_t)drop_x_clamped, (int16_t)drop_y_clamped, drop_z_moved);
                                         screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
@@ -2784,7 +2666,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -2924,10 +2805,7 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                             fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_rom_word(recip_table_addr);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
                             view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
@@ -3172,7 +3050,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -3312,10 +3189,7 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                             fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_rom_word(recip_table_addr);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
                             view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
@@ -3563,7 +3437,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -3707,10 +3580,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                             fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_rom_word(recip_table_addr);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
                             view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
@@ -3958,7 +3828,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -4102,10 +3971,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                             fx_stw(drop_z_ptr, drop_z_moved);
                             perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                             recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                            fx_r14(recip_table_addr);
-                            recip_low_byte = fx_getb();
-                            fx_r14((uint16_t)(recip_table_addr + 1));
-                            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                            recip_scale = fx_rom_word(recip_table_addr);
                             screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
                             view_center_x = fx_work.view_centre_x;
                             screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));
@@ -4354,7 +4220,6 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
     uint16_t drop_y_ptr_new;
     uint16_t drop_y_wrapped;
     uint16_t drop_z_ptr_new;
-    uint16_t recip_low_byte;
     uint16_t screen_y_below;
     uint16_t seed_rotated_2;
     uint16_t seed_rotated_3;
@@ -4498,10 +4363,7 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                                 fx_stw(drop_z_ptr, drop_z_moved);
                                 perspective_index = (uint16_t)(drop_z_moved + 0x012C);
                                 recip_table_addr = (uint16_t)((uint16_t)(perspective_index + perspective_index) - 0x7694);
-                                fx_r14(recip_table_addr);
-                                recip_low_byte = fx_getb();
-                                fx_r14((uint16_t)(recip_table_addr + 1));
-                                recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+                                recip_scale = fx_rom_word(recip_table_addr);
                                 screen_x_prod = (uint32_t)((int32_t)(int16_t)drop_x_clamped * (int16_t)recip_scale);
                                 view_center_x = fx_work.view_centre_x;
                                 screen_x = (uint16_t)(view_center_x + (uint16_t)((uint16_t)(screen_x_prod >> 16) << 1 | (int)(screen_x_prod >> 15 & 1)));

@@ -38,7 +38,6 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
     uint16_t message_ptr;
     uint16_t notice_flags;
     uint16_t view_center_x;
-    uint16_t message_ptr_low;
     uint16_t car_message_index;
     uint16_t message_table_addr;
 
@@ -76,10 +75,7 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
                         car_message_index = fx_rec(prev_text_arg)->car_number;
                         fx_r14(0xD1CB);
                         message_table_addr = (uint16_t)((uint16_t)(car_message_index + car_message_index) - 0x2E35);
-                        fx_r14(message_table_addr);
-                        message_ptr_low = fx_getb();
-                        fx_r14((uint16_t)(message_table_addr + 1));
-                        message_ptr = (uint16_t)((message_ptr_low & 0xFF) | fx_getb() << 8);
+                        message_ptr = fx_rom_word(message_table_addr);
                         fx_work.text_notice = message_ptr;
                         { FxTextDrawResult r_ = FxTextDraw(text_x_max, stack); end_x = r_.end_x; prev_text_arg = r_.end_y; };
                         fx_work.text_notice = 0;
@@ -200,8 +196,7 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
             text_bank = fx_work.text_bank;
             fx_romb((uint16_t)(text_bank & 0xFF));
             rom_at = script_ptr;
-            fx_r14(rom_at);
-            script_byte = fx_getb();
+            script_byte = fx_rom_byte(rom_at);
             script_ptr = (uint16_t)(script_ptr + 1);
             script_char = (uint16_t)(int16_t)(int8_t)script_byte;
             is_command_code = ((script_char & 0x8000) != 0);
@@ -230,10 +225,8 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
                                                                         if (small_font_for_glyph != 0) {
                                                                             fx_r14(0xF52E);
                                                                             small_table_addr = (uint16_t)(glyph_index_x2 - 0x0AD2);
-                                                                            fx_r14(small_table_addr);
-                                                                            small_offset_lo = fx_getb();
-                                                                            fx_r14((uint16_t)(small_table_addr + 1));
-                                                                            small_offset = (uint16_t)((small_offset_lo & 0xFF) | fx_getb() << 8);
+                                                                            small_offset_lo = fx_rom_byte(small_table_addr);
+                                                                            small_offset = (uint16_t)((small_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(small_table_addr + 1)) << 8);
                                                                             fx_romb(0x0015);
                                                                             fx_r14(0x8000);
                                                                             small_bitmap_ptr = (uint16_t)(small_offset - 0x8000);
@@ -243,10 +236,8 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
                                                                         } else {
                                                                             fx_r14(0xF4D2);
                                                                             big_table_addr = (uint16_t)(glyph_index_x2 - 0x0B2E);
-                                                                            fx_r14(big_table_addr);
-                                                                            big_offset_lo = fx_getb();
-                                                                            fx_r14((uint16_t)(big_table_addr + 1));
-                                                                            big_offset = (uint16_t)((big_offset_lo & 0xFF) | fx_getb() << 8);
+                                                                            big_offset_lo = fx_rom_byte(big_table_addr);
+                                                                            big_offset = (uint16_t)((big_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(big_table_addr + 1)) << 8);
                                                                             fx_romb(0x0015);
                                                                             fx_r14(0x8000);
                                                                             big_bitmap_ptr = (uint16_t)(big_offset - 0x8000);
@@ -357,8 +348,7 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
                     } else {
                         text_x = fx_getb();
                         coord_y_ptr = (uint16_t)(coord_x_ptr + 1);
-                        fx_r14(coord_y_ptr);
-                        bottom_row_y = fx_getb();
+                        bottom_row_y = fx_rom_byte(coord_y_ptr);
                         after_coords_ptr = (uint16_t)(coord_y_ptr + 1);
                         fx_r14(after_coords_ptr);
                         start_x = text_x;
@@ -376,10 +366,8 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
                             if (small_font_for_glyph != 0) {
                                 fx_r14(0xF52E);
                                 small_table_addr = (uint16_t)(glyph_index_x2 - 0x0AD2);
-                                fx_r14(small_table_addr);
-                                small_offset_lo = fx_getb();
-                                fx_r14((uint16_t)(small_table_addr + 1));
-                                small_offset = (uint16_t)((small_offset_lo & 0xFF) | fx_getb() << 8);
+                                small_offset_lo = fx_rom_byte(small_table_addr);
+                                small_offset = (uint16_t)((small_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(small_table_addr + 1)) << 8);
                                 fx_romb(0x0015);
                                 fx_r14(0x8000);
                                 small_bitmap_ptr = (uint16_t)(small_offset - 0x8000);
@@ -389,10 +377,8 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
                             } else {
                                 fx_r14(0xF4D2);
                                 big_table_addr = (uint16_t)(glyph_index_x2 - 0x0B2E);
-                                fx_r14(big_table_addr);
-                                big_offset_lo = fx_getb();
-                                fx_r14((uint16_t)(big_table_addr + 1));
-                                big_offset = (uint16_t)((big_offset_lo & 0xFF) | fx_getb() << 8);
+                                big_offset_lo = fx_rom_byte(big_table_addr);
+                                big_offset = (uint16_t)((big_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(big_table_addr + 1)) << 8);
                                 fx_romb(0x0015);
                                 fx_r14(0x8000);
                                 big_bitmap_ptr = (uint16_t)(big_offset - 0x8000);

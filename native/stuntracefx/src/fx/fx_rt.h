@@ -65,6 +65,17 @@ static inline void fx_r14(uint16_t v) { FX_CURSOR_SET(); fxs.romdr = fx_rom_read
 static inline uint8_t fx_getb(void) { FX_CURSOR_READ(); return fxs.romdr; }
 static inline uint16_t fx_getbs(void) { FX_CURSOR_READ(); return (uint16_t)(int16_t)(int8_t)fxs.romdr; }
 static inline uint16_t fx_getbh(uint16_t a) { FX_CURSOR_READ(); return (uint16_t)(fxs.romdr << 8 | (a & 0xFF)); }
+/* A read through the cursor by its address: the cursor set there and its byte taken, as the chip's R14 write and
+   GETB (GETBS signed, GETBH into a word's high byte) */
+static inline uint8_t fx_rom_byte(uint16_t a) { fx_r14(a); return fx_getb(); }
+static inline uint16_t fx_rom_sbyte(uint16_t a) { fx_r14(a); return fx_getbs(); }
+static inline uint16_t fx_rom_high(uint16_t a, uint16_t low) { fx_r14(a); return fx_getbh(low); }
+/* a little-endian word: its low byte at a, its high byte at a + 1, where the cursor is left */
+static inline uint16_t fx_rom_word(uint16_t a)
+{
+    uint8_t low = fx_rom_byte(a);
+    return (uint16_t)(low | fx_rom_byte((uint16_t)(a + 1)) << 8);
+}
 static inline void fx_romb(uint16_t a) { fxs.rombr = (uint8_t)(a & 0x7F); }
 
 static inline void fx_push(uint16_t *sp, uint16_t v) { fx_stw(*sp, v); *sp = (uint16_t)(*sp + 2); }

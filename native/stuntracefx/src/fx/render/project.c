@@ -247,7 +247,6 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
 FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_positive, uint16_t size)
 {
     uint16_t scale_factor;
-    uint16_t scale_low_byte;
     uint16_t screen_center_x;
     uint16_t screen_center_y;
     uint16_t scale_table_addr;
@@ -276,10 +275,7 @@ FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_pos
         }
     }
     scale_table_addr = (uint16_t)((uint16_t)(depth_positive & ~1) - 0x7694);
-    fx_r14(scale_table_addr);
-    scale_low_byte = fx_getb();
-    fx_r14((uint16_t)(scale_table_addr + 1));
-    scale_factor = (uint16_t)((scale_low_byte & 0xFF) | fx_getb() << 8);
+    scale_factor = fx_rom_word(scale_table_addr);
     screen_center_x = fx_work.view_centre_x;
     screen_center_y = fx_work.view_centre_y;
     return (FxProjectScaledResult){(uint16_t)(screen_center_x + (uint16_t)((uint32_t)((int32_t)(int16_t)x * (int16_t)scale_factor) >> 16)), (uint16_t)(screen_center_y + (uint16_t)((uint32_t)((int32_t)(int16_t)y * (int16_t)scale_factor) >> 16)), (uint16_t)((uint32_t)((int32_t)(int16_t)size * (int16_t)scale_factor) >> 16), scale_factor};
@@ -317,7 +313,6 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
     uint16_t xor;
     uint16_t center_x;
     uint16_t center_y;
-    uint16_t scale_lo;
     uint16_t right_edge;
     uint16_t bottom_edge;
     uint16_t scale_factor;
@@ -352,10 +347,7 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
         return (FxProjectVertexResult){xor, screen_position_x, screen_position_y, reloaded_aux_a, reloaded_aux_c, reloaded_aux_b};
     } else {
         scale_table_addr = (uint16_t)((uint16_t)(depth & ~1) - 0x7694);
-        fx_r14(scale_table_addr);
-        scale_lo = fx_getb();
-        fx_r14((uint16_t)(scale_table_addr + 1));
-        scale_factor = (uint16_t)((scale_lo & 0xFF) | fx_getb() << 8);
+        scale_factor = fx_rom_word(scale_table_addr);
         center_x = fx_work.view_centre_x;
         screen_x_far = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)x * (int16_t)scale_factor) >> 16) + center_x);
         center_y = fx_work.view_centre_y;

@@ -585,11 +585,9 @@ FxModelJumpResult FxModelJump(uint16_t draw_list_start, uint16_t draw_list_end, 
 
     offset_lo = fx_getb();
     rom_ptr_offset_hi = (uint16_t)(rom_at + 1);
-    fx_r14(rom_ptr_offset_hi);
-    jump_offset = (uint16_t)((offset_lo & 0xFF) | fx_getb() << 8);
+    jump_offset = (uint16_t)((offset_lo & 0xFF) | fx_rom_byte(rom_ptr_offset_hi) << 8);
     jump_target = (uint16_t)(rom_ptr_offset_hi + jump_offset);
-    fx_r14(jump_target);
-    next_command = fx_getb();
+    next_command = fx_rom_byte(jump_target);
     next_rom_at = (uint16_t)(jump_target + 1);
     fx_r14(next_rom_at);
     { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_rom_at, next_command); return (FxModelJumpResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -617,8 +615,6 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
     uint16_t model_z;
     uint16_t rom_at_2;
     uint16_t model_x_lo;
-    uint16_t model_y_lo;
-    uint16_t model_z_lo;
     uint16_t points_left;
     uint16_t points_total;
     uint32_t prod_x_view0;
@@ -666,20 +662,13 @@ FxModelPointsFullResult FxModelPointsFull(uint16_t *stack, uint16_t rom_at)
     for (;;) {
         model_x_lo = fx_getb();
         rom_ptr_x_hi = (uint16_t)(rom_at_2 + 1);
-        fx_r14(rom_ptr_x_hi);
-        model_x = (uint16_t)((model_x_lo & 0xFF) | fx_getb() << 8);
+        model_x = (uint16_t)((model_x_lo & 0xFF) | fx_rom_byte(rom_ptr_x_hi) << 8);
         rom_ptr_y_lo = (uint16_t)(rom_ptr_x_hi + 1);
-        fx_r14(rom_ptr_y_lo);
-        model_y_lo = fx_getb();
         rom_ptr_y_hi = (uint16_t)(rom_ptr_y_lo + 1);
-        fx_r14(rom_ptr_y_hi);
-        model_y = (uint16_t)((model_y_lo & 0xFF) | fx_getb() << 8);
+        model_y = fx_rom_word(rom_ptr_y_lo);
         rom_ptr_z_lo = (uint16_t)(rom_ptr_y_hi + 1);
-        fx_r14(rom_ptr_z_lo);
-        model_z_lo = fx_getb();
         rom_ptr_z_hi = (uint16_t)(rom_ptr_z_lo + 1);
-        fx_r14(rom_ptr_z_hi);
-        model_z = (uint16_t)((model_z_lo & 0xFF) | fx_getb() << 8);
+        model_z = fx_rom_word(rom_ptr_z_lo);
         rom_at_2 = (uint16_t)(rom_ptr_z_hi + 1);
         fx_r14(rom_at_2);
         fx_face_source(out_point_ptr, (int16_t)model_x, (int16_t)model_y, (int16_t)model_z);   /* exactly (fx_face.c) */
@@ -746,8 +735,6 @@ FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *
     uint16_t out_z_ptr;
     uint16_t next_rom_at;
     uint16_t point_x_low;
-    uint16_t point_y_low;
-    uint16_t point_z_low;
     uint16_t mirror_x_ptr;
     uint16_t mirror_y_ptr;
     uint16_t mirror_z_ptr;
@@ -789,20 +776,13 @@ FxModelPointsScaledResult FxModelPointsScaled(uint16_t draw_list_end, uint16_t *
     for (;;) {
         point_x_low = fx_getb();
         rom_ptr_x_high = (uint16_t)(rom_at_2 + 1);
-        fx_r14(rom_ptr_x_high);
-        point_x = (uint16_t)((point_x_low & 0xFF) | fx_getb() << 8);
+        point_x = (uint16_t)((point_x_low & 0xFF) | fx_rom_byte(rom_ptr_x_high) << 8);
         rom_ptr_y_low = (uint16_t)(rom_ptr_x_high + 1);
-        fx_r14(rom_ptr_y_low);
-        point_y_low = fx_getb();
         rom_ptr_y_high = (uint16_t)(rom_ptr_y_low + 1);
-        fx_r14(rom_ptr_y_high);
-        point_y = (uint16_t)((point_y_low & 0xFF) | fx_getb() << 8);
+        point_y = fx_rom_word(rom_ptr_y_low);
         rom_ptr_z_low = (uint16_t)(rom_ptr_y_high + 1);
-        fx_r14(rom_ptr_z_low);
-        point_z_low = fx_getb();
         rom_ptr_z_high = (uint16_t)(rom_ptr_z_low + 1);
-        fx_r14(rom_ptr_z_high);
-        point_z = (uint16_t)((point_z_low & 0xFF) | fx_getb() << 8);
+        point_z = fx_rom_word(rom_ptr_z_low);
         rom_at_2 = (uint16_t)(rom_ptr_z_high + 1);
         fx_r14(rom_at_2);
         fx_face_source(out_ptr, (int16_t)point_x, (int16_t)point_y, (int16_t)point_z);   /* the point and its mirror exactly (fx_face.c) */
@@ -952,11 +932,9 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
         for (;;) {
             point_x = fx_getb();
             rom_ptr_y = (uint16_t)(rom_at_2 + 1);
-            fx_r14(rom_ptr_y);
-            point_y = fx_getb();
+            point_y = fx_rom_byte(rom_ptr_y);
             rom_ptr_z = (uint16_t)(rom_ptr_y + 1);
-            fx_r14(rom_ptr_z);
-            point_z = fx_getb();
+            point_z = fx_rom_byte(rom_ptr_z);
             rom_at_2 = (uint16_t)(rom_ptr_z + 1);
             fx_r14(rom_at_2);
             fx_face_source(out_ptr, (int8_t)point_x * (int8_t)model_scale, (int8_t)point_y * (int8_t)model_scale,
@@ -999,15 +977,13 @@ FxModelPoints01Result FxModelPoints01(uint16_t *stack, uint16_t rom_at)
         for (;;) {
             point_byte_x_view = fx_getb();
             rom_ptr_y_view = (uint16_t)(rom_at_3 + 1);
-            fx_r14(rom_ptr_y_view);
             model_scale_view = fx_work.model_scale;
             scaled_x = (uint16_t)((int8_t)point_byte_x_view * (int8_t)model_scale_view);
-            point_byte_y_view = fx_getb();
+            point_byte_y_view = fx_rom_byte(rom_ptr_y_view);
             rom_ptr_z_view = (uint16_t)(rom_ptr_y_view + 1);
-            fx_r14(rom_ptr_z_view);
             view_matrix_0 = fx_work.view_matrix[0];
             scaled_y = (uint16_t)((int8_t)point_byte_y_view * (int8_t)model_scale_view);
-            point_byte_z_view = fx_getb();
+            point_byte_z_view = fx_rom_byte(rom_ptr_z_view);
             rom_at_3 = (uint16_t)(rom_ptr_z_view + 1);
             fx_r14(rom_at_3);
             scaled_z = (uint16_t)((int8_t)point_byte_z_view * (int8_t)model_scale_view);
@@ -1161,12 +1137,10 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
         for (;;) {
             point_x_byte = fx_getb();
             next_point_ptr_packed = (uint16_t)(rom_at_2 + 1);
-            fx_r14(next_point_ptr_packed);
             x_times_m0 = (uint16_t)((int8_t)matrix_packed_0 * (int8_t)point_x_byte);
-            point_y_byte = fx_getb();
+            point_y_byte = fx_rom_byte(next_point_ptr_packed);
             next_point_ptr_packed_2 = (uint16_t)(next_point_ptr_packed + 1);
-            fx_r14(next_point_ptr_packed_2);
-            point_z_byte = fx_getb();
+            point_z_byte = fx_rom_byte(next_point_ptr_packed_2);
             rom_at_2 = (uint16_t)(next_point_ptr_packed_2 + 1);
             fx_r14(rom_at_2);
             {                           /* the point and its mirror exactly (fx_face.c) */
@@ -1228,15 +1202,13 @@ FxModelPointsMirroredResult FxModelPointsMirrored(uint16_t *stack, uint16_t rom_
         for (;;) {
             point_x_raw = fx_getb();
             next_point_ptr = (uint16_t)(rom_at_3 + 1);
-            fx_r14(next_point_ptr);
             point_scale = fx_work.model_scale;
             point_x_scaled = (uint16_t)((int8_t)point_x_raw * (int8_t)point_scale);
-            point_y_raw = fx_getb();
+            point_y_raw = fx_rom_byte(next_point_ptr);
             next_point_ptr_2 = (uint16_t)(next_point_ptr + 1);
-            fx_r14(next_point_ptr_2);
             view_matrix_0 = fx_work.view_matrix[0];
             point_y_scaled = (uint16_t)((int8_t)point_y_raw * (int8_t)point_scale);
-            point_z_raw = fx_getb();
+            point_z_raw = fx_rom_byte(next_point_ptr_2);
             rom_at_3 = (uint16_t)(next_point_ptr_2 + 1);
             fx_r14(rom_at_3);
             point_z_scaled = (uint16_t)((int8_t)point_z_raw * (int8_t)point_scale);
@@ -1351,7 +1323,6 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
     uint16_t view_offset_y;
     uint16_t view_offset_z;
     uint16_t outcode_word_2;
-    uint16_t recip_low_byte;
     uint16_t saved_rom_bank;
     uint16_t depth_minus_far;
     uint16_t next_vertex_ptr;
@@ -1389,15 +1360,12 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
                 clamped_depth = 0x43FE;
             }
             recip_table_addr = (uint16_t)((uint16_t)(clamped_depth & ~1) - 0x7694);
-            fx_r14(recip_table_addr);
             vertex_y_ptr = (uint16_t)(vertex_ptr - 2);
             vertex_y_raw = fx_ldw(vertex_y_ptr);
             view_y = (uint16_t)(vertex_y_raw + cam_offset_y);
-            recip_low_byte = fx_getb();
-            fx_r14((uint16_t)(recip_table_addr + 1));
             vertex_x_ptr = (uint16_t)(vertex_y_ptr - 2);
             vertex_x_raw = fx_ldw(vertex_x_ptr);
-            recip_scale = (uint16_t)((recip_low_byte & 0xFF) | fx_getb() << 8);
+            recip_scale = fx_rom_word(recip_table_addr);
             screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(vertex_x_raw + cam_offset_x) * (int16_t)recip_scale) >> 16) + center_x);
             fx_face_point(next_out_ptr, (uint16_t)(vertex_x_raw + cam_offset_x), view_y, view_depth);
             fx_stw(next_out_ptr, screen_x);
@@ -1502,9 +1470,8 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
             fx_work.model_flags = (flags | 0x4000);
         }
         rom_at_5 = fx_work.points;
-        fx_r14(rom_at_5);
         fx_work.model_at = rom_at_5;
-        next_command_byte = fx_getb();
+        next_command_byte = fx_rom_byte(rom_at_5);
         next_command_ptr = (uint16_t)(rom_at_5 + 1);
         fx_r14(next_command_ptr);
         { FxModelNextResult tr_ = FxModelNext(recip_scale, vertex_ptr, stack, next_command_ptr, next_command_byte); return (FxModelProjectResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -1624,9 +1591,8 @@ FxModelProjectRestResult FxModelProjectRest(uint16_t draw_list_start, uint16_t d
             fx_work.model_flags = (flags | 0x4000);
         }
         rom_at_2 = fx_work.points;
-        fx_r14(rom_at_2);
         fx_work.model_at = rom_at_2;
-        next_command = fx_getb();
+        next_command = fx_rom_byte(rom_at_2);
         next_rom_at = (uint16_t)(rom_at_2 + 1);
         fx_r14(next_rom_at);
         { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_rom_at, next_command); return (FxModelProjectRestResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -1736,11 +1702,9 @@ FxModelCallResult FxModelCall(uint16_t draw_list_start, uint16_t draw_list_end, 
     fx_work.model_return = (uint16_t)(return_at + 2);
     call_offset_low = fx_getb();
     call_offset_end_ptr = (uint16_t)(call_op_ptr_next + 1);
-    fx_r14(call_offset_end_ptr);
-    call_offset = (uint16_t)((call_offset_low & 0xFF) | fx_getb() << 8);
+    call_offset = (uint16_t)((call_offset_low & 0xFF) | fx_rom_byte(call_offset_end_ptr) << 8);
     callee_ptr = (uint16_t)(call_offset + call_offset_end_ptr);
-    fx_r14(callee_ptr);
-    next_command_byte = fx_getb();
+    next_command_byte = fx_rom_byte(callee_ptr);
     next_command_ptr = (uint16_t)(callee_ptr + 1);
     fx_r14(next_command_ptr);
     { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_command_ptr, next_command_byte); return (FxModelCallResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -1827,7 +1791,6 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
     uint16_t condition_entry;
     uint16_t else_offset_low;
     uint16_t else_target_ptr;
-    uint16_t then_offset_low;
     uint16_t then_target_ptr;
     uint16_t else_command_ptr;
     uint16_t else_jump_offset;
@@ -1850,11 +1813,8 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
         rom_ptr_skip_1 = (uint16_t)(rom_ptr_after_condition + 1);
         fx_r14(rom_ptr_skip_1);
         rom_ptr_skip_2 = (uint16_t)(rom_ptr_skip_1 + 1);
-        fx_r14(rom_ptr_skip_2);
-        then_offset_low = fx_getb();
         then_rom_ptr = (uint16_t)(rom_ptr_skip_2 + 1);
-        fx_r14(then_rom_ptr);
-        then_jump_offset = (uint16_t)((then_offset_low & 0xFF) | fx_getb() << 8);
+        then_jump_offset = fx_rom_word(rom_ptr_skip_2);
         then_target_ptr = (uint16_t)(then_jump_offset + then_rom_ptr);
         fx_r14(then_target_ptr);
         fx_push(stack, (uint16_t)(0 - 0x722F));
@@ -1877,8 +1837,7 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
         fx_push(stack, r_t_19);
         r0_20 = fx_getb();
         r_t_21 = (uint16_t)(r_t_19 + 1);
-        fx_r14(r_t_21);
-        r0_22 = (uint16_t)((r0_20 & 0xFF) | fx_getb() << 8);
+        r0_22 = (uint16_t)((r0_20 & 0xFF) | fx_rom_byte(r_t_21) << 8);
         r_t_23 = (uint16_t)(r0_22 + r_t_21);
         fx_r14(r_t_23);
         fx_push(stack, (uint16_t)(0 - 0x7216));
@@ -1901,8 +1860,7 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
         r_t_32 = (uint16_t)(r_t_31 + 1);
         fx_r14(r_t_32);
         r_t_33 = (uint16_t)(r_t_32 + 1);
-        fx_r14(r_t_33);
-        command_code_2 = fx_getb();
+        command_code_2 = fx_rom_byte(r_t_33);
         r_t_35 = (uint16_t)(r_t_33 + 1);
         fx_r14(r_t_35);
         { FxModelNextResult tr_ = FxModelNext(prev_end_y_3, draw_list_end_out_3, stack, r_t_35, command_code_2); return (FxModelIfCallResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -1910,8 +1868,7 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
         fx_push(stack, rom_ptr_after_condition);
         else_offset_low = fx_getb();
         else_rom_ptr_1 = (uint16_t)(rom_ptr_after_condition + 1);
-        fx_r14(else_rom_ptr_1);
-        else_jump_offset = (uint16_t)((else_offset_low & 0xFF) | fx_getb() << 8);
+        else_jump_offset = (uint16_t)((else_offset_low & 0xFF) | fx_rom_byte(else_rom_ptr_1) << 8);
         else_target_ptr = (uint16_t)(else_jump_offset + else_rom_ptr_1);
         fx_r14(else_target_ptr);
         fx_push(stack, (uint16_t)(0 - 0x7266));
@@ -1934,8 +1891,7 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
         fx_push(stack, r_t_47);
         r0_48 = fx_getb();
         r_t_49 = (uint16_t)(r_t_47 + 1);
-        fx_r14(r_t_49);
-        r0_50 = (uint16_t)((r0_48 & 0xFF) | fx_getb() << 8);
+        r0_50 = (uint16_t)((r0_48 & 0xFF) | fx_rom_byte(r_t_49) << 8);
         r_t_51 = (uint16_t)(r0_50 + r_t_49);
         fx_r14(r_t_51);
         fx_push(stack, (uint16_t)(0 - 0x724D));
@@ -1954,8 +1910,7 @@ FxModelIfCallResult FxModelIfCall(uint16_t draw_list_start, uint16_t draw_list_e
         r_t_58 = (uint16_t)(rom_at_5 + 1);
         fx_r14(r_t_58);
         r_t_59 = (uint16_t)(r_t_58 + 1);
-        fx_r14(r_t_59);
-        command_code_4 = fx_getb();
+        command_code_4 = fx_rom_byte(r_t_59);
         r_t_61 = (uint16_t)(r_t_59 + 1);
         fx_r14(r_t_61);
         { FxModelNextResult tr_ = FxModelNext(prev_end_y_5, draw_list_end_out_5, stack, r_t_61, command_code_4); return (FxModelIfCallResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -2047,8 +2002,7 @@ FxModelPushReturnResult FxModelPushReturn(uint16_t draw_list_start, uint16_t dra
 
     offset_lo = fx_getb();
     next_ptr = (uint16_t)(rom_at + 1);
-    fx_r14(next_ptr);
-    return_offset = (uint16_t)((offset_lo & 0xFF) | fx_getb() << 8);
+    return_offset = (uint16_t)((offset_lo & 0xFF) | fx_rom_byte(next_ptr) << 8);
     return_at = fx_work.model_return;
     fx_stw(return_at, (uint16_t)(return_offset + next_ptr));
     fx_work.model_return = (uint16_t)(return_at + 2);
@@ -2129,8 +2083,7 @@ FxModelIfSkipResult FxModelIfSkip(uint16_t draw_list_start, uint16_t draw_list_e
     if ((uint16_t)(flag_word << 8 | flag_word >> 8) & 0x8000) {
         jump_lo_byte = fx_getb();
         ptr_after_jump_lo = (uint16_t)(ptr_after_flag + 1);
-        fx_r14(ptr_after_jump_lo);
-        jump_offset = (uint16_t)((jump_lo_byte & 0xFF) | fx_getb() << 8);
+        jump_offset = (uint16_t)((jump_lo_byte & 0xFF) | fx_rom_byte(ptr_after_jump_lo) << 8);
         ptr_after_jump = (uint16_t)(ptr_after_jump_lo + 1);
         fx_r14(ptr_after_jump);
         fx_push(stack, ptr_after_jump);
@@ -2153,16 +2106,14 @@ FxModelIfSkipResult FxModelIfSkip(uint16_t draw_list_start, uint16_t draw_list_e
         fx_stw(return_at, r0_16);
         fx_work.model_return = (uint16_t)(return_at + 2);
         rom_at_2 = fx_pull(stack);
-        fx_r14(rom_at_2);
-        r0_19 = fx_getb();
+        r0_19 = fx_rom_byte(rom_at_2);
         r_t_20 = (uint16_t)(r0_19 & 0xFF);
         if (r_t_20 == 0) {
             fx_unspill(stack);
             return (FxModelIfSkipResult){prev_end_y_2, draw_list_end_out_2, rom_at_2, 1};
         } else {
             r_t_21 = (uint16_t)(r_t_20 + rom_at_2);
-            fx_r14(r_t_21);
-            command_code = fx_getb();
+            command_code = fx_rom_byte(r_t_21);
             r_t_23 = (uint16_t)(r_t_21 + 1);
             fx_r14(r_t_23);
             { FxModelNextResult tr_ = FxModelNext(prev_end_y_2, draw_list_end_out_2, stack, r_t_23, command_code); return (FxModelIfSkipResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -2194,8 +2145,7 @@ FxModelIfSkipResult FxModelIfSkip(uint16_t draw_list_start, uint16_t draw_list_e
         rom_at_3 = fx_pull(stack);
         fx_r14(rom_at_3);
         return_ptr_next = (uint16_t)(rom_at_3 + 1);
-        fx_r14(return_ptr_next);
-        empty_skip_command_byte = fx_getb();
+        empty_skip_command_byte = fx_rom_byte(return_ptr_next);
         empty_skip_command_ptr = (uint16_t)(return_ptr_next + 1);
         fx_r14(empty_skip_command_ptr);
         { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, empty_skip_command_ptr, empty_skip_command_byte); return (FxModelIfSkipResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -2237,7 +2187,6 @@ FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack,
     uint16_t deepest_depth;
     uint16_t scan_slot_ptr;
     uint16_t depth_slot_ptr;
-    uint16_t list_offset_lo;
     uint16_t offset_entry_ptr;
     uint16_t point_index_byte;
     uint16_t draw_list_end_out;
@@ -2285,10 +2234,7 @@ FxModelDepthSortResult FxModelDepthSort(uint16_t entry_r6_word, uint16_t *stack,
         fx_stw(entry_r6_word, 0x8000);
         model_150 = fx_work.model_150;
         offset_entry_ptr = (uint16_t)(model_150 + entry_r6_word);
-        fx_r14(offset_entry_ptr);
-        list_offset_lo = fx_getb();
-        fx_r14((uint16_t)(offset_entry_ptr + 1));
-        list_offset = (uint16_t)((list_offset_lo & 0xFF) | fx_getb() << 8);
+        list_offset = fx_rom_word(offset_entry_ptr);
         fx_r14(list_offset);
         fx_push(stack, (uint16_t)(0 - 0x7107));
         next_command = fx_getb();
@@ -2349,8 +2295,7 @@ FxModelIfSpriteResult FxModelIfSprite(uint16_t draw_list_start, uint16_t draw_li
     skip_ptr_2 = (uint16_t)(skip_ptr_1 + 1);
     fx_r14(skip_ptr_2);
     skip_ptr_3 = (uint16_t)(skip_ptr_2 + 1);
-    fx_r14(skip_ptr_3);
-    next_command_byte = fx_getb();
+    next_command_byte = fx_rom_byte(skip_ptr_3);
     next_command_ptr = (uint16_t)(skip_ptr_3 + 1);
     fx_r14(next_command_ptr);
     { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_command_ptr, next_command_byte); return (FxModelIfSpriteResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -2413,16 +2358,14 @@ FxModelSpriteResult FxModelSprite(uint16_t draw_list_start, uint16_t draw_list_e
         skip_ptr_1 = (uint16_t)(next_ptr + 1);
         fx_r14(skip_ptr_1);
         skip_ptr_2 = (uint16_t)(skip_ptr_1 + 1);
-        fx_r14(skip_ptr_2);
-        next_command_skipped = fx_getb();
+        next_command_skipped = fx_rom_byte(skip_ptr_2);
         next_rom_at_skipped = (uint16_t)(skip_ptr_2 + 1);
         fx_r14(next_rom_at_skipped);
         { FxModelNextResult tr_ = FxModelNext(draw_list_start, draw_list_end, stack, next_rom_at_skipped, next_command_skipped); return (FxModelSpriteResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
     } else {
         { FxModelSpriteColourResult r_ = FxModelSpriteColour(draw_list_start, next_ptr); draw_list_start_out_2 = r_.draw_list_start_out; rom_at_out_2 = r_.rom_at_out; };
         after_colour_ptr = (uint16_t)(rom_at_out_2 + 1);
-        fx_r14(after_colour_ptr);
-        fx_getb();
+        fx_rom_byte(after_colour_ptr);
         after_flags_ptr = (uint16_t)(after_colour_ptr + 1);
         fx_r14(after_flags_ptr);
         tex_mask = fx_work.tex_mask;
@@ -2440,8 +2383,7 @@ FxModelSpriteResult FxModelSprite(uint16_t draw_list_start, uint16_t draw_list_e
         model_bank = fx_work.model_bank;
         fx_romb(model_bank);
         rom_at_2 = fx_work.model_at;
-        fx_r14(rom_at_2);
-        next_command_drawn = fx_getb();
+        next_command_drawn = fx_rom_byte(rom_at_2);
         next_rom_at_drawn = (uint16_t)(rom_at_2 + 1);
         fx_r14(next_rom_at_drawn);
         { FxModelNextResult tr_ = FxModelNext(draw_list_start_out_2, draw_list_end, stack, next_rom_at_drawn, next_command_drawn); return (FxModelSpriteResult){tr_.prev_end_y, tr_.draw_list_end_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
@@ -2477,7 +2419,6 @@ uint16_t FxModelMaterial(uint16_t rom_at)
     uint16_t shade_class;
     uint16_t shade_index;
     uint16_t shade_table;
-    uint16_t mask_ptr_low;
     uint16_t normal_x_ptr;
     uint16_t normal_y_ptr;
     uint16_t repeat_count;
@@ -2490,7 +2431,6 @@ uint16_t FxModelMaterial(uint16_t rom_at)
     uint16_t light_local_x;
     uint16_t light_local_y;
     uint16_t light_local_z;
-    uint16_t mask_low_byte;
     uint16_t masked_repeat;
     uint16_t material_byte;
     uint16_t material_mask;
@@ -2502,12 +2442,10 @@ uint16_t FxModelMaterial(uint16_t rom_at)
     uint16_t saved_rom_bank;
     uint16_t shade_row_base;
     int is_shaded_color;
-    uint16_t shade_entry_low;
     uint16_t shade_entry_ptr;
     uint16_t texture_rec_ptr;
     uint16_t untextured_flag;
     uint16_t shade_class_next;
-    uint16_t texture_base_low;
     uint16_t restored_rom_bank;
     uint16_t material_table_base;
     uint16_t untextured_flag_dec;
@@ -2522,11 +2460,9 @@ uint16_t FxModelMaterial(uint16_t rom_at)
         fx_r14(rom_at_2);
         for (;;) {
             entry_low_byte = fx_getb();
-            fx_r14((uint16_t)(rom_at_2 + 1));
-            material_entry = (uint16_t)((entry_low_byte & 0xFF) | fx_getb() << 8);
+            material_entry = (uint16_t)((entry_low_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
             if (!(material_entry & 0x8000)) {
-                fx_r14((uint16_t)((uint16_t)(material_entry & 0xFF) - 0x604F));
-                material_byte = fx_getb();
+                material_byte = fx_rom_byte((uint16_t)((uint16_t)(material_entry & 0xFF) - 0x604F));
                 fx_work.colour = (uint16_t)(material_byte + 0x0800);
                 is_shaded_color = 1;
                 untextured_flag = 0;
@@ -2550,23 +2486,17 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                             shade_index = ((uint16_t)(shade_class_next - 2) & 0x003F);
                             shade_table = fx_work.shade_table;
                             shade_entry_ptr = (uint16_t)((uint16_t)(shade_table + shade_index) + shade_index);
-                            fx_r14(shade_entry_ptr);
-                            shade_entry_low = fx_getb();
-                            fx_r14((uint16_t)(shade_entry_ptr + 1));
-                            shade_row_base = (uint16_t)((shade_entry_low & 0xFF) | fx_getb() << 8);
+                            shade_row_base = fx_rom_word(shade_entry_ptr);
                             saved_rom_bank = fx_work.model_bank;
                             fx_romb(saved_rom_bank);
                             fx_r14(rom_at);
                             normal_x_ptr = (uint16_t)(rom_at + 1);
-                            fx_r14(normal_x_ptr);
-                            face_normal_x = fx_getb();
+                            face_normal_x = fx_rom_byte(normal_x_ptr);
                             normal_y_ptr = (uint16_t)(normal_x_ptr + 1);
-                            fx_r14(normal_y_ptr);
                             light_local_x = fx_work.light_local[0];
-                            face_normal_y = fx_getb();
-                            fx_r14((uint16_t)(normal_y_ptr + 1));
+                            face_normal_y = fx_rom_byte(normal_y_ptr);
                             light_local_y = fx_work.light_local[1];
-                            face_normal_z = fx_getb();
+                            face_normal_z = fx_rom_byte((uint16_t)(normal_y_ptr + 1));
                             light_local_z = fx_work.light_local[2];
                             light_level = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((int16_t)(uint16_t)((int16_t)(uint16_t)((uint16_t)((uint16_t)((int8_t)face_normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)face_normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)face_normal_x * (int8_t)light_local_x)) >> 1) >> 1) >> 8);
                             if (((((uint16_t)(light_level - 6) & 0x8000) != 0) == (((light_level ^ 6) & (light_level ^ (uint16_t)(light_level - 6 - 0)) & 0x8000) != 0))) {
@@ -2579,15 +2509,13 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                             }
                             fx_face_material(1, shade_index, shade_table, (uint16_t)((uint16_t)((uint16_t)((int8_t)face_normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)face_normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)face_normal_x * (int8_t)light_local_x)));
                             fx_romb(3);
-                            fx_r14((uint16_t)((uint16_t)(shade_row_base + light_level) - 6));
-                            reject_status = fx_getb();
+                            reject_status = fx_rom_byte((uint16_t)((uint16_t)(shade_row_base + light_level) - 6));
                             fx_color((uint8_t)reject_status);
                             break;
                         } else {
                             shade_at = fx_work.shade_at;
                             fx_face_material(2, (uint16_t)(material_entry & 0xFF), 0, 0);
-                            fx_r14((uint16_t)((uint16_t)(material_entry & 0xFF) + shade_at));
-                            reject_status = fx_getb();
+                            reject_status = fx_rom_byte((uint16_t)((uint16_t)(material_entry & 0xFF) + shade_at));
                             fx_color((uint8_t)reject_status);
                             break;
                         }
@@ -2598,25 +2526,15 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                         fx_work.colour = (uint16_t)(material_byte + 0x0C00);
                     }
                     texture_rec_ptr = (uint16_t)((uint16_t)((uint8_t)(uint16_t)(material_entry & 0xFF) * (uint8_t)3) - 0x62A7);
-                    fx_r14(texture_rec_ptr);
-                    texture_base_low = fx_getb();
                     texture_rec_next_ptr = (uint16_t)(texture_rec_ptr + 1);
-                    fx_r14(texture_rec_next_ptr);
-                    tex_base = (uint16_t)((texture_base_low & 0xFF) | fx_getb() << 8);
-                    fx_r14((uint16_t)(texture_rec_next_ptr + 1));
+                    tex_base = fx_rom_word(texture_rec_ptr);
                     fx_work.tex_base = tex_base;
-                    tex_bank = fx_getb();
+                    tex_bank = fx_rom_byte((uint16_t)(texture_rec_next_ptr + 1));
                     fx_work.tex_bank = tex_bank;
                     mask_index = ((uint16_t)(material_entry >> 8) & 0x001F);
                     mask_table_ptr = (uint16_t)((uint16_t)(mask_index + mask_index) - 0x5F87);
-                    fx_r14(mask_table_ptr);
-                    mask_ptr_low = fx_getb();
-                    fx_r14((uint16_t)(mask_table_ptr + 1));
-                    mask_ptr = (uint16_t)((mask_ptr_low & 0xFF) | fx_getb() << 8);
-                    fx_r14(mask_ptr);
-                    mask_low_byte = fx_getb();
-                    fx_r14((uint16_t)(mask_ptr + 1));
-                    tex_mask = (uint16_t)((mask_low_byte & 0xFF) | fx_getb() << 8);
+                    mask_ptr = fx_rom_word(mask_table_ptr);
+                    tex_mask = fx_rom_word(mask_ptr);
                     fx_work.tex_mask = tex_mask;
                     fx_work.uv_at = (uint16_t)(mask_ptr + 2);
                     reject_status = 0xFFFF;
@@ -2629,9 +2547,8 @@ uint16_t FxModelMaterial(uint16_t rom_at)
             } else {
                 if (!((uint16_t)(material_entry + material_entry) & 0x8000)) {
                     jump_offset = (0x1FFF & material_entry);
-                    fx_r14(jump_offset);
                     material_mask = fx_work.material_mask;
-                    repeat_count = fx_getb();
+                    repeat_count = fx_rom_byte(jump_offset);
                     masked_repeat = (material_mask & (uint16_t)(repeat_count - 1));
                     rom_at_2 = (uint16_t)((uint16_t)((uint16_t)(masked_repeat + masked_repeat) + jump_offset) + 1);
                     fx_r14(rom_at_2);
@@ -2690,8 +2607,7 @@ FxModelFacesResult FxModelFaces(uint16_t divisor_made, uint16_t list_write_ptr, 
         fx_r14(rom_ptr_after_cmd);
         if (face_cmd & 0x80)
             break;
-        fx_r14((uint16_t)(rom_at + 2));
-        flag_index = fx_getb();
+        flag_index = fx_rom_byte((uint16_t)(rom_at + 2));
         fx_r14((uint16_t)(rom_at + 3));
         facing_away = face_cmd != 2 && !(fx_ldb((uint16_t)(flag_index + 0x07C6)) & 0x80);
         fx_work.point_count = face_cmd;
@@ -2728,10 +2644,8 @@ FxModelFacesResult FxModelFaces(uint16_t divisor_made, uint16_t list_write_ptr, 
             fx_work.model_at = rom_at;
             fx_romb(3);
             uv_at = fx_work.uv_at;
-            fx_r14(uv_at);
-            u = fx_getb();
-            fx_r14((uint16_t)(uv_at + 1));
-            v = fx_getb();
+            u = fx_rom_byte(uv_at);
+            v = fx_rom_byte((uint16_t)(uv_at + 1));
             fx_r14((uint16_t)(uv_at + 2));
             fx_face_vertex(point_index, u, v);
             fx_work.uv_at = (uint16_t)(uv_at + 2);
@@ -2937,7 +2851,6 @@ FxModelSpriteColourResult FxModelSpriteColour(uint16_t draw_list_start, uint16_t
 FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_stream_ptr, uint16_t sprite_scale_word)
 {
     uint16_t flags;
-    uint16_t mask_lo;
     uint16_t normal_x;
     uint16_t normal_y;
     uint16_t normal_z;
@@ -2951,12 +2864,10 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     uint16_t color_nibble;
     uint16_t normal_y_ptr;
     uint16_t normal_z_ptr;
-    uint16_t shade_row_lo;
     uint16_t indirect_pick;
     uint16_t light_local_x;
     uint16_t light_local_y;
     uint16_t light_local_z;
-    uint16_t mask_table_lo;
     uint16_t material_mask;
     uint16_t material_word;
     uint16_t shade_counter;
@@ -2969,7 +2880,6 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     uint16_t color_nibble_x4;
     uint16_t color_nibble_x8;
     uint16_t indirect_offset;
-    uint16_t texture_base_lo;
     uint16_t material_lo_byte;
     uint16_t texture_bank_ptr;
     uint16_t texture_mask_ptr;
@@ -2989,12 +2899,10 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     fx_r14(rom_at_2);
     for (;;) {
         material_lo_byte = fx_getb();
-        fx_r14((uint16_t)(rom_at_2 + 1));
-        material_word_read = (uint16_t)((material_lo_byte & 0xFF) | fx_getb() << 8);
+        material_word_read = (uint16_t)((material_lo_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
         material_word = material_word_read;
         if (!(material_word_read & 0x8000)) {
-            fx_r14((uint16_t)((uint16_t)(material_word & 0xFF) - 0x604F));
-            color_base_byte = fx_getb();
+            color_base_byte = fx_rom_byte((uint16_t)((uint16_t)(material_word & 0xFF) - 0x604F));
             fx_work.colour = (uint16_t)(color_base_byte + 0x0800);
             shade_counter_zero = 1;
             shade_counter = 0;
@@ -3011,8 +2919,7 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                     shade_field_plus2 = ((uint16_t)(shade_field_plus1 + 1) & 0x003F);
                     if (shade_field_plus2 == 0) {
                         shade_at = fx_work.shade_at;
-                        fx_r14((uint16_t)((uint16_t)(material_word & 0xFF) + shade_at));
-                        fx_color(fx_getb());
+                        fx_color(fx_rom_byte((uint16_t)((uint16_t)(material_word & 0xFF) + shade_at)));
                         break;
                     } else {
                         material_word = ((uint16_t)(shade_field_plus2 - 2) & 0x003F);
@@ -3023,23 +2930,17 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                         } else {
                             shade_table = fx_work.shade_table;
                             shade_row_ptr = (uint16_t)((uint16_t)(shade_table + material_word) + material_word);
-                            fx_r14(shade_row_ptr);
-                            shade_row_lo = fx_getb();
-                            fx_r14((uint16_t)(shade_row_ptr + 1));
-                            sprite_scale_word = (uint16_t)((shade_row_lo & 0xFF) | fx_getb() << 8);
+                            sprite_scale_word = fx_rom_word(shade_row_ptr);
                             saved_rom_bank_lit = fx_work.model_bank;
                             fx_romb(saved_rom_bank_lit);
                             fx_r14(model_stream_ptr);
                             normal_y_ptr = (uint16_t)(model_stream_ptr + 1);
-                            fx_r14(normal_y_ptr);
-                            normal_x = fx_getb();
+                            normal_x = fx_rom_byte(normal_y_ptr);
                             normal_z_ptr = (uint16_t)(normal_y_ptr + 1);
-                            fx_r14(normal_z_ptr);
                             light_local_x = fx_work.light_local[0];
-                            normal_y = fx_getb();
-                            fx_r14((uint16_t)(normal_z_ptr + 1));
+                            normal_y = fx_rom_byte(normal_z_ptr);
                             light_local_y = fx_work.light_local[1];
-                            normal_z = fx_getb();
+                            normal_z = fx_rom_byte((uint16_t)(normal_z_ptr + 1));
                             light_local_z = fx_work.light_local[2];
                             light_level = (uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)((int16_t)(uint16_t)((int16_t)(uint16_t)((uint16_t)((uint16_t)((int8_t)normal_z * (int8_t)light_local_z) + (uint16_t)((int8_t)normal_y * (int8_t)light_local_y)) + (uint16_t)((int8_t)normal_x * (int8_t)light_local_x)) >> 1) >> 1) >> 8);
                             if (((((uint16_t)(light_level - 6) & 0x8000) != 0) == (((light_level ^ 6) & (light_level ^ (uint16_t)(light_level - 6 - 0)) & 0x8000) != 0))) {
@@ -3051,8 +2952,7 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                                 light_level = 6;
                             }
                             fx_romb(3);
-                            fx_r14((uint16_t)((uint16_t)(sprite_scale_word + light_level) - 6));
-                            fx_color(fx_getb());
+                            fx_color(fx_rom_byte((uint16_t)((uint16_t)(sprite_scale_word + light_level) - 6)));
                             break;
                         }
                     }
@@ -3066,25 +2966,15 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                     fx_work.colour = (uint16_t)(color_base_byte + 0x0C00);
                 }
                 texture_entry_ptr = (uint16_t)((uint16_t)((uint8_t)(uint16_t)(material_word & 0xFF) * (uint8_t)3) - 0x62A7);
-                fx_r14(texture_entry_ptr);
-                texture_base_lo = fx_getb();
                 texture_bank_ptr = (uint16_t)(texture_entry_ptr + 1);
-                fx_r14(texture_bank_ptr);
-                tex_base = (uint16_t)((texture_base_lo & 0xFF) | fx_getb() << 8);
-                fx_r14((uint16_t)(texture_bank_ptr + 1));
+                tex_base = fx_rom_word(texture_entry_ptr);
                 fx_work.tex_base = tex_base;
-                tex_bank = fx_getb();
+                tex_bank = fx_rom_byte((uint16_t)(texture_bank_ptr + 1));
                 fx_work.tex_bank = tex_bank;
                 texture_set_index = ((uint16_t)(material_word >> 8) & 0x001F);
                 texture_mask_ptr = (uint16_t)((uint16_t)(texture_set_index + texture_set_index) - 0x5F87);
-                fx_r14(texture_mask_ptr);
-                mask_table_lo = fx_getb();
-                fx_r14((uint16_t)(texture_mask_ptr + 1));
-                mask_table_ptr = (uint16_t)((mask_table_lo & 0xFF) | fx_getb() << 8);
-                fx_r14(mask_table_ptr);
-                mask_lo = fx_getb();
-                fx_r14((uint16_t)(mask_table_ptr + 1));
-                tex_mask = (uint16_t)((mask_lo & 0xFF) | fx_getb() << 8);
+                mask_table_ptr = fx_rom_word(texture_mask_ptr);
+                tex_mask = fx_rom_word(mask_table_ptr);
                 fx_work.tex_mask = tex_mask;
                 fx_work.uv_at = (uint16_t)(mask_table_ptr + 2);
                 break;
@@ -3096,9 +2986,8 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
         } else {
             if (!((uint16_t)(material_word + material_word) & 0x8000)) {
                 indirect_offset = (0x1FFF & material_word);
-                fx_r14(indirect_offset);
                 material_mask = fx_work.material_mask;
-                indirect_count = fx_getb();
+                indirect_count = fx_rom_byte(indirect_offset);
                 indirect_pick = (material_mask & (uint16_t)(indirect_count - 1));
                 rom_at_2 = (uint16_t)((uint16_t)((uint16_t)(indirect_pick + indirect_pick) + indirect_offset) + 1);
                 fx_r14(rom_at_2);
@@ -3201,22 +3090,20 @@ FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
         for (;;) {
             point_a_index = fx_getb();
             rom_ptr_b = (uint16_t)(rom_at_2 + 1);
-            fx_r14(rom_ptr_b);
             point_a_addr = (uint16_t)((uint16_t)((int8_t)point_a_index * (int8_t)6) + 0x04E4);
             point_a_x = fx_ldw(point_a_addr);
             point_a_y_addr = (uint16_t)(point_a_addr + 2);
             point_a_y = fx_ldw(point_a_y_addr);
             point_a_depth_flags = fx_ldb((uint16_t)(point_a_y_addr + 2));
-            point_b_index = fx_getb();
+            point_b_index = fx_rom_byte(rom_ptr_b);
             rom_ptr_c = (uint16_t)(rom_ptr_b + 1);
-            fx_r14(rom_ptr_c);
             point_b_addr = (uint16_t)((uint16_t)((int8_t)point_b_index * (int8_t)6) + 0x04E4);
             point_b_x = fx_ldw(point_b_addr);
             point_b_y_addr = (uint16_t)(point_b_addr + 2);
             edge_ab_dx = (uint16_t)(point_b_x - point_a_x);
             point_b_y = fx_ldw(point_b_y_addr);
             point_b_depth_flags = fx_ldb((uint16_t)(point_b_y_addr + 2));
-            point_c_index = fx_getb();
+            point_c_index = fx_rom_byte(rom_ptr_c);
             rom_at_2 = (uint16_t)(rom_ptr_c + 1);
             fx_r14(rom_at_2);
             point_c_addr = (uint16_t)((uint16_t)((int8_t)point_c_index * (int8_t)6) + 0x04E4);
@@ -3252,18 +3139,16 @@ FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
         for (;;) {
             point_a_index_byte = fx_getb();
             rom_ptr_b_byte = (uint16_t)(rom_at_3 + 1);
-            fx_r14(rom_ptr_b_byte);
             point_a_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_a_index_byte * (uint8_t)6) + 0x04E4);
             point_a_x_byte = fx_ldb(point_a_addr_byte);
             point_a_y_byte = fx_ldb((uint16_t)(point_a_addr_byte + 2));
-            point_b_index_byte = fx_getb();
+            point_b_index_byte = fx_rom_byte(rom_ptr_b_byte);
             rom_ptr_c_byte = (uint16_t)(rom_ptr_b_byte + 1);
-            fx_r14(rom_ptr_c_byte);
             point_b_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_b_index_byte * (uint8_t)6) + 0x04E4);
             point_b_x_byte = fx_ldb(point_b_addr_byte);
             edge_ab_dx_byte = (uint16_t)(point_b_x_byte - point_a_x_byte);
             point_b_y_byte = fx_ldb((uint16_t)(point_b_addr_byte + 2));
-            point_c_index_byte = fx_getb();
+            point_c_index_byte = fx_rom_byte(rom_ptr_c_byte);
             rom_at_3 = (uint16_t)(rom_ptr_c_byte + 1);
             fx_r14(rom_at_3);
             point_c_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_c_index_byte * (uint8_t)6) + 0x04E4);
