@@ -1,6 +1,7 @@
 /*
- * picture.c: the screen as the game has described it, handed to the engine
- * once per picture.
+ * picture.c: the screen, handed to the engine once per picture as the game's
+ * own draw lists, each drawn over the one before (nshvc_picture_lists). The
+ * palette goes with them for the 3D's indexed images.
  */
 #include <math.h>
 #include <string.h>
@@ -68,46 +69,6 @@ void menu_page_write(int page, const void *words)
     }
 }
 
-static void layer_send(int n, const Background *b)
-{
-    nshvc_layer l;
-
-    memset(&l, 0, sizeof l);
-    l.enabled_main = (pic.main_screen >> n) & 1;
-    l.enabled_sub = (pic.sub_screen >> n) & 1;
-    l.tiles = b->tiles;
-    l.map = b->map;
-    l.draw_list = b->draw_list;
-    l.tile_size = 8;
-    l.scroll_x = b->scroll_x;
-    l.scroll_y = b->scroll_y;
-    l.mosaic = 1;
-    l.wrap = 1;
-    nshvc_layer_set((uint8_t)n, &l);
-}
-
-static void set_background(int n)
-{
-    layer_send(n, &pic.bg[n]);
-}
-
-/* ---- the race screen's lines ---- */
-
-/* The rows the screen is lit on, by screen: one player one band, two players two. */
-static void blank_lines_send(void)
-{
-    int32_t v[224];
-    int r;
-
-    for (r = 0; r < 224; r++) {
-        if (pic.race.split)
-            v[r] = !((r >= 15 && r <= 110) || (r >= 119 && r <= 214));
-        else
-            v[r] = !(r >= 17 && r <= 207);
-    }
-    nshvc_lines(0, 224, NSHVC_LINE_BLANK, v);
-}
-
 /* The gradient: colour 1 by row. One player: row 0's value held to row 31,
    then the second list row by row to row 158, its last held. Two players:
    the first band's start held, each half's list row by row, the last held. */
@@ -128,17 +89,7 @@ static uint16_t band_line_colour(int r)
     return gradient_colour(a + (uint32_t)((r < 159 ? r : 158) - 32));
 }
 
-static void gradient_lines_send(void)
-{
-    int32_t v[224];
-    int r;
-
-    for (r = 0; r < 224; r++)
-        v[r] = band_line_colour(r);
-    nshvc_lines(0, 224, (nshvc_line_field)(NSHVC_LINE_PALETTE + 1), v);
-}
-
-/* a window edge moving further between updates: set anew */
+/* a wipe's edge moving further between updates: set anew */
 enum { LINE_EDGE_FAR = 64 };
 
 /* The course screen's BG2 scroll by line: in bands, by its table when the
@@ -199,8 +150,8 @@ static void course_wipe_values(int32_t l1[224], int32_t r1[224])
    (video_between_begin). Each is eased only when the newest world has it
    too. */
 static struct {
-    int ready, bands, course, wipe;
-    int32_t band[4][224], scroll[224], wipe_edges[2][224];
+    int ready, course, wipe;
+    int32_t scroll[224], wipe_edges[2][224];
 } newest_lines;
 
 void video_newest_lines_take(void)
@@ -211,9 +162,6 @@ void video_newest_lines_take(void)
     if (!video_between_eased())
         return;
     screen_update();
-    newest_lines.bands = now->race.on && (now->race.split || g.line_effects.window_bands);
-    if (newest_lines.bands)
-        race_window_lines(newest_lines.band[0], newest_lines.band[1], newest_lines.band[2], newest_lines.band[3]);
     newest_lines.course = now->race.on && now->race.course_screen;
     newest_lines.wipe = newest_lines.course && g.line_effects.course_wipe;
     if (newest_lines.course)
@@ -223,47 +171,54 @@ void video_newest_lines_take(void)
     newest_lines.ready = 1;
 }
 
-/* The window bands: a row's edges for each line of the table. */
-static void window_lines_send(void)
+/* Colour 0 over the whole screen: what shows where no list of the picture covers. */
+static nshvc_draw_list behind_list(void)
 {
-    int32_t l1[224], r1[224], l2[224], r2[224];
+    static nshvc_draw_list list;
+    const ScreenShape *sh = screen_shape();
+    uint32_t r = pic.palette[0] & 31u, gn = (pic.palette[0] >> 5) & 31u, b = (pic.palette[0] >> 10) & 31u;
+    nshvc_vertex q[6];
+    int i;
 
-    race_window_lines(l1, r1, l2, r2);
-    if (newest_lines.ready && newest_lines.bands) {     /* the bands' edges as they move, between updates */
-        tween_lines(l1, newest_lines.band[0], 224, LINE_EDGE_FAR, 0);
-        tween_lines(r1, newest_lines.band[1], 224, LINE_EDGE_FAR, 0);
-        tween_lines(l2, newest_lines.band[2], 224, LINE_EDGE_FAR, 0);
-        tween_lines(r2, newest_lines.band[3], 224, LINE_EDGE_FAR, 0);
-    }
-    nshvc_lines(0, 224, NSHVC_LINE_WIN1_LEFT, l1);
-    nshvc_lines(0, 224, NSHVC_LINE_WIN1_RIGHT, r1);
-    nshvc_lines(0, 224, NSHVC_LINE_WIN2_LEFT, l2);
-    nshvc_lines(0, 224, NSHVC_LINE_WIN2_RIGHT, r2);
+    if (!list.id)
+        list = nshvc_draw_list_create();
+    nshvc_draw_list_clear(list, (uint32_t)sh->width, (uint32_t)sh->height);
+    memset(q, 0, sizeof q);
+    q[1].x = q[2].x = q[4].x = (float)sh->width;
+    q[2].y = q[4].y = q[5].y = (float)sh->height;
+    for (i = 0; i < 6; i++)
+        q[i].colour = 0xFF000000u | (r << 3 | r >> 2) << 16 | (gn << 3 | gn >> 2) << 8 | (b << 3 | b >> 2);
+    nshvc_draw_tris(list, q, 6, NULL);
+    return list;
 }
 
-static void fixed_lines_send(uint16_t start)
+/* The picture: colour 0, then these lists (up to 3), each over the one before (one with no id left out), and `over`
+   (0xAARRGGBB) blended over them all. */
+static void picture_lists(const nshvc_draw_list *d, int n, uint32_t over)
 {
-    int32_t v[224];
+    nshvc_draw_list lists[4];
+    uint32_t count = 0;
+    int k;
 
-    race_fixed_lines(start, v);
-    nshvc_lines(0, 224, NSHVC_LINE_FIXED, v);
+    lists[count++] = behind_list();
+    for (k = 0; k < n; k++)
+        if (d[k].id)
+            lists[count++] = d[k];
+    nshvc_palette_write(0, 256, pic.palette);   /* the 3D's own colours, through its indexed images */
+    nshvc_picture_lists(lists, count, over);
 }
 
-/* The lower half of a two-player screen: from row 112 its colours and fixed
-   colour (its backdrop is in the draw list); the sprites from row 15's column 239. */
-static void split_half_send(void)
+/* A screen that is one list of the game's own 2D (screen_2d.c), its light and fade in its colours. */
+static void list_only(nshvc_draw_list d)
 {
-    int r;
-
-    nshvc_line(0, NSHVC_LINE_SPRITES_MAIN, 0);
-    nshvc_line_from(15, 239, NSHVC_LINE_SPRITES_MAIN, 1);
-    for (r = 0; r < 3; r++)
-        nshvc_line(112, (nshvc_line_field)(NSHVC_LINE_PALETTE + 0xE1 + r), pic.race.colours_kept[1][r]);
-    nshvc_line(112, (nshvc_line_field)(NSHVC_LINE_PALETTE + 0), pic.race.colour_0[1]);
-    nshvc_line(112, NSHVC_LINE_FIXED, pic.race.fixed[1]);
+    picture_lists(&d, 1, 0);
 }
 
-static void list_only(nshvc_draw_list d);
+/* The screen's fade (pic.brightness, 0 dark - 15) as black laid over the race's lists, the HUD with them. */
+static uint32_t fade_over(void)
+{
+    return (uint32_t)((15 - (pic.brightness & 15)) * 17) << 24;
+}
 
 /* the light a screen's maths gives inside its window: the grey `level` added or taken away, halved or not */
 static Light maths_light(int on, int subtract, int half, uint16_t tint)
@@ -399,47 +354,6 @@ static void course_screen_draw(const ScreenShape *sh)
     list_only(s2d_end());
 }
 
-/* One player, the per-line tables the original turned on in $0D45: BG1 off
-   in the middle rows (channel 1, the table RaceHudSetup builds: $20 lines
-   $13, $80 lines $12, then $13), the gradient (channels 2 and 3), the window
-   bands (4), the fixed colour's bands (5). Two players have them all on. */
-static void race_lines_send(void)
-{
-    int one = !pic.race.split;
-
-    blank_lines_send();
-    if (!one || g.line_effects.sky)
-        gradient_lines_send();
-    if (!one || g.line_effects.window_bands)
-        window_lines_send();
-    if (g.line_effects.fixed_bands)
-        fixed_lines_send(pic.blend.fixed_bgr15);
-    if (one && g.line_effects.results_bg1_off) {
-        nshvc_line(0, NSHVC_LINE_MAIN + 0, 1);
-        nshvc_line(32, NSHVC_LINE_MAIN + 0, 0);
-        nshvc_line(160, NSHVC_LINE_MAIN + 0, 1);
-    }
-    if (one && g.results_page_shown) {
-        /* BG2's map is the 32 x 32 page at $5C00: the backdrop map's second
-           page, wrapping at 256 lines and columns */
-        int32_t y[224];
-        int r, sy = pic.race.backdrop_y[0];
-
-        for (r = 0; r < 224; r++)
-            y[r] = 256 + ((sy + r + 1) & 255) - (r + 1);
-        nshvc_lines(0, 224, (nshvc_line_field)(NSHVC_LINE_SCROLL_Y + 1), y);
-        nshvc_line(0, (nshvc_line_field)(NSHVC_LINE_SCROLL_X + 1), pic.race.backdrop_x[0] & 255);
-    }
-    if (!one)
-        split_half_send();
-}
-
-/* ---- the one-player race in the whole window ---- */
-
-/* The engine's origin stays at the screen's top left: the original's 256 x
-   224 is placed here, in the layers' scrolls and the lines' numbers, so
-   that every row of the screen can take its own sky. */
-
 /*
  * Colour 1 as the race screen shows it on screen row `row` (the screen's
  * pixels, as screen_shape gives them) in player `panel`'s view, for the
@@ -465,100 +379,45 @@ uint16_t race_ground_colour(int panel, float row)
     return band_line_colour(line);
 }
 
-/* A draw list as layer n, on the main screen. */
-static void list_layer(int n, nshvc_draw_list d)
-{
-    nshvc_layer l;
-
-    memset(&l, 0, sizeof l);
-    l.enabled_main = d.id != 0;
-    l.draw_list = d;
-    l.tile_size = 8;
-    l.mosaic = 1;
-    l.wrap = 1;
-    nshvc_layer_set((uint8_t)n, &l);
-}
-
-/* A screen that is the game's own 2D alone (screen_2d.c): its one list,
-   and nothing else of the engine's picture: no tile layers, sprites, windows
-   or colour maths. The palette goes on for the 3D's indexed images. */
-static void list_only(nshvc_draw_list d)
-{
-    nshvc_windows w;
-    nshvc_blend b;
-    int k;
-
-    nshvc_mode_set(1, 0, 0);
-    list_layer(0, d);
-    for (k = 1; k < 4; k++)
-        list_layer(k, (nshvc_draw_list){ 0 });
-    memset(&w, 0, sizeof w);
-    memset(&b, 0, sizeof b);
-    nshvc_windows_set(&w);
-    nshvc_blend_set(&b);
-    nshvc_palette_write(0, 256, pic.palette);
-    nshvc_sprites_show(0, 0);
-    nshvc_sprites_set(pic.sprites, 0, 0);
-}
-
-/* One player in the whole window: the game's own 2D and the 3D, three
-   draw lists in order (mode 1 puts BG1's list over BG2's over BG3's): the
-   HUD (race_hud.c: the panel boxes and the readouts, from the race's
-   state), the 3D, the sky and hills (backdrop.c). The race's lighting,
-   opening and closing are the game's own drawing too (race_light.c): the
-   lists lit through a shader, or the view shut and a colour in its place,
-   the bands' rows in the HUD's list. No windows, colour maths, per-line
-   tables or sprites: the HUD sits over the picture whatever the lighting
-   does to the 3D (Jeff, 2026-12-16: "the HUD should always sit as the last
-   layer on the screen, not effected by 3d scene rendering"). */
+/* One player in the whole window: the game's own 2D and the 3D, three draw
+   lists, back to front: the sky and hills (backdrop.c), the 3D, the HUD
+   (race_hud.c: the panel boxes and the readouts, from the race's state). The
+   race's lighting, opening and closing are the game's own drawing too
+   (race_light.c): the lists lit through a shader, or the view shut and a
+   colour in its place, the bands' rows in the HUD's list. The HUD sits over
+   the picture whatever the lighting does to the 3D (Jeff, 2026-12-16: "the
+   HUD should always sit as the last layer on the screen, not effected by 3d
+   scene rendering"). */
 static void full_window_draw(void)
 {
-    static const nshvc_windows no_windows;
-    static const nshvc_blend no_blend;
-    nshvc_draw_list hud = race_hud_draw(), scene = pic.bg[0].draw_list, back = backdrop_draw();
+    nshvc_draw_list hud = race_hud_draw(), scene = pic.bg[0].draw_list, back = backdrop_draw(), lists[3];
 
     race_light_lists(hud, &scene, &back);
-    nshvc_mode_set(1, 0, 0);            /* the order above, whatever the race's own mode and BG3 setting */
-    list_layer(0, hud);
-    list_layer(1, scene);
-    list_layer(2, back);
-    list_layer(3, (nshvc_draw_list){ 0 });
-    nshvc_windows_set(&no_windows);
-    nshvc_blend_set(&no_blend);
-    nshvc_palette_write(0, 256, pic.palette);   /* the 3D's own colours, through its indexed images */
-    nshvc_sprites_show(0, 0);
-    nshvc_sprites_set(pic.sprites, 0, 0);
+    lists[0] = back;
+    lists[1] = scene;
+    lists[2] = hud;
+    picture_lists(lists, 3, fade_over());
 }
 
 /* Two players in the whole window: the game's own 2D and the 3D, two draw
-   lists in order: the HUD (race_two_boxes_list: each player's boxes and
+   lists, back to front: each player's sky, hills and 3D, lit by player
+   (race_light.c), then the HUD (race_two_boxes_list: each player's boxes and
    readouts from the race's state, over a view the lighting shuts or the
-   opening's and closing's bands), then each player's sky, hills and 3D, lit
-   by player (race_light.c). No sprites, windows, colour maths or line
-   changes: the HUD never takes the 3D's lighting (Jeff, 2026-12-16: "the
-   HUD should always sit as the last layer on the screen, not effected by
-   3d scene rendering"), and each player's colours are its own, which the
-   original changed at line 112. */
+   opening's and closing's bands). The HUD never takes the 3D's lighting
+   (Jeff, 2026-12-16: "the HUD should always sit as the last layer on the
+   screen, not effected by 3d scene rendering"), and each player's colours
+   are its own. */
 static void full_two_draw(void)
 {
-    static const nshvc_windows no_windows;
-    static const nshvc_blend no_blend;
-    nshvc_draw_list hud, scene;
+    nshvc_draw_list hud, scene, lists[2];
 
     race_two_player_list();
     hud = race_two_boxes_list();
     scene = pic.bg[1].draw_list;
     race_light_two_scene(&scene);
-    nshvc_mode_set(1, 0, 0);
-    list_layer(0, hud);
-    list_layer(1, scene);
-    list_layer(2, (nshvc_draw_list){ 0 });
-    list_layer(3, (nshvc_draw_list){ 0 });
-    nshvc_windows_set(&no_windows);
-    nshvc_blend_set(&no_blend);
-    nshvc_palette_write(0, 256, pic.palette);   /* the 3D's own colours, through its indexed images */
-    nshvc_sprites_show(0, 0);
-    nshvc_sprites_set(pic.sprites, 0, 0);
+    lists[0] = scene;
+    lists[1] = hud;
+    picture_lists(lists, 2, fade_over());
 }
 
 static void draw_picture(void);
@@ -681,65 +540,32 @@ static void draw_picture(void)
 {
     nshvc_screen s;
     const ScreenShape *sh;
-    int i, full, menu_full, course_full, results;
+    int menu_full, course_full;
 
     screen_update();
     sh = screen_shape();
-    full = race_full_window() || race_two_full_window();
     menu_full = pic.fills_window && !pic.race.on;
     course_full = pic.race.on && pic.race.course_screen;   /* drawn from its own state (course_screen_draw) */
     memset(&s, 0, sizeof s);
-    results = race_results_page();
-    s.width = full || menu_full || course_full || results ? sh->width : 256;
-    s.height = full || menu_full || course_full || results ? sh->height : 224;
-    s.origin_x = menu_full || course_full || results ? sh->origin_x : 0;   /* the race places its own (full_window_draw) */
-    s.origin_y = menu_full || course_full || results ? sh->origin_y : 0;
-    s.brightness = menu_full || course_full || results ? 15 : pic.brightness;     /* their fades are their own (screen_2d.c) */
-    s.blank = pic.blank;
+    s.width = sh->width;
+    s.height = sh->height;
     nshvc_screen_set(&s);
     if (!(course_full && g.line_effects.course_wipe))
         course_wipe_forget();           /* the wipe's start box only while it runs, blank or not */
-    if (pic.blank)
+    if (pic.blank) {
+        nshvc_picture_lists(NULL, 0, 0);
         return;
-    /* The race keeps mode 1 for its draw list (race_screen_layers); the
-       results' page has no list and BG2's page at priority 0, so it takes the
-       original's mode 3: the page's sprites (the car, priority 1) over the
-       page and under the frame, as they showed. */
-    nshvc_mode_set(results ? 3 : pic.mode, pic.bg3_priority, 0);
-    {
-        nshvc_limits l;
-
-        memset(&l, 0, sizeof l);
-        nshvc_limits_set(&l);
     }
-    if (results) {
+    if (race_results_page())
         results_page_draw(sh);
-        return;
-    }
-    if (menu_full) {
+    else if (menu_full)
         menu_full_draw(sh);
-        return;
-    }
-    if (course_full) {
+    else if (course_full)
         course_screen_draw(sh);
-        return;
-    }
-    if (full) {
-        if (pic.race.split)
-            full_two_draw();
-        else
-            full_window_draw();
-        return;
-    }
-    if (pic.race.on && pic.race.split && !pic.race.course_screen)
-        race_two_player_list();
-    for (i = 0; i < 3; i++)
-        set_background(i);
-    nshvc_windows_set(&pic.windows);
-    nshvc_blend_set(&pic.blend);
-    nshvc_palette_write(0, 256, pic.palette);
-    nshvc_sprites_show((pic.main_screen >> 4) & 1, (pic.sub_screen >> 4) & 1);
-    nshvc_sprites_set(pic.sprites, pic.sprite_count, 0);
-    if (pic.race.on)
-        race_lines_send();
+    else if (race_two_full_window())
+        full_two_draw();
+    else if (race_full_window())
+        full_window_draw();
+    else
+        picture_lists(NULL, 0, fade_over());    /* no screen of its own: colour 0 alone, as the stop screen (system/crash.c) */
 }

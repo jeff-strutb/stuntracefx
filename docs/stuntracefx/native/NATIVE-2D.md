@@ -281,6 +281,17 @@ Still left:
   before's.
 - Nothing of these steps has been run: every screen they touch is to be looked at.
 
+### The hand-over: draw lists alone (2026-12-16)
+
+`picture.c` gives the engine every screen's picture as draw lists, each drawn over the one before
+(`nshvc_picture_lists`, engine API 6.25): no layers, mode, windows, colour maths, sprites, per-line tables or
+brightness. The palette is still written for the 3D's indexed images. The race's lists, back to front: sky and hills,
+3D, HUD (two players: 3D, HUD); its screen fade is black laid over them by the call. The other screens are one list,
+their fades in their own colours. Colour 0 is drawn as the bottom list, and alone
+where there is no screen of its own (the stop screen). The pause's
+blur is a list given the same way. The console-shaped branch of `video_draw` is gone; other code still writes
+`pic`'s layers, windows and sprites, which nothing reads for the picture. Compiled on macOS, not run.
+
 ## The race's lighting in the whole window (one player)
 
 `video/race_light.c`. The original lit the view with the console's colour
