@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
 #include "fx/fx_face.h"
 #include "fx/fx_far.h"
 #include "fx/fx_view.h"
@@ -222,7 +223,6 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
     uint16_t lod_near_limit_far;
     uint16_t draw_list_end_out_2;
     uint16_t caller_write_ptr_out;
-    uint16_t model_offset_doubled;
     uint16_t angle_y_minus_quarter;
     uint16_t model_index_minus_one;
 
@@ -239,8 +239,7 @@ FxModelDrawWithFlagsResult FxModelDrawWithFlags(uint16_t model_flags, uint16_t d
     if (model_index == 0) {
     } else {
         model_index_minus_one = (uint16_t)(model_index - 1);
-        model_offset_doubled = (uint16_t)(model_index_minus_one + model_index_minus_one);
-        rom_at = (uint16_t)((uint16_t)(model_offset_doubled + model_offset_doubled) - 0x51BB);
+        rom_at = (uint16_t)(FX_COURSE_MODEL_LIMITS + 4 * model_index_minus_one);
         at = rom_at;
     }
     lod_mode_flags = fx_work.not_menu;
@@ -1337,7 +1336,6 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
     uint16_t next_command_ptr;
     uint16_t outcode_plus_one;
     uint16_t points_left_next;
-    uint16_t recip_table_addr;
     uint16_t next_command_byte;
     uint16_t saved_rom_bank_end;
 
@@ -1366,13 +1364,12 @@ FxModelProjectResult FxModelProject(uint16_t *stack, uint16_t rom_at)
             } else {
                 clamped_depth = 0x43FE;
             }
-            recip_table_addr = (uint16_t)((uint16_t)(clamped_depth & ~1) - 0x7694);
-            vertex_y_ptr = (uint16_t)(vertex_ptr - 2);
+                        vertex_y_ptr = (uint16_t)(vertex_ptr - 2);
             vertex_y_raw = fx_ldw(vertex_y_ptr);
             view_y = (uint16_t)(vertex_y_raw + cam_offset_y);
             vertex_x_ptr = (uint16_t)(vertex_y_ptr - 2);
             vertex_x_raw = fx_ldw(vertex_x_ptr);
-            recip_scale = fx_rom_word(recip_table_addr);
+            recip_scale = fx_depth_scale((uint16_t)(clamped_depth >> 1));
             screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(vertex_x_raw + cam_offset_x) * (int16_t)recip_scale) >> 16) + center_x);
             fx_face_point(next_out_ptr, (uint16_t)(vertex_x_raw + cam_offset_x), view_y, view_depth);
             fx_stw(next_out_ptr, screen_x);
@@ -2439,20 +2436,17 @@ uint16_t FxModelMaterial(uint16_t rom_at)
     uint16_t material_mask;
     uint16_t reject_status;
     uint16_t entry_low_byte;
-    uint16_t mask_table_ptr;
     uint16_t material_entry;
     uint16_t material_index;
     uint16_t saved_rom_bank;
     uint16_t shade_row_base;
     int is_shaded_color;
     uint16_t shade_entry_ptr;
-    uint16_t texture_rec_ptr;
     uint16_t untextured_flag;
     uint16_t shade_class_next;
     uint16_t restored_rom_bank;
     uint16_t material_table_base;
     uint16_t untextured_flag_dec;
-    uint16_t texture_rec_next_ptr;
 
     flags = fx_work.model_flags;
     if ((flags & 0x2000) == 0) {
@@ -2465,7 +2459,7 @@ uint16_t FxModelMaterial(uint16_t rom_at)
             entry_low_byte = fx_rom_read(fxs.rombr, at);
             material_entry = (uint16_t)((entry_low_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
             if (!(material_entry & 0x8000)) {
-                material_byte = fx_rom_byte((uint16_t)((uint16_t)(material_entry & 0xFF) - 0x604F));
+                material_byte = fx_material_colour((uint8_t)material_entry);
                 fx_work.colour = (uint16_t)(material_byte + 0x0800);
                 is_shaded_color = 1;
                 untextured_flag = 0;
@@ -2528,15 +2522,10 @@ uint16_t FxModelMaterial(uint16_t rom_at)
                     } else {
                         fx_work.colour = (uint16_t)(material_byte + 0x0C00);
                     }
-                    texture_rec_ptr = (uint16_t)((uint16_t)((uint8_t)(uint16_t)(material_entry & 0xFF) * (uint8_t)3) - 0x62A7);
-                    texture_rec_next_ptr = (uint16_t)(texture_rec_ptr + 1);
-                    tex_base = fx_rom_word(texture_rec_ptr);
-                    fx_work.tex_base = tex_base;
-                    tex_bank = fx_rom_byte((uint16_t)(texture_rec_next_ptr + 1));
-                    fx_work.tex_bank = tex_bank;
+                    fx_work.tex_base = fx_texture((uint8_t)material_entry).base;
+                    fx_work.tex_bank = fx_texture((uint8_t)material_entry).bank;
                     mask_index = ((uint16_t)(material_entry >> 8) & 0x001F);
-                    mask_table_ptr = (uint16_t)((uint16_t)(mask_index + mask_index) - 0x5F87);
-                    mask_ptr = fx_rom_word(mask_table_ptr);
+                    mask_ptr = fx_texture_set(mask_index);
                     tex_mask = fx_rom_word(mask_ptr);
                     fx_work.tex_mask = tex_mask;
                     fx_work.uv_at = (uint16_t)(mask_ptr + 2);
@@ -2885,12 +2874,9 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     uint16_t color_nibble_x8;
     uint16_t indirect_offset;
     uint16_t material_lo_byte;
-    uint16_t texture_bank_ptr;
-    uint16_t texture_mask_ptr;
     uint16_t shade_counter_dec;
     uint16_t shade_field_plus1;
     uint16_t shade_field_plus2;
-    uint16_t texture_entry_ptr;
     uint16_t texture_set_index;
     uint16_t material_word_read;
     uint16_t saved_rom_bank_lit;
@@ -2906,7 +2892,7 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
         material_word_read = (uint16_t)((material_lo_byte & 0xFF) | fx_rom_byte((uint16_t)(rom_at_2 + 1)) << 8);
         material_word = material_word_read;
         if (!(material_word_read & 0x8000)) {
-            color_base_byte = fx_rom_byte((uint16_t)((uint16_t)(material_word & 0xFF) - 0x604F));
+            color_base_byte = fx_material_colour((uint8_t)material_word);
             fx_work.colour = (uint16_t)(color_base_byte + 0x0800);
             shade_counter_zero = 1;
             shade_counter = 0;
@@ -2969,15 +2955,10 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
                 } else {
                     fx_work.colour = (uint16_t)(color_base_byte + 0x0C00);
                 }
-                texture_entry_ptr = (uint16_t)((uint16_t)((uint8_t)(uint16_t)(material_word & 0xFF) * (uint8_t)3) - 0x62A7);
-                texture_bank_ptr = (uint16_t)(texture_entry_ptr + 1);
-                tex_base = fx_rom_word(texture_entry_ptr);
-                fx_work.tex_base = tex_base;
-                tex_bank = fx_rom_byte((uint16_t)(texture_bank_ptr + 1));
-                fx_work.tex_bank = tex_bank;
+                fx_work.tex_base = fx_texture((uint8_t)material_word).base;
+                fx_work.tex_bank = fx_texture((uint8_t)material_word).bank;
                 texture_set_index = ((uint16_t)(material_word >> 8) & 0x001F);
-                texture_mask_ptr = (uint16_t)((uint16_t)(texture_set_index + texture_set_index) - 0x5F87);
-                mask_table_ptr = fx_rom_word(texture_mask_ptr);
+                mask_table_ptr = fx_texture_set(texture_set_index);
                 tex_mask = fx_rom_word(mask_table_ptr);
                 fx_work.tex_mask = tex_mask;
                 fx_work.uv_at = (uint16_t)(mask_table_ptr + 2);

@@ -192,4 +192,30 @@ static inline int8_t fx_spray_y(uint16_t n) { return (int8_t)fx_rom_read(0x14, (
 /* $14:896C: the perspective scale for each depth step */
 static inline uint16_t fx_depth_scale(uint16_t i) { return fx_rom_word_in(0x14, (uint16_t)(0x896C + 2 * i)); }
 
+/* Bank $03, the materials a model's faces name: each material's colour row at $9FB1, its texture (a base word and a
+   bank byte, three bytes each) at $9D59, and the texture sets' mask records (their mask word, then the u/v list) by
+   pointer at $A079 */
+static inline uint8_t fx_material_colour(uint8_t material) { return fx_rom_read(3, (uint16_t)(0x9FB1 + material)); }
+typedef struct { uint16_t base; uint8_t bank; } FxTexture;
+static inline FxTexture fx_texture(uint8_t material)
+{
+    uint16_t at = (uint16_t)(0x9D59 + 3 * material);
+    return (FxTexture){fx_rom_word_in(3, at), fx_rom_read(3, (uint16_t)(at + 2))};
+}
+static inline uint16_t fx_texture_set(uint16_t set) { return fx_rom_word_in(3, (uint16_t)(0xA079 + 2 * set)); }
+
+/* $03:AE45: the course models' detail limits, four bytes each (by model number less one) */
+#define FX_COURSE_MODEL_LIMITS 0xAE45
+
+/* $08:F92E: the haze pattern for each step of time, its column list and its row list */
+typedef struct { uint16_t cols, rows; } FxHazePattern;
+static inline FxHazePattern fx_haze_pattern(uint16_t time)
+{
+    uint16_t at = (uint16_t)(0xF92E + 4 * time);
+    return (FxHazePattern){fx_rom_word_in(8, at), fx_rom_word_in(8, (uint16_t)(at + 2))};
+}
+
+/* $14:D0BC: a dying particle's frame by the life it has left (below 32) */
+static inline uint8_t fx_particle_frame(uint16_t life) { return fx_rom_read(0x14, (uint16_t)(0xD0BC + life)); }
+
 #endif

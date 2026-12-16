@@ -11,6 +11,7 @@
  */
 
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
 
 /*
  * @routine 04:9683 FxPushSet
@@ -339,7 +340,7 @@ void FxTimersProgram(void)
             } else {
                 if (!((uint16_t)(slot_life_after - 0x0020) & 0x8000)) {
                 } else {
-                    frame_byte = fx_rom_byte((uint16_t)(slot_life_after - 0x2F44));
+                    frame_byte = fx_particle_frame(slot_life_after);
                     fx_stb((uint16_t)(slot_ptr + 2), (uint8_t)frame_byte);
                 }
             }
@@ -407,7 +408,6 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
     uint16_t fxcar_0a;
     uint16_t screen_x;
     uint16_t screen_y;
-    uint16_t recip_ptr;
     uint16_t all_next_2;
     uint16_t particle_x;
     uint16_t particle_y;
@@ -441,7 +441,6 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
     uint16_t particle_flags;
     uint16_t screen_x_limit;
     uint16_t screen_y_limit;
-    uint16_t tail_recip_ptr;
     uint16_t x_major_next_x;
     uint16_t y_major_next_x;
     uint16_t depth_below_min;
@@ -510,8 +509,7 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                 }
                 if (in_front) {
                     in_front = 0;
-                    recip_ptr = (uint16_t)((uint16_t)(depth & ~1) - 0x7694);
-                    perspective_scale = fx_rom_word(recip_ptr);
+                                        perspective_scale = fx_depth_scale((uint16_t)(depth >> 1));
                     screen_center_x = fx_work.view_centre_x;
                     screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)rel_x * (int16_t)perspective_scale) >> 16) + screen_center_x);
                     screen_x_limit = fx_work.view_right;
@@ -547,8 +545,7 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                                 }
                                 if (tail_in_front) {
                                     tail_in_front = 0;
-                                    tail_recip_ptr = (uint16_t)((uint16_t)(tail_depth & ~1) - 0x7694);
-                                    tail_scale = fx_rom_word(tail_recip_ptr);
+                                                                        tail_scale = fx_depth_scale((uint16_t)(tail_depth >> 1));
                                     tail_center_x = fx_work.view_centre_x;
                                     tail_screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)tail_rel_x * (int16_t)tail_scale) >> 16) + tail_center_x);
                                     tail_x_limit = fx_work.view_right;

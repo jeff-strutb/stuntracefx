@@ -9,6 +9,7 @@
  */
 
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
 
 /*
  * @routine 01:C060 FxEffectsAge
@@ -215,30 +216,18 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
     uint16_t pixel_colour;
     uint16_t row_screen_y;
     uint16_t sample_row_y;
-    uint16_t time_doubled;
     uint16_t sample_y_slot;
     uint16_t rows_left_next;
     uint16_t sample_out_ptr;
-    uint16_t rows_entry_addr;
     uint16_t sample_row_slot;
-    uint16_t pattern_entry_addr;
-    uint16_t rows_entry_hi_addr;
-    uint16_t pattern_entry_hi_addr;
 
     fx_spill(stack);
     fx_work.turned_point[0] = x;
     fx_work.turned_point[1] = (uint16_t)(x - 8);
     sample_row_y = (uint16_t)(y - 8);
-    time_doubled = (uint16_t)(time + time);
     fx_romb(8);
-    at = 0xF92E;
-    pattern_entry_addr = (uint16_t)((uint16_t)(time_doubled + time_doubled) - 0x06D2);
-    pattern_entry_hi_addr = (uint16_t)(pattern_entry_addr + 1);
-    cols_ptr = fx_rom_word(pattern_entry_addr);
-    rows_entry_addr = (uint16_t)(pattern_entry_hi_addr + 1);
-    rows_entry_hi_addr = (uint16_t)(rows_entry_addr + 1);
-    rows_ptr = fx_rom_word(rows_entry_addr);
-    at = (uint16_t)(rows_entry_hi_addr + 1);
+    cols_ptr = fx_haze_pattern(time).cols;
+    rows_ptr = fx_haze_pattern(time).rows;
     rom_at = cols_ptr;
     at = rom_at;
     rows_left = 0x0010;
