@@ -9,6 +9,7 @@
 
 #include "data/race_tables.h"
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
 #include "fx/math/fx_tables.h"
 
 /*
@@ -2268,10 +2269,8 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
     uint16_t anchor_speed_z_x2;
     uint16_t anchor_speed_z_x4;
     uint16_t next_part_ptr_car;
-    uint16_t push_table_offset;
     uint16_t model_record_out_2;
     uint16_t push_variant_hi_ptr;
-    uint16_t push_table_offset_car;
     uint16_t push_variant_hi_ptr_car;
 
     fxcar_64 = fx_rec(car)->flags64;
@@ -2377,10 +2376,8 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             fx_romb(4);
             fx_table_bank = 0x04;
             param_push = fx_work.param_push;
-            fx_r14(0x9BC6);
-            push_table_offset = (uint16_t)(param_push - 0x643A);
-            push_variant_hi_ptr = (uint16_t)(push_table_offset + 1);
-            push_variant = fx_rom_word(push_table_offset);
+            push_variant = fx_push_variant(param_push);
+            push_variant_hi_ptr = (uint16_t)(0x9BC6 + param_push + 1); /* R14 */
             { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c, parts_2, flags40, quotient_2, place_y_out, high_words_hi_2, stack, push_variant); push_x_out_2 = r_.push_x_out; push_y_out_3 = r_.push_y_out; model_record_out = r_.model_record_out; };
             fx_unspill(stack);
             return (FxPartPullResult){push_x_out_2, push_y_out_3, model_record_out, push_variant_hi_ptr};
@@ -2436,10 +2433,8 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             fx_romb(4);
             fx_table_bank = 0x04;
             param_push_2 = fx_work.param_push;
-            fx_r14(0x9BC6);
-            push_table_offset_car = (uint16_t)(param_push_2 - 0x643A);
-            push_variant_hi_ptr_car = (uint16_t)(push_table_offset_car + 1);
-            push_variant_car = fx_rom_word(push_table_offset_car);
+            push_variant_car = fx_push_variant(param_push_2);
+            push_variant_hi_ptr_car = (uint16_t)(0x9BC6 + param_push_2 + 1); /* R14 */
             { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_2, parts_4, flags40_2, quotient_3, place_y_out_2, high_words_hi_3, stack, push_variant_car); push_x_out_4 = r_.push_x_out; push_y_out_5 = r_.push_y_out; model_record_out_2 = r_.model_record_out; };
             fx_unspill(stack);
             return (FxPartPullResult){push_x_out_4, push_y_out_5, model_record_out_2, push_variant_hi_ptr_car};
@@ -2595,7 +2590,6 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
     uint16_t param_grip_ahead;
     uint16_t param_grip_slide;
     uint16_t pitch_diff_index;
-    uint16_t push_table_index;
     uint16_t car_ground_kind_b;
     uint16_t car_slide_total_a;
     uint16_t car_slide_total_b;
@@ -3138,10 +3132,8 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                     fx_romb(4);
                     fx_table_bank = 0x04;
                     param_push = fx_work.param_push;
-                    fx_r14(0x9BC6);
-                    push_table_index = (uint16_t)(param_push - 0x643A);
-                    rom_at = (uint16_t)(push_table_index + 1);
-                    push_routine_addr = fx_rom_word(push_table_index);
+                    push_routine_addr = fx_push_variant(param_push);
+                    rom_at = (uint16_t)(0x9BC6 + param_push + 1); /* R14 */
                     { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_3, (uint16_t)(parts + push_point_y_offset), (uint16_t)(flags40_3 + push_point_z_offset), last_low_2, push_y, model_record, stack, push_routine_addr); push_y = r_.push_y_out; model_record = r_.model_record_out; };
                 }
                 param_bounce = fx_work.param_bounce;
@@ -3336,7 +3328,6 @@ FxWheelUpdateNoSlotResult FxWheelUpdateNoSlot(uint16_t entry_product_lo, uint16_
     uint16_t param_grip_ahead;
     uint16_t param_grip_slide;
     uint16_t pitch_diff_index;
-    uint16_t push_table_index;
     uint16_t car_ground_kind_b;
     uint16_t car_slide_total_a;
     uint16_t car_slide_total_b;
@@ -3646,9 +3637,7 @@ FxWheelUpdateNoSlotResult FxWheelUpdateNoSlot(uint16_t entry_product_lo, uint16_
             car_offset_z = fx_rec(car)->push_offset_z;
             fx_romb(4);
             param_push = fx_work.param_push;
-            fx_r14(0x9BC6);
-            push_table_index = (uint16_t)(param_push - 0x643A);
-            push_routine_addr = fx_rom_word(push_table_index);
+            push_routine_addr = fx_push_variant(param_push);
             FxPushAtVariant(fxpart_3c_3, (uint16_t)(parts + car_offset_y), (uint16_t)(flags40_2 + car_offset_z), last_low, y_row, model_record, stack, push_routine_addr);
         }
         param_bounce = fx_work.param_bounce;
@@ -4311,7 +4300,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t s1;
     uint16_t s2;
     uint16_t roll;
-    uint16_t count;
     uint16_t entry;
     uint16_t parts;
     uint16_t pitch;
@@ -4367,7 +4355,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t lift_base;
     uint16_t new_value;
     uint16_t old_world;
-    uint16_t entry_word;
     uint16_t force_233c;
     uint16_t fxcar_64_2;
     uint16_t fxcar_64_3;
@@ -4409,9 +4396,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t param_reverse;
     uint16_t speed_doubled;
     uint16_t spin_damp_abs;
-    uint16_t curve_low_byte;
-    uint16_t curve_ptr_next;
-    uint16_t entry_word_low;
     uint16_t hit_flags_26f2;
     uint16_t param_wheel_48;
     uint16_t segment_number;
@@ -4421,7 +4405,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t thrust_doubled;
     uint16_t car_state_flags;
     uint16_t course_followed;
-    uint16_t entry_copy_dest;
     uint16_t last_change_low;
     uint16_t last_product_hi;
     uint16_t last_product_lo;
@@ -4444,7 +4427,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t last_change_low_2;
     uint16_t last_change_low_3;
     uint16_t contact_force_side;
-    uint16_t entry_rom_ptr_next;
     uint16_t last_change_high_2;
     uint16_t last_change_high_3;
     uint16_t model_record_out_2;
@@ -4483,25 +4465,9 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
         fx_rec(car)->part_contacts = 0;
         fx_romb(9);
         entry = fx_rec(car)->entry;
-        rom_at_out = entry;
+        fx_car_params(entry);
+        rom_at_out = (uint16_t)(entry + FX_CAR_PARAMS_BYTES);
         fx_r14(rom_at_out);
-        entry_copy_dest = FX_AT(param_hit);
-        count = 0x0019;
-        for (;;) {
-            entry_word_low = fx_getb();
-            entry_rom_ptr_next = (uint16_t)(rom_at_out + 1);
-            entry_word = (uint16_t)((entry_word_low & 0xFF) | fx_rom_byte(entry_rom_ptr_next) << 8);
-            rom_at_out = (uint16_t)(entry_rom_ptr_next + 1);
-            fx_r14(rom_at_out);
-            fx_stw(entry_copy_dest, entry_word);
-            entry_copy_dest = (uint16_t)(entry_copy_dest + 2);
-            count = (uint16_t)(count - 1);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
         flags1c_4 = fx_rec(car)->flags1c;
         if ((0x0020 & flags1c_4) == 0) {
             if ((0x0010 & flags1c_4) == 0) {
@@ -4757,10 +4723,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             speed_3 = fx_rec(car)->speed;
             if (!(speed_3 & 0x8000)) {
                 for (;;) {
-                    curve_low_byte = fx_getb();
-                    curve_ptr_next = (uint16_t)(param_curve_a + 1);
-                    curve_speed_limit = (uint16_t)((curve_low_byte & 0xFF) | fx_rom_byte(curve_ptr_next) << 8);
-                    param_curve_a = (uint16_t)(curve_ptr_next + 1);
+                    curve_speed_limit = fx_rom_word(param_curve_a);
+                    param_curve_a = (uint16_t)(param_curve_a + 2);
                     fx_r14(param_curve_a);
                     if (curve_speed_limit == 0) {
                         curve_index = (uint16_t)(curve_index - 1);

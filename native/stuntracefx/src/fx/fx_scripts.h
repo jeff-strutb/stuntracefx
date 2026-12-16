@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 
+#include "fx/fx.h"
 #include "fx/fx_rt.h"
 
 /* A car's script in bank $09 (FxCarNew): the car's own words, its camera's points, then its parts' script
@@ -120,5 +121,41 @@ static inline FxCatchUp fx_catch_up(uint8_t level, uint16_t rank_gap)
 
 /* $04:C781: for each drive level, the factor a car's speed on a segment is scaled by */
 static inline uint16_t fx_drive_factor(uint8_t level) { return fx_rom_word((uint16_t)(0xC781 + 2 * level)); }
+
+/* The car tables in bank $09 (ROMBR = 9 chosen before). A car class's physics parameters (the car's +$6E): 25 words,
+   copied to FxWork's param_hit to param_jump as the car is stepped. */
+#define FX_CAR_PARAMS_BYTES 50
+
+static inline void fx_car_params(uint16_t at)
+{
+    fx_work.param_hit = fx_rom_word((uint16_t)(at + 0x00));
+    fx_work.param_push = fx_rom_word((uint16_t)(at + 0x02));
+    fx_work.param_bounce = fx_rom_word((uint16_t)(at + 0x04));
+    fx_work.param_thrust_boost = fx_rom_word((uint16_t)(at + 0x06));
+    fx_work.param_thrust = fx_rom_word((uint16_t)(at + 0x08));
+    fx_work.param_reverse = fx_rom_word((uint16_t)(at + 0x0A));
+    fx_work.param_wheel_drag = fx_rom_word((uint16_t)(at + 0x0C));
+    fx_work.param_turn_grip = fx_rom_word((uint16_t)(at + 0x0E));
+    fx_work.steer_rate = fx_rom_word((uint16_t)(at + 0x10));
+    fx_work.steer_rate2 = fx_rom_word((uint16_t)(at + 0x12));
+    fx_work.steer_max = fx_rom_word((uint16_t)(at + 0x14));
+    fx_work.steer_max2 = fx_rom_word((uint16_t)(at + 0x16));
+    fx_work.steer_back = fx_rom_word((uint16_t)(at + 0x18));
+    fx_work.param_grip_free = fx_rom_word((uint16_t)(at + 0x1A));
+    fx_work.param_grip_slide = fx_rom_word((uint16_t)(at + 0x1C));
+    fx_work.param_spin_damp = fx_rom_word((uint16_t)(at + 0x1E));
+    fx_work.param_lift = fx_rom_word((uint16_t)(at + 0x20));
+    fx_work.param_grip_side = fx_rom_word((uint16_t)(at + 0x22));
+    fx_work.param_grip_ahead = fx_rom_word((uint16_t)(at + 0x24));
+    fx_work.hit_scale = fx_rom_word((uint16_t)(at + 0x26));
+    fx_work.param_curve_a = fx_rom_word((uint16_t)(at + 0x28));
+    fx_work.param_curve_b = fx_rom_word((uint16_t)(at + 0x2A));
+    fx_work.param_speed_cap = fx_rom_word((uint16_t)(at + 0x2C));
+    fx_work.param_slide_limit = fx_rom_word((uint16_t)(at + 0x2E));
+    fx_work.param_jump = fx_rom_word((uint16_t)(at + 0x30));
+}
+
+/* $04:9BC6: the push variants, by fx_work.param_push (a byte offset) */
+static inline uint16_t fx_push_variant(uint16_t param_push) { return fx_rom_word((uint16_t)(0x9BC6 + param_push)); }
 
 #endif
