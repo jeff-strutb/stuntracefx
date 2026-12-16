@@ -12,6 +12,14 @@
 #include "fx/fx_scripts.h"
 #include "fx/math/fx_tables.h"
 
+/* a turn rate of less than $40 either way stops */
+static uint16_t rate_dead_zone(uint16_t rate)
+{
+    if (rate & 0x8000)
+        return ((uint16_t)(rate + 0x0040) & 0x8000) ? rate : 0;
+    return ((uint16_t)(rate - 0x0040) & 0x8000) ? 0 : rate;
+}
+
 /*
  * @routine 04:8FCA FxPhysicsProgram
  * WHAT IT DOES: A program the S-CPU starts once a race frame: steps
@@ -2783,7 +2791,6 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint1
 {
     uint16_t roll;
     uint16_t spin;
-    uint16_t count;
     uint16_t sides;
     uint16_t speed;
     uint16_t sum_a;
@@ -2796,20 +2803,13 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint1
     uint16_t x_part;
     uint16_t counted;
     uint16_t flags40;
-    uint16_t vel_ptr;
     uint16_t distance;
     uint16_t fxcar_64;
-    uint16_t vel_word;
-    uint16_t accel_ptr;
     uint16_t flags40_2;
     uint16_t fxpart_50;
     uint16_t speed_abs;
-    uint16_t accel_word;
     uint16_t old_word_52;
     uint16_t segment_out;
-    uint16_t turn_rate_a;
-    uint16_t turn_rate_b;
-    uint16_t turn_rate_c;
     uint16_t car_flags_2c;
     uint16_t clamped_spin;
     uint16_t rom_at_out_2;
@@ -2825,20 +2825,14 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint1
     uint16_t clamped_sum_b;
     uint16_t clamped_sum_c;
     uint16_t count_word_44;
-    uint16_t turn_rate_ptr;
     uint16_t vel_x_limited;
     uint16_t vel_y_limited;
     uint16_t vel_z_limited;
     uint16_t object_matrix_6;
     uint16_t object_matrix_7;
     uint16_t object_matrix_8;
-    uint16_t turn_rate_ptr_b;
-    uint16_t turn_rate_ptr_c;
     uint16_t vel_x_before_drag;
     uint16_t vel_z_before_drag;
-    uint16_t turn_rate_a_limited;
-    uint16_t turn_rate_b_limited;
-    uint16_t turn_rate_c_limited;
     uint16_t next_entry_end_ptr_2;
 
     sum_a = fx_work.hit[1];
@@ -2946,21 +2940,15 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint1
         vel_z_before_drag = fx_rec(car)->vel_z;
         fx_rec(car)->vel_z = (uint16_t)(vel_z_before_drag - fx_div2(fx_div2(fx_div2(vel_z_before_drag))));
     }
-    accel_ptr = FX_AT(hit);
-    vel_ptr = (uint16_t)(car + 0x002E);
-    count = 6;
-    for (;;) {
-        accel_word = fx_ldw(accel_ptr);
-        accel_ptr = (uint16_t)(accel_ptr + 2);
-        vel_word = fx_ldw(vel_ptr);
-        fx_stw(vel_ptr, (uint16_t)(accel_word + vel_word));
-        vel_ptr = (uint16_t)(vel_ptr + 2);
-        count = (uint16_t)(count - 1);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
+    {                                   /* the hit's push and turn ($2334-$233E) added to its velocity and turn rates */
+        FxRecord *r = fx_rec(car);
+
+        r->vel_x = (uint16_t)(fx_work.hit[0] + r->vel_x);
+        r->vel_y = (uint16_t)(fx_work.hit[1] + r->vel_y);
+        r->vel_z = (uint16_t)(fx_work.hit[2] + r->vel_z);
+        r->heading_rate = (uint16_t)(fx_work.spin[0] + r->heading_rate);
+        r->pitch_rate = (uint16_t)(fx_work.spin[1] + r->pitch_rate);
+        r->roll_rate = (uint16_t)(fx_work.spin[2] + r->roll_rate);
     }
     fxcar_64 = fx_rec(car)->flags64;
     if ((8 & fxcar_64) == 0) {
@@ -3012,51 +3000,9 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint1
                 fx_rec(car)->vel_y = vel_y_limited;
             }
         }
-        turn_rate_ptr = (uint16_t)(car + 0x0034);
-        turn_rate_a = fx_ldw(turn_rate_ptr);
-        turn_rate_ptr_b = (uint16_t)(turn_rate_ptr + 2);
-        turn_rate_a_limited = turn_rate_a;
-        if (turn_rate_a & 0x8000) {
-            if ((uint16_t)(turn_rate_a_limited + 0x0040) & 0x8000) {
-            } else {
-                turn_rate_a_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(turn_rate_a_limited - 0x0040) & 0x8000)) {
-            } else {
-                turn_rate_a_limited = 0;
-            }
-        }
-        fx_stw(turn_rate_ptr, turn_rate_a_limited);
-        turn_rate_b = fx_ldw(turn_rate_ptr_b);
-        turn_rate_ptr_c = (uint16_t)(turn_rate_ptr_b + 2);
-        turn_rate_b_limited = turn_rate_b;
-        if (turn_rate_b & 0x8000) {
-            if ((uint16_t)(turn_rate_b_limited + 0x0040) & 0x8000) {
-            } else {
-                turn_rate_b_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(turn_rate_b_limited - 0x0040) & 0x8000)) {
-            } else {
-                turn_rate_b_limited = 0;
-            }
-        }
-        fx_stw(turn_rate_ptr_b, turn_rate_b_limited);
-        turn_rate_c = fx_ldw(turn_rate_ptr_c);
-        turn_rate_c_limited = turn_rate_c;
-        if (turn_rate_c & 0x8000) {
-            if ((uint16_t)(turn_rate_c_limited + 0x0040) & 0x8000) {
-            } else {
-                turn_rate_c_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(turn_rate_c_limited - 0x0040) & 0x8000)) {
-            } else {
-                turn_rate_c_limited = 0;
-            }
-        }
-        fx_stw(turn_rate_ptr_c, turn_rate_c_limited);
+        fx_rec(car)->heading_rate = rate_dead_zone(fx_rec(car)->heading_rate);
+        fx_rec(car)->pitch_rate = rate_dead_zone(fx_rec(car)->pitch_rate);
+        fx_rec(car)->roll_rate = rate_dead_zone(fx_rec(car)->roll_rate);
     }
     vel_x = fx_rec(car)->vel_x;
     vel_y = fx_rec(car)->vel_y;
@@ -3105,7 +3051,6 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
 {
     uint16_t roll;
     uint16_t spin;
-    uint16_t count;
     uint16_t sides;
     uint16_t speed;
     uint16_t vel_x;
@@ -3114,10 +3059,8 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     uint16_t x_part;
     uint16_t counted;
     uint16_t flags40;
-    uint16_t vel_ptr;
     uint16_t distance;
     uint16_t fxcar_64;
-    uint16_t vel_word;
     uint16_t flags40_2;
     uint16_t fxpart_50;
     uint16_t speed_abs;
@@ -3125,17 +3068,9 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     uint16_t vel_y_raw;
     uint16_t vel_z_raw;
     uint16_t flip_timer;
-    uint16_t spin_ptr_x;
-    uint16_t spin_ptr_y;
-    uint16_t spin_ptr_z;
-    uint16_t spin_x_raw;
-    uint16_t spin_y_raw;
-    uint16_t spin_z_raw;
     uint16_t tilt_angle;
-    uint16_t impulse_ptr;
     uint16_t segment_out;
     uint16_t car_state_2c;
-    uint16_t impulse_word;
     uint16_t rom_at_out_2;
     uint16_t rom_at_out_3;
     uint32_t speed_prod_x;
@@ -3145,9 +3080,6 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     uint16_t vel_x_limited;
     uint16_t vel_y_limited;
     uint16_t vel_z_limited;
-    uint16_t spin_x_limited;
-    uint16_t spin_y_limited;
-    uint16_t spin_z_limited;
     uint16_t tilt_angle_abs;
     uint16_t object_matrix_6;
     uint16_t object_matrix_7;
@@ -3192,21 +3124,15 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
         vel_z_before_damp = fx_rec(car)->vel_z;
         fx_rec(car)->vel_z = (uint16_t)(vel_z_before_damp - fx_div2(fx_div2(fx_div2(vel_z_before_damp))));
     }
-    impulse_ptr = FX_AT(hit);
-    vel_ptr = (uint16_t)(car + 0x002E);
-    count = 6;
-    for (;;) {
-        impulse_word = fx_ldw(impulse_ptr);
-        impulse_ptr = (uint16_t)(impulse_ptr + 2);
-        vel_word = fx_ldw(vel_ptr);
-        fx_stw(vel_ptr, (uint16_t)(impulse_word + vel_word));
-        vel_ptr = (uint16_t)(vel_ptr + 2);
-        count = (uint16_t)(count - 1);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
+    {                                   /* the hit's push and turn ($2334-$233E) added to its velocity and turn rates */
+        FxRecord *r = fx_rec(car);
+
+        r->vel_x = (uint16_t)(fx_work.hit[0] + r->vel_x);
+        r->vel_y = (uint16_t)(fx_work.hit[1] + r->vel_y);
+        r->vel_z = (uint16_t)(fx_work.hit[2] + r->vel_z);
+        r->heading_rate = (uint16_t)(fx_work.spin[0] + r->heading_rate);
+        r->pitch_rate = (uint16_t)(fx_work.spin[1] + r->pitch_rate);
+        r->roll_rate = (uint16_t)(fx_work.spin[2] + r->roll_rate);
     }
     fxcar_64 = fx_rec(car)->flags64;
     if ((8 & fxcar_64) == 0) {
@@ -3258,51 +3184,9 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
                 fx_rec(car)->vel_y = vel_y_limited;
             }
         }
-        spin_ptr_x = (uint16_t)(car + 0x0034);
-        spin_x_raw = fx_ldw(spin_ptr_x);
-        spin_ptr_y = (uint16_t)(spin_ptr_x + 2);
-        spin_x_limited = spin_x_raw;
-        if (spin_x_raw & 0x8000) {
-            if ((uint16_t)(spin_x_limited + 0x0040) & 0x8000) {
-            } else {
-                spin_x_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(spin_x_limited - 0x0040) & 0x8000)) {
-            } else {
-                spin_x_limited = 0;
-            }
-        }
-        fx_stw(spin_ptr_x, spin_x_limited);
-        spin_y_raw = fx_ldw(spin_ptr_y);
-        spin_ptr_z = (uint16_t)(spin_ptr_y + 2);
-        spin_y_limited = spin_y_raw;
-        if (spin_y_raw & 0x8000) {
-            if ((uint16_t)(spin_y_limited + 0x0040) & 0x8000) {
-            } else {
-                spin_y_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(spin_y_limited - 0x0040) & 0x8000)) {
-            } else {
-                spin_y_limited = 0;
-            }
-        }
-        fx_stw(spin_ptr_y, spin_y_limited);
-        spin_z_raw = fx_ldw(spin_ptr_z);
-        spin_z_limited = spin_z_raw;
-        if (spin_z_raw & 0x8000) {
-            if ((uint16_t)(spin_z_limited + 0x0040) & 0x8000) {
-            } else {
-                spin_z_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(spin_z_limited - 0x0040) & 0x8000)) {
-            } else {
-                spin_z_limited = 0;
-            }
-        }
-        fx_stw(spin_ptr_z, spin_z_limited);
+        fx_rec(car)->heading_rate = rate_dead_zone(fx_rec(car)->heading_rate);
+        fx_rec(car)->pitch_rate = rate_dead_zone(fx_rec(car)->pitch_rate);
+        fx_rec(car)->roll_rate = rate_dead_zone(fx_rec(car)->roll_rate);
     }
     vel_x = fx_rec(car)->vel_x;
     vel_y = fx_rec(car)->vel_y;

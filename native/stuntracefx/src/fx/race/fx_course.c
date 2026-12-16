@@ -677,8 +677,8 @@ FxCarVelocityFromSegmentResult FxCarVelocityFromSegment(uint16_t in_scratch_4, u
         { FxVec3 v = FxAngleVector(pitch, (int16_t)in_scratch_4); vector_x = (uint16_t)v.x; vector_y = (uint16_t)v.y; vector_z = (uint16_t)v.z; };
         fx_rec(car_record)->vel_x = vector_x;
         fx_rec(car_record)->vel_y = vector_y;
-        course_followed_2 = (uint16_t)(car_record + 0x0032);
-        fx_stw(course_followed_2, vector_z);
+        fx_rec(car_record)->vel_z = vector_z;
+        course_followed_2 = (uint16_t)(car_record + offsetof(FxRecord, vel_z));     /* the chip's R1, carried on */
     } else {
     }
     return (FxCarVelocityFromSegmentResult){course_followed_2, in_scratch_4, in_scratch_5, rom_at};
