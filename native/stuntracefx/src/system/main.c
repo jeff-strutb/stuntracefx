@@ -127,8 +127,7 @@ int main(int argc, char **argv)
     game.init = init;
     game.update = update;
     game.draw = draw;
-    game.music.hz = 32040;
-    game.music.tick = music_tick;
+    game.music.mix = music_mix;
     game.music.queue_bytes = 4096;
     return nshvc_run(&game, argc, argv);
 }

@@ -5,6 +5,7 @@
  */
 #include <string.h>
 
+#include "audio/samples.h"
 #include "driver.h"
 #include "driver_sfx.h"
 #include "music.h"
@@ -30,7 +31,7 @@ typedef struct {
 
 static Queue queue[2];
 static uint8_t wire[4];                 /* what the game has on the four ports */
-static uint32_t samples;
+static uint32_t pass_left;              /* frames to the driver's next pass */
 static uint8_t paused;                  /* the pause screen: the sound silent, the driver held */
 
 /* Whether the echo on ports 0 and 1 answers what they now carry: a count of
@@ -138,15 +139,12 @@ void music_pass(void)
     driver_output();
 }
 
-/* 32,040 times a second: the driver's timer is 64 samples */
-void music_tick(void)
+/* The driver's pass, every 64 frames, and the messages from the game before it. */
+static void pass(void)
 {
     Message m;
     int q;
 
-    if (++samples < 64)
-        return;
-    samples = 0;
     while (nshvc_music_receive(&m, sizeof m)) {
         switch (m.kind) {
         case MESSAGE_BANK:              /* the driver starts: its ports read 0 and show 0 */
@@ -176,7 +174,6 @@ void music_tick(void)
             break;
         case MESSAGE_PAUSE:
             paused = m.value;
-            nshvc_sound_mute(paused);
             break;
         default:
             break;
@@ -184,6 +181,24 @@ void music_tick(void)
     }
     if (d.bank && !paused)
         music_pass();
+}
+
+void music_mix(float *lr, uint32_t frames)
+{
+    while (frames) {
+        uint32_t n;
+
+        if (!pass_left) {
+            pass();
+            pass_left = 64;
+        }
+        n = frames < pass_left ? frames : pass_left;
+        if (!paused)
+            synth_render(lr, n);
+        lr += 2 * n;
+        frames -= n;
+        pass_left -= n;
+    }
 }
 
 /* ---- the game thread ---- */
@@ -255,31 +270,6 @@ void music_pause(int on)
 static SoundBank banks[2];
 static int bank_in_use = -1;
 
-/* Each distinct sample is loaded once. */
-#define KNOWN_SAMPLES 1024
-static struct { uint64_t hash; nshvc_sample sample; } known[KNOWN_SAMPLES];
-static int known_count;
-
-static nshvc_sample sample_of(const uint8_t *data, uint32_t size, uint32_t loop)
-{
-    uint64_t h = 14695981039346656037ull ^ loop;
-    uint32_t i;
-    int k;
-    nshvc_sample sample;
-
-    for (i = 0; i < size; i++)
-        h = (h ^ data[i]) * 1099511628211ull;
-    for (k = 0; k < known_count; k++)
-        if (known[k].hash == h)
-            return known[k].sample;
-    sample = nshvc_sample_load(data, size, NSHVC_SAMPLE_BRR, loop);
-    if (known_count < KNOWN_SAMPLES) {
-        known[known_count].hash = h;
-        known[known_count].sample = sample;
-        known_count++;
-    }
-    return sample;
-}
 
 /*
  * The original's source $23 is 28 blocks at $FF00 that the driver rewrites
@@ -294,7 +284,7 @@ static nshvc_sample sample_of(const uint8_t *data, uint32_t size, uint32_t loop)
 #define NOISE_SHORT_BLOCKS 28
 static uint8_t noise_data[NOISE_LONG_BLOCKS * 9];
 
-static nshvc_sample noise_make(uint8_t header)
+static const SynthSample *noise_make(uint8_t header)
 {
     uint32_t blocks = (header & 2) ? NOISE_LONG_BLOCKS : NOISE_SHORT_BLOCKS;
     uint32_t b, at = 0;
@@ -312,7 +302,7 @@ static nshvc_sample noise_make(uint8_t header)
             noise_data[at++] = (uint8_t)((lfsr & 0xFF) | 0x11);
         }
     }
-    return sample_of(noise_data, at, 0);
+    return sample_decode(noise_data, at, 0);
 }
 
 /* The headers the bank's sound effects use: each script sets sample $23 and
@@ -326,7 +316,7 @@ static void noise_samples_make(SoundBank *b, const uint8_t *image)
         if (image[i] == 0xE3 && image[i + 1] == 0x23 && image[i + 2] == 0xFD) {
             uint8_t header = (uint8_t)(image[i + 3] & 0xFE);
 
-            if (!b->noise[header >> 1].id)
+            if (!b->noise[header >> 1])
                 b->noise[header >> 1] = noise_make(header);
         }
     }
@@ -344,7 +334,7 @@ void music_bank_fill(SoundBank *b, const uint8_t image[0x10000])
         uint16_t loop = (uint16_t)(image[BANK_SAMPLE_DIRECTORY + e * 4 + 2] | image[BANK_SAMPLE_DIRECTORY + e * 4 + 3] << 8);
         uint32_t size = 0;
 
-        memset(&b->samples[e], 0, sizeof b->samples[e]);
+        b->samples[e] = NULL;
         if (start < 0x200)
             continue;
         while ((uint32_t)start + size + 9 <= 0x10000 && size < 0x10000) {
@@ -355,7 +345,7 @@ void music_bank_fill(SoundBank *b, const uint8_t image[0x10000])
                 break;
         }
         if (size)
-            b->samples[e] = sample_of(image + start, size, loop >= start ? (uint32_t)(loop - start) : 0);
+            b->samples[e] = sample_decode(image + start, size, loop >= start ? (uint32_t)(loop - start) : 0);
     }
 }
 

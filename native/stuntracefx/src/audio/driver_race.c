@@ -5,6 +5,7 @@
  */
 #include <string.h>
 
+#include "audio/samples.h"
 #include "driver.h"
 #include "driver_sfx.h"
 
@@ -86,7 +87,7 @@ void driver_leave(void)
     int i;
 
     for (i = 0; i < DRIVER_VOICES; i++)
-        nshvc_voice_key_off((uint32_t)i);
+        synth_key_off(i);
     d.bank = NULL;
 }
 
@@ -726,14 +727,16 @@ static void channel_output(int x)
     r = (c->active && c->fade_count[1]) ? fade_volume(x, 1) : c->vol[1];
     r = volume_adjust(c, r);
     if ((int8_t)l != d.sent_left[x] || (int8_t)r != d.sent_right[x]) {
-        nshvc_voice_volume((uint32_t)x, (int8_t)l, (int8_t)r);
+        synth_gain(x, (int8_t)l / 128.0f, (int8_t)r / 128.0f);
         d.sent_left[x] = (int8_t)l;
         d.sent_right[x] = (int8_t)r;
     }
-    nshvc_voice_pitch((uint32_t)x, (uint16_t)(c->dsp_pitch & 0x3FFF));
+    synth_rate(x, (float)(c->dsp_pitch & 0x3FFF) / 4096.0f);
     d.voice[x].source = c->number;
     if (c->adsr1 != c->sent_adsr1 || c->adsr2 != c->sent_adsr2) {
-        nshvc_voice_adsr((uint32_t)x, c->adsr1 & 15, (c->adsr1 >> 4) & 7, c->adsr2 >> 5, c->adsr2 & 31);
+        SynthEnvelope e = envelope_from_rates(c->adsr1 & 15, (c->adsr1 >> 4) & 7, c->adsr2 >> 5, c->adsr2 & 31);
+
+        synth_envelope(x, &e);
         c->sent_adsr1 = c->adsr1;
         c->sent_adsr2 = c->adsr2;
     }

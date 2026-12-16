@@ -20,7 +20,7 @@ void music_stop(void);                          /* the driver leaves, and waits 
 void music_pause(int on);                       /* the pause screen: the sound silent and the driver held, or on again */
 
 /* audio thread */
-void music_tick(void);
+void music_mix(float *lr, uint32_t frames);     /* the engine's stream: the driver's passes and the synth */
 void music_pass(void);                          /* one 64-sample pass of the driver */
 
 #endif

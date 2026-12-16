@@ -11,7 +11,7 @@
 
 #include <stdint.h>
 
-#include "nshvc/nshvc.h"
+#include "audio/synth.h"
 
 /* where the driver's tables sit in the bank */
 enum {
@@ -29,8 +29,8 @@ enum {
 /* A song and its samples, prepared on the game thread and handed over whole. */
 typedef struct {
     uint8_t bytes[0x10000];
-    nshvc_sample samples[DRIVER_SAMPLES];
-    nshvc_sample noise[128];    /* source $23, by its block header's bits 1-7 */
+    const SynthSample *samples[DRIVER_SAMPLES];
+    const SynthSample *noise[128];      /* source $23, by its block header's bits 1-7 */
 } SoundBank;
 
 typedef struct {

@@ -6,6 +6,7 @@
  */
 #include <string.h>
 
+#include "audio/samples.h"
 #include "driver.h"
 #include "driver_sfx.h"
 
@@ -133,7 +134,7 @@ static void volume_send(const Voice *v, uint16_t pan)
     l = side_volume(v, pan, v->pan_flags & 0x80);
     r = side_volume(v, (uint16_t)(0x1400 - pan), v->pan_flags & 0x40);
     if (l != d.sent_left[i] || r != d.sent_right[i]) {
-        nshvc_voice_volume((uint32_t)i, l, r);
+        synth_gain(i, l / 128.0f, r / 128.0f);
         d.sent_left[i] = l;
         d.sent_right[i] = r;
     }
@@ -172,7 +173,7 @@ static void pitch_send(const Voice *v, uint16_t pitch)
     }
     product = (uint32_t)v->pitch_scale * shifted;
     if (!held_by_sfx())
-        nshvc_voice_pitch(d.current, (uint16_t)((product >> 8) & 0x3FFF));
+        synth_rate(d.current, (float)((product >> 8) & 0x3FFF) / 4096.0f);
 }
 
 /*
@@ -216,12 +217,11 @@ void driver_set_instrument(Voice *v, uint8_t instrument)
         d.noise_voices &= (uint8_t)~d.current_bit;
         v->source = number;
     }
-    if (adsr1 & 0x80) {
-        nshvc_voice_adsr(i, adsr1 & 15, (adsr1 >> 4) & 7, adsr2 >> 5, adsr2 & 31);
-    } else if (gain & 0x80) {
-        nshvc_voice_gain(i, (nshvc_gain_mode)((gain >> 5) & 7), gain & 31);
-    } else {
-        nshvc_voice_gain(i, NSHVC_GAIN_DIRECT, gain & 127);
+    {
+        SynthEnvelope e = (adsr1 & 0x80) ? envelope_from_rates(adsr1 & 15, (adsr1 >> 4) & 7, adsr2 >> 5, adsr2 & 31)
+                                         : envelope_from_byte(gain);
+
+        synth_envelope((int)i, &e);
     }
 }
 
@@ -258,6 +258,17 @@ static void note_on(Voice *v, uint8_t note)
     pitch_send(v, v->pitch);
 }
 
+/* The echo's settings to the synth: the delay in 16 ms steps, the rest of 128. */
+static void echo_send(uint8_t delay, int8_t feedback, int8_t left, int8_t right)
+{
+    float taps[8];
+    int i;
+
+    for (i = 0; i < 8; i++)
+        taps[i] = d.fir[i] / 128.0f;
+    synth_echo((uint32_t)(delay & 15) * 512, feedback / 128.0f, left / 128.0f, right / 128.0f, taps);
+}
+
 /* Echo delay: when it changes, the echo is silenced until the buffer has
    moved, so the settle count starts. */
 void driver_set_echo_delay(uint8_t delay)
@@ -272,8 +283,8 @@ void driver_set_echo_delay(uint8_t delay)
         d.sent_echo_left = d.sent_echo_right = d.sent_feedback = 0;
         d.sent_echo_voices = 0;
         d.dsp_delay = delay;
-        nshvc_echo(delay, 0, 0, 0, d.fir);
-        nshvc_echo_writes(0);
+        echo_send(delay, 0, 0, 0);
+        synth_echo_writes(0);
         d.sent_flg |= 0x20;
     }
 }
@@ -610,7 +621,7 @@ static void voice_tick(Voice *v)
         v->note_keyoff--;
         if ((v->note_keyoff == 0 || v->note_timer == 2) && !next_is_tie(v)) {
             if (!held_by_sfx())
-                nshvc_voice_key_off(d.current);
+                synth_key_off(d.current);
         }
     }
     if (v->slide_steps) {
@@ -912,7 +923,7 @@ void driver_output(void)
 
     for (i = 0; i < DRIVER_VOICES; i++)
         if (d.key_off & (1u << i))
-            nshvc_voice_key_off((uint32_t)i);
+            synth_key_off(i);
     if (d.noise_voices != d.sent_noise_voices || d.pitch_mod_voices != d.sent_mod_voices ||
         (settled && d.echo_voices != d.sent_echo_voices)) {
         if (settled)
@@ -920,24 +931,24 @@ void driver_output(void)
         d.sent_noise_voices = d.noise_voices;
         d.sent_mod_voices = d.pitch_mod_voices;
         for (i = 0; i < DRIVER_VOICES; i++)
-            nshvc_voice_options((uint32_t)i, (d.noise_voices >> i) & 1, (d.sent_echo_voices >> i) & 1, (d.pitch_mod_voices >> i) & 1);
+            synth_route(i, (d.noise_voices >> i) & 1, (d.sent_echo_voices >> i) & 1);
     }
     for (i = 0; i < DRIVER_VOICES; i++)
         if ((d.key_on & (1u << i)) && d.bank)
-            nshvc_voice_key_on((uint32_t)i, d.voice[i].source == 0x23 && s.noise_header ?
-                               d.bank->noise[s.noise_header >> 1] : d.bank->samples[d.voice[i].source]);
+            synth_key_on(i, d.voice[i].source == 0x23 && s.noise_header ?
+                         d.bank->noise[s.noise_header >> 1] : d.bank->samples[d.voice[i].source]);
     if (flg_ok && d.flg != d.sent_flg) {
         if ((d.flg ^ d.sent_flg) & 0x1F)
-            nshvc_sound_noise_rate(d.flg & 0x1F);
+            synth_noise_hz(noise_hz_of(d.flg & 0x1F));
         if ((d.flg ^ d.sent_flg) & 0x20)
-            nshvc_echo_writes(!(d.flg & 0x20));
+            synth_echo_writes(!(d.flg & 0x20));
         d.sent_flg = d.flg;
     }
     if (settled) {
         int8_t l = (int8_t)(d.echo_left >> 8), r = (int8_t)(d.echo_right >> 8), f = (int8_t)d.echo_feedback;
 
         if (l != d.sent_echo_left || r != d.sent_echo_right || f != d.sent_feedback || d.sent_delay != d.echo_delay || d.fir_dirty) {
-            nshvc_echo(d.echo_delay, f, l, r, d.fir);
+            echo_send(d.echo_delay, f, l, r);
             d.sent_echo_left = l;
             d.sent_echo_right = r;
             d.sent_feedback = f;
@@ -979,7 +990,7 @@ void driver_reset(void)
     driver_set_echo_delay(1);
     for (i = 0; i < DRIVER_VOICES; i++)
         d.voice[i].pitch = 0x0100;
-    nshvc_sound_volume(0x60, 0x60);
+    synth_volume(0x60 / 128.0f, 0x60 / 128.0f);
     d.tempo = 0x1000;
     d.key_off = 0xFF;
     d.sent_flg = 0;
