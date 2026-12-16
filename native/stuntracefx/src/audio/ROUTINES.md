@@ -4,8 +4,18 @@ Every `@routine` of the record's sound (`src/stuntracefx/audio`, 212 routines) a
 behaviour lives here, or why it has no counterpart, or why it is dead.
 
 How it was checked: routines tagged here carry their `@routine` line in the native file. The rest were placed by reading their record and the native
-function named. The behaviour of every driver path the three recordings reach (attract, a race, a battle) is shown by `native/checks/music_check`: all
-11,897 key-ons and every voice's pitch and volumes at the end of every pass match the original. Paths no recording reaches are named at the end.
+function named. The behaviour of every driver path the three recordings reach (attract, a race, a battle) was shown by `native/checks/music_check`
+before the sound left the engine's sound chip: all 11,897 key-ons and every voice's pitch and volumes at the end of every pass matched the original.
+That check drives the chip's voice calls and has not been moved to the game's own synth. Paths no recording reaches are named at the end.
+
+## How the sound is made now
+
+The game asks for sounds by name (`sound.h`: `sound_play`, `music_play`, `sound_slide`, `sound_skid` and the rest). The requests wait in two
+queues on the audio thread (`music.c`) and reach the rules as each tick's request, cue and two speeds (`s.port_in`), paced as the original's
+port handshake paced them. The rules (`driver_*.c`) drive the game's own synth (`synth.c`: decoded samples, envelopes, noise, echo, a Gaussian
+interpolation), which mixes into the engine's plain PCM stream (`nshvc_music.mix`, nativeshvc 6.24). The music has voices 0-7, each effect
+channel its own of 8-15; an effect still keys off the music voice of its number and holds its notes until it gives it back, as the original
+did by taking that voice.
 
 ## Dead (5)
 
@@ -24,7 +34,7 @@ The S-CPU's `SoundPortsSend` path for the direct bytes $10E2 and $10E3 is dead t
 | Routine | Why |
 |---|---|
 | 19:C301 SpcReload | The driver's own upload loop. A load here is an image built on the game thread and handed over whole (`sound.c`, `music.c` MESSAGE_STOP, MESSAGE_BANK) |
-| 19:C66C SpcDspWriteVoice, 19:C674 SpcDspWrite | DSP register writes become `nshvc_voice_*`, `nshvc_echo` and `nshvc_sound_*` calls where the value is made; a voice a sound effect holds is skipped by `held_by_sfx` |
+| 19:C66C SpcDspWriteVoice, 19:C674 SpcDspWrite | DSP register writes become `synth_*` calls where the value is made, on the music's voice or the effect channel's (`FX_VOICE`); the flags byte's noise clock and echo writes are set where the song asks; a music voice an effect holds plays no notes (`held_by_sfx`) |
 | 04:D788 ApuUploadNextByte | The upload stream's byte reader; the block lists are read from the cartridge image (`sound_upload_cart`) |
 | 04:D43C ApuPort1Send05, 04:D443 ApuSettleDelay | The command that sends the driver back to its loader, and time for the sound CPU to act; `sound_upload_begin` stops the driver and the image is ready in the same update |
 
@@ -33,7 +43,7 @@ The S-CPU's `SoundPortsSend` path for the direct bytes $10E2 and $10E3 is dead t
 | Routines | Native |
 |---|---|
 | 19:DAA3/1A:FCBB SpcVoiceMask, 19:DAB2/1A:FCCA SpcVoiceMaskNot | `voice_mask` and its complement where used |
-| 19:DB13/1A:FD2B SpcKeyOnVoice, 19:DB1D/1A:FD35 SpcKeyOffVoice | bits of `d.key_on`, `d.key_off` (`channel_key_on`, `sfx_take_voice`, `sfx_read`) |
+| 19:DB13/1A:FD2B SpcKeyOnVoice, 19:DB1D/1A:FD35 SpcKeyOffVoice | bits of `s.key_on`, `s.key_off` for the effects' voices (`channel_key_on`, `sfx_read`), `d.key_off` for the music voice an effect takes (`sfx_take_voice`) |
 | 19:DA99/1A:FCB1 SpcSfxMarkVoice | `sfx_take_voice` (`d.sfx_voices`) |
 | 19:D90E/1A:FAE2 SpcSfxActivate, 19:D914/1A:FAE8 SpcSfxLookup | `sfx_start_data` with `sfx_pointer` and `sfx_channel_for` |
 | 1A:FB56 SpcBSfxSide | `sfx_start_data` (`c->side`) |
@@ -47,7 +57,7 @@ The S-CPU's `SoundPortsSend` path for the direct bytes $10E2 and $10E3 is dead t
 
 | Routines | Native (`driver_*.c` unless named) |
 |---|---|
-| 19:C56E SpcPortExchange | `music.c` `port_exchange` |
+| 19:C56E SpcPortExchange | `music.c` `requests_take`: the rules get the tick's input directly; nothing is shown back |
 | 19:C682 SpcReadPatternWord | `pattern_read` |
 | 19:C840 SpcTrackRead | `track_read` |
 | 19:C84A SpcSetInstrument | `driver_set_instrument` |
@@ -103,9 +113,10 @@ The other 41 driver routines carry their `@routine` tag in `driver_music.c`, `dr
 
 ## The game side (37 in the record's audio files)
 
-All but the three in the "no counterpart" table carry their tag in `sound.c` or `sound_effects.c`. `SoundPortsSend` is split: the game's half in
-`sound.c` (`sound_frame`), the sends beside the driver in `music.c` (`ports_send`), because they wait on the driver's echo. They
-run every frame, not on the original's odd frames, and change a port only on an echo of what it carries.
+All but the three in the "no counterpart" table carry their tag in `sound.c` or `sound_effects.c`. The queue pushes are the named calls in
+`sound.c`; `PlayerSound*` and `PlayerHoldSound*` are `sound_skid`, `sound_scrape`, `sound_engine_rise` and `sound_slide`. `SoundPortsSend` is
+split: the game's half in `sound.c` (`sound_frame`), the release of requests at a frame's end beside the rules in `music.c` (`MESSAGE_FRAME`,
+`queue_take`): one of each queue a frame end that is not held, three frame ends after one is taken, the pace of the original's handshake.
 
 Sound parts of routines in other areas, converted here: RaceLoad (`RaceLoadSound`), RaceModeSetup (`RaceModeSetupPickSound`,
 `RaceModeSetupBattleSound`), SoftResetApu and SoftResetApuLong (`SoftResetApu`), SoftResetToBootWarm (`SoftResetToBootWarmSound`). The time bonus's push, which the original made in decimal mode and so

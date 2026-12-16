@@ -9,7 +9,7 @@
 
 | Touch | What it is | Sites | Replaced by |
 |---|---|---:|---|
-| `spc_rd`, `spc_wr`, `spc_wait_until` | SPC700 state | 1640 | nshvc_voice_*, nshvc_echo, nshvc_sound_* from the music code |
+| `spc_rd`, `spc_wr`, `spc_wait_until` | SPC700 state | 1640 | the game's own synth (`audio/synth.c`), mixed into nshvc_music.mix |
 | `DMAP0`, `DMA_`, `MDMAEN`, `A1B0`, `A1T0L`, `DAS0L`, `A1B1`, `BBAD0`, `BBAD1`, `DMAP1`, `A1B2`, `BBAD2`, `DMAP2`, `A1B3`, `A1B4`, `A1B5`, `BBAD3`, `BBAD4`, `BBAD5`, `DMAP3`, `DMAP4`, `DMAP5`, `A1T1L`, `A1B6`, `A1B7`, `A1T0H`, `A1T2L`, `A1T3L`, `A1T4L`, `A1T5L`, `BBAD6`, `BBAD7`, `DAS0H`, `DAS4L`, `DAS5L`, `DMAP6`, `DMAP7` | DMA | 388 | an object write: nshvc_tiles_write, nshvc_map_write_snes, nshvc_palette_write, nshvc_sprites_set |
 | `VMAIN`, `VMADDL`, `VMDATAL`, `VMADDH`, `VMDATAH` | video memory port | 187 | nshvc_tiles_write, nshvc_map_write_snes, nshvc_map_write |
 | `NMITIMEN`, `VTIMEL`, `HTIMEL`, `TIMEUP`, `VTIMEH`, `RDNMI`, `HTIMEH` | interrupts | 118 | gone: the work moves to update and draw; a raster change is nshvc_line |
@@ -20,7 +20,7 @@
 | `jump_routine` | the console connector | 72 | a direct C call; nshvc_game for the entry |
 | `CGWSEL`, `CGADSUB` | colour maths | 69 | nshvc_blend_set; by line the NSHVC_LINE_SUBTRACT group |
 | `CGDATA`, `CGADD` | palette port | 69 | nshvc_palette_write; by line NSHVC_LINE_PALETTE + index |
-| `APUIO0`, `APUIO1`, `APUIO2`, `APUIO3` | sound port | 65 | nshvc_music_send, read with nshvc_music_receive |
+| `APUIO0`, `APUIO1`, `APUIO2`, `APUIO3` | sound port | 65 | named requests (`audio/sound.h`), handed to the audio thread with nshvc_music_send |
 | `W12SEL`, `WOBJSEL`, `WBGLOG`, `WOBJLOG`, `W34SEL` | window use and logic | 60 | nshvc_windows.layer_use; by line NSHVC_LINE_WIN_USE + layer |
 | `OAMDATA`, `OAMADDL`, `OAMADDH`, `OAM` | sprite table port | 58 | nshvc_sprites_set |
 | `JOY1L`, `HVBJOY`, `JOY2L`, `JOYSER0`, `JOY1H`, `JOY2H`, `JOY3H`, `JOY3L`, `JOY4H`, `JOY4L`, `JOYSER1` | joypads | 56 | the nshvc_input given to update |
