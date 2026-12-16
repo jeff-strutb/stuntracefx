@@ -27,13 +27,13 @@
  */
 FxPushesApplyResult FxPushesApply(uint16_t push_x, uint16_t push_y, uint16_t push_amount, uint16_t rom_at)
 {
-    uint16_t push_out;
+    FxPush *push_out;
     uint16_t slot_counter;
 
     fx_romb(0);
     fx_table_bank = 0x00;
     fx_work.push_flags = 0;
-    push_out = FX_AT(push[5]);
+    push_out = &fx_work.push[1];
     slot_counter = 0;
     for (;;) {
         slot_counter = (uint16_t)(slot_counter + 1);
@@ -67,7 +67,7 @@ FxPushesApplyResult FxPushesApply(uint16_t push_x, uint16_t push_y, uint16_t pus
  * FxSumsPushWorld leaves them, R11 = $955E; S, Z from R10; the last RAM
  * address R10 (applied) or the push's last word read.
  */
-FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, uint16_t prior_flags_high, uint16_t rom_at)
+FxPushApplyResult FxPushApply(FxPush *push, uint16_t push_x, uint16_t push_y, uint16_t prior_flags_high, uint16_t rom_at)
 {
     uint16_t x;
     uint16_t z;
@@ -81,41 +81,31 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
     uint16_t normal_z;
     uint16_t push_turn;
     uint16_t push_flags;
-    uint16_t push_out_2;
     uint16_t push_x_out;
     uint16_t push_y_out;
     uint16_t push_amount;
     uint16_t turned_x_x2;
     uint16_t turned_z_x2;
-    uint16_t normal_y_ptr;
     uint16_t normal_y_ram;
-    uint16_t normal_z_ptr;
     uint16_t normal_z_ram;
-    uint16_t push_amount_ptr;
     uint16_t push_amount_raw;
     uint16_t push_flags_high;
     uint16_t push_flags_word;
-    uint16_t push_normal_ptr;
 
-    push_flags_word = fx_ldw(push);
-    push_amount_ptr = (uint16_t)(push + 2);
+    push_flags_word = push->flags;
     if (push_flags_word != 0) {
         push_flags_high = (uint16_t)(push_flags_word >> 8);
         if (push_flags_high == 0) {
-            push_amount_raw = fx_ldw(push_amount_ptr);
-            push_normal_ptr = (uint16_t)(push_amount_ptr + 2);
+            push_amount_raw = push->depth;
             if (!(push_amount_raw & 0x8000)) {
                 if ((uint16_t)((uint16_t)(0 - push_amount_raw) + 0x7D00) != 0) {
                     push_flags = fx_work.push_flags;
                     fx_work.push_flags = (push_flags | push_flags_word);
                     push_amount = (uint16_t)(push_amount_raw + push_amount_raw);
                     fx_work.push_amount = push_amount;
-                    sizes = fx_ldw(push_normal_ptr);
-                    normal_y_ptr = (uint16_t)(push_normal_ptr + 2);
-                    normal_y = fx_ldw(normal_y_ptr);
-                    normal_z_ptr = (uint16_t)(normal_y_ptr + 2);
-                    normal_z = fx_ldw(normal_z_ptr);
-                    push_out_2 = (uint16_t)(normal_z_ptr + 2);
+                    sizes = push->normal[0];
+                    normal_y = push->normal[1];
+                    normal_z = push->normal[2];
                     push_turn = fx_work.push_turn;
                     if (push_turn != 0) {
                         if (push_turn != 0x0040) {
@@ -156,18 +146,18 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
                     normal_y_ram = fx_work.slot_normal[1];
                     normal_z_ram = fx_work.slot_normal[2];
                     { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)sizes_2) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)normal_y_ram) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)push_amount * (int16_t)normal_z_ram) >> 16)); push_x_out = r_.push_x_out; push_y_out = r_.push_y_out; };
-                    return (FxPushApplyResult){1, push_out_2, push_x_out, push_y_out, push_amount, rom_at};
+                    return (FxPushApplyResult){1, push + 1, push_x_out, push_y_out, push_amount, rom_at};
                 } else {
-                    return (FxPushApplyResult){6, (uint16_t)(push_normal_ptr + 6), push_x, push_y, push_amount_raw, rom_at};
+                    return (FxPushApplyResult){6, push + 1, push_x, push_y, push_amount_raw, rom_at};
                 }
             } else {
-                return (FxPushApplyResult){6, (uint16_t)(push_normal_ptr + 6), push_x, push_y, push_amount_raw, rom_at};
+                return (FxPushApplyResult){6, push + 1, push_x, push_y, push_amount_raw, rom_at};
             }
         } else {
-            return (FxPushApplyResult){8, (uint16_t)(push_amount_ptr + 8), push_x, push_y, push_flags_high, rom_at};
+            return (FxPushApplyResult){8, push + 1, push_x, push_y, push_flags_high, rom_at};
         }
     } else {
-        return (FxPushApplyResult){8, (uint16_t)(push_amount_ptr + 8), push_x, push_y, prior_flags_high, rom_at};
+        return (FxPushApplyResult){8, push + 1, push_x, push_y, prior_flags_high, rom_at};
     }
 }
 

@@ -113,11 +113,11 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
     } else {
         push = 1;
     }
-    fx_work.push[0] = push;
-    fx_work.push[1] = push_amount;
-    fx_work.push[2] = normal_x_saved;
-    fx_work.push[3] = 0;
-    fx_work.push[4] = normal_z_saved;
+    fx_work.push[0].flags = push;
+    fx_work.push[0].depth = push_amount;
+    fx_work.push[0].normal[0] = normal_x_saved;
+    fx_work.push[0].normal[1] = 0;
+    fx_work.push[0].normal[2] = normal_z_saved;
     return (FxCollidePushResult){quotient, contact_ptr};
 }
 

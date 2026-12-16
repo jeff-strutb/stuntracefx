@@ -32,6 +32,16 @@ typedef struct {
 } FxParticle;
 #define FX_PARTICLES 20
 
+/* A push or contact slot: twenty at $23A4, ten bytes each. Slot 0 is the record's push (its on flags, amount and
+   direction); 1-19 the contact slots a collision fills (a face's flags, the high byte closing the slot; its depth,
+   $7D00 for none; its normal). */
+typedef struct {
+    uint16_t flags;
+    uint16_t depth;
+    uint16_t normal[3];
+} FxPush;
+#define FX_PUSH_SLOTS 20
+
 /* A haze effect: sixteen 6-byte slots at $2688 (render/effects.c) */
 typedef struct {
     uint8_t time;                               /* +0: counted down; 0 a free slot; the haze shape drawn */
@@ -520,7 +530,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t contact_force_side;
     uint16_t contact_force_up;
     uint8_t pad_23A2[0x0002];
-    uint16_t push[100];                     /* $23A4-$246B: the pushes, five words each (on, amount, x, y, z): the record push, then the pushes table (FX_PUSHES) */
+    FxPush push[FX_PUSH_SLOTS];             /* $23A4-$246B: the record's push, then the contact slots */
     uint16_t physics_on;                    /* $246C: the physics steps while not 0 */
     uint16_t physics_busy;
     uint16_t steps;                         /* $2470: counted up each physics step */
@@ -647,7 +657,7 @@ typedef struct { uint16_t course_followed; uint16_t result_speed; uint16_t segme
 typedef struct { uint16_t list_face; uint16_t quotient; uint16_t place_y_out; uint16_t model_record_out; uint16_t caller_scratch_back; uint16_t record_back; uint16_t rom_at_out; } FxCollideModelResult;
 typedef struct { uint16_t share_before; uint16_t place_y; } FxCollidePushResult;
 typedef struct { uint16_t contact; uint16_t contact_flag_out; } FxContactNoteResult;
-typedef struct { uint16_t next_slot_ptr; uint16_t push_x_out; uint16_t push_y_out; uint16_t model_record_out; uint16_t rom_at_out; } FxContactResolveResult;
+typedef struct { FxPush *next_slot_ptr; uint16_t push_x_out; uint16_t push_y_out; uint16_t model_record_out; uint16_t rom_at_out; } FxContactResolveResult;
 typedef struct { uint16_t any_touch; uint16_t depth; } FxContactsAnyTouchResult;
 typedef struct { uint16_t push_flags_out; uint16_t entry_product_lo; uint16_t push_y_out; uint16_t model_record_out; uint16_t rom_at_out; } FxContactsResolveResult;
 typedef struct { uint16_t words_1; uint16_t words_2; uint16_t words_3; uint16_t words_4; uint16_t rom_at; } FxCourseEntryReadResult;
@@ -682,7 +692,7 @@ typedef struct { uint16_t last_low; uint16_t y_row; uint16_t model_record_out; u
 typedef struct { uint16_t xor; uint16_t screen_position_x; uint16_t screen_position_y; } FxProjectPointResult;
 typedef struct { uint16_t screen_position_x; uint16_t screen_position_y; uint16_t size_1; uint16_t scale; } FxProjectScaledResult;
 typedef struct { uint16_t outcode_word; uint16_t screen_x; uint16_t screen_y; uint16_t exit_aux_a; uint16_t exit_aux_c; uint16_t exit_aux_b; } FxProjectVertexResult;
-typedef struct { uint16_t applied_skipped; uint16_t push_out; uint16_t place_x; uint16_t place_y; uint16_t push_flags_high_out; uint16_t rom_at_out; } FxPushApplyResult;
+typedef struct { uint16_t applied_skipped; FxPush *push_out; uint16_t place_x; uint16_t place_y; uint16_t push_flags_high_out; uint16_t rom_at_out; } FxPushApplyResult;
 typedef struct { uint16_t push_x_out; uint16_t push_y_out; uint16_t model_record; } FxPushAt1Result;
 typedef struct { uint16_t push_x; uint16_t push_y; uint16_t model_record; } FxPushAt2Result;
 typedef struct { uint16_t place_x; uint16_t place_y; uint16_t model_record; } FxPushAt4Result;
@@ -739,7 +749,7 @@ void FxClearScreenShort(void);
 FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t rom_at);
 FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record, uint16_t record);
 FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint16_t other);
-FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t contact_record, uint16_t rom_at);
+FxContactResolveResult FxContactResolve(FxPush *slot, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t contact_record, uint16_t rom_at);
 FxContactsAnyTouchResult FxContactsAnyTouch(uint16_t place_x);
 FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t contact_record, uint16_t rom_at);
 FxCourseEntryReadResult FxCourseEntryRead(uint16_t entry_address);
@@ -827,7 +837,7 @@ FxProjectPointResult FxProjectPoint(uint16_t point_x, uint16_t point_y, uint16_t
 void FxProjectPoints(uint16_t count_more, uint16_t points, uint16_t where_store);
 FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_positive, uint16_t size);
 FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux_a, uint16_t depth, uint16_t entry_aux_c, uint16_t entry_aux_b);
-FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, uint16_t prior_flags_high, uint16_t rom_at);
+FxPushApplyResult FxPushApply(FxPush *push, uint16_t push_x, uint16_t push_y, uint16_t prior_flags_high, uint16_t rom_at);
 FxPushAt1Result FxPushAt1(uint16_t push_x, uint16_t push_y, uint16_t push_z);
 FxPushAt2Result FxPushAt2(uint16_t point_x, uint16_t point_y, uint16_t point_z);
 FxPushAt4Result FxPushAt4(uint16_t point_x, uint16_t point_y, uint16_t point_z);

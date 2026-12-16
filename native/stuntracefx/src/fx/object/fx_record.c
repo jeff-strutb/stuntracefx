@@ -32,11 +32,11 @@ uint16_t FxPushSet(uint16_t amount)
     } else {
         push = 1;
     }
-    fx_work.push[0] = push;
-    fx_work.push[1] = amount;
-    fx_work.push[2] = 0;
-    fx_work.push[4] = 0;
-    fx_work.push[3] = 0x8100;
+    fx_work.push[0].flags = push;
+    fx_work.push[0].depth = amount;
+    fx_work.push[0].normal[0] = 0;
+    fx_work.push[0].normal[2] = 0;
+    fx_work.push[0].normal[1] = 0x8100;
     return push;
 }
 
