@@ -397,32 +397,6 @@ uint16_t race_ground_colour(int panel, float row)
     return band_line_colour(line);
 }
 
-/* Whether each window of the band table covers any of the screen: the
-   original's windows were the view's opening (or nothing), and with no
-   bezel the view is the whole screen, so a window of the view covers
-   everything and one of nothing covers nothing. */
-static void full_windows(nshvc_windows *w, int width)
-{
-    int band, line = 0, cover[2] = { 0, 0 }, i;
-
-    for (band = 0; band < WINDOW_BANDS_MAX && windows.band[band].lines && line < 224; band++) {
-        uint8_t c = windows.band[band].lines;
-        int repeat = c >= 0x81, n = repeat ? c - 0x80 : c, k;
-        const WindowEdges *e = windows.band[band].edges;
-
-        for (k = 0; k < n && line < 224; k++, line++) {
-            cover[0] |= e->left1 <= e->right1;
-            cover[1] |= e->left2 <= e->right2;
-            if (repeat)
-                e = window_edges_next(windows.band[band].edges, k + 1);
-        }
-    }
-    for (i = 0; i < 2; i++) {
-        w->w[i].left = cover[i] ? 0 : 1;
-        w->w[i].right = cover[i] ? width - 1 : 0;
-    }
-}
-
 /* A draw list as layer n, on the main screen. */
 static void list_layer(int n, nshvc_draw_list d)
 {
@@ -466,49 +440,35 @@ static void full_window_draw(void)
     nshvc_sprites_set(pic.sprites, 0, 0);
 }
 
-/* Two players in the whole window: each player's sky, hills and 3D in the
-   list on BG2; the boxes and the pieces in them in a list of their own on
-   BG1, over the 3D and under the sprites (race_two_boxes_list), with the
-   sprites' windows and colour maths, not BG1's: the race's lighting on the
-   3D never reaches them, the openings and closings that take the sprites
-   take them too (Jeff, 2026-12-16: "the HUD should always sit as the last
-   layer on the screen, not effected by 3d scene rendering"); the sprites
-   placed by player. Above and below, the second player's colours $E1-$E3,
-   colour 0 and fixed colour from its rectangle's first row, as the
-   original changed them at line 112. */
-static void full_two_draw(const ScreenShape *sh)
+/* Two players in the whole window: the game's own 2D and the 3D, two draw
+   lists in order: the HUD (race_two_boxes_list: each player's boxes and
+   readouts from the race's state, over a view the lighting shuts or the
+   opening's and closing's bands), then each player's sky, hills and 3D, lit
+   by player (race_light.c). No sprites, windows, colour maths or line
+   changes: the HUD never takes the 3D's lighting (Jeff, 2026-12-16: "the
+   HUD should always sit as the last layer on the screen, not effected by
+   3d scene rendering"), and each player's colours are its own, which the
+   original changed at line 112. */
+static void full_two_draw(void)
 {
-    static nshvc_sprite placed[128];
-    nshvc_windows w = pic.windows;
-    nshvc_blend b = pic.blend;
-    Background none;
-    int r;
+    static const nshvc_windows no_windows;
+    static const nshvc_blend no_blend;
+    nshvc_draw_list hud, scene;
 
-    memset(&none, 0, sizeof none);
     race_two_player_list();
-    list_layer(0, race_two_boxes_list());
-    layer_send(1, &pic.bg[1]);
-    layer_send(2, &none);
-    full_windows(&w, sh->width);
-    w.layer_use[0] = w.layer_use[4];
-    w.mask_main[0] = w.mask_main[4];
-    w.mask_sub[0] = w.mask_sub[4];
-    nshvc_windows_set(&w);
-    b.layers = (uint8_t)((pic.blend.layers & ~1) | (pic.blend.layers >> 4 & 1));
-    nshvc_blend_set(&b);
-    nshvc_palette_write(0, 256, pic.palette);
-    nshvc_sprites_show(1, 0);
-    sprites_place_two(placed, pic.sprites, pic.sprite_count);
-    nshvc_sprites_set(placed, pic.sprite_count, 0);
-    if (!screen_two_side()) {
-        int x, y, wd, ht;
-
-        screen_two_rect(1, &x, &y, &wd, &ht);
-        for (r = 0; r < 3; r++)
-            nshvc_line((uint32_t)y, (nshvc_line_field)(NSHVC_LINE_PALETTE + 0xE1 + r), pic.race.colours_kept[1][r]);
-        nshvc_line((uint32_t)y, (nshvc_line_field)(NSHVC_LINE_PALETTE + 0), pic.race.colour_0[1]);
-        nshvc_line((uint32_t)y, NSHVC_LINE_FIXED, pic.race.fixed[1]);
-    }
+    hud = race_two_boxes_list();
+    scene = pic.bg[1].draw_list;
+    race_light_two_scene(&scene);
+    nshvc_mode_set(1, 0, 0);
+    list_layer(0, hud);
+    list_layer(1, scene);
+    list_layer(2, (nshvc_draw_list){ 0 });
+    list_layer(3, (nshvc_draw_list){ 0 });
+    nshvc_windows_set(&no_windows);
+    nshvc_blend_set(&no_blend);
+    nshvc_palette_write(0, 256, pic.palette);   /* the 3D's own colours, through its indexed images */
+    nshvc_sprites_show(0, 0);
+    nshvc_sprites_set(pic.sprites, 0, 0);
 }
 
 static void draw_picture(void);
@@ -656,7 +616,7 @@ static void draw_picture(void)
     bands_overlay_off();                /* the bands' overlays only on the results' page (the race draws its own) */
     if (full) {
         if (pic.race.split)
-            full_two_draw(sh);
+            full_two_draw();
         else
             full_window_draw();
         return;

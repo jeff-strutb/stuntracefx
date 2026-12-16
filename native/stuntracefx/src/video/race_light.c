@@ -1,7 +1,7 @@
 /*
- * race_light.c: the one-player race's lighting, opening and closing in the
- * whole window, drawn by the game (Jeff, 2026-12-16: the 2D rewrite, "no
- * 'emulation-esque' code").
+ * race_light.c: the race's lighting, opening and closing in the whole
+ * window, one player's and two players' (at the end), drawn by the game
+ * (Jeff, 2026-12-16: the 2D rewrite, "no 'emulation-esque' code").
  *
  * The original lit the view with the console's colour maths in a window:
  * the fixed colour added to or taken off the 3D (BG1) and the sky and hills
@@ -128,15 +128,11 @@ typedef struct {
     int runs;
 } Light;
 
-static void light_take(Light *l, const ScreenShape *sh)
+/* the lighting by the window setup the picture's frame chose, with window 1 or 2 open (see the table above) */
+static void light_setup(Light *l, int open1, int open2)
 {
-    int open1 = race_window_open(0), open2 = race_window_open(1), r;
-    int32_t lines[224];
-
-    memset(l, 0, sizeof *l);
-    l->cover = pic.palette[0];
     if (windows.bands_state && !windows.bands_kind)
-        open1 = 0;                      /* the bands' rows instead (race_bands_draw) */
+        open1 = 0;                      /* the bands' rows instead (bands_draw, two_bands_draw) */
     switch (windows.setup_shown) {
     case 0:
         l->shut = open2;
@@ -158,6 +154,16 @@ static void light_take(Light *l, const ScreenShape *sh)
     }
     if (!l->shut)
         l->cover_way = 0;
+}
+
+static void light_take(Light *l, const ScreenShape *sh)
+{
+    int r;
+    int32_t lines[224];
+
+    memset(l, 0, sizeof *l);
+    l->cover = pic.palette[0];
+    light_setup(l, race_window_open(0), race_window_open(1));
     if (!(l->way || l->cover_way))
         return;
     /* the fixed colour, row by row from the level table's bands, else the frame's one colour; rows above and below
@@ -229,12 +235,15 @@ static uint16_t lit_colour(uint16_t c, uint16_t f, int way)
     return (uint16_t)out;
 }
 
+/* a rectangle of the picture's pixels lit one way by one colour (way 0 as it is) */
+typedef struct { float x0, y0, x1, y1; int way; uint16_t colour; } Patch;
+
 /*
  * List `src` lit: drawn into an image of w x h, the picture's pixels (any list's size is stretched over it, as over
- * the screen), then laid back a texel to a pixel in a list of that size through light.shade, a rectangle a run of
- * rows (`sy` pixels a screen row). Slot k keeps the image and the list (0 the 3D, 1 the sky).
+ * the screen), then laid back a texel to a pixel in a list of that size through light.shade, a rectangle a patch
+ * (the later over the earlier). Slot k keeps the image and the list (0 the 3D, 1 the sky).
  */
-static nshvc_draw_list lit_list(int k, nshvc_draw_list src, uint32_t w, uint32_t h, float sy, const Light *l)
+static nshvc_draw_list lit_list(int k, nshvc_draw_list src, uint32_t w, uint32_t h, const Patch *patch, int patches)
 {
     static nshvc_image image[2];
     static uint32_t image_w[2], image_h[2];
@@ -257,18 +266,31 @@ static nshvc_draw_list lit_list(int k, nshvc_draw_list src, uint32_t w, uint32_t
     memset(&m, 0, sizeof m);
     m.image = image[k];
     m.shader = shader;
-    m.inputs[0] = (float)l->way;
-    for (i = 0; i < l->runs; i++) {
-        uint16_t c = l->run[i].colour;
-        float y0 = i ? roundf((float)l->run[i].row0 * sy) : 0.0f;
-        float y1 = i == l->runs - 1 ? (float)h : roundf((float)l->run[i].row1 * sy);
+    for (i = 0; i < patches; i++) {
+        uint16_t c = patch[i].way ? patch[i].colour : 0;
 
+        m.inputs[0] = (float)patch[i].way;
         m.inputs[1] = (float)(c & 31);
         m.inputs[2] = (float)((c >> 5) & 31);
         m.inputs[3] = (float)((c >> 10) & 31);
-        quad(out[k], 0.0f, y0, (float)w, y1, 1, &m);
+        quad(out[k], patch[i].x0, patch[i].y0, patch[i].x1, patch[i].y1, 1, &m);
     }
     return out[k];
+}
+
+/* the picture's own pixels (the window's; headless, the screen's), whatever size of list draws into them, so each
+   texel is laid on its pixel */
+static void picture_size(const ScreenShape *sh, uint32_t *w, uint32_t *h)
+{
+    nshvc_display d = nshvc_display_info();
+
+    if (d.width > 0 && d.height > 0) {
+        *w = (uint32_t)d.width;
+        *h = (uint32_t)d.height;
+    } else {
+        *w = (uint32_t)sh->width;
+        *h = (uint32_t)sh->height;
+    }
 }
 
 /* the view shut: colour 0 (lit by row where the setup lights it) over the screen */
@@ -328,9 +350,11 @@ static void bands_draw(nshvc_draw_list hud, const ScreenShape *sh)
 void race_light_lists(nshvc_draw_list hud, nshvc_draw_list *scene, nshvc_draw_list *back)
 {
     const ScreenShape *sh = screen_shape();
+    static Patch patch[RUNS_MAX];
     Light l;
-    nshvc_display d;
     uint32_t w, h;
+    float sy;
+    int i;
 
     bands_draw(hud, sh);
     light_take(&l, sh);
@@ -341,17 +365,129 @@ void race_light_lists(nshvc_draw_list hud, nshvc_draw_list *scene, nshvc_draw_li
     }
     if (!l.way || !l.runs)
         return;
-    /* the images at the picture's own pixels (the window's; headless, the screen's), whatever size of
-       list draws into them, so each texel is laid on its pixel */
-    d = nshvc_display_info();
-    if (d.width > 0 && d.height > 0) {
-        w = (uint32_t)d.width;
-        h = (uint32_t)d.height;
-    } else {
-        w = (uint32_t)sh->width;
-        h = (uint32_t)sh->height;
+    picture_size(sh, &w, &h);
+    sy = (float)h / (float)sh->height;
+    for (i = 0; i < l.runs; i++) {
+        patch[i].x0 = 0.0f;
+        patch[i].x1 = (float)w;
+        patch[i].y0 = i ? roundf((float)l.run[i].row0 * sy) : 0.0f;
+        patch[i].y1 = i == l.runs - 1 ? (float)h : roundf((float)l.run[i].row1 * sy);
+        patch[i].way = l.way;
+        patch[i].colour = l.run[i].colour;
     }
-    *scene = lit_list(0, *scene, w, h, (float)h / (float)sh->height, &l);
+    *scene = lit_list(0, *scene, w, h, patch, l.runs);
     if (l.sky)
-        *back = lit_list(1, *back, w, h, (float)h / (float)sh->height, &l);
+        *back = lit_list(1, *back, w, h, patch, l.runs);
+}
+
+/* ---- two players ---- */
+
+/*
+ * Each player's lighting in the whole window, from the same window setup,
+ * by the window bands on its half of the original's lines (the first's 0 to
+ * 111, the second's 112 to 223: the bobs' and the gates' windows open on
+ * one view, WindowBandsTopView, BottomView) and in its own colours: the
+ * first the frame's fixed colour and colour 0, the second those the
+ * original took at the split (RaceVideoSplit2P: pic.race.fixed[1],
+ * colour_0[1]). Lit, the player's rectangle of the 3D (its sky and hills
+ * are in the same list) through light.shade; shut, the rectangle covered
+ * with its colour 0 (less its fixed colour where the setup takes it off).
+ * The opening's and closing's bands (WindowBandsAnimate) are black rows
+ * over the player's rectangle, its original view (144 x 80) stretched over
+ * it. The covers and bands go over the 3D and under the HUD, which takes
+ * none of it (race_two_boxes_list).
+ */
+static void two_take(int p, Light *l)
+{
+    int32_t l1[224], r1[224], l2[224], r2[224];
+    int line, open1 = 0, open2 = 0;
+    uint16_t c = p ? pic.race.fixed[1] : pic.blend.fixed_bgr15;
+
+    race_window_lines(l1, r1, l2, r2);
+    for (line = p ? 112 : 0; line < (p ? 224 : 112); line++) {
+        open1 |= l1[line] <= r1[line];
+        open2 |= l2[line] <= r2[line];
+    }
+    memset(l, 0, sizeof *l);
+    l->cover = p ? pic.race.colour_0[1] : pic.palette[0];
+    light_setup(l, open1, open2);
+    l->runs = 1;
+    l->run[0].colour = c;
+    if (!c)
+        l->way = l->cover_way = 0;      /* nothing added or taken off */
+}
+
+/* the opening's and closing's bands' rows on player p's view: black over its rectangle where window 1 holds */
+static void two_bands_draw(nshvc_draw_list list, int p)
+{
+    static const int view_x[2] = { 16, 96 }, view_y[2] = { 23, 127 };
+    int32_t l1[224], r1[224], l2[224], r2[224];
+    int line, end, x, y, w, h;
+
+    if (!windows.bands_state || windows.bands_kind)
+        return;
+    race_window_lines(l1, r1, l2, r2);
+    screen_two_rect(p, &x, &y, &w, &h);
+    for (line = view_y[p]; line < view_y[p] + 80; line = end) {
+        end = line + 1;
+        if (l1[line] > r1[line])
+            continue;
+        while (end < view_y[p] + 80 && l1[end] == l1[line] && r1[end] == r1[line])
+            end++;
+        quad(list, (float)x + view_to((float)l1[line], (float)view_x[p], (float)(view_x[p] + 144), (float)w),
+             (float)y + view_to((float)line, (float)view_y[p], (float)(view_y[p] + 80), (float)h),
+             (float)x + view_to((float)r1[line] + 1.0f, (float)view_x[p], (float)(view_x[p] + 144), (float)w),
+             (float)y + view_to((float)end, (float)view_y[p], (float)(view_y[p] + 80), (float)h), 0xFF000000u, NULL);
+    }
+}
+
+void race_light_two_cover(nshvc_draw_list list)
+{
+    int p;
+
+    for (p = 0; p < 2; p++) {
+        Light l;
+        int x, y, w, h;
+
+        two_take(p, &l);
+        screen_two_rect(p, &x, &y, &w, &h);
+        if (l.shut)
+            quad(list, (float)x, (float)y, (float)(x + w), (float)(y + h),
+                 argb_of(l.cover_way ? lit_colour(l.cover, l.run[0].colour, l.cover_way) : l.cover), NULL);
+        else
+            two_bands_draw(list, p);
+    }
+}
+
+void race_light_two_scene(nshvc_draw_list *scene)
+{
+    const ScreenShape *sh = screen_shape();
+    Patch patch[3];
+    uint32_t w, h;
+    int p, n = 1;
+    float sx, sy;
+
+    picture_size(sh, &w, &h);
+    sx = (float)w / (float)sh->width;
+    sy = (float)h / (float)sh->height;
+    memset(patch, 0, sizeof patch);
+    patch[0].x1 = (float)w;             /* the whole picture as it is, then each lit player's rectangle */
+    patch[0].y1 = (float)h;
+    for (p = 0; p < 2; p++) {
+        Light l;
+        int x, y, rw, rh;
+
+        two_take(p, &l);
+        if (l.shut || !l.way)
+            continue;
+        screen_two_rect(p, &x, &y, &rw, &rh);
+        patch[n].x0 = roundf((float)x * sx);
+        patch[n].y0 = roundf((float)y * sy);
+        patch[n].x1 = roundf((float)(x + rw) * sx);
+        patch[n].y1 = roundf((float)(y + rh) * sy);
+        patch[n].way = l.way;
+        patch[n++].colour = l.run[0].colour;
+    }
+    if (n > 1)
+        *scene = lit_list(0, *scene, w, h, patch, n);
 }

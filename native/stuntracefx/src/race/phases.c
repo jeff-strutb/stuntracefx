@@ -209,8 +209,8 @@ static void panel_line(int line)
         sprite_y_set(0x6C + line, 0x88);
     } else {
         sprite_y_set(0x24 + line, 0x28);
-        g.hud_lamp_lights = (uint8_t)(line + 1);   /* the one-player readouts' lamp (hud/race_readouts.c) */
     }
+    g.hud_lamp_lights = (uint8_t)(line + 1);   /* the readouts' lamps (hud/race_readouts.c, race_two_readouts.c) */
     panel_next_delay(0x32);
     sound_port0_push(0x49);
 }
@@ -257,8 +257,7 @@ void ResultsPanelSteps(void)
                 sprite_tile_set(0x24 + i, 0xA2);
             }
         }
-        if (!g.split_screen)
-            g.hud_lamp_go = 1;
+        g.hud_lamp_go = 1;
         panel_next_delay(0x32);
         sound_port0_push(0x4A);
         g.finish_mark = 0x01;

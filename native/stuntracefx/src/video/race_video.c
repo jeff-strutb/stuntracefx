@@ -21,6 +21,8 @@
 #include "system/state.h"
 #include "video/between.h"
 #include "video/picture.h"
+#include "video/race_hud.h"
+#include "video/race_light.h"
 #include "video/video.h"
 
 #include <stdio.h>
@@ -102,9 +104,6 @@ static uint8_t race_art_bytes[0x8000];
 static uint16_t frame_two_words[32 * 32];
 static uint8_t frame_two_bytes[0x4000];
 static int two_boxes_stale = 1;
-/* the race's sprite art by palette, for sprites drawn into the list */
-static nshvc_image sprite_atlas[8];
-static uint8_t sprite_atlas_made[8];
 static uint16_t backdrop_two_words[4][0x400];
 static uint16_t panel_words[0x400];
 static int two_images_stale = 1;
@@ -142,7 +141,6 @@ void race_art_write(unsigned character, const uint8_t *data, uint32_t bytes)
     video_tiles_write(race_video.tiles, character, data, bytes / 32u, NSHVC_TILES_PLANAR, bytes);
     video_copy(race_art_bytes + character * 32u, data, bytes);
     stale(&two_images_stale);
-    video_fill(sprite_atlas_made, 0, sizeof sprite_atlas_made);
 }
 
 /* The columns of the race art's character `character` that hold a pixel, as
@@ -1856,46 +1854,115 @@ static void two_boxes_build(void)
     two_boxes_stale = 0;
 }
 
-/* The race's sprite art in palette `pal`, 128 x 256: the sprite named n
-   (9 bits; 16 x 16 ones take n, n + 1, n + 16, n + 17) at column (n & 15)
-   * 8, row (n >> 4) * 8, as the sprites' characters are laid out. */
-static nshvc_image sprite_atlas_for(int pal)
+/* ---- the two-player HUD ---- */
+
+static const int two_box_x[2] = { 168, 8 }, two_box_y[2] = { 16, 120 };     /* each half's boxes, 80 x 96 */
+static const int two_view_x[2] = { 16, 96 }, two_view_y[2] = { 23, 127 };   /* each half's view, 144 x 80 */
+
+/* a glyph's centre in its half's boxes' 80 x 96 (rx, ry its top left there): 1 if it is in them, the HUD's */
+static int two_in_boxes(const HudGlyph *o, int *rx, int *ry)
 {
-    static uint8_t img[128 * 256];
-    int n;
+    int p = o->player & 1, size = o->size * 8;
 
-    pal &= 7;
-    if (sprite_atlas_made[pal])
-        return sprite_atlas[pal];
-    memset(img, 0, sizeof img);
-    for (n = 0; n < 512; n++) {
-        unsigned tile = n < 256 ? 0x200u + (unsigned)n : 0x300u + (unsigned)(n - 256);
+    *rx = o->x - two_box_x[p];
+    *ry = o->y - two_box_y[p];
+    return !o->behind && o->y >= 0 && o->y < 224 && *rx + size / 2 >= 0 && *rx + size / 2 < 80 && *ry + size / 2 >= 0 &&
+           *ry + size / 2 < 96;
+}
 
-        plot_tile(img, 128, 256, (n & 15) * 8, (n >> 4) * 8, race_art_bytes + tile * 32u, 4, 8 + pal, 0, 0);
-    }
-    if (!sprite_atlas[pal].id)
-        sprite_atlas[pal] = nshvc_image_create(128, 256, NSHVC_IMAGE_INDEXED);
-    nshvc_image_write(sprite_atlas[pal], img);
-    sprite_atlas_made[pal] = 1;
-    return sprite_atlas[pal];
+static int glyph_root(int *up, int i)
+{
+    while (up[i] != i)
+        i = up[i] = up[up[i]];
+    return i;
 }
 
 /*
- * Each player's four boxes over its 3D at their places and scale, and the
- * HUD's sprites inside them (digits, gauges, the map's dots) drawn with
- * them at the same scale, in the box their middle is in (the sprite layer
- * leaves these out: sprites_place_two). In a list of their own on BG1
- * (race_two_boxes_list), not the 3D's, so that the race's lighting windows
- * on the 3D never reach them (Jeff, 2026-12-16: "the HUD should always sit
- * as the last layer on the screen, not effected by 3d scene rendering").
+ * The readouts beside the boxes placed for the window (fullwindow.c's
+ * sprites_two did it for the sprites): those off the original's screen or
+ * off their half's rows (the first's 16 to 111, the second's 120 to 215)
+ * are left out, and those in the boxes' columns (drawn with the boxes). So
+ * are the 3D's (the start lamp) wholly outside the player's 144 x 80 view:
+ * the frame covered them. The HUD's move by piece (glyphs near each other,
+ * hud_text_near) to where screen_two_anchor puts the player's original
+ * view; the 3D's keep their place about the rectangle's middle. The count.
+ */
+static int two_hud_place(const HudGlyph *in, int n, HudGlyph *out)
+{
+    enum { MOST = 256 };
+    static int up[MOST], shown[MOST], x0[MOST], x1[MOST], y0[MOST], y1[MOST];
+    int i, b, k = 0;
+
+    n = n < MOST ? n : MOST;
+    for (i = 0; i < n; i++) {
+        const HudGlyph *o = &in[i];
+        int p = o->player & 1, s = o->size * 8, cx = o->x + s / 2, x = o->x, y = o->y;
+
+        up[i] = i;
+        shown[i] = !(y < 0 || y >= 224 || x + s <= 0 || x >= 256 || y + s <= two_box_y[p] || y >= two_box_y[p] + 96 ||
+                     (cx >= two_box_x[p] && cx < two_box_x[p] + 80) ||
+                     (o->behind && (x + s <= two_view_x[p] || x >= two_view_x[p] + 144 || y + s <= two_view_y[p] ||
+                                    y >= two_view_y[p] + 80)));
+        if (!shown[i])
+            continue;
+        for (b = 0; b < i; b++)
+            if (shown[b] && in[b].player == o->player && in[b].behind == o->behind &&
+                hud_text_near(in[b].x, in[b].x + in[b].size * 8, in[b].y, in[b].y + in[b].size * 8, x, x + s, y, y + s))
+                up[glyph_root(up, b)] = glyph_root(up, i);
+    }
+    for (i = 0; i < n; i++) {
+        x0[i] = y0[i] = 0x7FFF;
+        x1[i] = y1[i] = -0x7FFF;
+    }
+    for (i = 0; i < n; i++)
+        if (shown[i]) {
+            int r = glyph_root(up, i), s = in[i].size * 8;
+
+            x0[r] = in[i].x < x0[r] ? in[i].x : x0[r];
+            x1[r] = in[i].x + s - 1 > x1[r] ? in[i].x + s - 1 : x1[r];
+            y0[r] = in[i].y < y0[r] ? in[i].y : y0[r];
+            y1[r] = in[i].y + s - 1 > y1[r] ? in[i].y + s - 1 : y1[r];
+        }
+    for (i = 0; i < n; i++) {
+        int p = in[i].player & 1, r = glyph_root(up, i), rx, ry, rw, rh, dx, dy;
+
+        if (!shown[i])
+            continue;
+        out[k] = in[i];
+        screen_two_rect(p, &rx, &ry, &rw, &rh);
+        if (!in[i].behind) {
+            screen_two_anchor(p, x0[r] - two_view_x[p], x1[r] - two_view_x[p], y0[r] - two_view_y[p], y1[r] - two_view_y[p],
+                              &dx, &dy);
+            out[k].x = dx + in[i].x - two_view_x[p];
+            out[k].y = dy + in[i].y - two_view_y[p];
+        } else {
+            out[k].x = rx + rw / 2 + in[i].x - (two_view_x[p] + 72);
+            out[k].y = ry + rh / 2 + in[i].y - (two_view_y[p] + 40);
+        }
+        k++;
+    }
+    return k;
+}
+
+/*
+ * Each player's four boxes at their places and scale, the readouts in them
+ * (the time, the speed, the damage gauge, the map and its dots) drawn with
+ * them at the same scale, in the box their middle is in, and the readouts
+ * beside them (the boost row, the start lamp) placed by two_hud_place: the
+ * two-player HUD from the race's state (hud/race_two_readouts.c), no sprite
+ * table. In a list of its own over the 3D (race_two_boxes_list), so that
+ * the race's lighting never reaches it (Jeff, 2026-12-16: "the HUD should
+ * always sit as the last layer on the screen, not effected by 3d scene
+ * rendering").
  */
 static void two_full_boxes(nshvc_draw_list list)
 {
-    static const int box_x[2] = { 168, 8 }, box_y[2] = { 16, 120 };
-    int p, b, i;
+    static HudGlyph glyphs[256], placed[256];
+    int p, b, i, n, m;
 
     if (two_boxes_stale)
         two_boxes_build();
+    n = race_hud_two_readouts(glyphs, 256);
     for (p = 0; p < 2; p++) {
         float s = (float)screen_two_scale(p) / 256.0f;
 
@@ -1907,12 +1974,14 @@ static void two_full_boxes(nshvc_draw_list list)
             screen_two_box(p, b, &x, &y, &w, &h);
             image_quad_scaled(list, two_box_image[p], x, y, w, h, sx, sy, sw, sh, 0, 0);
         }
-        for (i = p ? 64 : 0; i < (p ? 128 : 64) && i < (int)pic.sprite_count; i++) {
-            const nshvc_sprite *o = &pic.sprites[i];
-            int size = o->width * 8, rx = o->x - box_x[p], ry = o->y - box_y[p], cx = rx + size / 2, cy = ry + size / 2;
+        for (i = 0; i < n; i++) {
+            const HudGlyph *o = &glyphs[i];
+            int size = o->size * 8, rx, ry, cx, cy;
 
-            if (o->priority != 3 || o->y < 0 || o->y >= 224 || cx < 0 || cx >= 80 || cy < 0 || cy >= 96)
+            if (o->player != p || !two_in_boxes(o, &rx, &ry))
                 continue;
+            cx = rx + size / 2;
+            cy = ry + size / 2;
             for (b = 0; b < 4; b++) {
                 int sx, sy, sw, sh;
                 float x, y, w, h;
@@ -1921,17 +1990,14 @@ static void two_full_boxes(nshvc_draw_list list)
                 if (cx < sx || cx >= sx + sw || cy < sy || cy >= sy + sh)
                     continue;
                 screen_two_box(p, b, &x, &y, &w, &h);
-                {
-                    unsigned name = sprite_name_of(o);
-
-                    image_quad_scaled(list, sprite_atlas_for(o->palette), x + (float)(rx - sx) * s, y + (float)(ry - sy) * s,
-                                      (float)size * s, (float)size * s, (int)(name & 15) * 8, (int)(name >> 4) * 8,
-                                      size, size, o->hflip, o->vflip);
-                }
+                race_hud_glyph_draw(list, o, x + (float)(rx - sx) * s, y + (float)(ry - sy) * s, s);
                 break;
             }
         }
+        race_hud_glyphs_end();          /* before the next half's boxes */
     }
+    m = two_hud_place(glyphs, n, placed);
+    race_hud_glyphs_draw(list, placed, m);
 }
 
 /* What goes behind the 3D in its list: one player the frame and panels;
@@ -1979,6 +2045,7 @@ nshvc_draw_list race_two_boxes_list(void)
     if (!list.id)
         list = nshvc_draw_list_create();
     nshvc_draw_list_clear(list, (uint32_t)sh->width, (uint32_t)sh->height);
+    race_light_two_cover(list);         /* a view shut, or the opening's and closing's bands: over the 3D, under the HUD */
     boxes_list_drawing = 1;
     two_full_boxes(list);
     boxes_list_drawing = 0;
