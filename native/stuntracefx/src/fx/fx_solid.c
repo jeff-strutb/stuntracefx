@@ -166,11 +166,6 @@ static uint8_t hi, tex_bank, tex_nib;
 static uint16_t tex_base;
 static float pos[3], view[3][3], scale;
 
-static uint16_t word(uint16_t a)
-{
-    return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
-}
-
 /* the output's pixels a picture pixel: how fine a solid's round must be */
 static float output_focal(void)
 {
@@ -204,7 +199,7 @@ void fx_solid_object(uint16_t shape, uint16_t record)
     far_index = fx_far_record_number(record);
     far_slot = record;
     record = fx_far_original(record);   /* in a far or parked pass, the near record the slot holds */
-    record_index = !record || (uint16_t)(record - 0x0AAA) % 30u ? -1 : (int)((uint16_t)(record - 0x0AAA) / 30u);
+    record_index = !record || (uint16_t)(record - FX_DRAW_RECORDS_AT) % 30u ? -1 : (int)((uint16_t)(record - FX_DRAW_RECORDS_AT) / 30u);
     for (i = 0; i < N(solids); i++)
         if (solids[i].shape == shape)
             object = &solids[i];
@@ -269,7 +264,7 @@ void fx_solid_begin(void)
         /* the record's +$16: the eye's anim word, from the slot being drawn, which holds the
            eye's own record: the near record's place holds another object's once the merged
            pass has filled the slots in depth order */
-        look = word((uint16_t)(far_slot + 0x16));
+        look = fx_draw_record(far_slot)->materials;
         switch (look) {
         case 0x9AAF: face = eye_plain, nface = N(eye_plain); break;
         case 0x9AB1: face = eye_startled, nface = N(eye_startled); break;

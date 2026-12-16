@@ -18,12 +18,11 @@ static inline void fx16_set(uint16_t a, uint16_t v)
     fx_ram[(uint16_t)(a + 1)] = (uint8_t)(v >> 8);
 }
 
-/* The chip's RAM the main CPU still reaches by place: a program's result,
-   the frame's draw records and the noise program's ramp. The words it
+/* The chip's RAM the main CPU still reaches by place: a program's result
+   and the noise program's ramp. The words it
    exchanges with the chip are FxWork's fields (fx.h). */
 enum {
     FXIN_ANGLE_RESULT = 0x0040,         /* the program $01:81E3's result */
-    FXIN_RECORDS = 0x0AAA,              /* the frame's records, 30 bytes each */
     FXIN_RAMP = 0x3C00,                 /* the noise program's eight-word ramp */
 };
 

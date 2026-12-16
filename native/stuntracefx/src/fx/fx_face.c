@@ -166,8 +166,7 @@ void fx_face_object(uint16_t record)
     int in_view = 0, j, k;
 
     object_now.known = 0;
-    object_now.chip_z = record ? ldexp((int16_t)(fx_ram[(uint16_t)(record + 0x14)] | fx_ram[(uint16_t)(record + 0x15)] << 8),
-                                      fx_far_shift()) : 0;     /* its view-space Z, as fx_ground.c reads a record's */
+    object_now.chip_z = record ? ldexp((int16_t)fx_draw_record(record)->z, fx_far_shift()) : 0;     /* its view-space Z, as fx_ground.c reads a record's */
     seat_now.car = 0;
     seat_now.tyre = 0;
     {

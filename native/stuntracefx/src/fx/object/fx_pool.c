@@ -64,12 +64,14 @@ void fx_save(FxSaved *s)
 {
     memcpy(s->ram, fx_ram, sizeof s->ram);
     s->pool = fx_pool;
+    s->work = fx_work;
 }
 
 void fx_restore(const FxSaved *s)
 {
     memcpy(fx_ram, s->ram, sizeof s->ram);
     fx_pool = s->pool;
+    fx_work = s->work;
 }
 
 /*

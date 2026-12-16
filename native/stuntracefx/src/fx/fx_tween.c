@@ -132,8 +132,8 @@ void fx_angle_record(uint16_t record)
     unsigned i;
 
     record = fx_far_original(record);   /* in a far or parked pass, the near record the slot holds (0: none) */
-    i = (uint16_t)(record - 0x0AAA) / 30u;
-    if (!fractions_on || !record || (uint16_t)(record - 0x0AAA) % 30u || i >= 64) {
+    i = (uint16_t)(record - FX_DRAW_RECORDS_AT) / 30u;
+    if (!fractions_on || !record || (uint16_t)(record - FX_DRAW_RECORDS_AT) % 30u || i >= 64) {
         current_frac[0] = current_frac[1] = current_frac[2] = 0;
         return;
     }
@@ -192,7 +192,7 @@ static void records_between(const FxSaved *was, const FxSaved *end, float t)
     uint16_t rec;
     int n;
 
-    for (rec = ((const FxWork *)(const void *)end->ram)->records, n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rec_in(end, rec)->all_next, n++) {
+    for (rec = end->work.records, n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rec_in(end, rec)->all_next, n++) {
         const FxRecord *w = rec_in(was, rec), *e = rec_in(end, rec);
         FxRecord *r = fx_rec(rec);
         uint16_t part;

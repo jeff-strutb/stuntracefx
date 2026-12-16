@@ -57,8 +57,10 @@ void GsuParamsFromDp(void)
  */
 void GsuRecordsUpload(void)
 {
+    unsigned n = g.frame_record_count < FX_DRAW_RECORDS ? g.frame_record_count : FX_DRAW_RECORDS;
+
     fx_work.frame_record_count = g.frame_record_count;
-    memcpy(&fx_ram[FXIN_RECORDS], g.frame_records, (size_t)g.frame_record_count * 30u);
+    memcpy(fx_work.draw_records, g.frame_records, n * sizeof(FxDrawRecord));
 }
 
 /*

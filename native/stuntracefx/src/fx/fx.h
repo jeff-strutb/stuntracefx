@@ -256,7 +256,7 @@ _Static_assert(offsetof(FxRecord, child) == 0x12 && offsetof(FxRecord, pos_x) ==
 _Static_assert(offsetof(FxContact, other) == 0x0C && offsetof(FxContact, flags) == 0x10, "FxContact's offsets");
 
 
-/* A draw record: the main CPU's for each object of the frame, 30 bytes each at $0AAA (FXIN_RECORDS, GsuRecordsUpload),
+/* A draw record: the main CPU's for each object of the frame, 30 bytes each at $0AAA (GsuRecordsUpload),
    linked by depth from fx_work.draw_list (the sort's, fx/render/sort.c). */
 typedef struct {
     uint16_t next;                              /* +$00: the next by depth, 0 at the end */
@@ -278,7 +278,8 @@ typedef struct {
     uint8_t tex_u, tex_v;                       /* +$1C, +$1D: its texture's offsets; a sprite's y offset at +$1C */
 } FxDrawRecord;
 _Static_assert(sizeof(FxDrawRecord) == 30, "a draw record is 30 bytes");
-#define fx_draw_record(h) ((FxDrawRecord *)(void *)&fx_ram[(uint16_t)(h)])
+#define FX_DRAW_RECORDS_AT 0x0AAA                /* the first draw record's handle */
+#define FX_DRAW_RECORDS 49
 
 /*
  * The record pools: the original's first-fit allocator over the chip's RAM from $1098 (the first pool, $CD8 bytes)
@@ -340,17 +341,6 @@ static inline FxRecord *fx_rec(uint16_t h) { return fx_pool_rec(&fx_pool, h, fx_
 static inline FxContact *fx_contact(uint16_t h) { return fx_pool_contact(&fx_pool, h, fx_ram); }
 #endif
 
-/* The Super FX's state kept whole and put back (fx_tween.c's steps, the far and ground passes): its RAM and pools */
-typedef struct {
-    _Alignas(16) uint8_t ram[0x20000];
-    FxPool pool;
-} FxSaved;
-void fx_save(FxSaved *s);
-void fx_restore(const FxSaved *s);
-static inline const FxRecord *fx_saved_rec(const FxSaved *s, uint16_t h)
-{
-    return fx_pool_rec((FxPool *)(void *)&s->pool, h, (uint8_t *)(void *)s->ram);
-}
 
 /*
  * The chip's working words by name (PLAN.md, stage 5, "The Super FX state", step 3): the words the main CPU and the
@@ -501,7 +491,8 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t depth_slots[11];               /* $07B0-$07C5: the depths command $10 sorts */
     uint8_t face_marks[256];                /* $07C6-$08C5: the model flags (bit 7), each triangle's facing */
     uint8_t pad_08C6[0x01E4];
-    uint8_t pad_0AAA[0x05E0];
+    FxDrawRecord draw_records[FX_DRAW_RECORDS];   /* $0AAA-$1067: the frame's draw records */
+    uint8_t pad_1068[0x0022];
     uint16_t material_override;             /* $108A: a material table used for the default one when not 0 (nothing writes it) */
     uint16_t not_menu;                      /* $108C: 0 for the course menu's view, else the players' */
     uint16_t step_frames;                   /* $108E: the frames of the last step */
@@ -657,7 +648,37 @@ _Static_assert(offsetof(FxWork, unused_12) == 0x0012
                && offsetof(FxWork, screen_points) == 0x04E4
                && offsetof(FxWork, model_queue) == 0x0788
                && offsetof(FxWork, face_marks) == 0x07C6
+               && offsetof(FxWork, draw_records) == 0x0AAA
                && offsetof(FxWork, weather) == 0x2B94, "FxWork's places");
+
+/* A draw record by its handle, its place in the chip's RAM ($0AAA + 30 each); a handle that names none reads and
+   keeps zeros */
+static inline FxDrawRecord *fx_draw_record(uint16_t h)
+{
+    static FxDrawRecord none;
+    uint16_t d = (uint16_t)(h - FX_DRAW_RECORDS_AT);
+
+    if (d % sizeof(FxDrawRecord) == 0 && d / sizeof(FxDrawRecord) < FX_DRAW_RECORDS)
+        return &fx_work.draw_records[d / sizeof(FxDrawRecord)];
+    none = (FxDrawRecord){0};
+    return &none;
+}
+
+/* The Super FX's state kept whole and put back (fx_tween.c's steps, the far and ground passes): its RAM and pools */
+typedef struct {
+    _Alignas(16) uint8_t ram[0x20000];
+    FxPool pool;
+    FxWork work;
+} FxSaved;
+void fx_save(FxSaved *s);
+void fx_restore(const FxSaved *s);
+static inline const FxRecord *fx_saved_rec(const FxSaved *s, uint16_t h)
+{
+    return fx_pool_rec((FxPool *)(void *)&s->pool, h, (uint8_t *)(void *)s->ram);
+}
+
+/* the handle of draw record i */
+static inline uint16_t fx_draw_handle(unsigned i) { return (uint16_t)(FX_DRAW_RECORDS_AT + i * sizeof(FxDrawRecord)); }
 
 /* A model's point by its six-byte step from $0340: the view points, then from FX_VIEW_POINTS the projected ones (a
    projected point j is FX_VIEW_POINTS + j, j a signed byte for the facing command), as the chip's lists ran on into
