@@ -6,6 +6,9 @@
  * C: src/stuntracefx/gsu/fx_init.c.
  */
 
+#include <stddef.h>
+#include <string.h>
+
 #include "fx/fx.h"
 
 /*
@@ -25,8 +28,6 @@
  */
 void FxInit(void)
 {
-    uint16_t count;
-    uint16_t clear_ptr;
     uint16_t ram_test_w;
 
     fx_work.text_notice = 0;
@@ -37,18 +38,7 @@ void FxInit(void)
     } else {
         fx_work.ram_fault = 0x000F;
     }
-    clear_ptr = FX_POOL_FIRST;
-    count = 0x0B2C;
-    for (;;) {
-        fx_stw(clear_ptr, 0);
-        count = (uint16_t)(count - 1);
-        clear_ptr = (uint16_t)(clear_ptr + 2);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
-    }
+    memset(fx_work.pools, 0, offsetof(FxWork, ram_fault) - offsetof(FxWork, pools));    /* $0B2C words from $1098 */
     fx_work.init_2636 = 0x0100;
     fx_work.points_frame = 0xFFFF;
     fx_work.points_model = 0xFFFF;

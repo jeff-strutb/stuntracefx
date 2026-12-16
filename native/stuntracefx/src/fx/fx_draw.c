@@ -23,6 +23,7 @@
 #include "video/video.h"
 
 _Alignas(16) uint8_t fx_ram[0x20000];
+FxWork fx_work;
 FxState fxs;
 
 /*
@@ -441,10 +442,10 @@ int fx_draw_step_picture(int panel)
    also the zoom's. */
 static void horizon_of_view(Recording *r)
 {
-    double nx = (int16_t)(fx_ram[0x00EA] | fx_ram[0x00EB] << 8) / 32768.0;
-    double ny = (int16_t)(fx_ram[0x00EC] | fx_ram[0x00ED] << 8) / 32768.0;
-    double nz = (int16_t)(fx_ram[0x00EE] | fx_ram[0x00EF] << 8) / 32768.0;
-    double cx = (int16_t)(fx_ram[0x0034] | fx_ram[0x0035] << 8), cy = (int16_t)(fx_ram[0x0036] | fx_ram[0x0037] << 8);
+    double nx = (int16_t)fx_work.object_matrix[3] / 32768.0;
+    double ny = (int16_t)fx_work.object_matrix[4] / 32768.0;
+    double nz = (int16_t)fx_work.object_matrix[5] / 32768.0;
+    double cx = (int16_t)fx_work.view_centre_x, cy = (int16_t)fx_work.view_centre_y;
 
     r->zoom_x = (float)(cx + r->ox);
     r->zoom_y = (float)(cy + r->oy);
@@ -1381,7 +1382,7 @@ static void quad(nshvc_image image, int x0, int x1, int y0, int y1, double u0, d
 
         fx_face_view_rect(&vl, &vr, &vt_, &vb_);
         if (sprite_map.fixed && zoom != 1.0f) {
-            double zx = (int16_t)(fx_ram[0x0034] | fx_ram[0x0035] << 8), zy = (int16_t)(fx_ram[0x0036] | fx_ram[0x0037] << 8);
+            double zx = (int16_t)fx_work.view_centre_x, zy = (int16_t)fx_work.view_centre_y;
 
             cx = zx + (cx - zx) * zoom;
             cy = zy + (cy - zy) * zoom;
@@ -1678,14 +1679,9 @@ void fx_glyph_row(uint16_t x, uint16_t y, uint16_t n, uint8_t bank, uint16_t bas
     block.stride = 0;
 }
 
-void fx_bitmap_row(uint16_t x, uint16_t y, uint16_t n, uint16_t palette, uint16_t base)
+void fx_bitmap_row(uint16_t x, uint16_t y, uint16_t n, const uint8_t palette[4], uint16_t base)
 {
-    uint8_t colours[4];
-    int i;
-
-    for (i = 0; i < 4; i++)
-        colours[i] = fx_ram[(uint16_t)(palette + i)];
-    fx_glyph_row(x, y, n, fxs.rombr, base, colours);
+    fx_glyph_row(x, y, n, fxs.rombr, base, palette);
 }
 
 /* The scaled glyphs call fx_scaled_row at every pixel of a row, each time
@@ -1711,15 +1707,6 @@ void fx_glyph_scaled_row(uint16_t x, uint16_t y, uint16_t n, uint16_t tu, uint16
     quad(image, x, x + n, y, y + 1, (double)((uint32_t)tu * du) / 256.0, du / 256.0, row + 0.5, 0);
 }
 
-void fx_scaled_row(uint16_t x, uint16_t y, uint16_t n, uint16_t tu, uint16_t du, uint16_t base, uint16_t palette)
-{
-    uint8_t colours[4];
-    int i;
-
-    for (i = 0; i < 4; i++)
-        colours[i] = fx_ram[(uint16_t)(palette + i)];
-    fx_glyph_scaled_row(x, y, n, tu, du, fxs.rombr, (uint16_t)(fx_ram[0x0216] | fx_ram[0x0217] << 8), base, colours);
-}
 
 /* The static: rows from a square of noise, the original's own generator's,
    made once. */
@@ -2148,7 +2135,7 @@ static int see_on(void)
     /* the view's turn (FX $00E4: row k world axis k in view space): world
        y is down, so the world's up is minus row 1 */
     for (i = 0; i < 9; i++)
-        m[i] = (int16_t)(fx_ram[0x00E4 + 2 * i] | fx_ram[0x00E5 + 2 * i] << 8) / 32768.0;
+        m[i] = (int16_t)fx_work.object_matrix[i] / 32768.0;
     for (k = 0; k < 3; k++)
         see.up[k] = -m[3 + k];
     len = sqrt(see.up[0] * see.up[0] + see.up[1] * see.up[1] + see.up[2] * see.up[2]);
@@ -2162,8 +2149,8 @@ static int see_on(void)
     len = sqrt(fg[0] * fg[0] + fg[1] * fg[1] + fg[2] * fg[2]);
     for (k = 0; k < 3; k++)
         fg[k] = len > 0 ? fg[k] / len : 0;
-    see.cx = (int16_t)(fx_ram[0x0034] | fx_ram[0x0035] << 8) + r->ox;
-    see.cy = (int16_t)(fx_ram[0x0036] | fx_ram[0x0037] << 8) + r->oy;
+    see.cx = (int16_t)fx_work.view_centre_x + r->ox;
+    see.cy = (int16_t)fx_work.view_centre_y + r->oy;
     for (i = 0; i < SEE_POINTS; i++) {
         /* 0 the body's middle, 1 the roof's, 2-5 round it */
         double h = i ? SEE_ROOF : SEE_BODY, a = i == 2 ? SEE_SIDE : i == 3 ? -SEE_SIDE : 0;
@@ -2623,7 +2610,6 @@ uint8_t fx_rpix(uint8_t x, uint8_t y) { (void)x; (void)y; return 0; }
 
 /* ---- the faces ---- */
 
-static uint16_t rd(uint16_t a) { return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a + 1)] << 8); }
 
 /* ---- two players' colours ----
 
@@ -2839,7 +2825,7 @@ static void shape_draw_body(const FxShape *sh)
     nshvc_vertex v[48];
     uint32_t image = 0, done = 0, i, tinted = 0;
     uint8_t colour;
-    double u_off = 0, v_off = 0, vcx = (int16_t)rd(0x0034), vcy = (int16_t)rd(0x0036);
+    double u_off = 0, v_off = 0, vcx = (int16_t)fx_work.view_centre_x, vcy = (int16_t)fx_work.view_centre_y;
     float row_at = (float)(recording ? recording->oy : offset_y);
     int verge = 0;
     double lift = 1.0;                  /* a textured face's depths over its surface's (texture_lift) */
@@ -2853,8 +2839,8 @@ static void shape_draw_body(const FxShape *sh)
         fxs.colr = colour;
         if (!target.id && !recording)
             return;
-        u_off = (int16_t)rd(0x00C0) / 256.0;
-        v_off = (int16_t)rd(0x00C2) / 256.0;
+        u_off = (int16_t)fx_work.tex_u_off / 256.0;
+        v_off = (int16_t)fx_work.tex_v_off / 256.0;
         image = texture(bank, base, mask, colour, fxs.por).id;
         colour = 1;
         lift = texture_lift(sh);

@@ -507,8 +507,13 @@ FxContactsAnyTouchResult FxContactsAnyTouch(uint16_t place_x)
 
 static FxPush *collide_slot(unsigned i) { return &fx_work.push[i]; }
 
-/* a point of the table at $2488, six bytes each */
-static uint16_t collide_point(uint8_t index, int c) { return fx_ldw((uint16_t)(FX_POINTS_W + index * 6 + 2 * c)); }
+/* a point's word of the collision points ($2488), three words each; one past the 70 points reads 0 */
+static uint16_t collide_point(uint8_t index, int c)
+{
+    unsigned i = 3u * index + (unsigned)c;
+
+    return i < sizeof fx_work.collide_points / sizeof fx_work.collide_points[0] ? fx_work.collide_points[i] : 0;
+}
 
 static uint16_t collide_abs(uint16_t v) { return v & 0x8000 ? (uint16_t)-v : v; }
 

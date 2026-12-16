@@ -23,14 +23,14 @@ static uint16_t *pool_link(uint16_t block)
 {
     int p = fx_pool_place(block);
 
-    return p >= 0 ? &fx_pool.link[p] : (uint16_t *)(void *)&fx_ram[block & ~1];
+    return p >= 0 ? &fx_pool.link[p] : (uint16_t *)(void *)fx_place(block & ~1);
 }
 
 static uint16_t *pool_size(uint16_t block)
 {
     int p = fx_pool_place(block);
 
-    return p >= 0 ? &fx_pool.size[p] : (uint16_t *)(void *)&fx_ram[(uint16_t)(block + 2) & ~1];
+    return p >= 0 ? &fx_pool.size[p] : (uint16_t *)(void *)fx_place((uint16_t)(block + 2) & ~1);
 }
 
 /* an entry for a record or contact taken at a place: the first not in use, cleared; entry 0 when all are */

@@ -114,11 +114,7 @@ typedef enum {
 
 
 #define FX_CONTACT_BYTES 0x0012
-#define FX_NEAR_BAND 0x2646
-#define FX_NEAR_CAR 0x2648
-#define FX_NEAR_SIDE 0x2644
 #define FX_PART_BYTES 0x0052
-#define FX_POINTS_W 0x2488
 #define ROT_COS_TABLE 0x973E
 #define ROT_SIN_TABLE 0x96FE
 
@@ -317,38 +313,38 @@ static inline int fx_pool_place(uint16_t h)
     return p < FX_POOL_END - FX_POOL_FIRST && !(h & 1) ? p >> 1 : -1;
 }
 
-static inline FxRecord *fx_pool_rec(FxPool *pool, uint16_t h, uint8_t *ram)
+static inline FxRecord *fx_pool_rec(FxPool *pool, uint16_t h, uint8_t *work, uint8_t *ram)
 {
     int p = fx_pool_place(h);
 
-    return p >= 0 ? &pool->record[pool->record_at[p]] : (FxRecord *)(void *)&ram[h];
+    return p >= 0 ? &pool->record[pool->record_at[p]] : (FxRecord *)(void *)fx_place_in(work, ram, h);
 }
 
-static inline FxContact *fx_pool_contact(FxPool *pool, uint16_t h, uint8_t *ram)
+static inline FxContact *fx_pool_contact(FxPool *pool, uint16_t h, uint8_t *work, uint8_t *ram)
 {
     int p = fx_pool_place(h);
 
-    return p >= 0 ? &pool->contact[pool->contact_at[p]] : (FxContact *)(void *)&ram[h];
+    return p >= 0 ? &pool->contact[pool->contact_at[p]] : (FxContact *)(void *)fx_place_in(work, ram, h);
 }
 
 #ifdef FX_CHECK_RECORDS
 void fx_check_record(uint16_t h, const char *file, int line);
-#define fx_rec(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_rec(&fx_pool, (uint16_t)(h), fx_ram))
-#define fx_contact(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_contact(&fx_pool, (uint16_t)(h), fx_ram))
+#define fx_rec(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_rec(&fx_pool, (uint16_t)(h), (uint8_t *)(void *)&fx_work, fx_ram))
+#define fx_contact(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_contact(&fx_pool, (uint16_t)(h), (uint8_t *)(void *)&fx_work, fx_ram))
 #else
 /* the record or contact whose handle is h */
-static inline FxRecord *fx_rec(uint16_t h) { return fx_pool_rec(&fx_pool, h, fx_ram); }
-static inline FxContact *fx_contact(uint16_t h) { return fx_pool_contact(&fx_pool, h, fx_ram); }
+static inline FxRecord *fx_rec(uint16_t h) { return fx_pool_rec(&fx_pool, h, (uint8_t *)(void *)&fx_work, fx_ram); }
+static inline FxContact *fx_contact(uint16_t h) { return fx_pool_contact(&fx_pool, h, (uint8_t *)(void *)&fx_work, fx_ram); }
 #endif
 
 
 /*
  * The chip's working words by name (PLAN.md, stage 5, "The Super FX state", step 3): the words the main CPU and the
  * chip exchange (the view, the vectors, the matrices, the program arguments) and the race's state the physics keeps
- * from step to step ($1080-$2BFF), as fields. Like the records, they are still laid over the chip's RAM at the
- * original's places ($xxxx in the comments), because code still reaches some by a computed place (FX_AT names a
- * field's place for it) and the pictures between steps copy the RAM whole; they leave it, as the plan's FxShared,
- * once nothing does. The renderer's scratch in $0000-$03FF is here too, under the names its code gives it.
+ * from step to step ($1080-$2B95), as fields: the struct fx_work, apart from the chip's RAM (fx_ram keeps the
+ * pictures and the unpack area). The fields keep the original's order and places ($xxxx in the comments), so the
+ * few places still named by number (FX_AT, fx_place) and the draw records' handles find the same field. The
+ * renderer's scratch in $0000-$03FF is here too, under the names its code gives it.
  */
 typedef struct __attribute__((may_alias)) FxWork {
     uint8_t pad_0000[0x0012];
@@ -553,7 +549,8 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t still_count;                   /* $2482: the stills made (FxRecordNew422) */
     uint16_t wheel_flags;
     uint16_t collide_model;
-    uint8_t pad_2488[0x01A6];
+    uint16_t collide_points[210];           /* $2488-$262B: a collision model's points, x, y, z (FxModelPoints) */
+    uint8_t pad_262C[0x0002];
     uint16_t cars;                          /* $262E: the first car */
     uint8_t pad_2630[0x0006];
     uint16_t init_2636;                     /* $2636: set to $0100 by FxInit, read by nothing in fx/ */
@@ -624,7 +621,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t weather;
 } FxWork;
 
-#define fx_work (*(FxWork *)(void *)fx_ram)
+_Static_assert(sizeof(FxWork) == FX_WORK_SIZE, "FxWork is the chip's $0000-$2B95");
 /* a field's place in the chip's RAM, for the code that still walks to it */
 #define FX_AT(field) ((uint16_t)offsetof(FxWork, field))
 _Static_assert(offsetof(FxWork, unused_12) == 0x0012
@@ -674,7 +671,7 @@ void fx_save(FxSaved *s);
 void fx_restore(const FxSaved *s);
 static inline const FxRecord *fx_saved_rec(const FxSaved *s, uint16_t h)
 {
-    return fx_pool_rec((FxPool *)(void *)&s->pool, h, (uint8_t *)(void *)s->ram);
+    return fx_pool_rec((FxPool *)(void *)&s->pool, h, (uint8_t *)(void *)&s->work, (uint8_t *)(void *)s->ram);
 }
 
 /* the handle of draw record i */
@@ -815,13 +812,13 @@ FxCoursePrevEntryResult FxCoursePrevEntry(uint16_t number, uint16_t entry);
 uint16_t FxDivide32By16(uint16_t dividend_hi, uint16_t dividend_lo, uint16_t divisor);
 uint16_t FxDivide32By16Halving(uint16_t dividend_high, uint16_t dividend_low, uint16_t divisor);
 uint16_t FxDivideHalving(uint16_t dividend_hi, uint16_t dividend_lo, uint16_t divisor);
-FxDrawBitmap120x16Result FxDrawBitmap120x16(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, uint16_t rom_at);
-FxDrawBitmap120x24Result FxDrawBitmap120x24(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, uint16_t rom_at);
-FxDrawBitmap120x32Result FxDrawBitmap120x32(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, uint16_t rom_at);
-FxDrawBitmap16x24Result FxDrawBitmap16x24(uint16_t top_left_y, uint16_t top_left_x, uint16_t palette, uint16_t rom_at);
-FxDrawBitmap16x32Result FxDrawBitmap16x32(uint16_t row_y, uint16_t start_x, uint16_t palette_ptr, uint16_t rom_at);
-FxDrawBitmap64x16Result FxDrawBitmap64x16(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, uint16_t rom_at);
-FxDrawBitmap8x16Result FxDrawBitmap8x16(uint16_t row_y, uint16_t left_x, uint16_t palette_addr, uint16_t rom_at);
+FxDrawBitmap120x16Result FxDrawBitmap120x16(uint16_t row_y, uint16_t left_x, const uint8_t *palette_ptr, uint16_t rom_at);
+FxDrawBitmap120x24Result FxDrawBitmap120x24(uint16_t row_y, uint16_t left_x, const uint8_t *palette_ptr, uint16_t rom_at);
+FxDrawBitmap120x32Result FxDrawBitmap120x32(uint16_t row_y, uint16_t left_x, const uint8_t *palette_ptr, uint16_t rom_at);
+FxDrawBitmap16x24Result FxDrawBitmap16x24(uint16_t top_left_y, uint16_t top_left_x, const uint8_t *palette, uint16_t rom_at);
+FxDrawBitmap16x32Result FxDrawBitmap16x32(uint16_t row_y, uint16_t start_x, const uint8_t *palette_ptr, uint16_t rom_at);
+FxDrawBitmap64x16Result FxDrawBitmap64x16(uint16_t row_y, uint16_t left_x, const uint8_t *palette_ptr, uint16_t rom_at);
+FxDrawBitmap8x16Result FxDrawBitmap8x16(uint16_t row_y, uint16_t left_x, const uint8_t *palette_addr, uint16_t rom_at);
 FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr, uint16_t rom_at);
 FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t speed_wanted, uint16_t car_record);
 void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t count);

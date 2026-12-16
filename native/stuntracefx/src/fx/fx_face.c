@@ -45,12 +45,6 @@ enum {
 #define CHIP_FAR 17406.0        /* $43FE: the depth FxModelProject's far table stops at */
 #define HOLE_LEAST 4096.0       /* a hole in the water: at least this much of the plane (64 x 64) */
 
-/* A word of the chip's RAM, read without moving its last RAM address. */
-static uint16_t word(uint16_t a)
-{
-    return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
-}
-
 /* ---- the points, as the frame program projected them ---- */
 
 static struct {
@@ -97,7 +91,7 @@ void fx_face_survey(FxSurveyPoint point, FxSurveyFace face, void *context)
    tyre's radius into the road for that picture. An object whose place is
    not known keeps the chip's corners. */
 
-enum { VIEW_ANGLES = 0x00DE, VIEW_MATRIX = 0x00E4, VIEW_STEPS = 24 };
+enum { VIEW_STEPS = 24 };
 
 static struct {
     double place[3];            /* the object's place in view space */
@@ -152,10 +146,10 @@ static int view_of(double e[3][3])
 {
     int i, j;
 
-    rows_of(turn_of(word(VIEW_ANGLES)), turn_of(word((uint16_t)(VIEW_ANGLES + 2))), turn_of(word((uint16_t)(VIEW_ANGLES + 4))), e);
+    rows_of(turn_of(fx_work.view_angles[0]), turn_of(fx_work.view_angles[1]), turn_of(fx_work.view_angles[2]), e);
     for (i = 0; i < 3; i++)
         for (j = 0; j < 3; j++)
-            if (fabs(e[i][j] - (int16_t)word((uint16_t)(VIEW_MATRIX + 6 * i + 2 * j)) / 32768.0) > VIEW_STEPS / 32768.0)
+            if (fabs(e[i][j] - (int16_t)fx_work.object_matrix[3 * i + j] / 32768.0) > VIEW_STEPS / 32768.0)
                 return 0;
     return 1;
 }
@@ -288,9 +282,9 @@ void fx_face_model(uint16_t flags)
         return;
     }
     /* each angle byte a word negated, its fraction between steps with it */
-    rows_of(turn_of((uint16_t)-(int)((word(0x0020) & 0xFF) << 8 | fx_angle_fraction(0))),
-            turn_of((uint16_t)-(int)((word(0x0022) & 0xFF) << 8 | fx_angle_fraction(1))),
-            turn_of((uint16_t)-(int)((word(0x0024) & 0xFF) << 8 | fx_angle_fraction(2))), m);
+    rows_of(turn_of((uint16_t)-(int)((fx_work.angles[0] & 0xFF) << 8 | fx_angle_fraction(0))),
+            turn_of((uint16_t)-(int)((fx_work.angles[1] & 0xFF) << 8 | fx_angle_fraction(1))),
+            turn_of((uint16_t)-(int)((fx_work.angles[2] & 0xFF) << 8 | fx_angle_fraction(2))), m);
     for (i = 0; i < 3; i++)
         for (j = 0; j < 3; j++)
             for (exact.turn[i][j] = 0, k = 0; k < 3; k++)
@@ -377,12 +371,12 @@ static View view_now(void)
 {
     View v;
 
-    v.cx = (int16_t)word(0x0034);
-    v.cy = (int16_t)word(0x0036);
-    v.left = (int16_t)word(0x0038);
-    v.right = (int16_t)word(0x003A) + 1;
-    v.top = (int16_t)word(0x003C);
-    v.bottom = (int16_t)word(0x003E);
+    v.cx = (int16_t)fx_work.view_centre_x;
+    v.cy = (int16_t)fx_work.view_centre_y;
+    v.left = (int16_t)fx_work.view_left;
+    v.right = (int16_t)fx_work.view_right + 1;
+    v.top = (int16_t)fx_work.view_top;
+    v.bottom = (int16_t)fx_work.view_bottom;
     return v;
 }
 
@@ -529,7 +523,7 @@ static void commit(const FxMaterial *m);
    apart. */
 void fx_face_material(int kind, uint16_t index, uint16_t table, uint16_t light)
 {
-    unsigned tier = (uint16_t)(word(0x0052) - word(0x004E)) / 0x88u;
+    unsigned tier = (uint16_t)(fx_work.shade_at - fx_work.shade_base) / 0x88u;
 
     chosen.kind = (int8_t)kind;
     chosen.index = index;

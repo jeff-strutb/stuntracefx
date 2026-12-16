@@ -125,7 +125,7 @@ void FxTextProgram(void)
  */
 /* a glyph from '0' up: its bitmap's place from bank 1 ($F52E small, $F4D2 big), drawn from bank $15; the row
    given back is the glyph's top again */
-static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint16_t line_height, uint16_t palette)
+static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint16_t line_height, const uint8_t *palette)
 {
     uint16_t at = (uint16_t)(fx_rom_word_in(1, (uint16_t)((small ? 0xF52E : 0xF4D2) + 2 * glyph)) - 0x8000);
 
@@ -143,7 +143,8 @@ static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint1
 void FxTextDraw(void)
 {
     uint16_t text_x = fx_work.text_x, y = fx_work.text_y, x, at = fx_work.text_notice;
-    uint16_t line_height = 0x0020, palette = FX_AT(text_palettes);
+    uint16_t line_height = 0x0020;
+    const uint8_t *palette = fx_work.text_palettes[0];
     int small = 0;
 
     fx_cmode(0);
@@ -165,7 +166,7 @@ void FxTextDraw(void)
                 at = (uint16_t)(at + 2);
                 continue;
             case -2:                    /* $FE: the palette */
-                palette = (uint16_t)(FX_AT(text_palettes) + 4 * fx_rom_read(bank, at));
+                palette = fx_work.text_palettes[fx_rom_read(bank, at) % 12];  /* past the twelve it wraps (the chip read on into the words after them) */
                 at = (uint16_t)(at + 1);
                 continue;
             case -3:                    /* $FD: the font */

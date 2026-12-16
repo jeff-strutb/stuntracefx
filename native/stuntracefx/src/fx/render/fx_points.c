@@ -11,11 +11,8 @@
  * the model's frames. Anything else ends the script. A count of 0 runs
  * 65,536 times, as the chip's LOOP ran it.
  *
- * Interim (plan section 8.2): the table stays in the chip's RAM at $2488
- * (FX_POINTS_W) in the original's layout, because FxCollideModel's face
- * walk (fx/object/fx_physics.c) reads it there; it moves with that walk
- * into FxStateBlock. That is this file's one place in the chip's RAM,
- * written only through put.
+ * The table is FxWork's collide_points ($2488), 70 points; points past them
+ * are not kept.
  */
 
 #include "data/object_tables.h"
@@ -24,12 +21,12 @@
 
 enum { POINTS = 0x04, MIRRORED_POINTS = 0x38, JUMP_BY_FRAME = 0x1C, JUMP = 0x20 };
 
-/* one word of the table; the place after it */
+/* one word of the table; the next word's number */
 static uint16_t put(uint16_t at, int16_t value)
 {
-    fx_ram[at] = (uint8_t)value;
-    fx_ram[(uint16_t)(at + 1)] = (uint8_t)((uint16_t)value >> 8);
-    return (uint16_t)(at + 2);
+    if (at < sizeof fx_work.collide_points / sizeof fx_work.collide_points[0])
+        fx_work.collide_points[at] = (uint16_t)value;
+    return (uint16_t)(at + 1);
 }
 
 /*
@@ -44,7 +41,7 @@ static uint16_t put(uint16_t at, int16_t value)
  */
 void FxModelPoints(CartRef script, uint16_t frame)
 {
-    uint16_t at = 0, out = FX_POINTS_W;
+    uint16_t at = 0, out = 0;
 
     for (;;) {
         int8_t command = (int8_t)model_points_byte(script, at);

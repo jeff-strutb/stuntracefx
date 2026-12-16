@@ -581,7 +581,7 @@ static void soft_reset_finish(void)
     SoftResetApu();
     memset(&g, 0, sizeof g);
     memset(&objects, 0, sizeof objects);
-    memset(fx_ram, 0, 0x2800);
+    memset(&fx_work, 0, 0x2800);        /* the chip's RAM to $27FF, as the original cleared it */
     fx_pool_clear();                    /* the record pools are cleared with it */
     flow.wait = WAIT_NONE;
     flow.stopped = 1;

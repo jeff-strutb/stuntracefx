@@ -12,6 +12,20 @@
 
 extern uint8_t fx_ram[0x20000];
 
+/* The chip's working words (FxWork, fx.h) are their own struct, no longer in fx_ram: a place below FX_WORK_SIZE
+   names a byte of it, the rest of the chip's RAM (the pictures, the unpack area, bank $71) stays in fx_ram. */
+#define FX_WORK_SIZE 0x2B96
+struct FxWork;
+extern struct FxWork fx_work;
+
+/* the byte at a place of the chip's RAM, in `work` below FX_WORK_SIZE (bank 0), else in `ram` */
+static inline uint8_t *fx_place_in(uint8_t *work, uint8_t *ram, uint32_t a)
+{
+    return a < FX_WORK_SIZE ? work + a : ram + a;
+}
+
+static inline uint8_t *fx_place(uint32_t a) { return fx_place_in((uint8_t *)(void *)&fx_work, fx_ram, a); }
+
 typedef struct {
     uint8_t rombr, colr, por, scmr;
 } FxState;
@@ -20,29 +34,29 @@ extern FxState fxs;
 
 static inline uint16_t fx_ldw(uint16_t a)
 {
-    return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
+    return (uint16_t)(*fx_place(a) | *fx_place((uint16_t)(a ^ 1)) << 8);
 }
 
 static inline uint8_t fx_ldb(uint16_t a)
 {
-    return fx_ram[a];
+    return *fx_place(a);
 }
 
 static inline void fx_stw(uint16_t a, uint16_t v)
 {
-    fx_ram[a] = (uint8_t)v;
-    fx_ram[(uint16_t)(a ^ 1)] = (uint8_t)(v >> 8);
+    *fx_place(a) = (uint8_t)v;
+    *fx_place((uint16_t)(a ^ 1)) = (uint8_t)(v >> 8);
 }
 
 static inline void fx_stb(uint16_t a, uint8_t v)
 {
-    fx_ram[a] = v;
+    *fx_place(a) = v;
 }
 
 static inline uint8_t fx_rom_read(uint8_t bank, uint16_t a)
 {
     if (bank >= 0x70)
-        return fx_ram[(uint32_t)(bank & 1) << 16 | a];
+        return *fx_place((uint32_t)(bank & 1) << 16 | a);
     return cart[(bank < 0x40 ? (uint32_t)bank << 15 | (a & 0x7FFFu) : (uint32_t)(bank - 0x40) << 16 | a) & (CART_SIZE - 1)];
 }
 
@@ -86,14 +100,13 @@ uint8_t fx_rpix(uint8_t x, uint8_t y);
 uint16_t fx_sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask);
 uint16_t fx_sprite_magnify(uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask);
 void fx_flat_row(uint16_t x, uint16_t y, uint16_t n);
-void fx_bitmap_row(uint16_t x, uint16_t y, uint16_t n, uint16_t palette, uint16_t base);
-/* The HUD's glyph rows by value (fx/render/hud.c): fx_bitmap_row's and
-   fx_scaled_row's with the ROM bank, the glyphs' start and the four colours
+void fx_bitmap_row(uint16_t x, uint16_t y, uint16_t n, const uint8_t palette[4], uint16_t base);
+/* The HUD's glyph rows by value (fx/render/hud.c): fx_bitmap_row's, and
+   its scaled rows, with the ROM bank, the glyphs' start and the four colours
    given, not read from the chip's state and RAM. */
 void fx_glyph_row(uint16_t x, uint16_t y, uint16_t n, uint8_t bank, uint16_t base, const uint8_t colours[4]);
 void fx_glyph_scaled_row(uint16_t x, uint16_t y, uint16_t n, uint16_t tu, uint16_t du, uint8_t bank, uint16_t start, uint16_t base, const uint8_t colours[4]);
 void fx_scaled_row_start(void);
-void fx_scaled_row(uint16_t x, uint16_t y, uint16_t n, uint16_t tu, uint16_t du, uint16_t base, uint16_t palette);
 void fx_noise_row(uint16_t x, uint16_t y, uint16_t n, uint16_t seed);
 void fx_row_open(uint8_t kind, uint16_t x, uint16_t y, uint16_t tu, uint16_t du, uint16_t tv, uint16_t base, uint16_t dv);
 void fx_row_close(uint16_t x);
