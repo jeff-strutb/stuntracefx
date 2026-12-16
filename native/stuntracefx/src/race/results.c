@@ -146,7 +146,7 @@ static void record_cars(uint8_t x, uint16_t empty)
 static void records_wait(uint8_t next, const uint16_t *rows, int count, uint8_t x, uint16_t empty)
 {
     if (pressed(0x9000)) {
-        SoundPort0QueuePush(0x46);
+        sound_play(SND_SELECT);
         g.results_step = next;
         sprite_high_set(0x4C, 0x55);
         sprite_high_set(0x50, 0x55);
@@ -238,7 +238,7 @@ static void records_choice(uint8_t skip, int check_skipped)
         step_next();
     else
         g.results_step = skip;
-    SoundPort0QueuePush(0x46);
+    sound_play(SND_SELECT);
 }
 
 /* @routine 07:CBA3 StuntRecordsChoice */
@@ -321,7 +321,7 @@ static void car_change(int right)
 {
     uint8_t c;
 
-    SoundPort0QueuePush(0x45);
+    sound_play(SND_CURSOR);
     if (right) {
         c = (uint8_t)(g.car[0] + 1);
         if (c == 0x03)
@@ -356,17 +356,17 @@ static void ResultsMenu(void)
     if (pressed(0x9000)) {
         if (c < 0x02) {
             g.fade_out = 0x01;
-            SoundPort0QueuePush(0x46);
+            sound_play(SND_SELECT);
             return;
         }
         if (c == 0x02) {
             g.race_again++;
-            SoundPort0QueuePush(0x46);
+            sound_play(SND_SELECT);
             rows_car();
             return;
         }
         g.race_again = 0;
-        SoundPort0QueuePush(0x46);
+        sound_play(SND_SELECT);
         sprite_high_set(0x34, 0x55);
         rows_retry();
         return;
@@ -376,7 +376,7 @@ static void ResultsMenu(void)
     case 0x00:
         if (pressed(0x0400) && !g.race_skipped) {
             g.race_again++;
-            SoundPort0QueuePush(0x45);
+            sound_play(SND_CURSOR);
             rows_course();
             return;
         }
@@ -385,13 +385,13 @@ static void ResultsMenu(void)
     case 0x01:
         if (pressed(0x0800)) {
             g.race_again = 0;
-            SoundPort0QueuePush(0x45);
+            sound_play(SND_CURSOR);
             rows_retry();
             return;
         }
         if (pressed(0x0400)) {
             g.race_again++;
-            SoundPort0QueuePush(0x45);
+            sound_play(SND_CURSOR);
             rows_car();
             return;
         }
@@ -402,7 +402,7 @@ static void ResultsMenu(void)
             rows_car();
             return;
         }
-        SoundPort0QueuePush(0x45);
+        sound_play(SND_CURSOR);
         g.race_again = 0x01;
         rows_course();
         return;
@@ -463,7 +463,7 @@ static void ResultsWaitWindow(void)
 {
     if (!windows.bands_state) {
         step_next();
-        SoundPort0QueuePushRaw(0x28);
+        sound_play_for(0, SND_RESULTS_WAIT);
     }
     g.split_stage = 0x06;
 }
@@ -551,7 +551,7 @@ static void StuntResultsCount(void)
         count_digits(&g.time_counted, 0x0218, 0x021A);
         return;
     }
-    SoundPort0QueuePushRaw(0x3F);
+    sound_play_for(0, SND_COUNT);
     step_next();
 }
 
@@ -577,7 +577,7 @@ static void lap_char(unsigned y)
         map_byte_set(at, digit_low(split_byte(y)));
         step_next();
         if (g.results_step == 0x0B) {
-            SoundPort0QueuePushRaw(0x3F);
+            sound_play_for(0, SND_COUNT);
             g.results_at = (uint16_t)(at + 0x00F4);
         } else {
             g.results_at = (uint16_t)(at + 0x0074);
@@ -631,7 +631,7 @@ static void ResultsBlinkWait(void)
     }
     g.banner_timer[0] = 0;
     step_next();
-    SoundPort0QueuePushRaw(0x28);
+    sound_play_for(0, SND_RESULTS_WAIT);
     TilemapPaletteFill(0x038F, 7, 0x00);
 }
 
@@ -709,7 +709,7 @@ static void ResultsBonusCount(void)
         bonus[0] = bonus[1] = bonus[2] = 0;
         step_next();
         g.overlay_state = 0x02;
-        SoundPort0QueuePushRaw(0x3F);
+        sound_play_for(0, SND_COUNT);
     } else if (bonus[2]) {
         bonus_move(217);
     } else if (!bonus[1]) {
@@ -719,7 +719,7 @@ static void ResultsBonusCount(void)
         if (!bonus[0]) {
             step_next();
             g.overlay_state = 0x02;
-            SoundPort0QueuePushRaw(0x3F);
+            sound_play_for(0, SND_COUNT);
         }
         TimeSetHundredths(total, TimeHundredths(total) + 1u);
     } else {

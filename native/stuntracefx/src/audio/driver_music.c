@@ -6,12 +6,16 @@
  */
 #include <string.h>
 
+#include "audio/samples.h"
 #include "driver.h"
 #include "driver_sfx.h"
 
 Driver d;
 
-uint8_t bank_byte(uint16_t at) { return d.bank ? d.bank->bytes[at] : 0; }
+static SoundBank no_bank;
+
+const SoundBank *bank(void) { return d.bank ? d.bank : &no_bank; }
+uint8_t bank_byte(uint16_t at) { return bank()->bytes[at]; }
 uint16_t bank_word(uint16_t at) { return (uint16_t)(bank_byte(at) | bank_byte((uint16_t)(at + 1)) << 8); }
 
 /* The sound processor's DIV: its quotient for any divisor, zero included. */
@@ -132,11 +136,7 @@ static void volume_send(const Voice *v, uint16_t pan)
         return;
     l = side_volume(v, pan, v->pan_flags & 0x80);
     r = side_volume(v, (uint16_t)(0x1400 - pan), v->pan_flags & 0x40);
-    if (l != d.sent_left[i] || r != d.sent_right[i]) {
-        nshvc_voice_volume((uint32_t)i, l, r);
-        d.sent_left[i] = l;
-        d.sent_right[i] = r;
-    }
+    synth_gain(i, l / 128.0f, r / 128.0f);
 }
 
 void driver_volume_write(Voice *v)
@@ -172,7 +172,7 @@ static void pitch_send(const Voice *v, uint16_t pitch)
     }
     product = (uint32_t)v->pitch_scale * shifted;
     if (!held_by_sfx())
-        nshvc_voice_pitch(d.current, (uint16_t)((product >> 8) & 0x3FFF));
+        synth_rate(d.current, (float)((product >> 8) & 0x3FFF) / 4096.0f);
 }
 
 /*
@@ -193,35 +193,33 @@ static void slide_to_note(Voice *v, uint8_t note)
  */
 void driver_set_instrument(Voice *v, uint8_t instrument)
 {
-    uint16_t at;
-    uint8_t adsr1, adsr2, gain, number;
+    const Instrument *in;
+    uint8_t adsr1, adsr2, number;
     uint32_t i = d.current;
 
     v->instrument = instrument;
     if (instrument & 0x80)
         instrument = (uint8_t)(instrument - 0xCA + d.percussion_base);
-    at = (uint16_t)(BANK_INSTRUMENTS + (uint16_t)instrument * 6);
     if (held_by_sfx())
         return;
-    number = bank_byte(at);
-    adsr1 = bank_byte((uint16_t)(at + 1));
-    adsr2 = bank_byte((uint16_t)(at + 2));
-    gain = bank_byte((uint16_t)(at + 3));
-    v->pitch_scale = (uint16_t)(bank_byte((uint16_t)(at + 4)) << 8 | bank_byte((uint16_t)(at + 5)));
+    in = &bank()->instruments[instrument];
+    number = in->sample;
+    adsr1 = in->adsr1;
+    adsr2 = in->adsr2;
+    v->pitch_scale = in->pitch_scale;
     if (number & 0x80) {
-        d.flg = (uint8_t)((d.flg & 0x20) | (number & 0x1F));
+        synth_noise_hz(noise_hz_of(number & 0x1F));
         d.noise_voices |= d.current_bit;
         v->source = 0;
     } else {
         d.noise_voices &= (uint8_t)~d.current_bit;
         v->source = number;
     }
-    if (adsr1 & 0x80) {
-        nshvc_voice_adsr(i, adsr1 & 15, (adsr1 >> 4) & 7, adsr2 >> 5, adsr2 & 31);
-    } else if (gain & 0x80) {
-        nshvc_voice_gain(i, (nshvc_gain_mode)((gain >> 5) & 7), gain & 31);
-    } else {
-        nshvc_voice_gain(i, NSHVC_GAIN_DIRECT, gain & 127);
+    {
+        SynthEnvelope e = (adsr1 & 0x80) ? envelope_from_rates(adsr1 & 15, (adsr1 >> 4) & 7, adsr2 >> 5, adsr2 & 31)
+                                         : envelope_from_byte(in->gain);
+
+        synth_envelope((int)i, &e);
     }
 }
 
@@ -258,34 +256,26 @@ static void note_on(Voice *v, uint8_t note)
     pitch_send(v, v->pitch);
 }
 
-/* Echo delay: when it changes, the echo is silenced until the buffer has
-   moved, so the settle count starts. */
+/* The echo's settings to the synth: the delay in 16 ms steps, the rest of 128. */
+static void echo_send(uint8_t delay, int8_t feedback, int8_t left, int8_t right)
+{
+    float taps[8];
+    int i;
+
+    for (i = 0; i < 8; i++)
+        taps[i] = d.fir[i] / 128.0f;
+    synth_echo((uint32_t)(delay & 15) * 512, feedback / 128.0f, left / 128.0f, right / 128.0f, taps);
+}
+
+/* The echo's delay; a new length starts the echo empty (the synth clears it). */
 void driver_set_echo_delay(uint8_t delay)
 {
     d.echo_delay = delay;
-    if (d.dsp_delay != delay) {
-        uint8_t a = (uint8_t)~(d.dsp_delay & 0x0F);
-
-        if (d.echo_delay_wait & 0x80)
-            a = (uint8_t)(a + d.echo_delay_wait);
-        d.echo_delay_wait = a;
-        d.sent_echo_left = d.sent_echo_right = d.sent_feedback = 0;
-        d.sent_echo_voices = 0;
-        d.dsp_delay = delay;
-        nshvc_echo(delay, 0, 0, 0, d.fir);
-        nshvc_echo_writes(0);
-        d.sent_flg |= 0x20;
-    }
 }
 
 static void echo_setup_fir(uint8_t set)
 {
-    uint16_t at = (uint16_t)(BANK_FIR_SETS + (uint16_t)set * 8);
-    int i;
-
-    for (i = 0; i < 8; i++)
-        d.fir[i] = (int8_t)bank_byte((uint16_t)(at + i));
-    d.fir_dirty = 1;
+    memcpy(d.fir, bank()->fir_sets[set], sizeof d.fir);
 }
 
 /*
@@ -386,12 +376,12 @@ static void voice_command(Voice *v, uint8_t command, uint8_t a)
         d.echo_voices = (uint8_t)((a & d.sfx_voices) ^ a);
         d.echo_left = (uint16_t)(track_read(v) << 8);
         d.echo_right = (uint16_t)(track_read(v) << 8);
-        d.flg &= (uint8_t)~0x20;
+        synth_echo_writes(1);
         break;
     case 0xF6:
         d.echo_left = (uint16_t)(a << 8 | a);
         d.echo_right = (uint16_t)(a << 8 | a);
-        d.flg |= 0x20;
+        synth_echo_writes(0);
         break;
     case 0xF7:
         driver_set_echo_delay(a);
@@ -473,7 +463,7 @@ static void song_start(void)
 {
     d.song = d.song_request;
     d.song_request = 0;
-    d.pattern = bank_word((uint16_t)(BANK_SONGS + (uint16_t)d.song * 2));
+    d.pattern = bank()->songs[d.song];
     d.pattern_delay = 2;
     driver_keys_release();
 }
@@ -610,7 +600,7 @@ static void voice_tick(Voice *v)
         v->note_keyoff--;
         if ((v->note_keyoff == 0 || v->note_timer == 2) && !next_is_tie(v)) {
             if (!held_by_sfx())
-                nshvc_voice_key_off(d.current);
+                synth_key_off(d.current);
         }
     }
     if (v->slide_steps) {
@@ -729,8 +719,8 @@ static int voice_step(Voice *v)
             v->note_length = a;
             a = track_read(v);
             if (!(a & 0x80)) {
-                v->note_gate = bank_byte((uint16_t)(BANK_GATES + ((a >> 4) & 7)));
-                v->note_velocity = bank_byte((uint16_t)(BANK_VELOCITIES + (a & 15)));
+                v->note_gate = bank()->gates[(a >> 4) & 7];
+                v->note_velocity = bank()->velocities[a & 15];
                 a = track_read(v);
             }
         }
@@ -900,53 +890,40 @@ void driver_between_ticks(void)
     }
 }
 
+/* A voice's sample: the bank's, or for $23 the noise an effect's header chose. */
+static const SynthSample *sample_of(uint8_t number)
+{
+    return number == 0x23 && s.noise_header ? d.bank->noise[s.noise_header >> 1] : d.bank->samples[number];
+}
+
 /*
- * The DSP writes the main loop makes each pass: key-offs and key-ons, noise
- * and modulation masks, the flags, then the echo settings (those only when
- * the echo delay has settled).
+ * The pass's end: key-offs, each voice's noise and echo (an effect's voice
+ * takes its channel's bits while the channel holds the music's), key-ons,
+ * then the echo's settings.
  */
 void driver_output(void)
 {
-    int i, settled = d.echo_delay_wait == d.echo_delay && !(d.echo_delay_wait & 0x80);
-    int flg_ok = !(d.echo_delay_wait & 0x80);
+    int i;
 
-    for (i = 0; i < DRIVER_VOICES; i++)
-        if (d.key_off & (1u << i))
-            nshvc_voice_key_off((uint32_t)i);
-    if (d.noise_voices != d.sent_noise_voices || d.pitch_mod_voices != d.sent_mod_voices ||
-        (settled && d.echo_voices != d.sent_echo_voices)) {
-        if (settled)
-            d.sent_echo_voices = d.echo_voices;
-        d.sent_noise_voices = d.noise_voices;
-        d.sent_mod_voices = d.pitch_mod_voices;
-        for (i = 0; i < DRIVER_VOICES; i++)
-            nshvc_voice_options((uint32_t)i, (d.noise_voices >> i) & 1, (d.sent_echo_voices >> i) & 1, (d.pitch_mod_voices >> i) & 1);
-    }
-    for (i = 0; i < DRIVER_VOICES; i++)
-        if ((d.key_on & (1u << i)) && d.bank)
-            nshvc_voice_key_on((uint32_t)i, d.voice[i].source == 0x23 && s.noise_header ?
-                               d.bank->noise[s.noise_header >> 1] : d.bank->samples[d.voice[i].source]);
-    if (flg_ok && d.flg != d.sent_flg) {
-        if ((d.flg ^ d.sent_flg) & 0x1F)
-            nshvc_sound_noise_rate(d.flg & 0x1F);
-        if ((d.flg ^ d.sent_flg) & 0x20)
-            nshvc_echo_writes(!(d.flg & 0x20));
-        d.sent_flg = d.flg;
-    }
-    if (settled) {
-        int8_t l = (int8_t)(d.echo_left >> 8), r = (int8_t)(d.echo_right >> 8), f = (int8_t)d.echo_feedback;
+    for (i = 0; i < DRIVER_VOICES; i++) {
+        uint8_t bit = (uint8_t)(1u << i);
+        int noise = (d.noise_voices >> i) & 1, echo = (d.echo_voices >> i) & 1;
 
-        if (l != d.sent_echo_left || r != d.sent_echo_right || f != d.sent_feedback || d.sent_delay != d.echo_delay || d.fir_dirty) {
-            nshvc_echo(d.echo_delay, f, l, r, d.fir);
-            d.sent_echo_left = l;
-            d.sent_echo_right = r;
-            d.sent_feedback = f;
-            d.sent_delay = d.echo_delay;
-            d.fir_dirty = 0;
-        }
+        if (d.key_off & bit)
+            synth_key_off(i);
+        if (s.key_off & bit)
+            synth_key_off(FX_VOICE(i));
+        synth_route((d.sfx_voices & bit) ? FX_VOICE(i) : i, noise, echo);
+        if (!d.bank)
+            continue;
+        if (d.key_on & bit)
+            synth_key_on(i, sample_of(d.voice[i].source));
+        if (s.key_on & bit)
+            synth_key_on(FX_VOICE(i), sample_of(s.ch[i].number));
     }
-    d.key_on = 0;
-    d.key_off = 0;
+    echo_send(d.echo_delay, (int8_t)d.echo_feedback, (int8_t)(d.echo_left >> 8), (int8_t)(d.echo_right >> 8));
+    d.key_on = d.key_off = 0;
+    s.key_on = s.key_off = 0;
     /* the noise generator's feedback, stepped every pass */
     {
         uint8_t lo = (uint8_t)d.random, hi = (uint8_t)(d.random >> 8);
@@ -975,12 +952,11 @@ void driver_reset(void)
         d.bank = b;
     }
     d.echo_delay = 1;
-    d.dsp_delay = 0;
-    driver_set_echo_delay(1);
     for (i = 0; i < DRIVER_VOICES; i++)
         d.voice[i].pitch = 0x0100;
-    nshvc_sound_volume(0x60, 0x60);
+    synth_volume(0x60 / 128.0f, 0x60 / 128.0f);
     d.tempo = 0x1000;
     d.key_off = 0xFF;
-    d.sent_flg = 0;
+    s.key_off = 0xFF;
+    synth_echo_writes(1);
 }

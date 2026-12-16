@@ -125,7 +125,7 @@ static int scroll_step(int hide)
     return 1;
 }
 
-static void move_sound(void) { SoundPort0QueuePush(0x45); }
+static void move_sound(void) { sound_play(SND_CURSOR); }
 
 static int fade_full(void) { return g.fade_level == 0x0F; }
 
@@ -162,7 +162,7 @@ static void course_zoom(uint16_t box, uint16_t target)
     ColourFadeBg12();
     OamBufferHideLarge();
     g.course_screen_state = 0x04;
-    SoundPort0QueuePush(0x24);
+    sound_play(SND_ZOOM);
 }
 
 /* The course from the cursor in a list of four (a word store, the high
@@ -508,7 +508,7 @@ static int records_key(void)
             FlashingMetaspriteDraw0();
             return 0;
         }
-        SoundPort0QueuePush(0x46);
+        sound_play(SND_SELECT);
     }
     RecordsUnpackCourseTotals();
     g.records_panel_up = 0x02;
@@ -578,7 +578,7 @@ static void CourseRecordsOpening(void)
     g.records_timer = 0x2A;
     g.records_state = 0x04;
     if (!g.time_override)
-        SoundPort0QueuePush(0x2D);
+        sound_play(SND_COURSE_RECORDS);
 }
 
 /* @routine 02:E76B CourseRecordsReopen */
@@ -691,7 +691,7 @@ static void preview_rows(void (*draw)(void), uint16_t last)
 {
     if (frame_state.pressed_copy[0]) {
         g.course_screen_state = 0x12;
-        SoundPort0QueuePush(0x2F);
+        sound_play(SND_ZOOM_OUT);
         return;
     }
     if (g.panel_place >= 0x0003)
@@ -802,7 +802,7 @@ static void CourseScreenFadeBack(void)
     fade_done(0x06, 0x02);
     if (g.hud_mode || g.every_course_open == 0x03 || g.time_override)
         return;
-    SoundPort0QueuePush(0x2D);
+    sound_play(SND_COURSE_RECORDS);
 }
 
 typedef void (*StateFn)(void);
@@ -863,7 +863,7 @@ static void all_courses_code(void)
     g.every_course_open = 0x03;
     for (int i = 0; i < 12; i++)
         g.level_columns[i] = 0;
-    SoundPort0QueuePush(0x36);
+    sound_play(SND_GATE_FLASH);
     save.courses_open[0] = 0x0F;
     save.courses_open[1] = 0x0F;
     save.progress = 0x07;
