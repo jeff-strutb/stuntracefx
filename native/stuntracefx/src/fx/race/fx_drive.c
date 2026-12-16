@@ -36,7 +36,7 @@
  * the heading error or the last limit; the others from the tests and
  * FxBearingTo; S, Z from R10; the last RAM address R10.
  */
-FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t speed_wanted, uint16_t car_record, uint16_t rom_at)
+FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t speed_wanted, uint16_t car_record)
 {
     uint16_t yaw;
     uint16_t angle;
@@ -69,7 +69,7 @@ FxDriveDecideResult FxDriveDecide(uint16_t point_x, uint16_t point_z, uint16_t s
         wanted_speed_half = fx_div2(speed_wanted);
         speed_wanted = (uint16_t)(wanted_speed_half + fx_div2(wanted_speed_half));
     }
-    { FxBearingToResult r_ = FxBearingTo(point_x, point_z, 0x0020, car_record, rom_at); angle = r_.angle; swap_mark_out = r_.swap_mark_out; };
+    { FxBearingToResult r_ = FxBearingTo(point_x, point_z, 0x0020, car_record); angle = r_.angle; swap_mark_out = r_.swap_mark_out; };
     pitch = fx_rec(car_record)->heading;
     bearing_error = (uint16_t)(angle - pitch);
     flags40 = fx_rec(car_record)->flags40;
@@ -454,11 +454,11 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
         direction = fx_rec(car_record)->direction;
         if ((4 & direction) == 0) {
             { FxCarCatchUpResult r_ = FxCarCatchUp(entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b); words_4 = r_.words_4; entry_out = r_.entry_out; segment_scratch_a_out = r_.segment_scratch_a_out; segment_scratch_b_out = r_.segment_scratch_b_out; rom_at_2 = r_.rom_at; };
-            return (FxCarFollowCourseResult){0, words_4, entry_out, segment_scratch_a_out, car_record, segment_scratch_b_out, rom_at_2, 0};
+            return (FxCarFollowCourseResult){0, words_4, entry_out, segment_scratch_a_out, segment_scratch_b_out, rom_at_2, 0};
         } else {
             { FxRecordSegmentResult r_ = FxRecordSegment(entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b); segment_number = r_.segment_number; segment_count = r_.segment_count; entry_ptr = r_.entry_ptr; last_dist_sum = r_.last_dist_sum; rom_at_3 = r_.rom_at; };
             fx_rec(car_record)->segment = segment_number;
-            return (FxCarFollowCourseResult){1, segment_count, entry_ptr, segment_number, car_record, last_dist_sum, rom_at_3, 0};
+            return (FxCarFollowCourseResult){1, segment_count, entry_ptr, segment_number, last_dist_sum, rom_at_3, 0};
         }
     } else {
         flags1c_3 = fx_rec(car_record)->flags1c;
@@ -466,9 +466,9 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
         } else {
             fx_rec(car_record)->flags1c = (uint16_t)(flags1c_3 & ~0x0010);
             { FxCarPoseResult r_ = FxCarPose(car_record); last_change_low_2 = r_.last_change_low; last_change_high_2 = r_.last_change_high; segment_scratch_a = r_.pose_aux; segment_scratch_b = r_.last_part_ptr; rom_at_4 = r_.rom_at; };
-            { FxCarVelocityFromSegmentResult r_ = FxCarVelocityFromSegment(last_change_low_2, last_change_high_2, segment_scratch_a, car_record, segment_scratch_b, rom_at_4); course_followed_2 = r_.course_followed; entry_scratch_a = r_.result_speed; entry_scratch_b = r_.segment_entry_ptr; rom_at = r_.rom_at_out; };
+            { FxCarVelocityFromSegmentResult r_ = FxCarVelocityFromSegment(last_change_low_2, last_change_high_2, car_record, rom_at_4); course_followed_2 = r_.course_followed; entry_scratch_a = r_.result_speed; entry_scratch_b = r_.segment_entry_ptr; rom_at = r_.rom_at_out; };
             /* it ends the car's step: FxCarHandler returns at once */
-            return (FxCarFollowCourseResult){course_followed_2, entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b, rom_at, 1};
+            return (FxCarFollowCourseResult){course_followed_2, entry_scratch_a, entry_scratch_b, segment_scratch_a, segment_scratch_b, rom_at, 1};
         }
         direction_2 = fx_rec(car_record)->direction;
         if ((4 & direction_2) == 0) {
@@ -480,18 +480,18 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
                 { FxCourseNearestResult r_ = FxCourseNearest(half_x, y, point_z, entry_scratch_a, entry_scratch_b, segment_scratch_a, segment_scratch_b); number_1 = r_.number_1; entry_words_z = r_.entry_words_z; entry_scratch_a = r_.count; entry_scratch_b = r_.entry; rom_at = r_.rom_at; };
                 if (number_1 != 0) {
                     fx_rec(car_record)->segment = number_1;
-                    { FxCourseNextEntryResult r_ = FxCourseNextEntry(number_1, entry_words_z, entry_scratch_a, entry_scratch_b, car_record, rom_at); words_1 = r_.words_1; words_3 = r_.words_3; words_4_2 = r_.words_4; rom_at = r_.rom_at_out; };
-                    { FxDriveDecideResult r_ = FxDriveDecide(words_1, words_3, words_4_2, car_record, rom_at); entry_scratch_a = r_.angle_sign_xor; entry_scratch_b = r_.swap_mark; };
+                    { FxCourseNextEntryResult r_ = FxCourseNextEntry(number_1, entry_scratch_b, car_record, rom_at); words_1 = r_.words_1; words_3 = r_.words_3; words_4_2 = r_.words_4; rom_at = r_.rom_at_out; };
+                    { FxDriveDecideResult r_ = FxDriveDecide(words_1, words_3, words_4_2, car_record); entry_scratch_a = r_.angle_sign_xor; entry_scratch_b = r_.swap_mark; };
                 } else {
                 }
             } else {
             }
             { FxTrafficSidesResult r_ = FxTrafficSides(entry_scratch_b, car_record); entry_scratch_b_out = r_.entry_scratch_b_out; last_other_car = r_.last_other_car; old = r_.old; };
-            return (FxCarFollowCourseResult){1, entry_scratch_a, entry_scratch_b_out, last_other_car, car_record, old, rom_at, 0};
+            return (FxCarFollowCourseResult){1, entry_scratch_a, entry_scratch_b_out, last_other_car, old, rom_at, 0};
         } else {
             { FxRecordSegmentResult r_ = FxRecordSegment(entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b); segment_number = r_.segment_number; segment_count = r_.segment_count; entry_ptr = r_.entry_ptr; last_dist_sum = r_.last_dist_sum; rom_at_3 = r_.rom_at; };
             fx_rec(car_record)->segment = segment_number;
-            return (FxCarFollowCourseResult){1, segment_count, entry_ptr, segment_number, car_record, last_dist_sum, rom_at_3, 0};
+            return (FxCarFollowCourseResult){1, segment_count, entry_ptr, segment_number, last_dist_sum, rom_at_3, 0};
         }
     }
 }

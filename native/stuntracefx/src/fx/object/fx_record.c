@@ -123,7 +123,7 @@ void FxRecordHoldY(uint16_t record)
  * difference; R4-R6, R11-R14 as FxAngleOf leaves them (R11 = $CBFF when it
  * did not divide); S, Z from R10; the last RAM address R10.
  */
-FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16_t record, uint16_t rom_at)
+FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16_t record)
 {
     uint16_t half_x;
     uint16_t angle_2;
@@ -133,7 +133,7 @@ FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16
 
     half_x = fx_rec(record)->pos_x;
     record_z = fx_rec(record)->pos_z;
-    { FxAngleOfResult r_ = FxAngleOf((uint16_t)(x - half_x), (uint16_t)(z - record_z), swap_mark, rom_at); angle_2 = r_.angle; xor_negative = r_.xor_negative; swap_marker_out = r_.swap_marker_out; };
+    { FxAngleOfResult r_ = FxAngleOf((uint16_t)(x - half_x), (uint16_t)(z - record_z), swap_mark); angle_2 = r_.angle; xor_negative = r_.xor_negative; swap_marker_out = r_.swap_marker_out; };
     return (FxBearingToResult){(uint16_t)((uint16_t)~angle_2 + 1), xor_negative, swap_marker_out};
 }
 
@@ -154,7 +154,7 @@ FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16
  * = $C0E3 ($BCD9 for a zero velocity); S, Z from R10, OV, CY from the add
  * for +$6C; the last RAM address R10.
  */
-FxRecordAlignmentResult FxRecordAlignment(uint16_t pose_aux, uint16_t record, uint16_t normalize_work_reg)
+FxRecordAlignmentResult FxRecordAlignment(uint16_t record, uint16_t normalize_work_reg)
 {
     uint16_t k;
     uint16_t align;

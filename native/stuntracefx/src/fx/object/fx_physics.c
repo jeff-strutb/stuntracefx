@@ -1783,7 +1783,7 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
                 pull_y = (uint16_t)(pull_y - part_z_speed);
             }
             { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)(pull_x + anchor_speed_x_x4), (uint16_t)(pull_y + anchor_speed_y_x4), (uint16_t)(pull_z + anchor_speed_z_x4)); push_x_out = r_.push_x_out; push_y_out_2 = r_.push_y_out; };
-            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out, push_y_out_2, r_t_41, part); quotient_2 = r_.quotient; place_y_out = r_.place_y_out; high_words_hi_2 = r_.high_words_hi; };
+            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out, push_y_out_2, r_t_41); quotient_2 = r_.quotient; place_y_out = r_.place_y_out; high_words_hi_2 = r_.high_words_hi; };
             fxpart_3c = fx_rec(part)->part3c;
             parts_2 = fx_rec(part)->parts;
             flags40 = fx_rec(part)->flags40;
@@ -1837,7 +1837,7 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             offset_y_car_x2 = (uint16_t)(offset_y_car + offset_y_car);
             offset_z_car_x2 = (uint16_t)(offset_z_car + offset_z_car);
             { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)(offset_x_car_x2 + offset_x_car_x2), (uint16_t)(offset_y_car_x2 + offset_y_car_x2), (uint16_t)(offset_z_car_x2 + offset_z_car_x2)); push_x_out_3 = r_.push_x_out; push_y_out_4 = r_.push_y_out; };
-            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out_3, push_y_out_4, anchor_part_car, part); quotient_3 = r_.quotient; place_y_out_2 = r_.place_y_out; high_words_hi_3 = r_.high_words_hi; };
+            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out_3, push_y_out_4, anchor_part_car); quotient_3 = r_.quotient; place_y_out_2 = r_.place_y_out; high_words_hi_3 = r_.high_words_hi; };
             fxpart_3c_2 = fx_rec(part)->part3c;
             parts_4 = fx_rec(part)->parts;
             flags40_2 = fx_rec(part)->flags40;
@@ -3123,14 +3123,14 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                     } else {
                         { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
                         counted = fx_rec(car)->counted;
-                        { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+                        { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
                         fx_rec(car)->to_go = distance;
                         return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
                     }
                 } else {
                     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
                     counted = fx_rec(car)->counted;
-                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
                     fx_rec(car)->to_go = distance;
                     return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
                 }
@@ -3157,7 +3157,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                 } else {
                     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
                     counted = fx_rec(car)->counted;
-                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
                     fx_rec(car)->to_go = distance;
                     return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
                 }
@@ -3518,11 +3518,11 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                 }
             }
             { FxCarCollideResult r_ = FxCarCollide(last_low_2, y_row_2, model_record_out, car_out_2, rom_at_out_4); share_before = r_.share_before; next_entry_end_ptr_3 = r_.next_entry_end_ptr; model_record_out_2 = r_.model_record_out; caller_scratch_back = r_.caller_scratch_back; record_ptr = r_.record_ptr; rom_at_out_5 = r_.rom_at_out; };
-            { FxRecordAlignmentResult r_ = FxRecordAlignment(model_record_out_2, caller_scratch_back, record_ptr); last_product_hi = r_.last_product_hi; last_product_lo = r_.last_product_lo; low_word = r_.low_word; normalize_work_reg_out = r_.normalize_work_reg_out; };
+            { FxRecordAlignmentResult r_ = FxRecordAlignment(caller_scratch_back, record_ptr); last_product_hi = r_.last_product_hi; last_product_lo = r_.last_product_lo; low_word = r_.low_word; normalize_work_reg_out = r_.normalize_work_reg_out; };
             { FxCarHitResult r_ = FxCarHit(last_product_hi, last_product_lo, low_word, caller_scratch_back, normalize_work_reg_out); spread_out = r_.spread_out; car_y_out = r_.car_y_out; car_z_out = r_.car_z_out; other_car_out = r_.other_car_out; };
             direction_2 = fx_rec(caller_scratch_back)->direction;
             if ((0x0080 & direction_2) == 0) {
-                { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
+                { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
             }
             segment = fx_rec(caller_scratch_back)->segment;
             if (segment != 0) {
@@ -3534,17 +3534,17 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                     fx_work.spin[0] = 0;
                     fx_rec(caller_scratch_back)->heading_rate = 0;
                     if (fx_div2((uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)(pitch_2 - heading_angle) >> 8)) != 0) {
-                        { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
+                        { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
                     }
                 }
             }
             direction_3 = fx_rec(caller_scratch_back)->direction;
             fx_rec(caller_scratch_back)->direction = (uint16_t)(direction_3 & ~0x0080);
-            { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
+            { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
         } else {
             { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
             counted = fx_rec(car)->counted;
-            { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+            { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
             fx_rec(car)->to_go = distance;
             return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
         }
@@ -3570,7 +3570,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
  * it.
  * Exit: as FxCarHandler's.
  */
-FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t rom_at)
+FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t rom_at)
 {
     uint16_t roll;
     uint16_t spin;
@@ -3872,7 +3872,7 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
     fx_rec(car)->part50_mean = (uint16_t)(fx_div2((uint16_t)(fxpart_50 - old_word_52)) + old_word_52);
     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
     counted = fx_rec(car)->counted;
-    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
     fx_rec(car)->to_go = distance;
     return (FxCarHandlerClampResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
 }
@@ -4118,7 +4118,7 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     fx_rec(car)->part50_mean = (uint16_t)(fx_div2((uint16_t)(fxpart_50 - old_smoothed_value)) + old_smoothed_value);
     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
     counted = fx_rec(car)->counted;
-    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
     fx_rec(car)->to_go = distance;
     return (FxCarHandlerFlipResult){x_part, next_entry_end_ptr, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
 }
@@ -4279,7 +4279,7 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
                                         push_sum_y = fx_work.world_sum[2];
                                         neg_push_sum_y = (uint16_t)((uint16_t)~push_sum_y + 1);
                                         fx_work.world_sum[2] = (uint16_t)(neg_push_sum_y + neg_push_sum_y);
-                                        FxHitAddUnit(0, 0, 0, place_x_2, place_y_2, push_amount_out, record_ptr_2);
+                                        FxHitAddUnit(0, 0, 0, place_x_2, place_y_2, push_amount_out);
                                         hit_point_x = fx_work.angles[0];
                                         hit_point_x_quarter = fx_div2(fx_div2(hit_point_x));
                                         hit_point_z = fx_work.angles[2];

@@ -211,7 +211,7 @@ uint16_t FxMatrixTranspose04(uint16_t matrix)
  * $C33E; R12 = 0; R13 = $C14B; R14 kept; S, Z from R10; the last RAM
  * address R10.
  */
-FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_swap_marker, uint16_t rom_at)
+FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_swap_marker)
 {
     uint16_t abs_y;
     uint16_t neg_y;

@@ -137,7 +137,7 @@ uint16_t FxMatrixApply(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, 
  * R1, R2, R3 = the third vector; R8 = R11; R0, R5, R6, the last RAM address
  * and the flags as the last FxMatrixApply leaves them.
  */
-void FxMatrixApplyVectors(uint16_t where_store, uint16_t return_address)
+void FxMatrixApplyVectors(uint16_t where_store)
 {
     uint16_t vectors;
     uint16_t vector_x;
@@ -351,7 +351,7 @@ FxMatrixFromAngles01Result FxMatrixFromAngles01(uint16_t where_store)
     r_t_89 = (uint16_t)(matrix_ptr_7 + 2);
     cosx_cosz_prod = (uint32_t)((int32_t)(int16_t)cos_x * (int16_t)cos_z);
     fx_stw(r_t_89, (uint16_t)((uint16_t)(cosx_cosz_prod >> 16) << 1 | (int)(cosx_cosz_prod >> 15 & 1)));
-    return (FxMatrixFromAngles01Result){sin_y, r_t_89};
+    return (FxMatrixFromAngles01Result){r_t_89};
 }
 
 

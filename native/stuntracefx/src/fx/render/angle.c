@@ -22,7 +22,7 @@
  * $81F1; the registers and flags as FxAtan2 leaves them; the last RAM
  * address $0040.
  */
-void FxAngleProgram(uint16_t rom_at)
+void FxAngleProgram(void)
 {
     uint16_t angle;
     uint16_t vector_x;
@@ -30,7 +30,7 @@ void FxAngleProgram(uint16_t rom_at)
 
     vector_x = fx_work.vector_x;
     vector_y = fx_work.vector_y;
-    angle = FxAtan2(vector_x, vector_y, rom_at);
+    angle = FxAtan2(vector_x, vector_y);
     fx_work.vertex_count = angle;
     return;
 }
@@ -59,7 +59,7 @@ void FxAngleProgram(uint16_t rom_at)
  * negative, else OV = bit 7 of R2 and CY from the last ADD before (kept
  * when R2 = 0, set when the sides are equal).
  */
-uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t rom_at)
+uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y)
 {
     uint16_t abs_y;
     uint16_t angle_2;

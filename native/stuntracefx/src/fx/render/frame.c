@@ -657,7 +657,7 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     {
         uint16_t error = fx_sprite_magnify(c8, texel_step_even, ba, bc, tex_bank, tex_base, tex_mask);
 
-        return (FxObjectSpriteRowsResult){0, 0, error};
+        return (FxObjectSpriteRowsResult){error};
     }
 }
 

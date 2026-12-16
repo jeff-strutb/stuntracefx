@@ -517,7 +517,7 @@ uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z,
  * Entry: R1-R3 = the vector; R10 = stack; R11 = return address. Exit: as
  * FxHitAddScaled, the rest as FxNormalize leaves them.
  */
-FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t owner_record)
+FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t place_x, uint16_t place_y, uint16_t model_record)
 {
     uint16_t hit;
     uint16_t sum_y;

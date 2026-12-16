@@ -305,7 +305,7 @@ FxProjectScaledResult FxProjectScaled(uint16_t x, uint16_t y, uint16_t depth_pos
  * the last RAM address R10. R14 and the ROM buffer move as on the Super
  * FX.
  */
-FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux_a, uint16_t depth, uint16_t entry_aux_c, uint16_t count, uint16_t entry_aux_b)
+FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux_a, uint16_t depth, uint16_t entry_aux_c, uint16_t entry_aux_b)
 {
     uint16_t xor;
     uint16_t center_x;

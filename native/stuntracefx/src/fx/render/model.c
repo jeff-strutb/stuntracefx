@@ -28,10 +28,7 @@
 #define MODEL_RETURNED 0
 
 static void model_run(uint16_t at);
-static uint16_t model_points_full(uint16_t rom_at);
-static uint16_t model_points_scaled(uint16_t rom_at);
-static uint16_t model_points_bytes(uint16_t rom_at);
-static uint16_t model_points_mirrored(uint16_t rom_at);
+static uint16_t model_points(uint16_t list, int bytes, int mirrored);
 static uint16_t model_project(uint16_t rom_at);
 static uint16_t model_project_rest(void);
 static uint16_t model_sprite(uint16_t rom_at);
@@ -142,10 +139,10 @@ static void model_run(uint16_t at)
             return;
         case 0x18: case 0x24: case 0x2C: case 0x40: case 0x48: case 0x64:
             return;
-        case 0x04: at = model_points_bytes(p); break;
-        case 0x08: case 0x4C: at = model_points_full(p); break;
-        case 0x34: at = model_points_scaled(p); break;
-        case 0x38: at = model_points_mirrored(p); break;
+        case 0x04: at = model_points(p, 1, 0); break;
+        case 0x08: case 0x4C: at = model_points(p, 0, 0); break;
+        case 0x34: at = model_points(p, 0, 1); break;
+        case 0x38: at = model_points(p, 1, 1); break;
         case 0x0C: at = model_project(p); break;
         case 0x14: at = model_faces(p); break;
         case 0x30: at = model_facing(p); break;
@@ -431,12 +428,12 @@ static void model_draw(uint16_t model_flags)
                     FxMatrixTranspose(0x0116);
                     flags = fx_work.model_flags;
                     if ((flags & 0x2000) == 0) {
-                        FxMatrixApplyVectors(0x0132, 0x8778);
+                        FxMatrixApplyVectors(0x0132);
                     } else {
                         fx_work.vectors[1] = 0;
                         fx_work.vectors[4] = 0;
                         fx_work.vectors[7] = 0;
-                        FxMatrixApplyVectors(0x0132, 0x876C);
+                        FxMatrixApplyVectors(0x0132);
                     }
                 } else {
                     object_matrix_0 = fx_work.object_matrix[0];
@@ -470,12 +467,12 @@ static void model_draw(uint16_t model_flags)
                 FxMatrixTranspose(0x0116);
                 flags = fx_work.model_flags;
                 if ((flags & 0x2000) == 0) {
-                    FxMatrixApplyVectors(0x0132, 0x8778);
+                    FxMatrixApplyVectors(0x0132);
                 } else {
                     fx_work.vectors[1] = 0;
                     fx_work.vectors[4] = 0;
                     fx_work.vectors[7] = 0;
-                    FxMatrixApplyVectors(0x0132, 0x876C);
+                    FxMatrixApplyVectors(0x0132);
                 }
             }
         } else {
@@ -510,12 +507,12 @@ static void model_draw(uint16_t model_flags)
         FxMatrixTranspose(0x0116);
         flags = fx_work.model_flags;
         if ((flags & 0x2000) == 0) {
-            FxMatrixApplyVectors(0x0132, 0x8778);
+            FxMatrixApplyVectors(0x0132);
         } else {
             fx_work.vectors[1] = 0;
             fx_work.vectors[4] = 0;
             fx_work.vectors[7] = 0;
-            FxMatrixApplyVectors(0x0132, 0x876C);
+            FxMatrixApplyVectors(0x0132);
         }
     }
     /* the light in view space: the game's (0, $393E, $727C), or a view's
@@ -597,638 +594,110 @@ static void model_draw(uint16_t model_flags)
 
 
 /*
- * @routine 01:886C FxModelPointsFull
- * WHAT IT DOES: Commands $08 and $4C: n points (the next byte) turned
- * by the view matrix ($0132-$0142, held in R10, R11, R13, R4, R7, R8
- * and two RAM words) into x, y, z words at $001E (not reached in the
- * traces so far).
- * HOW: R10 kept at $0012 while it holds a matrix element; a count of
- * DEC R12; $0144 counts the points.
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
+ * The model's point lists (commands $04, $08, $34, $38 and $4C): a count byte, then that many points, of three
+ * signed words or (commands $04 and $38) three signed bytes scaled by $0030. Each is turned into the view and
+ * written as x, y, z words at $001E on; the mirrored lists ($34, $38) write each point and then its mirror in x.
+ * $0144 counts the points written.
  */
-static uint16_t model_points_full(uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t count;
-    uint16_t model_x;
-    uint16_t model_y;
-    uint16_t model_z;
-    uint16_t rom_at_2;
-    uint16_t model_x_lo;
-    uint16_t points_left;
-    uint16_t points_total;
-    uint32_t prod_x_view0;
-    uint32_t prod_x_view1;
-    uint32_t prod_x_view2;
-    uint32_t prod_y_view3;
-    uint32_t prod_y_view4;
-    uint32_t prod_y_view5;
-    uint32_t prod_z_view6;
-    uint32_t prod_z_view7;
-    uint32_t prod_z_view8;
-    uint16_t rom_ptr_x_hi;
-    uint16_t rom_ptr_y_hi;
-    uint16_t rom_ptr_y_lo;
-    uint16_t rom_ptr_z_hi;
-    uint16_t rom_ptr_z_lo;
-    uint16_t out_point_ptr;
-    uint16_t view_matrix_0;
-    uint16_t view_matrix_1;
-    uint16_t view_matrix_2;
-    uint16_t view_matrix_3;
-    uint16_t view_matrix_4;
-    uint16_t view_matrix_5;
-    uint16_t view_matrix_6;
-    uint16_t view_matrix_7;
-    uint16_t view_matrix_8;
-    uint16_t out_ptr_view_y;
-    uint16_t out_ptr_view_z;
+typedef struct { int16_t x, y, z; } FxModelPoint;
 
-    count = fx_rom_read(fxs.rombr, at);
-    rom_at_2 = (uint16_t)(rom_at + 1);
-    at = rom_at_2;
-    points_total = fx_work.points_total;
-    fx_work.points_total = (uint16_t)(points_total + count);
-    out_point_ptr = fx_work.points_out;
-    view_matrix_0 = fx_work.view_matrix[0];
-    view_matrix_3 = fx_work.view_matrix[3];
-    view_matrix_6 = fx_work.view_matrix[6];
-    view_matrix_1 = fx_work.view_matrix[1];
-    view_matrix_4 = fx_work.view_matrix[4];
-    view_matrix_7 = fx_work.view_matrix[7];
-    for (;;) {
-        model_x_lo = fx_rom_read(fxs.rombr, at);
-        rom_ptr_x_hi = (uint16_t)(rom_at_2 + 1);
-        model_x = (uint16_t)((model_x_lo & 0xFF) | fx_rom_byte(rom_ptr_x_hi) << 8);
-        rom_ptr_y_lo = (uint16_t)(rom_ptr_x_hi + 1);
-        rom_ptr_y_hi = (uint16_t)(rom_ptr_y_lo + 1);
-        model_y = fx_rom_word(rom_ptr_y_lo);
-        rom_ptr_z_lo = (uint16_t)(rom_ptr_y_hi + 1);
-        rom_ptr_z_hi = (uint16_t)(rom_ptr_z_lo + 1);
-        model_z = fx_rom_word(rom_ptr_z_lo);
-        rom_at_2 = (uint16_t)(rom_ptr_z_hi + 1);
-        at = rom_at_2;
-        fx_face_source(out_point_ptr, (int16_t)model_x, (int16_t)model_y, (int16_t)model_z);   /* exactly (fx_face.c) */
-        prod_x_view0 = (uint32_t)((int32_t)(int16_t)model_x * (int16_t)view_matrix_0);
-        prod_y_view3 = (uint32_t)((int32_t)(int16_t)model_y * (int16_t)view_matrix_3);
-        prod_z_view6 = (uint32_t)((int32_t)(int16_t)model_z * (int16_t)view_matrix_6);
-        fx_stw(out_point_ptr, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_view6 >> 16) << 1 | (int)(prod_z_view6 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_view0 >> 16) << 1 | (int)(prod_x_view0 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_view3 >> 16) << 1 | (int)(prod_y_view3 >> 15 & 1))));
-        out_ptr_view_y = (uint16_t)(out_point_ptr + 2);
-        prod_x_view1 = (uint32_t)((int32_t)(int16_t)model_x * (int16_t)view_matrix_1);
-        prod_y_view4 = (uint32_t)((int32_t)(int16_t)model_y * (int16_t)view_matrix_4);
-        prod_z_view7 = (uint32_t)((int32_t)(int16_t)model_z * (int16_t)view_matrix_7);
-        fx_stw(out_ptr_view_y, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_view7 >> 16) << 1 | (int)(prod_z_view7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_view1 >> 16) << 1 | (int)(prod_x_view1 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_view4 >> 16) << 1 | (int)(prod_y_view4 >> 15 & 1))));
-        out_ptr_view_z = (uint16_t)(out_ptr_view_y + 2);
-        view_matrix_2 = fx_work.view_matrix[2];
-        prod_x_view2 = (uint32_t)((int32_t)(int16_t)model_x * (int16_t)view_matrix_2);
-        view_matrix_5 = fx_work.view_matrix[5];
-        prod_y_view5 = (uint32_t)((int32_t)(int16_t)model_y * (int16_t)view_matrix_5);
-        view_matrix_8 = fx_work.view_matrix[8];
-        prod_z_view8 = (uint32_t)((int32_t)(int16_t)model_z * (int16_t)view_matrix_8);
-        fx_stw(out_ptr_view_z, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_view8 >> 16) << 1 | (int)(prod_z_view8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_x_view2 >> 16) << 1 | (int)(prod_x_view2 >> 15 & 1))) + (uint16_t)((uint16_t)(prod_y_view5 >> 16) << 1 | (int)(prod_y_view5 >> 15 & 1))));
-        points_left = (uint16_t)(count - 1);
-        count = points_left;
-        out_point_ptr = (uint16_t)(out_ptr_view_z + 2);
-        if (points_left != 0) {
-            continue;
+static unsigned model_point_count(uint16_t list) { return model_byte(list); }
+
+static FxModelPoint model_point_words(uint16_t list, unsigned i)
+{
+    uint16_t at = (uint16_t)(list + 1 + 6 * i);
+
+    return (FxModelPoint){(int16_t)model_word(at), (int16_t)model_word((uint16_t)(at + 2)),
+                          (int16_t)model_word((uint16_t)(at + 4))};
+}
+
+static FxModelPoint model_point_bytes(uint16_t list, unsigned i)
+{
+    uint16_t at = (uint16_t)(list + 1 + 3 * i);
+
+    return (FxModelPoint){(int8_t)model_byte(at), (int8_t)model_byte((uint16_t)(at + 1)),
+                          (int8_t)model_byte((uint16_t)(at + 2))};
+}
+
+static void model_point_out(uint16_t out, const uint16_t v[3])
+{
+    fx_stw(out, v[0]);
+    fx_stw((uint16_t)(out + 2), v[1]);
+    fx_stw((uint16_t)(out + 4), v[2]);
+}
+
+/* the point turned by the view matrix (FMULT: the product's bits 15-30); x_part, the x column's share */
+static void model_point_view(FxModelPoint p, uint16_t v[3], uint16_t x_part[3])
+{
+    const uint16_t *m = fx_work.view_matrix;
+    int c;
+
+    for (c = 0; c < 3; c++) {
+        x_part[c] = (uint16_t)((uint32_t)((int32_t)p.x * (int16_t)m[c]) >> 15);
+        v[c] = (uint16_t)(x_part[c] + (uint16_t)((uint32_t)((int32_t)p.y * (int16_t)m[3 + c]) >> 15)
+                          + (uint16_t)((uint32_t)((int32_t)p.z * (int16_t)m[6 + c]) >> 15));
+    }
+}
+
+/* the byte point turned by the packed matrix ($0128-$0130, nine signed bytes, the last from the high byte of
+   $0130's low byte over $0030) and scaled by $0030's low byte: MULT of bytes, the sum doubled, its high byte times
+   the scale; mirror, the same with the x column's share taken away */
+static void model_point_packed(FxModelPoint p, uint16_t v[3], uint16_t mirror[3])
+{
+    uint16_t scale = (uint16_t)((fx_work.matrix_packed[4] & 0xFF) << 8 | fx_work.model_scale);
+    int8_t m[9];
+    int c;
+
+    for (c = 0; c < 8; c++)
+        m[c] = (int8_t)(fx_work.matrix_packed[c >> 1] >> (8 * (c & 1)));
+    m[8] = (int8_t)(scale >> 8);
+    for (c = 0; c < 3; c++) {
+        uint16_t x_part = (uint16_t)(m[c] * (int8_t)p.x);
+        uint16_t yz = (uint16_t)((uint16_t)(m[6 + c] * (int8_t)p.z) + (uint16_t)(m[3 + c] * (int8_t)p.y));
+        uint16_t plus = (uint16_t)(yz + x_part), minus = (uint16_t)(yz - x_part);
+
+        v[c] = (uint16_t)((int8_t)((uint16_t)(plus + plus) >> 8) * (int8_t)scale);
+        mirror[c] = (uint16_t)((int8_t)((uint16_t)(minus + minus) >> 8) * (int8_t)scale);
+    }
+}
+
+/* one list: of words or bytes, mirrored or not; the next command's place back */
+static uint16_t model_points(uint16_t list, int bytes, int mirrored)
+{
+    unsigned n = model_point_count(list), i;
+    uint16_t out = fx_work.points_out, v[3], other[3];
+    int packed = bytes && ((uint16_t)(fx_work.detail_level - 3) & 0x8000);
+    int8_t scale = (int8_t)fx_work.model_scale;
+    int c;
+
+    fx_work.points_total = (uint16_t)(fx_work.points_total + (mirrored ? 2 * n : n));
+    for (i = 0; i < n; i++) {
+        FxModelPoint p = bytes ? model_point_bytes(list, i) : model_point_words(list, i);
+
+        if (packed) {
+            fx_face_source(out, p.x * scale, p.y * scale, p.z * scale);   /* the points exactly (fx_face.c) */
+            if (mirrored)
+                fx_face_source((uint16_t)(out + 6), -p.x * scale, p.y * scale, p.z * scale);
+            model_point_packed(p, v, other);
         } else {
-            break;
+            if (bytes)
+                p = (FxModelPoint){(int16_t)(p.x * scale), (int16_t)(p.y * scale), (int16_t)(p.z * scale)};
+            fx_face_source(out, p.x, p.y, p.z);
+            if (mirrored)
+                fx_face_source((uint16_t)(out + 6), -p.x, p.y, p.z);
+            model_point_view(p, v, other);
+            for (c = 0; c < 3; c++)
+                other[c] = (uint16_t)(v[c] - other[c] - other[c]);
+        }
+        model_point_out(out, v);
+        out = (uint16_t)(out + 6);
+        if (mirrored) {
+            model_point_out(out, other);
+            out = (uint16_t)(out + 6);
         }
     }
-    fx_work.points_out = out_point_ptr;
-    return rom_at_2;                     /* the next command */
-}
-
-
-/*
- * @routine 01:88F3 FxModelPointsScaled
- * WHAT IT DOES: Command $34: n points of three words (GETB, GETBH),
- * each turned by the view matrix (FMULT, ROL) and written twice at
- * $001E: as given and with x negated (the x term subtracted twice);
- * $0144 counts 2n (not reached in the traces so far).
- * HOW: As FxModelPointsFull, with FMULT and ROL by the matrix
- * registers.
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
- */
-static uint16_t model_points_scaled(uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t count;
-    uint16_t view_x;
-    uint16_t view_y;
-    uint16_t view_z;
-    uint16_t out_ptr;
-    uint16_t point_x;
-    uint16_t point_y;
-    uint16_t point_z;
-    uint16_t rom_at_2;
-    uint16_t out_y_ptr;
-    uint16_t out_z_ptr;
-    uint16_t point_x_low;
-    uint16_t mirror_x_ptr;
-    uint16_t mirror_y_ptr;
-    uint16_t mirror_z_ptr;
-    uint16_t points_total;
-    uint32_t x_by_m0_prod;
-    uint16_t x_by_m0_term;
-    uint32_t x_by_m1_prod;
-    uint16_t x_by_m1_term;
-    uint32_t x_by_m2_prod;
-    uint16_t x_by_m2_term;
-    uint32_t y_by_m3_prod;
-    uint32_t y_by_m4_prod;
-    uint32_t y_by_m5_prod;
-    uint32_t z_by_m6_prod;
-    uint32_t z_by_m7_prod;
-    uint32_t z_by_m8_prod;
-    uint16_t rom_ptr_y_low;
-    uint16_t rom_ptr_z_low;
-    uint16_t view_matrix_0;
-    uint16_t view_matrix_1;
-    uint16_t view_matrix_2;
-    uint16_t view_matrix_3;
-    uint16_t view_matrix_4;
-    uint16_t view_matrix_5;
-    uint16_t view_matrix_6;
-    uint16_t view_matrix_7;
-    uint16_t view_matrix_8;
-    uint16_t rom_ptr_x_high;
-    uint16_t rom_ptr_y_high;
-    uint16_t rom_ptr_z_high;
-
-    count = fx_rom_read(fxs.rombr, at);
-    rom_at_2 = (uint16_t)(rom_at + 1);
-    at = rom_at_2;
-    points_total = fx_work.points_total;
-    fx_work.points_total = (uint16_t)((uint16_t)(points_total + count) + count);
-    out_ptr = fx_work.points_out;
-    for (;;) {
-        point_x_low = fx_rom_read(fxs.rombr, at);
-        rom_ptr_x_high = (uint16_t)(rom_at_2 + 1);
-        point_x = (uint16_t)((point_x_low & 0xFF) | fx_rom_byte(rom_ptr_x_high) << 8);
-        rom_ptr_y_low = (uint16_t)(rom_ptr_x_high + 1);
-        rom_ptr_y_high = (uint16_t)(rom_ptr_y_low + 1);
-        point_y = fx_rom_word(rom_ptr_y_low);
-        rom_ptr_z_low = (uint16_t)(rom_ptr_y_high + 1);
-        rom_ptr_z_high = (uint16_t)(rom_ptr_z_low + 1);
-        point_z = fx_rom_word(rom_ptr_z_low);
-        rom_at_2 = (uint16_t)(rom_ptr_z_high + 1);
-        at = rom_at_2;
-        fx_face_source(out_ptr, (int16_t)point_x, (int16_t)point_y, (int16_t)point_z);   /* the point and its mirror exactly (fx_face.c) */
-        fx_face_source((uint16_t)(out_ptr + 6), -(int16_t)point_x, (int16_t)point_y, (int16_t)point_z);
-        view_matrix_0 = fx_work.view_matrix[0];
-        x_by_m0_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_0);
-        x_by_m0_term = (uint16_t)((uint16_t)(x_by_m0_prod >> 16) << 1 | (int)(x_by_m0_prod >> 15 & 1));
-        view_matrix_3 = fx_work.view_matrix[3];
-        y_by_m3_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_3);
-        view_matrix_6 = fx_work.view_matrix[6];
-        z_by_m6_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_6);
-        view_x = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m6_prod >> 16) << 1 | (int)(z_by_m6_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m3_prod >> 16) << 1 | (int)(y_by_m3_prod >> 15 & 1))) + x_by_m0_term);
-        fx_stw(out_ptr, view_x);
-        mirror_x_ptr = (uint16_t)(out_ptr + 6);
-        fx_stw(mirror_x_ptr, (uint16_t)((uint16_t)(view_x - x_by_m0_term) - x_by_m0_term));
-        out_y_ptr = (uint16_t)(mirror_x_ptr - 4);
-        view_matrix_1 = fx_work.view_matrix[1];
-        x_by_m1_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_1);
-        x_by_m1_term = (uint16_t)((uint16_t)(x_by_m1_prod >> 16) << 1 | (int)(x_by_m1_prod >> 15 & 1));
-        view_matrix_4 = fx_work.view_matrix[4];
-        y_by_m4_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_4);
-        view_matrix_7 = fx_work.view_matrix[7];
-        z_by_m7_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_7);
-        view_y = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m7_prod >> 16) << 1 | (int)(z_by_m7_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m4_prod >> 16) << 1 | (int)(y_by_m4_prod >> 15 & 1))) + x_by_m1_term);
-        fx_stw(out_y_ptr, view_y);
-        mirror_y_ptr = (uint16_t)(out_y_ptr + 6);
-        fx_stw(mirror_y_ptr, (uint16_t)((uint16_t)(view_y - x_by_m1_term) - x_by_m1_term));
-        out_z_ptr = (uint16_t)(mirror_y_ptr - 4);
-        view_matrix_2 = fx_work.view_matrix[2];
-        x_by_m2_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)view_matrix_2);
-        x_by_m2_term = (uint16_t)((uint16_t)(x_by_m2_prod >> 16) << 1 | (int)(x_by_m2_prod >> 15 & 1));
-        view_matrix_5 = fx_work.view_matrix[5];
-        y_by_m5_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)view_matrix_5);
-        view_matrix_8 = fx_work.view_matrix[8];
-        z_by_m8_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)view_matrix_8);
-        view_z = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_by_m8_prod >> 16) << 1 | (int)(z_by_m8_prod >> 15 & 1)) + (uint16_t)((uint16_t)(y_by_m5_prod >> 16) << 1 | (int)(y_by_m5_prod >> 15 & 1))) + x_by_m2_term);
-        fx_stw(out_z_ptr, view_z);
-        mirror_z_ptr = (uint16_t)(out_z_ptr + 6);
-        fx_stw(mirror_z_ptr, (uint16_t)((uint16_t)(view_z - x_by_m2_term) - x_by_m2_term));
-        out_ptr = (uint16_t)(mirror_z_ptr + 2);
-        count = (uint16_t)(count - 1);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
-    }
-    fx_work.points_out = out_ptr;
-    return rom_at_2;                     /* the next command */
-}
-
-
-/*
- * @routine 01:8A97 FxModelPoints01
- * WHAT IT DOES: Command $04: n points of three signed bytes each,
- * scaled by $0030 and turned by the packed matrix ($0128-$0130),
- * written as x, y, z words at $001E.
- * HOW: A LOOP of R12 = n; MULT of each byte by the packed matrix bytes;
- * $0144 counts the points; models of fewer than 3 points per $0032 take
- * 01:8982.
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
- */
-static uint16_t model_points_bytes(uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t count;
-    uint16_t count_2;
-    uint16_t out_ptr;
-    uint16_t point_x;
-    uint16_t point_y;
-    uint16_t point_z;
-    uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t scaled_x;
-    uint16_t scaled_y;
-    uint16_t scaled_z;
-    uint16_t out_y_ptr;
-    uint16_t out_z_ptr;
-    uint16_t rom_ptr_y;
-    uint16_t rom_ptr_z;
-    uint32_t x_times_m0;
-    uint32_t x_times_m1;
-    uint32_t x_times_m2;
-    uint32_t y_times_m3;
-    uint32_t y_times_m4;
-    uint32_t y_times_m5;
-    uint32_t z_times_m6;
-    uint32_t z_times_m7;
-    uint32_t z_times_m8;
-    uint16_t model_scale;
-    uint16_t points_left;
-    uint16_t out_ptr_view;
-    uint16_t points_total;
-    uint16_t rotated_x_sum;
-    uint16_t rotated_y_sum;
-    uint16_t rotated_z_sum;
-    uint16_t view_matrix_0;
-    uint16_t view_matrix_1;
-    uint16_t view_matrix_2;
-    uint16_t view_matrix_3;
-    uint16_t view_matrix_4;
-    uint16_t view_matrix_5;
-    uint16_t view_matrix_6;
-    uint16_t view_matrix_7;
-    uint16_t view_matrix_8;
-    uint16_t out_y_ptr_view;
-    uint16_t out_z_ptr_view;
-    uint16_t points_total_2;
-    uint16_t rom_ptr_y_view;
-    uint16_t rom_ptr_z_view;
-    uint16_t matrix_packed_0;
-    uint16_t matrix_packed_1;
-    uint16_t matrix_packed_2;
-    uint16_t matrix_packed_3;
-    uint16_t matrix_packed_4;
-    uint16_t model_point_mode;
-    uint16_t model_scale_view;
-    uint16_t point_byte_x_view;
-    uint16_t point_byte_y_view;
-    uint16_t point_byte_z_view;
-    uint16_t scale_with_matrix_byte;
-
-    model_point_mode = fx_work.detail_level;
-    if ((uint16_t)(model_point_mode - 3) & 0x8000) {
-        out_ptr = fx_work.points_out;
-        matrix_packed_0 = fx_work.matrix_packed[0];
-        matrix_packed_1 = fx_work.matrix_packed[1];
-        matrix_packed_2 = fx_work.matrix_packed[2];
-        matrix_packed_3 = fx_work.matrix_packed[3];
-        matrix_packed_4 = fx_work.matrix_packed[4];
-        model_scale = fx_work.model_scale;
-        scale_with_matrix_byte = ((uint16_t)((uint16_t)(matrix_packed_4 & 0xFF) << 8 | (uint16_t)(matrix_packed_4 & 0xFF) >> 8) | model_scale);
-        count = fx_rom_read(fxs.rombr, at);
-        rom_at_2 = (uint16_t)(rom_at + 1);
-        at = rom_at_2;
-        points_total = fx_work.points_total;
-        fx_work.points_total = (uint16_t)(points_total + count);
-        for (;;) {
-            point_x = fx_rom_read(fxs.rombr, at);
-            rom_ptr_y = (uint16_t)(rom_at_2 + 1);
-            point_y = fx_rom_byte(rom_ptr_y);
-            rom_ptr_z = (uint16_t)(rom_ptr_y + 1);
-            point_z = fx_rom_byte(rom_ptr_z);
-            rom_at_2 = (uint16_t)(rom_ptr_z + 1);
-            at = rom_at_2;
-            fx_face_source(out_ptr, (int8_t)point_x * (int8_t)model_scale, (int8_t)point_y * (int8_t)model_scale,
-                           (int8_t)point_z * (int8_t)model_scale);   /* the point exactly (fx_face.c) */
-            rotated_x_sum = (uint16_t)((uint16_t)((uint16_t)((int8_t)matrix_packed_3 * (int8_t)point_z) + (uint16_t)((int8_t)(uint16_t)(matrix_packed_1 >> 8) * (int8_t)point_y)) + (uint16_t)((int8_t)matrix_packed_0 * (int8_t)point_x));
-            fx_stw(out_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(rotated_x_sum + rotated_x_sum) >> 8) * (int8_t)scale_with_matrix_byte));
-            out_y_ptr = (uint16_t)(out_ptr + 2);
-            rotated_y_sum = (uint16_t)((uint16_t)((uint16_t)((int8_t)(uint16_t)(matrix_packed_3 >> 8) * (int8_t)point_z) + (uint16_t)((int8_t)matrix_packed_2 * (int8_t)point_y)) + (uint16_t)((int8_t)(uint16_t)(matrix_packed_0 >> 8) * (int8_t)point_x));
-            fx_stw(out_y_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(rotated_y_sum + rotated_y_sum) >> 8) * (int8_t)scale_with_matrix_byte));
-            out_z_ptr = (uint16_t)(out_y_ptr + 2);
-            rotated_z_sum = (uint16_t)((uint16_t)((uint16_t)((int8_t)(uint16_t)(scale_with_matrix_byte >> 8) * (int8_t)point_z) + (uint16_t)((int8_t)(uint16_t)(matrix_packed_2 >> 8) * (int8_t)point_y)) + (uint16_t)((int8_t)matrix_packed_1 * (int8_t)point_x));
-            fx_stw(out_z_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(rotated_z_sum + rotated_z_sum) >> 8) * (int8_t)scale_with_matrix_byte));
-            count = (uint16_t)(count - 1);
-            out_ptr = (uint16_t)(out_z_ptr + 2);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        fx_work.points_out = out_ptr;
-        return rom_at_2;                     /* the next command */
-    } else {
-        out_ptr_view = fx_work.points_out;
-        view_matrix_3 = fx_work.view_matrix[3];
-        view_matrix_6 = fx_work.view_matrix[6];
-        view_matrix_1 = fx_work.view_matrix[1];
-        view_matrix_4 = fx_work.view_matrix[4];
-        view_matrix_7 = fx_work.view_matrix[7];
-        view_matrix_2 = fx_work.view_matrix[2];
-        count_2 = fx_rom_read(fxs.rombr, at);
-        rom_at_3 = (uint16_t)(rom_at + 1);
-        at = rom_at_3;
-        points_total_2 = fx_work.points_total;
-        fx_work.points_total = (uint16_t)(points_total_2 + count_2);
-        for (;;) {
-            point_byte_x_view = fx_rom_read(fxs.rombr, at);
-            rom_ptr_y_view = (uint16_t)(rom_at_3 + 1);
-            model_scale_view = fx_work.model_scale;
-            scaled_x = (uint16_t)((int8_t)point_byte_x_view * (int8_t)model_scale_view);
-            point_byte_y_view = fx_rom_byte(rom_ptr_y_view);
-            rom_ptr_z_view = (uint16_t)(rom_ptr_y_view + 1);
-            view_matrix_0 = fx_work.view_matrix[0];
-            scaled_y = (uint16_t)((int8_t)point_byte_y_view * (int8_t)model_scale_view);
-            point_byte_z_view = fx_rom_byte(rom_ptr_z_view);
-            rom_at_3 = (uint16_t)(rom_ptr_z_view + 1);
-            at = rom_at_3;
-            scaled_z = (uint16_t)((int8_t)point_byte_z_view * (int8_t)model_scale_view);
-            fx_face_source(out_ptr_view, (int16_t)scaled_x, (int16_t)scaled_y, (int16_t)scaled_z);
-            x_times_m0 = (uint32_t)((int32_t)(int16_t)scaled_x * (int16_t)view_matrix_0);
-            y_times_m3 = (uint32_t)((int32_t)(int16_t)scaled_y * (int16_t)view_matrix_3);
-            z_times_m6 = (uint32_t)((int32_t)(int16_t)scaled_z * (int16_t)view_matrix_6);
-            fx_stw(out_ptr_view, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_times_m6 >> 16) << 1 | (int)(z_times_m6 >> 15 & 1)) + (uint16_t)((uint16_t)(x_times_m0 >> 16) << 1 | (int)(x_times_m0 >> 15 & 1))) + (uint16_t)((uint16_t)(y_times_m3 >> 16) << 1 | (int)(y_times_m3 >> 15 & 1))));
-            out_y_ptr_view = (uint16_t)(out_ptr_view + 2);
-            x_times_m1 = (uint32_t)((int32_t)(int16_t)scaled_x * (int16_t)view_matrix_1);
-            y_times_m4 = (uint32_t)((int32_t)(int16_t)scaled_y * (int16_t)view_matrix_4);
-            z_times_m7 = (uint32_t)((int32_t)(int16_t)scaled_z * (int16_t)view_matrix_7);
-            fx_stw(out_y_ptr_view, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_times_m7 >> 16) << 1 | (int)(z_times_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(x_times_m1 >> 16) << 1 | (int)(x_times_m1 >> 15 & 1))) + (uint16_t)((uint16_t)(y_times_m4 >> 16) << 1 | (int)(y_times_m4 >> 15 & 1))));
-            out_z_ptr_view = (uint16_t)(out_y_ptr_view + 2);
-            x_times_m2 = (uint32_t)((int32_t)(int16_t)scaled_x * (int16_t)view_matrix_2);
-            view_matrix_5 = fx_work.view_matrix[5];
-            y_times_m5 = (uint32_t)((int32_t)(int16_t)scaled_y * (int16_t)view_matrix_5);
-            view_matrix_8 = fx_work.view_matrix[8];
-            z_times_m8 = (uint32_t)((int32_t)(int16_t)scaled_z * (int16_t)view_matrix_8);
-            fx_stw(out_z_ptr_view, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_times_m8 >> 16) << 1 | (int)(z_times_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(x_times_m2 >> 16) << 1 | (int)(x_times_m2 >> 15 & 1))) + (uint16_t)((uint16_t)(y_times_m5 >> 16) << 1 | (int)(y_times_m5 >> 15 & 1))));
-            points_left = (uint16_t)(count_2 - 1);
-            count_2 = points_left;
-            out_ptr_view = (uint16_t)(out_z_ptr_view + 2);
-            if (points_left != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        fx_work.points_out = out_ptr_view;
-        return rom_at_3;                     /* the next command */
-    }
-}
-
-
-/*
- * @routine 01:8B0E FxModelPointsMirrored
- * WHAT IT DOES: Command $38: as command $04, each point also written
- * mirrored in x (two points per entry).
- * HOW: The x term added and subtracted (ADD R8, SUB R8 twice) for the
- * pair.
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
- */
-static uint16_t model_points_mirrored(uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t count;
-    uint16_t view_x;
-    uint16_t view_y;
-    uint16_t view_z;
-    uint16_t count_2;
-    uint16_t out_ptr;
-    uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t yz_sum_a;
-    uint16_t yz_sum_b;
-    uint16_t yz_sum_c;
-    uint32_t prod_x_m0;
-    uint32_t prod_x_m1;
-    uint32_t prod_x_m2;
-    uint32_t prod_y_m3;
-    uint32_t prod_y_m4;
-    uint32_t prod_y_m5;
-    uint32_t prod_z_m6;
-    uint32_t prod_z_m7;
-    uint32_t prod_z_m8;
-    uint16_t row_b_ptr;
-    uint16_t row_c_ptr;
-    uint16_t term_x_m0;
-    uint16_t term_x_m1;
-    uint16_t term_x_m2;
-    uint16_t row_a_plus;
-    uint16_t row_b_plus;
-    uint16_t row_c_plus;
-    uint16_t view_y_ptr;
-    uint16_t view_z_ptr;
-    uint16_t x_times_m0;
-    uint16_t x_times_m1;
-    uint16_t point_scale;
-    uint16_t point_x_raw;
-    uint16_t point_y_raw;
-    uint16_t point_z_raw;
-    uint16_t points_left;
-    uint16_t row_a_minus;
-    uint16_t row_b_minus;
-    uint16_t row_c_minus;
-    uint16_t mirror_a_ptr;
-    uint16_t mirror_b_ptr;
-    uint16_t mirror_c_ptr;
-    uint16_t mirror_x_ptr;
-    uint16_t mirror_y_ptr;
-    uint16_t next_out_ptr;
-    uint16_t point_x_byte;
-    uint16_t point_y_byte;
-    uint16_t point_z_byte;
-    uint16_t points_total;
-    uint16_t view_matrix_0;
-    uint16_t view_matrix_1;
-    uint16_t view_matrix_2;
-    uint16_t view_matrix_3;
-    uint16_t view_matrix_4;
-    uint16_t view_matrix_5;
-    uint16_t view_matrix_6;
-    uint16_t view_matrix_7;
-    uint16_t view_matrix_8;
-    uint16_t x_times_m0_hi;
-    uint16_t next_point_ptr;
-    uint16_t out_ptr_packed;
-    uint16_t point_x_scaled;
-    uint16_t point_y_scaled;
-    uint16_t point_z_scaled;
-    uint16_t points_total_2;
-    uint16_t matrix_packed_0;
-    uint16_t matrix_packed_1;
-    uint16_t matrix_packed_2;
-    uint16_t matrix_packed_3;
-    uint16_t matrix_packed_4;
-    uint16_t next_point_ptr_2;
-    uint16_t scale_limit_word;
-    uint16_t scale_matrix_word;
-    uint16_t point_scale_packed;
-    uint16_t points_left_packed;
-    uint16_t next_point_ptr_packed;
-    uint16_t next_point_ptr_packed_2;
-
-    scale_limit_word = fx_work.detail_level;
-    if ((uint16_t)(scale_limit_word - 3) & 0x8000) {
-        out_ptr_packed = fx_work.points_out;
-        matrix_packed_0 = fx_work.matrix_packed[0];
-        matrix_packed_1 = fx_work.matrix_packed[1];
-        matrix_packed_2 = fx_work.matrix_packed[2];
-        matrix_packed_3 = fx_work.matrix_packed[3];
-        matrix_packed_4 = fx_work.matrix_packed[4];
-        point_scale_packed = fx_work.model_scale;
-        scale_matrix_word = ((uint16_t)((uint16_t)(matrix_packed_4 & 0xFF) << 8 | (uint16_t)(matrix_packed_4 & 0xFF) >> 8) | point_scale_packed);
-        count = fx_rom_read(fxs.rombr, at);
-        rom_at_2 = (uint16_t)(rom_at + 1);
-        at = rom_at_2;
-        points_total = fx_work.points_total;
-        fx_work.points_total = (uint16_t)((uint16_t)(points_total + count) + count);
-        for (;;) {
-            point_x_byte = fx_rom_read(fxs.rombr, at);
-            next_point_ptr_packed = (uint16_t)(rom_at_2 + 1);
-            x_times_m0 = (uint16_t)((int8_t)matrix_packed_0 * (int8_t)point_x_byte);
-            point_y_byte = fx_rom_byte(next_point_ptr_packed);
-            next_point_ptr_packed_2 = (uint16_t)(next_point_ptr_packed + 1);
-            point_z_byte = fx_rom_byte(next_point_ptr_packed_2);
-            rom_at_2 = (uint16_t)(next_point_ptr_packed_2 + 1);
-            at = rom_at_2;
-            {                           /* the point and its mirror exactly (fx_face.c) */
-                int32_t sc = (int8_t)point_scale_packed;
-
-                fx_face_source(out_ptr_packed, (int8_t)point_x_byte * sc, (int8_t)point_y_byte * sc, (int8_t)point_z_byte * sc);
-                fx_face_source((uint16_t)(out_ptr_packed + 6), -(int8_t)point_x_byte * sc, (int8_t)point_y_byte * sc,
-                               (int8_t)point_z_byte * sc);
-            }
-            yz_sum_a = (uint16_t)((uint16_t)((int8_t)matrix_packed_3 * (int8_t)point_z_byte) + (uint16_t)((int8_t)(uint16_t)(matrix_packed_1 >> 8) * (int8_t)point_y_byte));
-            row_a_plus = (uint16_t)(yz_sum_a + x_times_m0);
-            fx_stw(out_ptr_packed, (uint16_t)((int8_t)(uint16_t)((uint16_t)(row_a_plus + row_a_plus) >> 8) * (int8_t)scale_matrix_word));
-            mirror_a_ptr = (uint16_t)(out_ptr_packed + 6);
-            row_a_minus = (uint16_t)(yz_sum_a - x_times_m0);
-            fx_stw(mirror_a_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(row_a_minus + row_a_minus) >> 8) * (int8_t)scale_matrix_word));
-            row_b_ptr = (uint16_t)(mirror_a_ptr - 4);
-            x_times_m0_hi = (uint16_t)((int8_t)(uint16_t)(matrix_packed_0 >> 8) * (int8_t)point_x_byte);
-            yz_sum_b = (uint16_t)((uint16_t)((int8_t)(uint16_t)(matrix_packed_3 >> 8) * (int8_t)point_z_byte) + (uint16_t)((int8_t)matrix_packed_2 * (int8_t)point_y_byte));
-            row_b_plus = (uint16_t)(yz_sum_b + x_times_m0_hi);
-            fx_stw(row_b_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(row_b_plus + row_b_plus) >> 8) * (int8_t)scale_matrix_word));
-            mirror_b_ptr = (uint16_t)(row_b_ptr + 6);
-            row_b_minus = (uint16_t)(yz_sum_b - x_times_m0_hi);
-            fx_stw(mirror_b_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(row_b_minus + row_b_minus) >> 8) * (int8_t)scale_matrix_word));
-            row_c_ptr = (uint16_t)(mirror_b_ptr - 4);
-            x_times_m1 = (uint16_t)((int8_t)matrix_packed_1 * (int8_t)point_x_byte);
-            yz_sum_c = (uint16_t)((uint16_t)((int8_t)(uint16_t)(scale_matrix_word >> 8) * (int8_t)point_z_byte) + (uint16_t)((int8_t)(uint16_t)(matrix_packed_2 >> 8) * (int8_t)point_y_byte));
-            row_c_plus = (uint16_t)(yz_sum_c + x_times_m1);
-            fx_stw(row_c_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(row_c_plus + row_c_plus) >> 8) * (int8_t)scale_matrix_word));
-            mirror_c_ptr = (uint16_t)(row_c_ptr + 6);
-            row_c_minus = (uint16_t)(yz_sum_c - x_times_m1);
-            fx_stw(mirror_c_ptr, (uint16_t)((int8_t)(uint16_t)((uint16_t)(row_c_minus + row_c_minus) >> 8) * (int8_t)scale_matrix_word));
-            out_ptr_packed = (uint16_t)(mirror_c_ptr + 2);
-            points_left_packed = (uint16_t)(count - 1);
-            count = points_left_packed;
-            if (points_left_packed != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        fx_work.points_out = out_ptr_packed;
-        return rom_at_2;                     /* the next command */
-    } else {
-        out_ptr = fx_work.points_out;
-        view_matrix_3 = fx_work.view_matrix[3];
-        view_matrix_6 = fx_work.view_matrix[6];
-        view_matrix_1 = fx_work.view_matrix[1];
-        view_matrix_4 = fx_work.view_matrix[4];
-        view_matrix_2 = fx_work.view_matrix[2];
-        count_2 = fx_rom_read(fxs.rombr, at);
-        rom_at_3 = (uint16_t)(rom_at + 1);
-        at = rom_at_3;
-        points_total_2 = fx_work.points_total;
-        fx_work.points_total = (uint16_t)((uint16_t)(points_total_2 + count_2) + count_2);
-        for (;;) {
-            point_x_raw = fx_rom_read(fxs.rombr, at);
-            next_point_ptr = (uint16_t)(rom_at_3 + 1);
-            point_scale = fx_work.model_scale;
-            point_x_scaled = (uint16_t)((int8_t)point_x_raw * (int8_t)point_scale);
-            point_y_raw = fx_rom_byte(next_point_ptr);
-            next_point_ptr_2 = (uint16_t)(next_point_ptr + 1);
-            view_matrix_0 = fx_work.view_matrix[0];
-            point_y_scaled = (uint16_t)((int8_t)point_y_raw * (int8_t)point_scale);
-            point_z_raw = fx_rom_byte(next_point_ptr_2);
-            rom_at_3 = (uint16_t)(next_point_ptr_2 + 1);
-            at = rom_at_3;
-            point_z_scaled = (uint16_t)((int8_t)point_z_raw * (int8_t)point_scale);
-            fx_face_source(out_ptr, (int16_t)point_x_scaled, (int16_t)point_y_scaled, (int16_t)point_z_scaled);
-            fx_face_source((uint16_t)(out_ptr + 6), -(int16_t)point_x_scaled, (int16_t)point_y_scaled, (int16_t)point_z_scaled);
-            prod_x_m0 = (uint32_t)((int32_t)(int16_t)point_x_scaled * (int16_t)view_matrix_0);
-            term_x_m0 = (uint16_t)((uint16_t)(prod_x_m0 >> 16) << 1 | (int)(prod_x_m0 >> 15 & 1));
-            prod_y_m3 = (uint32_t)((int32_t)(int16_t)point_y_scaled * (int16_t)view_matrix_3);
-            prod_z_m6 = (uint32_t)((int32_t)(int16_t)point_z_scaled * (int16_t)view_matrix_6);
-            view_x = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m6 >> 16) << 1 | (int)(prod_z_m6 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_y_m3 >> 16) << 1 | (int)(prod_y_m3 >> 15 & 1))) + term_x_m0);
-            fx_stw(out_ptr, view_x);
-            mirror_x_ptr = (uint16_t)(out_ptr + 6);
-            fx_stw(mirror_x_ptr, (uint16_t)((uint16_t)(view_x - term_x_m0) - term_x_m0));
-            view_y_ptr = (uint16_t)(mirror_x_ptr - 4);
-            prod_x_m1 = (uint32_t)((int32_t)(int16_t)point_x_scaled * (int16_t)view_matrix_1);
-            term_x_m1 = (uint16_t)((uint16_t)(prod_x_m1 >> 16) << 1 | (int)(prod_x_m1 >> 15 & 1));
-            prod_y_m4 = (uint32_t)((int32_t)(int16_t)point_y_scaled * (int16_t)view_matrix_4);
-            view_matrix_7 = fx_work.view_matrix[7];
-            prod_z_m7 = (uint32_t)((int32_t)(int16_t)point_z_scaled * (int16_t)view_matrix_7);
-            view_y = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m7 >> 16) << 1 | (int)(prod_z_m7 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_y_m4 >> 16) << 1 | (int)(prod_y_m4 >> 15 & 1))) + term_x_m1);
-            fx_stw(view_y_ptr, view_y);
-            mirror_y_ptr = (uint16_t)(view_y_ptr + 6);
-            fx_stw(mirror_y_ptr, (uint16_t)((uint16_t)(view_y - term_x_m1) - term_x_m1));
-            view_z_ptr = (uint16_t)(mirror_y_ptr - 4);
-            prod_x_m2 = (uint32_t)((int32_t)(int16_t)point_x_scaled * (int16_t)view_matrix_2);
-            term_x_m2 = (uint16_t)((uint16_t)(prod_x_m2 >> 16) << 1 | (int)(prod_x_m2 >> 15 & 1));
-            view_matrix_5 = fx_work.view_matrix[5];
-            prod_y_m5 = (uint32_t)((int32_t)(int16_t)point_y_scaled * (int16_t)view_matrix_5);
-            view_matrix_8 = fx_work.view_matrix[8];
-            prod_z_m8 = (uint32_t)((int32_t)(int16_t)point_z_scaled * (int16_t)view_matrix_8);
-            view_z = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(prod_z_m8 >> 16) << 1 | (int)(prod_z_m8 >> 15 & 1)) + (uint16_t)((uint16_t)(prod_y_m5 >> 16) << 1 | (int)(prod_y_m5 >> 15 & 1))) + term_x_m2);
-            fx_stw(view_z_ptr, view_z);
-            next_out_ptr = (uint16_t)(view_z_ptr + 6);
-            fx_stw(next_out_ptr, (uint16_t)((uint16_t)(view_z - term_x_m2) - term_x_m2));
-            points_left = (uint16_t)(count_2 - 1);
-            count_2 = points_left;
-            out_ptr = (uint16_t)(next_out_ptr + 2);
-            if (points_left != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        fx_work.points_out = out_ptr;
-        return rom_at_3;                     /* the next command */
-    }
+    fx_work.points_out = out;
+    return (uint16_t)(list + 1 + (bytes ? 3 : 6) * n);
 }
 
 
@@ -1384,7 +853,7 @@ static uint16_t model_project(uint16_t rom_at)
                 vertex_z = fx_ldw(vertex_z_addr);
                 next_vertex_ptr = (uint16_t)(vertex_z_addr + 2);
                 fx_face_point(next_out_ptr, (uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), (uint16_t)(vertex_z + view_offset_z));
-                { FxProjectVertexResult r_ = FxProjectVertex((uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), view_offset_x, (uint16_t)(vertex_z + view_offset_z), view_offset_z, points_total, view_offset_y); outcode_word_2 = r_.outcode_word; screen_x_2 = r_.screen_x; screen_y_2 = r_.screen_y; view_offset_x = r_.exit_aux_a; view_offset_z = r_.exit_aux_c; view_offset_y = r_.exit_aux_b; };
+                { FxProjectVertexResult r_ = FxProjectVertex((uint16_t)(vertex_x + view_offset_x), (uint16_t)(vertex_y + view_offset_y), view_offset_x, (uint16_t)(vertex_z + view_offset_z), view_offset_z, view_offset_y); outcode_word_2 = r_.outcode_word; screen_x_2 = r_.screen_x; screen_y_2 = r_.screen_y; view_offset_x = r_.exit_aux_a; view_offset_z = r_.exit_aux_c; view_offset_y = r_.exit_aux_b; };
                 fx_stw(next_out_ptr, screen_x_2);
                 screen_y_addr = (uint16_t)(next_out_ptr + 2);
                 fx_stw(screen_y_addr, screen_y_2);
@@ -1738,44 +1207,41 @@ uint16_t FxModelMaterial(uint16_t rom_at)
 
 /*
  * @routine 01:90CD FxModelFaces
- * WHAT IT DOES: Command $14: the faces that follow. Each is its point
- * count c (a count of $80 or more ends the list: $FF returns, the others go
- * on to the next command), a byte, the index of its facing flag at $07C6,
- * its material (four bytes, FxModelMaterial), and c point indices; a
- * textured face's texels come from a stream in bank 3 ($0088), two bytes a
- * point. A face whose flag's bit 7 is clear faces away and is passed (a
- * line, c = 2, is always drawn). A face drawn is its points and texels
- * handed to fx_face with its material, which clips and projects it in
- * floats and keeps its shape in order for FxDrawList; the chip's queue,
- * its screen corners and its fixed-point clips are not used. When fx_face
- * has no room for another face, what it holds is drawn first, as the chip
- * drew its queue when it was nearly full.
- * Entry: R14 at the command's bytes (bank $001C).
+ * Command $14: the faces that follow, each FxModelFace, until a count of $80 or more ($FF returns, the others go on
+ * to the next command). A face whose facing flag's bit 7 is clear faces away and is held for its model's closing
+ * (a line, c = 2, is always drawn). A face is its points and texels handed to fx_face with its material, which
+ * clips and projects it in floats and keeps its shape in order for FxDrawList; the chip's queue, its screen
+ * corners and its fixed-point clips are not used. When fx_face has no room for another face, what it holds is drawn
+ * first, as the chip drew its queue when it was nearly full. A textured face's texels come from a stream in bank 3
+ * ($0088), two bytes a point.
  */
-static uint16_t model_faces(uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t face_cmd, rom_ptr_after_cmd, material_result, uv_at;
-    int facing_away;
-    uint8_t flag_index, point_index, u, v;
-    FxMaterial material;
-    unsigned i;
+typedef struct {
+    uint8_t count;                      /* its points; $80 or more ends the list */
+    uint8_t flag;                       /* the index of its facing flag at $07C6 (the byte before is not read) */
+    uint16_t material;                  /* the place of its four material bytes (FxModelMaterial) */
+    uint16_t points;                    /* the place of its point indices, a byte each */
+} FxModelFace;
 
+static FxModelFace model_face(uint16_t at)
+{
+    return (FxModelFace){model_byte(at), model_byte((uint16_t)(at + 2)), (uint16_t)(at + 3), (uint16_t)(at + 7)};
+}
+
+static uint16_t model_faces(uint16_t at)
+{
     for (;;) {
-        face_cmd = (uint16_t)(fx_rom_read(fxs.rombr, at) & 0xFF);
-        rom_ptr_after_cmd = (uint16_t)(rom_at + 1);
-        at = rom_ptr_after_cmd;
-        if (face_cmd & 0x80)
-            break;
-        flag_index = fx_rom_byte((uint16_t)(rom_at + 2));
-        at = (uint16_t)(rom_at + 3);
-        facing_away = face_cmd != 2 && !(fx_ldb((uint16_t)(flag_index + 0x07C6)) & 0x80);
-        fx_work.point_count = face_cmd;
-        if (fx_face_full()) {
+        FxModelFace face = model_face(at);
+        FxMaterial material;
+        uint16_t material_result, uv_at;
+        uint8_t point;
+        unsigned i;
+
+        if (face.count & 0x80)
+            return face.count == 0xFF ? MODEL_RETURNED : (uint16_t)(at + 1);
+        fx_work.point_count = face.count;
+        if (fx_face_full())
             FxDrawList(0, 0, 0);
-            at = (uint16_t)(rom_at + 3);
-        }
-        material_result = FxModelMaterial((uint16_t)(rom_at + 3));
+        material_result = FxModelMaterial(face.material);
         memset(&material, 0, sizeof material);
         material.textured = (material_result & 0x8000) != 0;
         if (material.textured) {
@@ -1786,46 +1252,27 @@ static uint16_t model_faces(uint16_t rom_at)
         } else {
             material.colour = (uint8_t)material_result;
         }
-        if (facing_away)                /* held for its model's closing (fx_face.c) */
-            fx_face_begin_back(material.textured);
+        if (face.count != 2 && !model_flag(face.flag))
+            fx_face_begin_back(material.textured);   /* held for its model's closing (fx_face.c) */
         else
             fx_face_begin(material.textured);
-        rom_at = (uint16_t)(rom_at + 7);
-        at = rom_at;
-        for (i = 0; i < face_cmd; i++) {
-            point_index = fx_rom_read(fxs.rombr, at);
-            rom_at = (uint16_t)(rom_at + 1);
-            at = rom_at;
+        for (i = 0; i < face.count; i++) {
+            point = model_byte((uint16_t)(face.points + i));
             if (!material.textured) {
-                fx_face_vertex(point_index, 0, 0);
+                fx_face_vertex(point, 0, 0);
                 continue;
             }
-            /* its texel from the stream in bank 3, the model's bank back after */
-            fx_work.model_at = rom_at;
+            fx_work.model_at = (uint16_t)(face.points + i + 1);
             fx_romb(3);
             uv_at = fx_work.uv_at;
-            u = fx_rom_byte(uv_at);
-            v = fx_rom_byte((uint16_t)(uv_at + 1));
-            at = (uint16_t)(uv_at + 2);
-            fx_face_vertex(point_index, u, v);
+            fx_face_vertex(point, (uint8_t)fx_rom_byte(uv_at), (uint8_t)fx_rom_byte((uint16_t)(uv_at + 1)));
             fx_work.uv_at = (uint16_t)(uv_at + 2);
             fx_romb(fx_work.model_bank);
-            rom_at = fx_work.model_at;
-            at = rom_at;
         }
         fx_face_end(&material);
+        at = (uint16_t)(face.points + face.count);
     }
-    if (face_cmd == 0xFF) {
-        return MODEL_RETURNED;
-    }
-    return rom_ptr_after_cmd;           /* the next command, after the list's end byte */
 }
-
-
-
-
-
-
 
 
 /*
@@ -2000,7 +1447,7 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
             saved_rom_bank = fx_work.model_bank;
             fx_romb(saved_rom_bank);
             at = model_stream_ptr;
-            return (FxSpriteMaterialResult){sprite_scale_word, model_stream_ptr};
+            return (FxSpriteMaterialResult){model_stream_ptr};
         } else {
             if (!((uint16_t)(material_word + material_word) & 0x8000)) {
                 indirect_offset = (0x1FFF & material_word);
@@ -2024,163 +1471,43 @@ FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_
     saved_rom_bank = fx_work.model_bank;
     fx_romb(saved_rom_bank);
     at = model_stream_ptr;
-    return (FxSpriteMaterialResult){sprite_scale_word, model_stream_ptr};
+    return (FxSpriteMaterialResult){model_stream_ptr};
 }
 
 
 /*
  * @routine 01:93A7 FxModelFacing
- * WHAT IT DOES: Command $30: for n triangles (n the next byte) of three
- * projected points ($04E4 + 6index), the sign of their cross product
- * XORed with the points' attribute bytes, stored as a flag byte at
- * $07C6 on (skipped to 01:941B when bit 14 of $0054 is set).
- * HOW: A LOOP of R12 = n (R13 = $93C1); LMULT twice, SUB and SBC.
- * Entry: R10 = stack; R11 = return address; R14 at the command's bytes
- * (bank $001C).
- * Exit: as the code leaves the registers, flags and RAM; R14 and the
- * ROM buffer move as on the Super FX.
+ * Command $30: a count byte, then that many triangles of three point indices. Each triangle's facing flag goes to
+ * $07C6 on: the sign of its turn on the screen, from its projected points at $04E4 (x, y words and a clip byte, six
+ * bytes a point), XORed with the three clip bytes times 8. With bit 14 of $0054 set the indices are unsigned and the
+ * points' low bytes alone are used, without the clip bytes. fx_face_facing gives the flag from the points as fx_face
+ * projected them, the chip's for a point it did not keep.
  */
-static uint16_t model_facing(uint16_t rom_at)
+static uint16_t model_facing(uint16_t list)
 {
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    uint16_t count;
-    uint16_t flags;
-    uint16_t count_2;
-    uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t point_a_x;
-    uint16_t point_a_y;
-    uint16_t point_b_x;
-    uint16_t point_b_y;
-    uint16_t point_c_x;
-    uint16_t point_c_y;
-    uint16_t rom_ptr_b;
-    uint16_t rom_ptr_c;
-    uint16_t edge_ab_dx;
-    uint16_t facing_ptr;
-    uint32_t cross_term_a;
-    uint32_t cross_term_b;
-    uint16_t point_a_addr;
-    uint16_t point_b_addr;
-    uint16_t point_c_addr;
-    uint16_t point_a_index;
-    uint16_t point_b_index;
-    uint16_t point_c_index;
-    uint16_t depth_flags_x2;
-    uint16_t depth_flags_x4;
-    uint16_t point_a_x_byte;
-    uint16_t point_a_y_addr;
-    uint16_t point_a_y_byte;
-    uint16_t point_b_x_byte;
-    uint16_t point_b_y_addr;
-    uint16_t point_b_y_byte;
-    uint16_t point_c_x_byte;
-    uint16_t point_c_y_addr;
-    uint16_t point_c_y_byte;
-    uint16_t rom_ptr_b_byte;
-    uint16_t rom_ptr_c_byte;
-    uint16_t depth_flags_xor;
-    uint16_t edge_ab_dx_byte;
-    uint16_t facing_ptr_byte;
-    uint32_t cross_term_a_byte;
-    uint16_t cross_term_a_high;
-    uint32_t cross_term_b_byte;
-    uint16_t point_a_addr_byte;
-    uint16_t point_b_addr_byte;
-    uint16_t point_c_addr_byte;
-    uint16_t point_a_index_byte;
-    uint16_t point_b_index_byte;
-    uint16_t point_c_index_byte;
-    uint16_t point_a_depth_flags;
-    uint16_t point_b_depth_flags;
-    uint16_t point_c_depth_flags;
-    uint16_t cross_term_a_high_byte;
+    unsigned n = model_byte(list), i, k;
+    int bytes = (fx_work.model_flags & 0x4000) != 0;
 
-    flags = fx_work.model_flags;
-    if ((flags & 0x4000) == 0) {
-        count = fx_rom_read(fxs.rombr, at);
-        rom_at_2 = (uint16_t)(rom_at + 1);
-        at = rom_at_2;
-        facing_ptr = 0x07C6;
-        for (;;) {
-            point_a_index = fx_rom_read(fxs.rombr, at);
-            rom_ptr_b = (uint16_t)(rom_at_2 + 1);
-            point_a_addr = (uint16_t)((uint16_t)((int8_t)point_a_index * (int8_t)6) + 0x04E4);
-            point_a_x = fx_ldw(point_a_addr);
-            point_a_y_addr = (uint16_t)(point_a_addr + 2);
-            point_a_y = fx_ldw(point_a_y_addr);
-            point_a_depth_flags = fx_ldb((uint16_t)(point_a_y_addr + 2));
-            point_b_index = fx_rom_byte(rom_ptr_b);
-            rom_ptr_c = (uint16_t)(rom_ptr_b + 1);
-            point_b_addr = (uint16_t)((uint16_t)((int8_t)point_b_index * (int8_t)6) + 0x04E4);
-            point_b_x = fx_ldw(point_b_addr);
-            point_b_y_addr = (uint16_t)(point_b_addr + 2);
-            edge_ab_dx = (uint16_t)(point_b_x - point_a_x);
-            point_b_y = fx_ldw(point_b_y_addr);
-            point_b_depth_flags = fx_ldb((uint16_t)(point_b_y_addr + 2));
-            point_c_index = fx_rom_byte(rom_ptr_c);
-            rom_at_2 = (uint16_t)(rom_ptr_c + 1);
-            at = rom_at_2;
-            point_c_addr = (uint16_t)((uint16_t)((int8_t)point_c_index * (int8_t)6) + 0x04E4);
-            point_c_x = fx_ldw(point_c_addr);
-            point_c_y_addr = (uint16_t)(point_c_addr + 2);
-            point_c_y = fx_ldw(point_c_y_addr);
-            point_c_depth_flags = fx_ldb((uint16_t)(point_c_y_addr + 2));
-            depth_flags_xor = (point_c_depth_flags ^ (point_b_depth_flags ^ point_a_depth_flags));
-            cross_term_a = (uint32_t)((int32_t)(int16_t)(uint16_t)(point_b_y - point_a_y) * (int16_t)(uint16_t)(point_c_x - point_a_x));
-            cross_term_a_high = (uint16_t)(cross_term_a >> 16);
-            cross_term_b = (uint32_t)((int32_t)(int16_t)(uint16_t)(point_c_y - point_a_y) * (int16_t)edge_ab_dx);
-            depth_flags_x2 = (uint16_t)(depth_flags_xor + depth_flags_xor);
-            depth_flags_x4 = (uint16_t)(depth_flags_x2 + depth_flags_x2);
-            fx_stb(facing_ptr, fx_face_facing(point_a_addr, point_b_addr, point_c_addr,
-                                              (uint8_t)(uint16_t)(((uint16_t)((uint16_t)(depth_flags_x4 + depth_flags_x4) << 8 | (uint16_t)(depth_flags_x4 + depth_flags_x4) >> 8) ^ (uint16_t)((uint16_t)(cross_term_b >> 16) - cross_term_a_high - ((uint16_t)cross_term_b < (uint16_t)cross_term_a))) >> 8)));
-            count = (uint16_t)(count - 1);
-            facing_ptr = (uint16_t)(facing_ptr + 1);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
+    for (i = 0; i < n; i++) {
+        uint16_t point[3], x[3], y[3], clip = 0, turn;
+        uint8_t index;
+        uint32_t across, down;
+
+        for (k = 0; k < 3; k++) {
+            index = model_byte((uint16_t)(list + 1 + 3 * i + k));
+            point[k] = (uint16_t)((bytes ? (uint16_t)(index * 6) : (uint16_t)((int8_t)index * 6)) + 0x04E4);
+            x[k] = bytes ? fx_ldb(point[k]) : fx_ldw(point[k]);
+            y[k] = bytes ? fx_ldb((uint16_t)(point[k] + 2)) : fx_ldw((uint16_t)(point[k] + 2));
+            if (!bytes)
+                clip ^= fx_ldb((uint16_t)(point[k] + 4));
         }
-        return rom_at_2;                     /* the next command */
-    } else {
-        count_2 = fx_rom_read(fxs.rombr, at);
-        rom_at_3 = (uint16_t)(rom_at + 1);
-        at = rom_at_3;
-        facing_ptr_byte = 0x07C6;
-        for (;;) {
-            point_a_index_byte = fx_rom_read(fxs.rombr, at);
-            rom_ptr_b_byte = (uint16_t)(rom_at_3 + 1);
-            point_a_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_a_index_byte * (uint8_t)6) + 0x04E4);
-            point_a_x_byte = fx_ldb(point_a_addr_byte);
-            point_a_y_byte = fx_ldb((uint16_t)(point_a_addr_byte + 2));
-            point_b_index_byte = fx_rom_byte(rom_ptr_b_byte);
-            rom_ptr_c_byte = (uint16_t)(rom_ptr_b_byte + 1);
-            point_b_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_b_index_byte * (uint8_t)6) + 0x04E4);
-            point_b_x_byte = fx_ldb(point_b_addr_byte);
-            edge_ab_dx_byte = (uint16_t)(point_b_x_byte - point_a_x_byte);
-            point_b_y_byte = fx_ldb((uint16_t)(point_b_addr_byte + 2));
-            point_c_index_byte = fx_rom_byte(rom_ptr_c_byte);
-            rom_at_3 = (uint16_t)(rom_ptr_c_byte + 1);
-            at = rom_at_3;
-            point_c_addr_byte = (uint16_t)((uint16_t)((uint8_t)point_c_index_byte * (uint8_t)6) + 0x04E4);
-            point_c_x_byte = fx_ldb(point_c_addr_byte);
-            point_c_y_byte = fx_ldb((uint16_t)(point_c_addr_byte + 2));
-            cross_term_a_byte = (uint32_t)((int32_t)(int16_t)(uint16_t)(point_b_y_byte - point_a_y_byte) * (int16_t)(uint16_t)(point_c_x_byte - point_a_x_byte));
-            cross_term_a_high_byte = (uint16_t)(cross_term_a_byte >> 16);
-            cross_term_b_byte = (uint32_t)((int32_t)(int16_t)(uint16_t)(point_c_y_byte - point_a_y_byte) * (int16_t)edge_ab_dx_byte);
-            fx_stb(facing_ptr_byte, fx_face_facing(point_a_addr_byte, point_b_addr_byte, point_c_addr_byte,
-                                                   (uint8_t)(uint16_t)((uint16_t)((uint16_t)(cross_term_b_byte >> 16) - cross_term_a_high_byte - ((uint16_t)cross_term_b_byte < (uint16_t)cross_term_a_byte)) >> 8)));
-            count_2 = (uint16_t)(count_2 - 1);
-            facing_ptr_byte = (uint16_t)(facing_ptr_byte + 1);
-            if (count_2 != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        return rom_at_3;                     /* the next command */
+        across = (uint32_t)((int32_t)(int16_t)(uint16_t)(y[1] - y[0]) * (int16_t)(uint16_t)(x[2] - x[0]));
+        down = (uint32_t)((int32_t)(int16_t)(uint16_t)(y[2] - y[0]) * (int16_t)(uint16_t)(x[1] - x[0]));
+        turn = (uint16_t)((down - across) >> 16);
+        fx_stb((uint16_t)(0x07C6 + i),
+               fx_face_facing(point[0], point[1], point[2], (uint8_t)(((clip * 8) & 0xFF) ^ (turn >> 8))));
     }
+    return (uint16_t)(list + 1 + 3 * n);
 }
 
 
