@@ -109,7 +109,7 @@ static void face_plane(const FxFace *face, uint16_t frame,
     if (nplanes == PLANES || corners < 1)
         return;
     for (i = 0; i < corners && i < FACE_CORNERS; i++) {
-        unsigned idx = face->point[i];
+        unsigned idx = fx_face_index(face, (unsigned)i);
 
         if ((int)idx >= npt)
             return;                     /* a point the script does not make */
@@ -189,9 +189,9 @@ void fx_track_piece(uint16_t object, const double place[3], const double turn[3]
     for (k = 0; k < shift; k++)
         scale *= 2;
     npt = fx_model_points(model, frame, pt, POINTS);
-    for (k = 0; k < model->shape.count; k++)    /* FxCollideModel's faces */
-        if (model->shape.faces[k].flags)
-            face_plane(&model->shape.faces[k], frame, (const int16_t (*)[3])pt, npt, scale, place, turn);
+    for (k = 0; k < model->shape_count; k++)    /* FxCollideModel's faces */
+        if (fx_shape_face(model, (unsigned)k)->flags)
+            face_plane(fx_shape_face(model, (unsigned)k), frame, (const int16_t (*)[3])pt, npt, scale, place, turn);
     if (nplanes == first)
         return;
     piece[npieces].object = object;

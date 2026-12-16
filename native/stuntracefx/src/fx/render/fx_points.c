@@ -18,24 +18,24 @@ enum { JUMP_LIMIT = 64 };
 
 int fx_model_points(const FxModel *model, uint16_t frame, int16_t (*out)[3], int max)
 {
-    const FxModelCmd *cmd = model->commands;
+    const FxModelCmd *cmd = fx_cmd(model->commands);
     int n = 0, walk;
 
     for (walk = 0; cmd && walk < JUMP_LIMIT; walk++) {
         if (cmd->op == FXM_POINTS && cmd->bytes) {
             for (unsigned i = 0; i < cmd->count; i++) {
-                FxModelPoint p = cmd->points[i];
+                FxModelPoint p = fx_cmd_point(cmd, i);
 
                 if (n < max)
                     out[n][0] = p.x, out[n][1] = p.y, out[n][2] = p.z, n++;
                 if (cmd->mirrored && n < max)
                     out[n][0] = (int16_t)-p.x, out[n][1] = p.y, out[n][2] = p.z, n++;
             }
-            cmd = cmd->next;
+            cmd = fx_cmd(cmd->next);
         } else if (cmd->op == FXM_BY_FRAME) {
-            cmd = frame < cmd->count ? cmd->targets[frame] : NULL;
+            cmd = frame < cmd->count ? fx_cmd_target(cmd, frame) : NULL;
         } else if (cmd->op == FXM_JUMP) {
-            cmd = cmd->next;
+            cmd = fx_cmd(cmd->next);
         } else {
             break;
         }

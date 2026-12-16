@@ -153,11 +153,11 @@ static uint16_t object_draw(const FxDrawRecord *dr, uint16_t draw_list_end)
     fx_work.detail_level = base->detail;
     depth = fx_far_depth(dr->z);        /* a far object's by its true depth */
     if (depth >= 0x0BB8)
-        model = base->lod[2];
+        model = fx_model_lod(base, 2);
     else if (depth >= 0x07D0)
-        model = base->lod[1];
+        model = fx_model_lod(base, 1);
     else if (depth >= 0x03E8)
-        model = base->lod[0];
+        model = fx_model_lod(base, 0);
     fx_work.object_kind = dr->kind;
     fx_work.part_word = dr->part;
     fx_work.material_mask = dr->material_mask;
