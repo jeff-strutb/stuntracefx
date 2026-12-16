@@ -388,7 +388,6 @@ FxMatrixFromAngles01Result FxMatrixFromAngles01(uint16_t where_store)
     sinx_siny = (uint16_t)((uint16_t)(sinx_siny_prod >> 16) << 1 | (int)(sinx_siny_prod >> 15 & 1));
     cosx_siny_prod = (uint32_t)((int32_t)(int16_t)cos_x * (int16_t)sin_y);
     cosx_siny = (uint16_t)((uint16_t)(cosx_siny_prod >> 16) << 1 | (int)(cosx_siny_prod >> 15 & 1));
-    fx_r14(cosx_siny);
     sinxy_sinz_prod = (uint32_t)((int32_t)(int16_t)sinx_siny * (int16_t)sin_z);
     fx_stw(where_store, (uint16_t)((uint16_t)((uint16_t)(sinxy_sinz_prod >> 16) << 1 | (int)(sinxy_sinz_prod >> 15 & 1)) + cosx_cosy));
     matrix_ptr_1 = (uint16_t)(where_store + 2);
@@ -548,9 +547,6 @@ FxClipYPlaneResult FxClipYPlane(uint16_t a_x, uint16_t a_y, uint16_t a_z, uint16
     uint16_t stack_3;
     uint16_t mid_side;
     uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
-    uint16_t rom_at_5;
     uint16_t mid_limit;
     uint16_t mid_y_alt;
     uint16_t mid_z_alt;
@@ -599,7 +595,7 @@ FxClipYPlaneResult FxClipYPlane(uint16_t a_x, uint16_t a_y, uint16_t a_z, uint16
     uint16_t slope_product_doubled_b_recheck;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
+    fx_spill(stack);                   /* the chip kept R14 here */
     slope_product_a = (uint32_t)((int32_t)(int16_t)a_y * (int16_t)clip_slope);
     slope_product_hi_a = (uint16_t)(slope_product_a >> 16);
     slope_product_doubled_a = (uint16_t)(slope_product_hi_a + slope_product_hi_a + (int)(slope_product_a >> 15 & 1));
@@ -611,7 +607,6 @@ FxClipYPlaneResult FxClipYPlane(uint16_t a_x, uint16_t a_y, uint16_t a_z, uint16
         slope_limit_b = (uint16_t)(slope_product_doubled_b + slope_product_doubled_b);
         if ((uint16_t)((uint16_t)(b_z - slope_limit_b) - slope_limit_b) & 0x8000) {
             rom_at_2 = fx_pull(stack);
-            fx_r14(rom_at_2);
             fx_unspill(stack);
             return (FxClipYPlaneResult){a_x, a_y, a_z, b_x, b_y, b_z};
         } else {
@@ -630,7 +625,6 @@ FxClipYPlaneResult FxClipYPlane(uint16_t a_x, uint16_t a_y, uint16_t a_z, uint16
             end2_attr2 = fx_work.clip_end2_attr2;
             for (;;) {
                 mid_y = fx_div2((uint16_t)(a_y + b_y));
-                fx_r14(mid_y);
                 mid_z = fx_div2((uint16_t)(a_z + b_z));
                 mid_product = (uint32_t)((int32_t)(int16_t)mid_y * (int16_t)clip_slope);
                 mid_product_hi = (uint16_t)(mid_product >> 16);
@@ -678,8 +672,7 @@ FxClipYPlaneResult FxClipYPlane(uint16_t a_x, uint16_t a_y, uint16_t a_z, uint16
             fx_unspill(stack);
             fx_unspill(stack);
             fx_unspill(stack);
-            rom_at_3 = fx_pull(stack);
-            fx_r14(rom_at_3);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxClipYPlaneResult){fx_div2((uint16_t)(a_x + b_x)), mid_y, mid_z, clip_kept_x, clip_kept_y, clip_kept_z};
         }
@@ -710,7 +703,6 @@ FxClipYPlaneResult FxClipYPlane(uint16_t a_x, uint16_t a_y, uint16_t a_z, uint16
             clip_end1_attr2_2 = fx_work.clip_end1_attr2;
             for (;;) {
                 mid_y_alt = fx_div2((uint16_t)(bisect_near_y + bisect_far_y));
-                fx_r14(mid_y_alt);
                 mid_z_alt = fx_div2((uint16_t)(bisect_near_z + bisect_far_z));
                 mid_product_alt = (uint32_t)((int32_t)(int16_t)mid_y_alt * (int16_t)clip_slope);
                 mid_product_hi_alt = (uint16_t)(mid_product_alt >> 16);
@@ -758,13 +750,11 @@ FxClipYPlaneResult FxClipYPlane(uint16_t a_x, uint16_t a_y, uint16_t a_z, uint16
             fx_unspill(stack);
             fx_unspill(stack);
             fx_unspill(stack);
-            rom_at_4 = fx_pull(stack);
-            fx_r14(rom_at_4);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxClipYPlaneResult){clip_kept_x_2, clip_kept_y_2, clip_kept_z_2, fx_div2((uint16_t)(bisect_near_x + bisect_far_x)), mid_y_alt, mid_z_alt};
         } else {
-            rom_at_5 = fx_pull(stack);
-            fx_r14(rom_at_5);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxClipYPlaneResult){a_x, a_y, a_z, b_x, b_y, b_z};
         }
@@ -788,9 +778,6 @@ FxClipXPlaneResult FxClipXPlane(uint16_t end1_x, uint16_t end1_y, uint16_t end1_
     uint16_t stack_3;
     uint16_t mid_side;
     uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
-    uint16_t rom_at_5;
     uint16_t end1_attr1;
     uint16_t end2_attr2;
     uint16_t steps_left;
@@ -834,7 +821,7 @@ FxClipXPlaneResult FxClipXPlane(uint16_t end1_x, uint16_t end1_y, uint16_t end1_
     int steps_exhausted_swapped;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
+    fx_spill(stack);                   /* the chip kept R14 here */
     end1_slope_prod = (uint32_t)((int32_t)(int16_t)end1_x * (int16_t)plane_slope);
     end1_slope_hi = (uint16_t)(end1_slope_prod >> 16);
     end1_plane_x = (uint16_t)(end1_slope_hi + end1_slope_hi + (int)(end1_slope_prod >> 15 & 1));
@@ -844,7 +831,6 @@ FxClipXPlaneResult FxClipXPlane(uint16_t end1_x, uint16_t end1_y, uint16_t end1_
         end2_plane_x_b = (uint16_t)(end2_slope_hi_b + end2_slope_hi_b + (int)(end2_slope_prod_b >> 15 & 1));
         if ((uint16_t)((uint16_t)(end2_z - end2_plane_x_b) - end2_plane_x_b) & 0x8000) {
             rom_at_2 = fx_pull(stack);
-            fx_r14(rom_at_2);
             fx_unspill(stack);
             return (FxClipXPlaneResult){end1_x, end1_y, end1_z, end2_x, end2_y, end2_z};
         } else {
@@ -863,7 +849,6 @@ FxClipXPlaneResult FxClipXPlane(uint16_t end1_x, uint16_t end1_y, uint16_t end1_
             end2_attr2 = fx_work.clip_end2_attr2;
             for (;;) {
                 mid_x = fx_div2((uint16_t)(end1_x + end2_x));
-                fx_r14(mid_x);
                 mid_z = fx_div2((uint16_t)(end1_z + end2_z));
                 mid_slope_prod = (uint32_t)((int32_t)(int16_t)mid_x * (int16_t)plane_slope);
                 mid_slope_hi = (uint16_t)(mid_slope_prod >> 16);
@@ -910,8 +895,7 @@ FxClipXPlaneResult FxClipXPlane(uint16_t end1_x, uint16_t end1_y, uint16_t end1_
             fx_unspill(stack);
             fx_unspill(stack);
             fx_unspill(stack);
-            rom_at_3 = fx_pull(stack);
-            fx_r14(rom_at_3);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxClipXPlaneResult){mid_x, fx_div2((uint16_t)(end1_y + end2_y)), mid_z, clip_kept_x, clip_kept_y, clip_kept_z};
         }
@@ -941,7 +925,6 @@ FxClipXPlaneResult FxClipXPlane(uint16_t end1_x, uint16_t end1_y, uint16_t end1_
             clip_end1_attr2_2 = fx_work.clip_end1_attr2;
             for (;;) {
                 mid_x_swapped = fx_div2((uint16_t)(swapped_end1_x + swapped_end2_x));
-                fx_r14(mid_x_swapped);
                 mid_z_swapped = fx_div2((uint16_t)(swapped_end1_z + swapped_end2_z));
                 mid_slope_prod_swapped = (uint32_t)((int32_t)(int16_t)mid_x_swapped * (int16_t)plane_slope);
                 mid_slope_hi_swapped = (uint16_t)(mid_slope_prod_swapped >> 16);
@@ -988,13 +971,11 @@ FxClipXPlaneResult FxClipXPlane(uint16_t end1_x, uint16_t end1_y, uint16_t end1_
             fx_unspill(stack);
             fx_unspill(stack);
             fx_unspill(stack);
-            rom_at_4 = fx_pull(stack);
-            fx_r14(rom_at_4);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxClipXPlaneResult){clip_kept_x_2, clip_kept_y_2, clip_kept_z_2, mid_x_swapped, fx_div2((uint16_t)(swapped_end1_y + swapped_end2_y)), mid_z_swapped};
         } else {
-            rom_at_5 = fx_pull(stack);
-            fx_r14(rom_at_5);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxClipXPlaneResult){end1_x, end1_y, end1_z, end2_x, end2_y, end2_z};
         }
@@ -1018,8 +999,6 @@ FxPolygonClipTopResult FxPolygonClipTop(uint16_t next_vertex_z, uint16_t *stack,
 {
     uint16_t slope;
     uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
     uint16_t vertex_x;
     uint16_t vertex_y;
     uint16_t vertex_z;
@@ -1082,10 +1061,9 @@ FxPolygonClipTopResult FxPolygonClipTop(uint16_t next_vertex_z, uint16_t *stack,
     uint16_t slope_prod_next_hi_outside;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
+    fx_spill(stack);                   /* the chip kept R14 here */
     slope = fx_work.view_scale_b;
     rom_at_2 = fx_work.vertex_count;
-    fx_r14(rom_at_2);
     fx_work.vertex_count = 0;
     in_vertex_ptr = fx_work.clip_in;
     out_vertex_ptr = fx_work.clip_out;
@@ -1186,7 +1164,6 @@ FxPolygonClipTopResult FxPolygonClipTop(uint16_t next_vertex_z, uint16_t *stack,
             }
             edges_left = (uint16_t)(rom_at_2 - 1);
             rom_at_2 = edges_left;
-            fx_r14(rom_at_2);
             if (edges_left == 0) {
                 break;
             } else {
@@ -1195,19 +1172,16 @@ FxPolygonClipTopResult FxPolygonClipTop(uint16_t next_vertex_z, uint16_t *stack,
         }
         final_vertex_count = fx_work.vertex_count;
         if (!((uint16_t)(final_vertex_count - 3) & 0x8000)) {
-            rom_at_3 = fx_pull(stack);
-            fx_r14(rom_at_3);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipTopResult){final_vertex_count, slope, next_vertex_z};
         } else {
-            rom_at_4 = fx_pull(stack);
-            fx_r14(rom_at_4);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipTopResult){0, slope, next_vertex_z};
         }
     } else {
-        rom_at_4 = fx_pull(stack);
-        fx_r14(rom_at_4);
+        fx_unspill(stack);
         fx_unspill(stack);
         return (FxPolygonClipTopResult){0, slope, next_vertex_z};
     }
@@ -1234,8 +1208,6 @@ FxPolygonClipRightResult FxPolygonClipRight(uint16_t entry_end2_z, uint16_t *sta
     uint16_t kept_x;
     uint16_t kept_y;
     uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
     uint16_t clip_slope;
     uint16_t edges_left;
     uint16_t end1_attr1;
@@ -1286,10 +1258,9 @@ FxPolygonClipRightResult FxPolygonClipRight(uint16_t entry_end2_z, uint16_t *sta
     uint16_t final_vertex_count;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
+    fx_spill(stack);                   /* the chip kept R14 here */
     clip_slope = fx_work.view_scale_a;
     rom_at_2 = fx_work.vertex_count;
-    fx_r14(rom_at_2);
     fx_work.vertex_count = 0;
     src_vertex_ptr = fx_work.clip_in;
     dst_vertex_ptr = fx_work.clip_out;
@@ -1387,7 +1358,6 @@ FxPolygonClipRightResult FxPolygonClipRight(uint16_t entry_end2_z, uint16_t *sta
             }
             edges_left = (uint16_t)(rom_at_2 - 1);
             rom_at_2 = edges_left;
-            fx_r14(rom_at_2);
             if (edges_left == 0) {
                 break;
             } else {
@@ -1396,19 +1366,16 @@ FxPolygonClipRightResult FxPolygonClipRight(uint16_t entry_end2_z, uint16_t *sta
         }
         final_vertex_count = fx_work.vertex_count;
         if (!((uint16_t)(final_vertex_count - 3) & 0x8000)) {
-            rom_at_3 = fx_pull(stack);
-            fx_r14(rom_at_3);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipRightResult){final_vertex_count, clip_slope, entry_end2_z};
         } else {
-            rom_at_4 = fx_pull(stack);
-            fx_r14(rom_at_4);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipRightResult){0, clip_slope, entry_end2_z};
         }
     } else {
-        rom_at_4 = fx_pull(stack);
-        fx_r14(rom_at_4);
+        fx_unspill(stack);
         fx_unspill(stack);
         return (FxPolygonClipRightResult){0, clip_slope, entry_end2_z};
     }
@@ -1435,8 +1402,6 @@ FxPolygonClipLeftResult FxPolygonClipLeft(uint16_t entry_z, uint16_t *stack, uin
     uint16_t start_y;
     uint16_t start_z;
     uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
     uint16_t end_attr2;
     uint16_t end_y_ptr;
     uint16_t end_z_ptr;
@@ -1487,10 +1452,9 @@ FxPolygonClipLeftResult FxPolygonClipLeft(uint16_t entry_z, uint16_t *stack, uin
     uint16_t saved_start_attr1_entry;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
+    fx_spill(stack);                   /* the chip kept R14 here */
     slope_scale = fx_work.view_scale_a;
     rom_at_2 = fx_work.vertex_count;
-    fx_r14(rom_at_2);
     fx_work.vertex_count = 0;
     in_vertex_ptr = fx_work.clip_in;
     out_vertex_ptr = fx_work.clip_out;
@@ -1588,7 +1552,6 @@ FxPolygonClipLeftResult FxPolygonClipLeft(uint16_t entry_z, uint16_t *stack, uin
             }
             edges_left = (uint16_t)(rom_at_2 - 1);
             rom_at_2 = edges_left;
-            fx_r14(rom_at_2);
             if (edges_left == 0) {
                 break;
             } else {
@@ -1597,19 +1560,16 @@ FxPolygonClipLeftResult FxPolygonClipLeft(uint16_t entry_z, uint16_t *stack, uin
         }
         final_count = fx_work.vertex_count;
         if (!((uint16_t)(final_count - 3) & 0x8000)) {
-            rom_at_3 = fx_pull(stack);
-            fx_r14(rom_at_3);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipLeftResult){final_count, slope_scale, entry_z};
         } else {
-            rom_at_4 = fx_pull(stack);
-            fx_r14(rom_at_4);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipLeftResult){0, slope_scale, entry_z};
         }
     } else {
-        rom_at_4 = fx_pull(stack);
-        fx_r14(rom_at_4);
+        fx_unspill(stack);
         fx_unspill(stack);
         return (FxPolygonClipLeftResult){0, slope_scale, entry_z};
     }
@@ -1631,8 +1591,6 @@ FxPolygonClipBottomResult FxPolygonClipBottom(uint16_t entry_r7_word, uint16_t *
     uint16_t end2_x;
     uint16_t end2_y;
     uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
     uint16_t out_y_ptr;
     uint16_t out_z_ptr;
     uint16_t edges_left;
@@ -1691,10 +1649,9 @@ FxPolygonClipBottomResult FxPolygonClipBottom(uint16_t entry_r7_word, uint16_t *
     uint16_t end2_slope_offset_alt;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
+    fx_spill(stack);                   /* the chip kept R14 here */
     slope_scale = fx_work.view_scale_b;
     rom_at_2 = fx_work.vertex_count;
-    fx_r14(rom_at_2);
     fx_work.vertex_count = 0;
     src_vertex_ptr = fx_work.clip_in;
     dst_vertex_ptr = fx_work.clip_out;
@@ -1795,7 +1752,6 @@ FxPolygonClipBottomResult FxPolygonClipBottom(uint16_t entry_r7_word, uint16_t *
             }
             edges_left = (uint16_t)(rom_at_2 - 1);
             rom_at_2 = edges_left;
-            fx_r14(rom_at_2);
             if (edges_left == 0) {
                 break;
             } else {
@@ -1804,19 +1760,16 @@ FxPolygonClipBottomResult FxPolygonClipBottom(uint16_t entry_r7_word, uint16_t *
         }
         out_count_final = fx_work.vertex_count;
         if (!((uint16_t)(out_count_final - 3) & 0x8000)) {
-            rom_at_3 = fx_pull(stack);
-            fx_r14(rom_at_3);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipBottomResult){out_count_final, slope_scale, entry_r7_word};
         } else {
-            rom_at_4 = fx_pull(stack);
-            fx_r14(rom_at_4);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipBottomResult){0, slope_scale, entry_r7_word};
         }
     } else {
-        rom_at_4 = fx_pull(stack);
-        fx_r14(rom_at_4);
+        fx_unspill(stack);
         fx_unspill(stack);
         return (FxPolygonClipBottomResult){0, slope_scale, entry_r7_word};
     }
@@ -2067,7 +2020,6 @@ FxPolygonClipNearResult FxPolygonClipNear(uint16_t near_z, uint16_t entry_z, uin
     uint16_t start_y;
     uint16_t start_z;
     uint16_t rom_at_2;
-    uint16_t rom_at_3;
     uint16_t end_attr2;
     uint16_t end_y_ptr;
     uint16_t end_z_ptr;
@@ -2117,8 +2069,7 @@ FxPolygonClipNearResult FxPolygonClipNear(uint16_t near_z, uint16_t entry_z, uin
     int end_behind_near_start_out;
 
     fx_spill(stack);
-    fx_push(stack, rom_at);
-    fx_r14(near_z);
+    fx_spill(stack);                   /* the chip kept R14 here */
     edges_left = fx_work.vertex_count;
     fx_work.vertex_count = 0;
     in_vertex_ptr = fx_work.clip_in;
@@ -2232,18 +2183,15 @@ FxPolygonClipNearResult FxPolygonClipNear(uint16_t near_z, uint16_t entry_z, uin
         final_count = fx_work.vertex_count;
         if (!((uint16_t)(final_count - 3) & 0x8000)) {
             rom_at_2 = fx_pull(stack);
-            fx_r14(rom_at_2);
             fx_unspill(stack);
             return (FxPolygonClipNearResult){final_count, in_vertex_ptr, entry_z};
         } else {
-            rom_at_3 = fx_pull(stack);
-            fx_r14(rom_at_3);
+            fx_unspill(stack);
             fx_unspill(stack);
             return (FxPolygonClipNearResult){0, in_vertex_ptr, entry_z};
         }
     } else {
-        rom_at_3 = fx_pull(stack);
-        fx_r14(rom_at_3);
+        fx_unspill(stack);
         fx_unspill(stack);
         return (FxPolygonClipNearResult){0, in_vertex_ptr, entry_z};
     }
