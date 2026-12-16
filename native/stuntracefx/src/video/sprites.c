@@ -17,8 +17,6 @@
 #include "video/video.h"
 
 nshvc_sprite sprites[128];
-static nshvc_sprite uploaded[128];     /* the table as the last upload took it: the pieces the course screen and the
-                                          results' page draw (picture.c) */
 
 /* the tile set the table's tile numbers count in, and where its two pages
    start in it: set by each screen; the race's art by default */
@@ -144,14 +142,19 @@ static void set_tile_word(int n, uint16_t w)
 
 /* ---- the table to the screen ---- */
 
-const nshvc_sprite *race_pieces_uploaded(void)
+/* the art the table's sprites count in, and a sprite's character from its tile and attribute bytes */
+nshvc_tiles sprites_art(void)
 {
-    return uploaded;
+    return sprite_set;
+}
+
+uint16_t sprite_art_name(uint8_t tile, uint8_t attr)
+{
+    return (uint16_t)(((attr & 1) ? page_second : page_first) + tile);
 }
 
 void OamDmaAll(void)
 {
-    memcpy(uploaded, sprites, sizeof uploaded);
     memcpy(pic.sprites, sprites, sizeof pic.sprites);
     pic.sprite_count = 128;
 }
@@ -225,6 +228,8 @@ void OamBufferClear(void)
 {
     int n;
 
+    g.course_marker.shown = 0;
+
     for (n = 0; n < 128; n++) {
         sprites[n].tiles = sprite_set;
         set_x_byte(n, 0xF0);
@@ -237,6 +242,8 @@ void OamBufferClear(void)
 void OamBufferHideLarge(void)
 {
     int n;
+
+    g.course_marker.shown = 0;
 
     for (n = 0; n < 128; n++) {
         sprites[n].tiles = sprite_set;
@@ -455,6 +462,9 @@ void ChampionshipSpritesHide(void)
     int i;
 
     g.hud_lamp_hidden = 1;
+    g.results_car.shown = 0;            /* 36-56: the page's car and the arrows */
+    g.results_arrows.shown = 0;
+    g.results_name_shown = 0;           /* 96-111 */
     OamHideRange(36, 0x15);
     OamHideRange(96, 0x10);
     for (i = 0; i < 4; i++)
@@ -469,6 +479,9 @@ void HudSpritesHide(void)
     g.hud_map_y_b = 0xF8;
     g.gauge_place[6] = 0xF8;
     g.hud_time_hidden = g.hud_boost_hidden = g.hud_map_hidden = 1;
+    g.results_cars_shown = g.results_name_shown = 0;    /* 75 on */
+    if (!g.hud_mode)
+        g.results_word_shown = 0;
     if (g.hud_mode) {
         OamHideRange(75, 0x0C);
         OamHideRange(96, 0x20);
@@ -529,6 +542,11 @@ void OamHideForHudMode(void)
     g.hud_lamp_hidden = 1;
     if (g.hud_mode != 2)
         g.hud_time_hidden = g.hud_boost_hidden = g.hud_map_hidden = 1;
+    g.results_car.shown = g.results_arrows.shown = 0;  /* 36-56 */
+    if (g.hud_mode != 2)
+        g.results_cars_shown = g.results_name_shown = 0;    /* 75-87, 96 on */
+    if (!g.hud_mode)
+        g.results_word_shown = 0;
     for (i = 36; i < 36 + 0x15; i++)
         set_y(i, 0xE0);
     if (!g.hud_mode) {
@@ -679,6 +697,10 @@ static void flashing_metasprite_draw(uint16_t set)
 
         g.flash_phase = ph < 3 ? ph : 0;
     }
+    g.course_marker.shown = 1;
+    g.course_marker.set = set;
+    g.course_marker.pos = g.flash_sprite_pos;
+    g.course_marker.phase = (uint8_t)g.flash_phase;
     at = flash_group_first(g.metasprite_set);
     n = (uint8_t)flash_group_count(g.metasprite_set);
     do {
@@ -844,6 +866,13 @@ void OverlaySpritesStep(void)
         uint8_t pal = car_picture_palette(p);
         unsigned at = g.overlay_attr ? 0x24 : 0;
 
+        g.results_car.shown = 1;
+        g.results_car.x = g.overlay_x;
+        g.results_car.y = (uint8_t)(g.overlay_y - bob);
+        g.results_car.step = step;
+        g.results_car.colours = pal;
+        g.results_car.attr = g.overlay_attr;
+
         for (i = 0; i < 12; i++, at += 3) {
             SpritePiece piece = overlay_piece(at);
             uint16_t x = (uint16_t)(piece.x + g.overlay_x);
@@ -965,224 +994,5 @@ static unsigned sprite_name(const nshvc_sprite *s)
 unsigned sprite_name_of(const nshvc_sprite *s)
 {
     return sprite_name(s);
-}
-
-/* The columns of a sprite's art that hold a pixel, counted from its left as
-   it is drawn (its flip): the first in *first, the last in *last; 0 when it
-   shows none. Its characters as the engine takes them (nativeshvc
-   compose.c): across within a row of 16, down within the page of 256. */
-static int sprite_art_columns(const nshvc_sprite *s, int *first, int *last)
-{
-    int w = s->width * 8, c, r, x;
-
-    *first = w;
-    *last = -1;
-    for (c = 0; c < s->width; c++) {
-        unsigned mask = 0;
-
-        for (r = 0; r < s->height; r++)
-            mask |= race_art_columns((s->tile & 0xFF00u) | (((s->tile & 0xF0u) + (unsigned)r * 16u) & 0xF0u) |
-                                     (((s->tile & 0xFFu) + (unsigned)c) & 0x0Fu));
-        for (x = 0; x < 8; x++)
-            if (mask & (0x80u >> x)) {
-                int at = s->hflip ? w - 1 - (c * 8 + x) : c * 8 + x;
-
-                *first = at < *first ? at : *first;
-                *last = at > *last ? at : *last;
-            }
-    }
-    return *last >= 0;
-}
-
-/*
- * The outermost columns, on the original's screen, of the course map, the
- * race time and the start lamp once each is in place, by the pixels their
- * art inks, as the panel boxes are found by theirs (race_video.c), so that
- * each lines up with its edge to the pixel (Jeff, 2026-11-30):
- * - the map's leftmost: the first column inked by its gauge's left end,
- *   sprite $52, one character left of gauge B's place, which settles at
- *   $1F (hud_gauge_b_x), or by the map's frame's left column (sprites $70
- *   over $72), which settles at $1D (hud_panel_b_x), whichever lies
- *   further left;
- * - the time's rightmost: its hundredths (sprites time_first + 2 over + 3),
- *   $2E right of the time's place, which settles at $AC (hud_marker_x), and
- *   the last column any of the ten digits inks, so a narrow digit does not
- *   move it;
- * - the lamp's leftmost: its housing's first column of characters (sprites
- *   $27 over $2B) at the slide's place once in, $10 (HudSlideIn).
- * Each piece keeps one shift while it slides or builds in, so it moves as
- * the original moved it and stops on its edge.
- */
-typedef struct {
-    int map_left, time_right, lamp_left;
-} HudEdges;
-
-static HudEdges hud_edges(const nshvc_sprite *in, int n, int time_first)
-{
-    enum {
-        MAP_END = 0x52, MAP_END_X = 0x1F - 8, MAP_FRAME_TOP = 0x70, MAP_FRAME_BOTTOM = 0x72, MAP_FRAME_X = 0x2A - 0x0D,
-        TIME_LAST_X = 0xAC + 0x2E, LAMP_TOP = 0x27, LAMP_BOTTOM = 0x2B, LAMP_X = 0x10
-    };
-    HudEdges e = { MAP_END_X, TIME_LAST_X + 7, LAMP_X };
-    int f, l, f2, l2, left = 0x7FFF;
-
-    if (MAP_END < n && sprite_art_columns(&in[MAP_END], &f, &l))
-        left = MAP_END_X + f;
-    if (MAP_FRAME_BOTTOM < n && sprite_art_columns(&in[MAP_FRAME_TOP], &f, &l) && MAP_FRAME_X + f < left)
-        left = MAP_FRAME_X + f;
-    if (MAP_FRAME_BOTTOM < n && sprite_art_columns(&in[MAP_FRAME_BOTTOM], &f, &l) && MAP_FRAME_X + f < left)
-        left = MAP_FRAME_X + f;
-    if (left != 0x7FFF)
-        e.map_left = left;
-    if (time_first >= 0 && time_first + 3 < n) {
-        nshvc_sprite d = in[time_first + 2];
-        unsigned base = (unsigned)(d.tile - (sprite_name(&d) & 0xFFu)), k;
-        int last = -1;
-
-        for (k = 0; k < 20; k++) {      /* the ten digits' characters, 2d over 2d + 1 (HudDrawTime) */
-            d.tile = (uint16_t)(base + k);
-            if (sprite_art_columns(&d, &f, &l) && l > last)
-                last = l;
-        }
-        if (last >= 0)
-            e.time_right = TIME_LAST_X + last;
-    }
-    if (LAMP_BOTTOM < n) {
-        int top = sprite_art_columns(&in[LAMP_TOP], &f, &l), bottom = sprite_art_columns(&in[LAMP_BOTTOM], &f2, &l2);
-
-        if (top || bottom)
-            e.lamp_left = LAMP_X + (top && (!bottom || f <= f2) ? f : f2);
-    }
-    return e;
-}
-
-static int piece_root(int *up, int i)
-{
-    while (up[i] != i)
-        i = up[i] = up[up[i]];
-    return i;
-}
-
-/*
- * The sprites placed on the larger screen (fullwindow.c's sprites_place):
- * - left out, in the ending, the HUD's sprites in the panel band;
- * - left out, what the original's screen kept out of sight: the bezel's
- *   sides (characters $40-$47, palette 3); its start lamps (characters
- *   $A0-$AF, palette 3) once the race runs (player 1's phase $0DD6 from 6);
- *   those wholly in the lines it blanked (above 16, from 208, or wrapped
- *   into the top); those off its 256 columns; the 3D's (below priority 3)
- *   wholly outside the view, which the bezel covered; the HUD's on the
- *   view's rows but beside it (parked there to slide in);
- * - the 3D's keep their place on the original's picture, the view's centre
- *   staying the screen's;
- * - the HUD's (priority 3) move by piece: the sprites that touch, and those
- *   that touch them, go together. In the panels' band a piece goes with the
- *   box under it (or by its own columns) and down to the bottom; inside the
- *   view, by the view's edges across and by its middle down.
- */
-static void place_full(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count, int results);
-
-
-/* The results' page (race_results_list): the page's sprites (the car, its
-   text) at the original's picture's place, the car whole as it drives in
-   (the frame that hid its way in is gone); the panel row's go with their
-   boxes, as in the race; the frame's own (the bezel's sides) and what the
-   original kept off its picture stay out of sight. */
-void sprites_place_results(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count) { place_full(out, in, count, 1); }
-
-static void place_full(nshvc_sprite *out, const nshvc_sprite *in, uint32_t count, int results)
-{
-    enum { VIEW_X = 24, VIEW_W = 208, VIEW_Y = 32, VIEW_H = 128, PANEL_TOP = 161, PANEL_END = 208, ROW0 = 16 };
-    const ScreenShape *sh = screen_shape();
-    const PanelBoxes *boxes = race_panel_boxes();
-    enum { MAP_FRAME = 0x70, MAP_FRAME_END = 0x74, MAP_ROW = 0x4B, MAP_ROW_END = 0x57, MIDDLE_LEFT = 128 - 8, TIME_SPRITES = 10 };
-    int up[128], shown[128], hud[128], lamp[128] = {0}, edge[128] = {0}, row[128] = {0}, x0[128], x1[128], y0[128], y1[128];
-    int time_first = g.time_sprite_base / 4;
-    int i, b, n = count > 128 ? 128 : (int)count, lamps_gone = g.player_phase[0] >= 6;
-    int ending = race_ending_running();     /* the ending shows no panels, so none of their sprites */
-    HudEdges edges = hud_edges(in, n, time_first);
-
-    for (i = 0; i < n; i++) {
-        const nshvc_sprite *s = &in[i];
-        int x = s->x, y = s->y, h = s->height * 8, w = s->width * 8;
-        unsigned t = sprite_name(s);
-        int lamp_art = (t & 0x1F0) == 0xA0 && s->palette == 3;
-
-        up[i] = i;
-        hud[i] = s->priority == 3;
-        /* the lamp slides in from the screen's left edge, so it shows left of the view too, where the bezel
-           hid it; parked right of the view to slide in, it is not shown */
-        shown[i] = !(y < 0 || y >= PANEL_END || y + h <= ROW0 || x + w <= 0 || x >= 256 ||
-                     ((t & 0x1F8) == 0x40 && s->palette == 3) ||
-                     (!results && ((lamp_art && lamps_gone) ||
-                                   (!hud[i] && (x + w <= VIEW_X || x >= VIEW_X + VIEW_W || y + h <= VIEW_Y || y >= VIEW_Y + VIEW_H)) ||
-                                   (hud[i] && y >= VIEW_Y && y + h <= VIEW_Y + VIEW_H &&
-                                    ((x + w <= VIEW_X && !lamp_art) || x >= VIEW_X + VIEW_W)))) ||
-                     (hud[i] && ending && y + h > PANEL_TOP));
-        if (!shown[i])
-            continue;
-        for (b = 0; b < i; b++)
-            if (shown[b] && hud[b] == hud[i] &&
-                hud_text_near(in[b].x, in[b].x + in[b].width * 8, in[b].y, in[b].y + in[b].height * 8, x, x + w, y, y + h))
-                up[piece_root(up, b)] = piece_root(up, i);
-    }
-    for (i = 0; i < n; i++) {
-        x0[i] = y0[i] = 0x7FFF;
-        x1[i] = y1[i] = -0x7FFF;
-    }
-    for (i = 0; i < n; i++)
-        if (shown[i]) {
-            int p = piece_root(up, i);
-
-            lamp[p] |= (sprite_name(&in[i]) & 0x1F0) == 0xA0 && in[i].palette == 3;
-            /* the course map (its frame, $70-$73, with the markers on it) at the view's lower left and the race
-               time (its digits from time_sprite_base) at its lower right reach further in than the edge zone,
-               so they go to their side's edge by what they are, their outermost pixel on the outermost panel
-               box's (hud_edges, screen_hud_edge_x). The map's bottom row ($4B-$56) builds in at the start
-               before it meets the frame: it is the map's while it lies left of the middle (after the race the
-               same sprites are gauge B, at the right) */
-            if (hud[i] && i >= MAP_FRAME && i < MAP_FRAME_END)
-                edge[p] = -1;
-            if (hud[i] && i >= MAP_ROW && i < MAP_ROW_END)
-                row[p] = 1;
-            if (hud[i] && i >= time_first && i < time_first + TIME_SPRITES)
-                edge[p] = 1;
-            x0[p] = in[i].x < x0[p] ? in[i].x : x0[p];
-            x1[p] = in[i].x + in[i].width * 8 - 1 > x1[p] ? in[i].x + in[i].width * 8 - 1 : x1[p];
-            y0[p] = in[i].y < y0[p] ? in[i].y : y0[p];
-            y1[p] = in[i].y + in[i].height * 8 - 1 > y1[p] ? in[i].y + in[i].height * 8 - 1 : y1[p];
-        }
-    for (i = 0; i < n; i++)
-        if (row[i] && !edge[i] && x1[i] < MIDDLE_LEFT)
-            edge[i] = -1;
-    for (i = 0; i < n; i++) {
-        int p = piece_root(up, i), dx = sh->origin_x, dy = sh->origin_y;
-
-        out[i] = in[i];
-        if (!shown[i]) {
-            out[i].y = sh->height + 64;          /* below any screen */
-            continue;
-        }
-        if (hud[i] && in[i].y + in[i].height * 8 > PANEL_TOP) {
-            int centre = in[i].x + in[i].width * 4;
-
-            dx = screen_anchor_x(x0[p], x1[p]);
-            for (b = 0; b < boxes->count; b++)
-                if (centre >= boxes->x0[b] && centre <= boxes->x1[b])
-                    dx = screen_anchor_x(boxes->x0[b], boxes->x1[b]);
-            dy = screen_bottom_shift();
-        } else if (results) {
-            /* the page's own: at the picture's place */
-        } else if (hud[i]) {
-            dx = lamp[p] ? screen_lamp_anchor_x(x0[p], x1[p], edges.lamp_left)
-                 : edge[p] ? screen_hud_edge_x(edge[p], edge[p] < 0 ? edges.map_left : edges.time_right)
-                           : screen_view_anchor_x(x0[p], x1[p]);
-            dy = screen_anchor_y(y0[p], y1[p]);
-        } else if (lamp[p]) {                /* a lamp below priority 3 is on the view's edge too */
-            dx = screen_lamp_anchor_x(x0[p], x1[p], edges.lamp_left);
-        }
-        out[i].x = in[i].x + dx;
-        out[i].y = in[i].y + dy;
-    }
 }
 

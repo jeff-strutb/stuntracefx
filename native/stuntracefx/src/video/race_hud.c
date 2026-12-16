@@ -345,3 +345,19 @@ nshvc_draw_list race_hud_draw(void)
     race_hud_glyphs_draw(list, glyphs, n);
     return list;
 }
+
+nshvc_draw_list race_hud_readouts_draw(void)
+{
+    static nshvc_draw_list readouts;
+    const ScreenShape *sh = screen_shape();
+    static HudGlyph glyphs[GLYPHS];
+    int n;
+
+    if (!readouts.id)
+        readouts = nshvc_draw_list_create();
+    nshvc_draw_list_clear(readouts, (uint32_t)sh->width, (uint32_t)sh->height);
+    n = race_readouts(glyphs, GLYPHS);
+    ease(glyphs, n, race_readouts);
+    race_hud_glyphs_draw(readouts, glyphs, n);
+    return readouts;
+}

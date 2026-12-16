@@ -397,6 +397,8 @@ void VideoRegsReset(void)
     pic.palette[0] = 0;
     pic.line_tables = 0;
     g.results_page_shown = 0;           /* BG2 on the race's hills again */
+    g.results_car.shown = g.results_arrows.shown = 0;
+    g.results_name_shown = g.results_word_shown = g.results_cars_shown = 0;
     fx_work.screen_start = FX_PICTURE_0;
     g.screen_start = FX_PICTURE_0;
 }
@@ -1179,7 +1181,9 @@ void ScrollHdmaSet(void)
     table_entry_value(3, 0x0130);
 }
 
-/* The screen with static on BG1 and the course's art on BG2. */
+/* The course screen: the static, the course's cards, the wipe. It is drawn
+   from its own state (picture.c course_screen_draw): the cards' art and map
+   here, their bands' places, the wipe's rows and maths, the pieces. */
 void RaceScreenSetup(void)
 {
     static const uint8_t ones[10] = {0x01, 0x04, 0x06, 0x09, 0x0C, 0x15, 0x18, 0x1B, 0x1E, 0x1F};
@@ -1193,13 +1197,6 @@ void RaceScreenSetup(void)
     for (i = 0; i < 4; i++)
         windows.wipe_table[zeros[i]] = 0;
     memset(&windows.maths, 0, sizeof windows.maths);
-    memset(&pic.windows, 0, sizeof pic.windows);
-    pic.windows.layer_use[5] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
-    for (i = 0; i < 3; i++)
-        pic.windows.mask_main[i] = 1;
-    pic.blend.clip = 0;
-    pic.blend.prevent = 2;
-    pic.blend.use_fixed = 1;
     t[0] = 0x38;
     table_entry_value(0, g.course_scroll_top);
     t[3] = 0x4F;
@@ -1213,19 +1210,7 @@ void RaceScreenSetup(void)
     pic.race.on = 1;
     pic.race.split = 0;
     pic.race.course_screen = 1;
-    pic.mode = 3;
-    pic.bg3_priority = 0;
-    pic.bg[0].draw_list = fx_draw_picture(0);
-    pic.bg[0].scroll_x = pic.bg[0].scroll_y = 0;
-    pic.bg[1].draw_list.id = 0;
-    pic.bg[1].tiles = race_video.course_tiles;
-    pic.bg[1].map = race_video.course_map;
-    pic.bg[1].scroll_x = pic.bg[1].scroll_y = 0;
-    pic.bg[2].tiles.id = 0;
-    pic.bg[2].map.id = 0;
     pic.bg[2].draw_list.id = 0;        /* the menus' 3D layer off: left on, the engine filled the race's list twice */
-    pic.main_screen = SHOW_BG2 | SHOW_BG1;
-    pic.sub_screen = 0;
     pic.palette[1] = 0;
     sprites_use_tiles(race_video.tiles, 0x200, 0x300);
 }
@@ -1234,14 +1219,6 @@ void RaceScreenSetup(void)
    sprites, the colour maths, the fixed colour, the map, the wipe. */
 void RaceCourseUpload(void)
 {
-    uint8_t level = windows.fixed_level & 31;
-
-    OamDmaAll();
-    pic.blend.subtract = windows.maths.subtract;
-    pic.blend.half = windows.maths.half;
-    pic.blend.layers = windows.maths.layers;
-    pic.blend.fixed_bgr15 = (uint16_t)(level | level << 5 | level << 10);
-    pic.bg[1].scroll_y = g.course_scroll_top;
     video_map_write(race_video.course_map, 0, 0, 32, 64, backdrop_map(0));
     CourseWipeTable();
 }

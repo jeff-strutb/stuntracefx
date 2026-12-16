@@ -228,6 +228,20 @@ typedef struct {
     uint16_t piece_set;                 /* $10C3 */
     uint8_t overlay_state, overlay_attr; /* $10A2, $10A8 */
     uint16_t overlay_x, overlay_y, overlay_picture; /* $10A4, $10A6, $10A0 */
+    /* what the course screen's and the results' sprites show, as their routines drew them (video/screen_pieces.c) */
+    struct {
+        uint8_t shown, phase;           /* FlashingMetaspriteDraw: its group at `pos`, its colours by `phase` */
+        uint16_t set, pos;
+    } course_marker;
+    struct {
+        uint8_t shown, y, step, colours; /* OverlaySpritesStep: the page's car, `y` with the bob, `step` its frame */
+        uint16_t x;
+        uint8_t attr;
+    } results_car;
+    struct { uint8_t shown, x, y; } results_arrows;   /* ResultsMenu: the car choice's arrows about `x` */
+    uint8_t results_name_shown;         /* total_line: the course's name (OamTextLine from 96) */
+    uint8_t results_word_shown;         /* OamWordRow5: the word over the totals (91-95) */
+    uint8_t results_cars_shown;         /* records_wait: the records' cars (76 on) */
     uint8_t slot_mask, slot_count, slot1_finished; /* $05D5, $08FB, $7E:FF65 */
     struct { uint8_t first, unused1, unused2, unused3, unused4, unused5, unused6, value; } slot[8]; /* $0595: colour-flash records */
     uint8_t oam_upload_wanted;          /* $0D28: the sprites go out with the next stage that has room */
