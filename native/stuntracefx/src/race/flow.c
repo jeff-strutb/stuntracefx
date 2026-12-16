@@ -674,7 +674,7 @@ static void demo_setup(uint16_t offset)
 
     g.course = (uint8_t)demo_script_word((uint16_t)(at + 2));
     flow.demo_flags = 0x0020;
-    g.selection_handler[0] = demo_script_word(at);
+    g.selection_handler[0] = car_script_of(demo_script_word(at));
     g.hud_mode = 0;
     PlaceEntriesInOrder();
     RaceVideoInit();

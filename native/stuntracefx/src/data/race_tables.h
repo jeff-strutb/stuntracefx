@@ -15,7 +15,6 @@
 
 #include <stdint.h>
 
-#include "data/ref.h"
 
 void race_tables_load(void);
 
@@ -35,9 +34,12 @@ uint16_t course_zoom_target_word(uint16_t target, int i);       /* the zoom targ
 uint16_t course_flash_sprite_place(uint16_t stage);             /* the flashing cursor's place by the menu stage */
 uint16_t course_palette_colour(int i);                          /* the race's 256 colours */
 
-/* ---- the course scripts, handed to the objects' CourseScriptRun ---- */
-CartRef course_script(uint8_t course);  /* a course's, by its number (g.course) */
-CartRef course_menu_script(void);       /* the course menu's race behind it */
+/* ---- the rubber band and the drive, by the course (FxWork's drive_level) ----
+   For a car behind player 1, by the ranks between them: the steps before it is
+   put ahead, and the scale of its place each step. */
+typedef struct { uint16_t restart_limit, position_scale; } CatchUp;
+CatchUp race_catch_up(uint8_t level, uint16_t rank_gap);
+uint16_t race_drive_factor(uint8_t level);      /* what a car's speed on a segment is scaled by */
 
 /* ---- the race load's packed art blocks ---- */
 typedef enum {

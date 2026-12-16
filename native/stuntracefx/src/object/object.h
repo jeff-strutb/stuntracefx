@@ -14,7 +14,6 @@
 
 #include "data/object_handlers.h"
 #include "data/object_tables.h"
-#include "data/ref.h"
 #include "fx/fx.h"
 #include "math/math.h"
 
@@ -212,18 +211,7 @@ void ObjectRelease(Object *o);
 void ObjectCallHandler(Object *o);
 void ObjectRunHandlerA(Object *o);
 void ObjectsRunHandlers(void);
-/* A course script's spawning entry (CourseScriptRun) is its command byte,
-   then these fields, read through data/object_tables. */
-enum {
-    ENTRY_X = 0x01, ENTRY_Y = 0x03, ENTRY_Z = 0x05, ENTRY_MODEL = 0x07, ENTRY_SCRIPT = 0x09,
-    ENTRY_HANDLER = 0x0B, ENTRY_HANDLER_BANK = 0x0D,
-    ENTRY_TOUCH_X = 0x0E, ENTRY_TOUCH_Y = 0x10, ENTRY_TOUCH_Z = 0x12, /* added to its model's touch box */
-    ENTRY_FLAGS = 0x14,
-    ENTRY_LINK = 0x16,                  /* a numbered object's or a car's +$27 */
-    ENTRY_COUNT = 0x16, ENTRY_STEP = 0x17, ENTRY_COUNTER = 0x18, /* a counted object's +$48, +$49, +$4A */
-    ENTRY_PLAYER = 0x18, ENTRY_HEADING = 0x19 /* a car's: bit 0 player 1's, bit 1 player 2's, bits 2-4 not in a demo; its heading */
-};
-Object *ObjectSpawnFromScript(CartRef entry);
+Object *ObjectSpawnFromScript(const CourseEntry *entry);
 void ObjectFrameCountTo8(Object *o);
 void ObjectPieceSprayChance(Object *o);
 void ObjectLookForSplit(Object *o);
@@ -473,7 +461,7 @@ enum {
 int ObjectPathStart(Object *o, uint16_t path);
 
 /* course_script.c */
-void CourseScriptRun(CartRef script);   /* a script from data/ (race_tables' course_script) */
+void CourseScriptRun(const CourseScript *script);   /* data/object_tables' course_script */
 
 /* draw_list.c */
 void ObjectDrawListBuild(void);

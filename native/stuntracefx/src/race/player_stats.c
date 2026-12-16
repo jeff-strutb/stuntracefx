@@ -81,28 +81,25 @@ static double along(const int16_t *sx, const int16_t *sz, int from, int to, doub
 double PlayerRaceProgress(int player)
 {
     static uint16_t made_table;
-    static uint8_t made_bank;
     static int n;
     static int16_t sx[RACE_SEGMENTS + 1], sz[RACE_SEGMENTS + 1];
     static double start[RACE_SEGMENTS + 2], length[RACE_SEGMENTS + 1], lap;
     uint16_t rec = player ? fx_work.player2 : fx_work.player1, table = fx_work.track_table, laps;
-    uint8_t bank = (uint8_t)fx_work.track_table_bank;
     double x, z, t, d;
     int k, i;
 
     if (!rec || !table)
         return 0;
-    if (table != made_table || bank != made_bank) {
-        made_table = table, made_bank = bank;
-        n = track_table_last(cart_ref(bank, table));
+    if (table != made_table) {
+        made_table = table;
+        n = track_table(table)->count;
         if (n > RACE_SEGMENTS)
             n = RACE_SEGMENTS;
         for (i = 1; i <= n; i++) {
-            uint16_t place[3];
+            TrackPoint p = track_point(table, (uint16_t)i);
 
-            track_table_place(cart_ref(bank, table), (uint16_t)i, place);
-            sx[i] = (int16_t)place[0];
-            sz[i] = (int16_t)place[2];
+            sx[i] = (int16_t)p.x;
+            sz[i] = (int16_t)p.z;
         }
         start[1] = 0;
         for (i = 1; i <= n; i++) {

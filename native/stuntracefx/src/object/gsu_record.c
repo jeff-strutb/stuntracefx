@@ -614,7 +614,7 @@ void CarControlsToRecord(Object *o, uint16_t held, uint16_t prev, int player)
        or while spun) clear them; the value is the car's analogue word. The bonus truck,
        whose steering is scaled by its speed, steers by the bits as in the Original. */
     fx_rec(rec)->analog_steer = 0;
-    if (frame_state.steer_on[player] && fx_rec(rec)->car_script != car_script_word(CAR_BONUS_TRUCK)) {
+    if (frame_state.steer_on[player] && fx_rec(rec)->car_script != CAR_BONUS_TRUCK) {
         float s = frame_state.steer[player];
         int n;
 

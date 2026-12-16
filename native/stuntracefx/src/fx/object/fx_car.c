@@ -2,132 +2,75 @@
  * fx_car.c: the Super FX code of asm/stuntracefx/object/fx_car.asm, written from it by
  * the generator.
  *
- * fx_car.asm: the Super FX sets up a car's record from a script in ROM.
+ * fx_car.asm: the Super FX sets up a car's record from its script.
  *
- * The script is read through the ROM buffer from R14 (in ROMBR's bank): a
- * byte giving the number of parts, a word for the parts' mode, seven words
- * per part, then a byte choosing one of the 5-byte entries that follow.
- * Each part is a $52-byte record of its own on the car's list of parts:
- * the car's +$3E is the first part, a part's +$34 the next.
+ * A script (fx_scripts.h's FxCarScript) gives the car's words, its camera's
+ * points, its parts and its physics. Each part is a $52-byte record of its
+ * own on the car's list of parts: the car's +$3E is the first part, a part's
+ * +$34 the next.
  * C: src/stuntracefx/object/fx_car.c.
  */
 
 #include "data/fx_handlers.h"
+#include "data/object_tables.h"
 #include "fx/fx.h"
 #include "fx/fx_scripts.h"
 
 /*
  * @routine 04:8E84 FxCarAddPart
- * WHAT IT DOES: Adds a part to car R1: a new $52-byte record from the first
- * pool whose +$12, +$3C (negated), +$3E, +$40, +$44, +$50 and +$46 are the
- * next seven script words; its +$0C, +$0E, +$10 = $14, bit 2 of +$16 set,
- * +$1A = the parts' mode ($0068), +$2A = the car's +$2A; it goes on the
- * front of the car's parts list. With no room the script is not read
- * (decoded from the ROM bytes and not reached in the traces so far).
- * HOW: FxPoolTake; each field is STW through R0 = field + R2 with R3 the
- * value. R1 and the return address are kept on the R10 stack.
- * Entry: R1 = the car's record; R14 = the script; R10 = stack; R11 =
- * return address. Exit: R1 = the car; R2 = the part (0 without); R3 = the
- * car's +$2A; R0 = the part + $2A; R14 past the seven words; R11 = $8E97;
- * R4, R12, R13 as FxPoolTake leaves them; S, Z from R10, OV, CY from the
- * last ADD; the last RAM address R10.
+ * WHAT IT DOES: Adds a part to car `car_record`: a new $52-byte record from
+ * the first pool with the script part's model, offsets (+$3C negated), +$44,
+ * +$50 and +$46; its touch box $14 each way, bit 2 of +$16 set, +$1A the
+ * parts' mode ($0068), the car's mass; it goes on the front of the car's
+ * parts list. With no room there is no part.
  */
-uint16_t FxCarAddPart(uint16_t car_record, uint16_t rom_at)
+static void FxCarAddPart(uint16_t car_record, const FxPartScript *part)
 {
-    uint16_t mass;
-    uint16_t mode;
-    uint16_t parts;
-    uint16_t record;
-    uint16_t car_ptr;
-    uint16_t flags16;
-    uint16_t flags40;
-    uint16_t parts_2;
+    uint16_t record = FxPoolTake(FX_POOL_FIRST, FX_PART_BYTES);
+    FxRecord *r;
 
-    FxPartScript part;
-
-    record = FxPoolTake(FX_POOL_FIRST, FX_PART_BYTES);
-    car_ptr = car_record;
-    if (record != 0) {
-        part = fx_part_script(rom_at);
-        rom_at = (uint16_t)(rom_at + FX_PART_SCRIPT_BYTES);
-        fx_rec(record)->child = part.model;
-        fx_rec(record)->part3c = (uint16_t)((uint16_t)~part.offset_x + 1);
-        fx_rec(record)->parts = part.offset_y;
-        fx_rec(record)->flags40 = part.offset_z;
-        fx_rec(record)->flags44 = part.flags44;
-        fx_rec(record)->part50 = part.part50;
-        fx_rec(record)->part_flags = part.part_flags;
-        parts_2 = fx_rec(car_ptr)->parts;
-        fx_rec(record)->heading_rate = parts_2;
-        fx_rec(car_ptr)->parts = record;
-        fx_rec(record)->touch_x = 0x0014;
-        fx_rec(record)->touch_y = 0x0014;
-        fx_rec(record)->touch_z = 0x0014;
-        flags16 = fx_rec(record)->flags16;
-        fx_rec(record)->flags16 = (4 | flags16);
-        mode = fx_work.vector_x;
-        fx_rec(record)->mode = mode;
-        mass = fx_rec(car_ptr)->mass;
-        fx_rec(record)->mass = mass;
-    } else {
-    }
-    return rom_at;
+    if (!record)
+        return;
+    r = fx_rec(record);
+    r->child = part->model;
+    r->part3c = (uint16_t)-part->offset_x;
+    r->parts = part->offset_y;
+    r->flags40 = part->offset_z;
+    r->flags44 = part->flags44;
+    r->part50 = part->part50;
+    r->part_flags = part->part_flags;
+    r->heading_rate = fx_rec(car_record)->parts;
+    fx_rec(car_record)->parts = record;
+    r->touch_x = 0x0014;
+    r->touch_y = 0x0014;
+    r->touch_z = 0x0014;
+    r->flags16 |= 4;
+    r->mode = fx_work.vector_x;
+    r->mass = fx_rec(car_record)->mass;
 }
 
 
 /*
  * @routine 04:8F48 FxCarFromScript
- * WHAT IT DOES: Sets up car R1 from the script at R14: its parts
- * (FxCarAddPart for each), $2392 = where the entries start less $8090, +$6E
- * = the entry the next byte chooses (5 bytes each), and +$6A = $0180, +$8C
- * = $1000, +$8A = the word at $26F2, +$7A = 0 (laps), +$86 = 2 and +$58 = 1
- * (segments).
- * HOW: The part count goes to R12 for LOOP, with R13 and R12 kept on the
- * R10 stack around each call; the entry is LMULT of the byte by 5 added to
- * R14. The return address is kept on the R10 stack.
- * Entry: R1 = the car's record; R14 = the script; R10 = stack; R11 =
- * return address. Exit: R14 = R2 = the chosen entry; R0 = R1 + $58; R4 =
- * the byte times 5; R6 = 5; R11 = $8E97 (with parts); R12 = 0; R13 =
- * $8F61; S, Z from R10, OV, CY from the last ADD; the last RAM address R10.
+ * WHAT IT DOES: Sets up car `car_record` from its script: its parts
+ * (FxCarAddPart for each), $2392 = its attachment list, and +$6A = $0180,
+ * +$8C = $1000, +$8A = the word at $26F2, +$7A = 0 (laps), +$86 = 2 and
+ * +$58 = 1 (segments).
  */
-void FxCarFromScript(uint16_t car_record, uint16_t rom_at)
+static void FxCarFromScript(uint16_t car_record, const FxCarScript *script)
 {
-    uint16_t count;
-    uint16_t count_2;
-    uint16_t part_count;
-    uint16_t rom_at_out;
-    uint16_t entry_count;
-    uint16_t start_value;
+    int i;
 
-    part_count = fx_rom_read(fxs.rombr, rom_at);
-    fx_work.vector_x = fx_rom_word_in(fxs.rombr, (uint16_t)(rom_at + 1));
-    rom_at_out = (uint16_t)(rom_at + 3);
-    count = part_count;
-    if (part_count == 0) {
-    } else {
-        for (;;) {
-            rom_at_out = FxCarAddPart(car_record, rom_at_out);
-            count_2 = count;
-            count = (uint16_t)(count_2 - 1);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-    }
-    fx_work.car_attachments = (uint16_t)(rom_at_out + 0x7F70);
-    /* the course entries: a count, then five bytes each; the record keeps the place after them */
-    entry_count = fx_rom_read(fxs.rombr, rom_at_out);
-    fx_rec(car_record)->entry = (uint16_t)(rom_at_out + 1 + 5 * entry_count);
+    fx_work.vector_x = script->part_mode;
+    for (i = 0; i < script->part_count; i++)
+        FxCarAddPart(car_record, &script->parts[i]);
+    fx_work.car_attachments = script->attachments;
     fx_rec(car_record)->boost = 0x0180;
     fx_rec(car_record)->distance = 0x1000;
-    start_value = fx_work.course_flags;
-    fx_rec(car_record)->flags8a = start_value;
+    fx_rec(car_record)->flags8a = fx_work.course_flags;
     fx_rec(car_record)->laps = 0;
     fx_rec(car_record)->counted = 2;
     fx_rec(car_record)->segment = 1;
-    return;
 }
 
 
@@ -275,119 +218,57 @@ FxCarPoseResult FxCarPose(uint16_t car_record)
 
 /*
  * @routine 04:8CC6 FxCarNew
- * WHAT IT DOES: A program: makes a car from the script whose address (in
- * bank 9) the S-CPU left at $238E: a $98-byte record from the first pool
- * (its address back to $238E, 0 when there is no room: decoded from the
- * ROM bytes and not reached in the traces so far), set up from $2392,
- * $0068/$002C/$002E (the position), $0022, $2390 and the script's own
- * words, put on the front of the cars' list ($262E, +$74) and noted at
- * $2474; then FxCarFromScript and FxCarPose. A script not among the nine
- * known ones is noted at $2650 and $81B9 used instead (decoded from the
- * ROM bytes and not reached in the traces so far, as are the matches of
- * scripts $8669 and $8886).
- * HOW: ROMB 9 and R14 = the script; nine CMPs with the known addresses.
- * The script gives two words, of which the second is used for $2390 when
- * the low byte of $108C is not 0, a byte for $2394, a word skipped, words
- * for +$5A, +$5C, +$16, +$40, +$1A, +$0C, +$0E, +$10, then (after $2396 =
- * the script offset from $8090 and 10 bytes skipped) +$2A and +$14. The
- * record also gets +$96 = $2392, +$24 = $0022, +$64 = the old $2390, +$66 =
- * the script, +$0A = the car's handler (FX_HANDLER_CAR).
- * Entry: the S-CPU starts it. Exit: (at its STOP) R1 = R8 = the car; R10
- * = $0240; the others as FxCarPose leaves them.
+ * WHAT IT DOES: A program: makes a car from the script the S-CPU named at
+ * $238E (a CarScript; the F-Type's for none): a $98-byte record from the
+ * first pool (its handle back to $238E, 0 when there is no room), set up
+ * from $2392, $0068/$002C/$002E (the position), $0022, $2390 and the
+ * script's words, put on the front of the cars' list ($262E, +$74) and noted
+ * at $2474; then FxCarFromScript and FxCarPose.
+ * HOW: The record also gets +$96 = $2392, +$24 = $0022, +$64 = the old
+ * $2390, +$66 = the script, +$0A = the car's handler (FX_HANDLER_CAR).
  */
 void FxCarNew(void)
 {
-    uint16_t y;
-    uint16_t cars;
-    uint16_t mass;
-    uint16_t mode;
-    uint16_t pitch;
-    uint16_t amount;
-    uint16_t half_x;
+    uint16_t car = fx_work.record_arg;
     uint16_t record;
-    uint16_t flags16;
-    uint16_t flags40;
-    uint16_t start_z;
-    uint16_t car_number;
-    uint16_t record_arg;
+    const FxCarScript *script;
+    FxRecord *r;
 
-    FxCarScript script;
-
-    fx_romb(9);
-    record_arg = fx_work.record_arg;
-    if ((uint16_t)(0 - record_arg) != 0x7E47) {
-        if ((uint16_t)(0 - record_arg) != 0x7AC3) {
-            if ((uint16_t)(0 - record_arg) != 0x7D1B) {
-                if ((uint16_t)(0 - record_arg) != 0x7BEF) {
-                    if ((uint16_t)(0 - record_arg) != 0x7997) {
-                        if ((uint16_t)(0 - record_arg) != 0x7892) {
-                            if ((uint16_t)(0 - record_arg) != 0x7558) {
-                                if ((uint16_t)(0 - record_arg) != 0x777A) {
-                                    if ((uint16_t)(0 - record_arg) != 0x7670) {
-                                        fx_work.car_made = record_arg;
-                                        record_arg = 0x81B9;
-                                    } else {
-                                    }
-                                } else {
-                                }
-                            } else {
-                            }
-                        } else {
-                        }
-                    } else {
-                    }
-                } else {
-                }
-            } else {
-            }
-        } else {
-        }
-    } else {
-    }
+    if (car == CAR_NONE || car >= CAR_SCRIPTS)
+        car = CAR_F_TYPE;
     record = FxPoolTake(FX_POOL_FIRST, 0x0098);
     fx_work.record_arg = record;
-    if (record != 0) {
-        car_number = fx_work.car_attachments;
-        fx_rec(record)->car_number = car_number;
-        half_x = fx_work.vector_x;
-        fx_rec(record)->pos_x = half_x;
-        y = fx_work.vector_y;
-        fx_rec(record)->pos_y = y;
-        start_z = fx_work.vector_z;
-        fx_rec(record)->pos_z = start_z;
-        pitch = fx_work.angles[1];
-        fx_rec(record)->heading = pitch;
-        amount = fx_work.amount;
-        fx_rec(record)->flags64 = amount;
-        fx_rec(record)->car_script = record_arg;
-        fx_rec(record)->handler = fx_handler_word(FX_HANDLER_CAR);
-        script = fx_car_script(record_arg);
-        fx_work.amount = (uint8_t)fx_work.not_menu ? script.amount_racing : script.amount;
-        fx_work.car_frame = script.frame;
-        fx_rec(record)->push_offset_y = script.push_offset_y;
-        fx_rec(record)->push_offset_z = script.push_offset_z;
-        fx_rec(record)->flags16 = script.flags16;
-        fx_rec(record)->flags40 = script.flags40;
-        fx_rec(record)->mode = script.mode;
-        fx_rec(record)->touch_x = script.touch_x;
-        fx_rec(record)->touch_y = script.touch_y;
-        fx_rec(record)->touch_z = script.touch_z;
-        fx_work.car_camera_points = (uint16_t)(record_arg + FX_CAR_SCRIPT_CAMERA + 0x7F70);
-        fx_rec(record)->mass = script.mass;
-        fx_rec(record)->script = script.script;
-        cars = fx_work.cars;
-        if (cars != 0) {
-            fx_rec(record)->next_car = cars;
-            fx_work.cars = record;
-        } else {
-            fx_work.cars = record;
-        }
-        FxCarFromScript(record, (uint16_t)(record_arg + FX_CAR_SCRIPT_PARTS));
-        fx_work.car_last = record;
-        FxCarPose(record);
-    } else {
-    }
-    return;
+    if (!record)
+        return;
+    r = fx_rec(record);
+    r->car_number = fx_work.car_attachments;
+    r->pos_x = fx_work.vector_x;
+    r->pos_y = fx_work.vector_y;
+    r->pos_z = fx_work.vector_z;
+    r->heading = fx_work.angles[1];
+    r->flags64 = fx_work.amount;
+    r->car_script = car;
+    r->handler = fx_handler_word(FX_HANDLER_CAR);
+    script = fx_car_script(car);
+    fx_work.amount = (uint8_t)fx_work.not_menu ? script->amount_racing : script->amount;
+    fx_work.car_frame = script->frame;
+    r->push_offset_y = script->push_offset_y;
+    r->push_offset_z = script->push_offset_z;
+    r->flags16 = script->flags16;
+    r->flags40 = script->flags40;
+    r->mode = script->mode;
+    r->touch_x = script->touch_x;
+    r->touch_y = script->touch_y;
+    r->touch_z = script->touch_z;
+    fx_work.car_camera_points = script->camera_points;
+    r->mass = script->mass;
+    r->script = script->script;
+    if (fx_work.cars)
+        r->next_car = fx_work.cars;
+    fx_work.cars = record;
+    FxCarFromScript(record, script);
+    fx_work.car_last = record;
+    FxCarPose(record);
 }
 
 

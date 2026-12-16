@@ -234,7 +234,6 @@ void FxRecordRaise6A(void)
     uint16_t record_arg;
     uint16_t raised_6a_value;
 
-    fx_romb(0);
     record_arg = fx_work.record_arg;
     amount = fx_work.amount;
     fxrec_6a = fx_rec(record_arg)->boost;
@@ -269,7 +268,6 @@ void FxRecordLower82(void)
     uint16_t new_value_82;
     uint16_t lowered_value_82;
 
-    fx_romb(0);
     record_arg = fx_work.record_arg;
     amount = fx_work.amount;
     fxrec_82 = fx_rec(record_arg)->damage;
@@ -311,7 +309,6 @@ void FxTimersProgram(void)
     uint16_t slot_life_after;
     uint16_t slot_flags_again;
 
-    fx_romb(0x0014);
     slot_ptr = fx_work.particles;
     count = 0x0014;
     for (;;) {
@@ -453,7 +450,6 @@ uint16_t FxParticlesDraw(uint16_t key)
     int x_major_error_settled;
     int y_major_error_settled;
 
-    fx_romb(0x0014);
     particle_key_ptr = fx_work.particles;
     count = 0x0014;
     for (;;) {

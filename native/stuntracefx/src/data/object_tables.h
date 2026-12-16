@@ -13,15 +13,61 @@
 
 void object_tables_load(void);
 
-/* ---- the course scripts (object/course_script.c) ----
-   A script is a run of entries, each its command byte, then its fields.
-   `entry` is a reference to one: a script's start (race_tables'
-   course_script, course_menu_script), then course_script_next. Reads keep
-   the original's 16-bit address sums. */
-CartRef course_script_next(CartRef entry, unsigned bytes);      /* the place `bytes` on */
-CartRef course_script_restart(CartRef entry);                   /* a restart's: the first entry of the script's bank */
-uint8_t course_script_byte(CartRef entry, unsigned field);
-uint16_t course_script_word(CartRef entry, unsigned field);
+/* ---- the courses: each course's script and its track table, a file each
+   (data/course/NN/script, course/menu/script) ---- */
+
+/* the course script's commands: an entry's first byte */
+enum {
+    SCRIPT_SPAWN = 0x02,                /* an object, from a $16-byte entry */
+    SCRIPT_END = 0x04,
+    SCRIPT_CLEAR = 0x06,                /* empty the buckets and pools, the course state cleared */
+    SCRIPT_MIRROR = 0x08,               /* the heading the following objects spawn with */
+    SCRIPT_SPAWN_COUNTED = 0x0A,        /* an object with its count, step and counter (+$48-$4A) */
+    SCRIPT_SPAWN_FLAGGED = 0x0C,        /* an object with bit 0 of +$09 */
+    SCRIPT_SPAWN_CAR = 0x0E,            /* a car: a player's, its heading, kept for placing */
+    SCRIPT_SPAWN_NUMBERED = 0x10,       /* an object with its link and a number from the spawn counter */
+    SCRIPT_PLACE = 0x12,                /* a start place's x, y, z and heading */
+    SCRIPT_COURSE_FLAGS = 0x14,         /* course flags added */
+    SCRIPT_DIRECTOR_1 = 0x16,           /* the first camera's director */
+    SCRIPT_DIRECTOR_2 = 0x18,           /* the second camera's director */
+    SCRIPT_OPTIONS = 0x1A               /* the course options */
+};
+
+/* One entry, with the fields its command has */
+typedef struct {
+    uint8_t command;
+    uint8_t handler_bank;               /* a spawn's and a director's handler */
+    uint16_t handler;
+    uint16_t x, y, z;                   /* a spawn's and a start place's */
+    uint16_t model, script;             /* a spawn's model and script words */
+    uint16_t touch_x, touch_y, touch_z; /* added to its model's touch box */
+    uint16_t flags;                     /* a spawn's */
+    uint16_t link;                      /* a numbered object's +$27; a car's: its CarScript */
+    uint16_t value;                     /* course flags, course options */
+    uint8_t count, step, counter;       /* a counted object's +$48-+$4A */
+    uint8_t player;                     /* a car's: bit 0 player 1's, bit 1 player 2's, bits 2-4 not in a demo */
+    uint8_t heading;                    /* a car's, a start place's and the mirror heading */
+    uint8_t number;                     /* a start place's, from 1 */
+} CourseEntry;
+
+/* a course's track table: its segments' points, a fourth word each (the
+   catching up and the speeds read it) */
+typedef struct { uint16_t x, y, z, word4; } TrackPoint;
+typedef struct {
+    uint16_t count;
+    const TrackPoint *point;            /* segment n (from 1) is point[n - 1] */
+} TrackTable;
+
+typedef struct {
+    const CourseEntry *entry;           /* ends with SCRIPT_END */
+    TrackTable track;
+    uint16_t track_id;                  /* the track table's id, which FxWork keeps (track_table) */
+} CourseScript;
+
+const CourseScript *course_script(uint8_t course);  /* a course's, by its number (g.course) */
+const CourseScript *course_menu_script(void);       /* the course menu's race behind it */
+const TrackTable *track_table(uint16_t id);         /* a table of no points for 0 */
+TrackPoint track_point(uint16_t id, uint16_t number);   /* all 0 past the table */
 
 /* ---- the model records: 28 bytes each, an object's script word names one ---- */
 uint16_t model_record_touch(uint16_t record, int axis);         /* its touch box, half its size along x, y, z (axis 0-2) */
@@ -57,11 +103,6 @@ uint16_t eye_blink_look(EyeBlink blink, uint8_t step);
 /* ---- the camera paths: commands, each path named by its offset (object.h's PATH_*) ---- */
 uint8_t path_byte(uint16_t at);
 uint16_t path_word(uint16_t at);
-
-/* ---- a course's track table, which the course script's end leaves for
-   the Super FX (its reference back from the chip's RAM: cart_ref) ---- */
-uint16_t track_table_last(CartRef table);                               /* its last entry's number */
-void track_table_place(CartRef table, uint16_t entry, uint16_t out[3]); /* entry's (from 1) place */
 
 /* ---- the trigger areas: rectangles of map cells, data in the block of
    code the original copies to work RAM; the data names an area by its
@@ -169,13 +210,17 @@ typedef enum {
 } ObjectScript;
 uint16_t object_script_word(ObjectScript script);
 
-/* the car scripts (an object's +$27 for its car record, FxCarNew); the
-   first four in the menu's order */
+/* the cars' scripts (an object's +$27 for its car record, FxCarNew;
+   fx/fx_scripts.h): the first four in the menu's order */
 typedef enum {
+    CAR_NONE,
     CAR_F_TYPE, CAR_COUPE, CAR_4WD, CAR_2WD,
     CAR_RIVAL_F_TYPE, CAR_RIVAL_COUPE, CAR_RIVAL_4WD, CAR_RIVAL_2WD,
-    CAR_BONUS_TRUCK
+    CAR_BONUS_TRUCK,
+    CAR_SCRIPTS
 } CarScript;
-uint16_t car_script_word(CarScript script);
+/* the car whose script a word of the data names (the selection's controls,
+   a demo's, a course's cars), CAR_NONE for none */
+CarScript car_script_of(uint16_t word);
 
 #endif

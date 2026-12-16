@@ -6,6 +6,7 @@
 
 #include "audio/sound.h"
 #include "data/menu_tables.h"
+#include "data/object_tables.h"
 #include "data/race_tables.h"
 #include "data/tables.h"
 #include "data/unpack.h"
@@ -271,18 +272,13 @@ uint16_t menu_letter_tile(int letter) { return data_word(&LETTER_TILES, (uint32_
 
 uint8_t menu_gauge_needle(uint16_t car_script, int band)
 {
-    /* the cars' course scripts, as the car record names them, and each one's needles */
-    static const uint16_t scripts[5] = {0x81B9, 0x853D, 0x8411, 0x82E5, 0x8669};
-    static const uint16_t needles[5] = {0x0000, 0x0098, 0x0130, 0x01C8, 0x0260};
-    uint16_t at = (uint16_t)band;
-    int i;
+    /* each car's needles; the rivals have the first's */
+    static const uint16_t needles[CAR_SCRIPTS] = {
+        [CAR_F_TYPE] = 0x0000, [CAR_COUPE] = 0x0098, [CAR_4WD] = 0x0130, [CAR_2WD] = 0x01C8,
+        [CAR_BONUS_TRUCK] = 0x0260,
+    };
 
-    for (i = 0; i < 5; i++)
-        if (car_script == scripts[i]) {
-            at = (uint16_t)(band + needles[i]);
-            break;
-        }
-    return data_byte(&GAUGE_NEEDLES, at);
+    return data_byte(&GAUGE_NEEDLES, (uint16_t)(band + (car_script < CAR_SCRIPTS ? needles[car_script] : 0)));
 }
 
 uint16_t menu_course_picture_place(int course) { return data_word(&COURSE_PICTURE_PLACES, (uint32_t)course * 2); }
@@ -346,8 +342,8 @@ void menu_sounds_upload(MenuSounds s)
     }
 }
 
-uint16_t selection_control_by_choice(int choice) { return data_word(&CONTROL_BY_CHOICE, (uint32_t)choice * 2); }
-uint16_t selection_control_by_setting(int setting) { return data_word(&CONTROL_BY_SETTING, (uint32_t)setting * 2); }
+uint16_t selection_control_by_choice(int choice) { return car_script_of(data_word(&CONTROL_BY_CHOICE, (uint32_t)choice * 2)); }
+uint16_t selection_control_by_setting(int setting) { return car_script_of(data_word(&CONTROL_BY_SETTING, (uint32_t)setting * 2)); }
 uint16_t selection_choice_saved(int choice) { return data_word(&CHOICE_SAVED, (uint32_t)(choice & 3) * 2); }
 uint16_t selection_pair_model(int choice) { return data_word(&PAIR_MODELS, (uint32_t)choice * 2); }
 uint16_t selection_pair_row(int choice, int model) { return data_word(&PAIR_ROWS, (uint32_t)((choice << 2) + model) * 2); }

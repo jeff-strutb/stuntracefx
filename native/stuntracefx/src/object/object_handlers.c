@@ -1929,7 +1929,7 @@ void CameraOnMarkedCar(Object *o)
 /* the camera table a course's record follows (gsu/params.c) */
 uint16_t TrackTableEntryNext(uint16_t entry)
 {
-    uint16_t last = track_table_last(cart_ref((uint8_t)fx_work.track_table_bank, fx_work.track_table));
+    uint16_t last = track_table(fx_work.track_table)->count;
 
     if (entry == last)
         entry = 0;
@@ -1938,5 +1938,9 @@ uint16_t TrackTableEntryNext(uint16_t entry)
 
 void TrackTableEntryPlace(uint16_t entry, uint16_t out[3])
 {
-    track_table_place(cart_ref((uint8_t)fx_work.track_table_bank, fx_work.track_table), entry, out);
+    TrackPoint p = track_point(fx_work.track_table, entry);
+
+    out[0] = p.x;
+    out[1] = p.y;
+    out[2] = p.z;
 }

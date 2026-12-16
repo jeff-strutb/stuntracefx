@@ -60,7 +60,7 @@ void menu_sounds_upload(MenuSounds s);                  /* between sound_upload_
 
 /* --- the selection and the championship's screens -------------------------- */
 
-uint16_t selection_control_by_choice(int choice);       /* the control a car's choice gives (a reference the race resolves) */
+uint16_t selection_control_by_choice(int choice);       /* the car a choice drives (its CarScript) */
 uint16_t selection_control_by_setting(int setting);     /* and a setting's */
 uint16_t selection_choice_saved(int choice);            /* a choice (0-3) as the save keeps it */
 uint16_t selection_pair_model(int choice);              /* player 2's model when both choose the same */

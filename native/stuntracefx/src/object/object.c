@@ -716,7 +716,7 @@ void ObjectsRunHandlers(void)
  * not 0 or $80), then its bucket, and +$36 = 3 when its handler starts with
  * a NOP.
  */
-Object *ObjectSpawnFromScript(CartRef entry)
+Object *ObjectSpawnFromScript(const CourseEntry *entry)
 {
     ObjRef r = ObjectAlloc();
     Object *o;
@@ -729,14 +729,14 @@ Object *ObjectSpawnFromScript(CartRef entry)
     o = obj_at(r);
     ObjectInit(o);
     o->heading = g.spawn_mirror;
-    o->x = course_script_word(entry, ENTRY_X);
-    o->y = course_script_word(entry, ENTRY_Y);
-    o->z = course_script_word(entry, ENTRY_Z);
-    o->model = course_script_word(entry, ENTRY_MODEL);
-    o->script = course_script_word(entry, ENTRY_SCRIPT);
-    o->handler = course_script_word(entry, ENTRY_HANDLER);
-    o->handler_bank = course_script_byte(entry, ENTRY_HANDLER_BANK);
-    w = course_script_word(entry, ENTRY_FLAGS);
+    o->x = entry->x;
+    o->y = entry->y;
+    o->z = entry->z;
+    o->model = entry->model;
+    o->script = entry->script;
+    o->handler = entry->handler;
+    o->handler_bank = entry->handler_bank;
+    w = entry->flags;
     o->script_flags = w;
     if (w & 0x0200) {
         if (o->script) {                /* the model record's touch box (the data's are all from $8000) */
@@ -749,9 +749,9 @@ Object *ObjectSpawnFromScript(CartRef entry)
             o->touch_z = 0;
         }
     }
-    o->touch_x = (uint16_t)(o->touch_x + course_script_word(entry, ENTRY_TOUCH_X));
-    o->touch_y = (uint16_t)(o->touch_y + course_script_word(entry, ENTRY_TOUCH_Y));
-    o->touch_z = (uint16_t)(o->touch_z + course_script_word(entry, ENTRY_TOUCH_Z));
+    o->touch_x = (uint16_t)(o->touch_x + entry->touch_x);
+    o->touch_y = (uint16_t)(o->touch_y + entry->touch_y);
+    o->touch_z = (uint16_t)(o->touch_z + entry->touch_z);
     if (g.spawn_mirror != 0x00 && g.spawn_mirror != 0x80) {
         uint16_t t = o->touch_x;
 
