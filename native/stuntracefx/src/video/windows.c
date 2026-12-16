@@ -853,7 +853,6 @@ void ColourFadeBg12(void)
 /* @routine 03:FCC9 ColourMathA7Start */
 void ColourFadeBg123Start(void)
 {
-    sound_port1_push(0x04);
     windows.maths.subtract = 1;
     windows.maths.half = 0;
     windows.maths.layers = 0x27;

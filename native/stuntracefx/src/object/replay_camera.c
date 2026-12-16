@@ -91,11 +91,11 @@ void CameraOverheadStep(Object *o)
         v = (uint8_t)(c->byte34 + 1);
         if (!((uint8_t)(v - 0x02) & 0x80)) {
             c->byte34 = 0;
-            SoundPort0QueuePush(0x2F);
+            sound_play(SND_ZOOM_OUT);
             o->y = 0xFC18;
         } else {
             c->byte34 = v;
-            SoundPort0QueuePush(0x24);
+            sound_play(SND_ZOOM);
             o->y = 0xF830;
         }
     }

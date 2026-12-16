@@ -105,7 +105,7 @@ void StuntScoreUp(Object *o)
     if ((v & 0xF0) == 0xA0)
         v = 0;
     g.stunt_score_high = v;
-    sound_port0_push(0x3C);
+    sound_play(SND_STUNT_SCORE);
 }
 
 /* @routine 09:C0AB HudCountMove19EECopy */
@@ -120,7 +120,7 @@ void HitsCollect(uint16_t rec)
 {
     if (g.time_up_shown)
         return;
-    sound_port0_push(0x35);
+    sound_play(SND_SCORE);
     GsuRecordBoostRaise(rec, 0x7F);
     GsuRecordRepair(rec, 0x7F);
     HitsToScoreAdd();

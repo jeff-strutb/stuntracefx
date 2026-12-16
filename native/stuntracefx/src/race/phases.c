@@ -38,7 +38,7 @@ static void race_start(void)
     g.hits_bcd = 0;
     g.stunt_score_add = 0;
     g.digit_pair = 0;
-    sound_port0_push_raw(0x05);
+    music_play(SONG_START);
 }
 
 /* @routine 07:E285 RaceStartCountdown */
@@ -58,7 +58,7 @@ void RaceStartCountdownStunt(void)
 
 static void race_ready(uint8_t t)
 {
-    sound_port0_push_raw(0x05);
+    music_play(SONG_START);
     g.race_timer = t;
     phases_both(0x02);
     g.piece_step = 0;
@@ -212,7 +212,7 @@ static void panel_line(int line)
         g.hud_lamp_lights = (uint8_t)(line + 1);   /* the one-player readouts' lamp (hud/race_readouts.c) */
     }
     panel_next_delay(0x32);
-    sound_port0_push(0x49);
+    sound_play(SND_PANEL_LINE);
 }
 
 /*
@@ -260,7 +260,7 @@ void ResultsPanelSteps(void)
         if (!g.split_screen)
             g.hud_lamp_go = 1;
         panel_next_delay(0x32);
-        sound_port0_push(0x4A);
+        sound_play(SND_PANEL_DONE);
         g.finish_mark = 0x01;
         g.freeze = 0;
         if (g.hud_mode == 0x01) {
@@ -272,7 +272,7 @@ void ResultsPanelSteps(void)
         if (!panel_delay_out())
             return;
         panel_next_delay(0x0F);
-        sound_port0_push_raw(0x01);
+        music_play(SONG_MAIN);
         return;
     case 0x0E:
         if (!panel_delay_out())
@@ -292,7 +292,7 @@ void ResultsPanelSteps(void)
 /* @routine 07:E937 CarFinishSoundP2 sets the current player and uses car 2. */
 static void finish_sound(uint8_t car)
 {
-    sound_port0_push(car < 0x04 ? 0x08 : 0x15);
+    sound_play(car < 0x04 ? SND_CAR_FINISHED : SND_CAR_FINISHED_ALT);
 }
 
 /* @routine 07:E944 CarFinishSound */
@@ -312,31 +312,30 @@ void RaceFinishSounds(void)
 {
     if (g.hud_mode == 0) {
         if (g.player_rank[0] == 0x01) {
-            sound_port0_push_raw(0x02);
+            music_play(SONG_WIN);
             CarFinishSound();
-            sound_port0_push(0x48);
+            sound_play(SND_LAP_CROSSED);
         } else {
-            sound_port0_push_raw(0x03);
+            music_play(SONG_LOSE);
             CarFinishSound();
         }
         return;
     }
     if (g.hud_mode == 2) {
-        PlayerSound35();
+        sound_play(SND_SCORE);
         CarFinishSound();
         return;
     }
     RecordTimeCompare(6);
-    sound_port0_push_raw(g.lead == 0x01 ? 0x02 : 0x03);
+    music_play(g.lead == 0x01 ? SONG_WIN : SONG_LOSE);
     CarFinishSound();
 }
 
-/* Both phases 8, CarFinishSound, sound 4 on port 1. */
+/* Both phases 8, CarFinishSound. */
 static void finish_both(void)
 {
     g.player_phase[0] = 0x08;
     CarFinishSound();
-    sound_port1_push(0x04);
 }
 
 /* A banner's size by its timer, then the timer counted down; at 0 the banner is cleared. */
@@ -356,7 +355,7 @@ static void lap_banner_wait(int player)
         return;
     g.banner[player] = 0;
     g.lap_shown = 0xFF;
-    sound_port0_push_raw(0x03);
+    music_play(SONG_LOSE);
 }
 
 /* 07:E608 / 07:E656: a finish without the split screen. */
@@ -371,7 +370,7 @@ static void finish_alone(int player, uint16_t colour, uint8_t phase, uint8_t t)
     g.end_ready = t;
     HudSpritesHide();
     SoundReset();
-    sound_port0_push(0x37);
+    sound_play(SND_RACE_OVER);
 }
 
 /* 07:E6BD: the lap's time with the time override. */
@@ -381,7 +380,7 @@ static void lap_override(void)
     uint16_t packed, best;
     SaveBest *record = &save.special[g.course - 0x14];   /* the override runs courses $14-$16 */
 
-    sound_port0_push(0x35);
+    sound_play(SND_SCORE);
     g.laps_counted[0]++;
     LapSplitTimes(0);
     g.lap_mark[0] = frac;
@@ -427,7 +426,7 @@ static void lap_finish(int player)
         g.player_phase[player] = 0x0A;
         OamHideForHudMode();
         TryUsed();
-        sound_port0_push(0x51);
+        sound_play(SND_RACE_END);
         return;
     }
     if (g.every_course_open == 0x03) {
@@ -490,7 +489,7 @@ void RaceLapCrossed(int player)
     if (v == 0x02) {
         TimeLeftAddLap3();
         g.hud_hold = 0x012C;
-        sound_port0_push(0x48);
+        sound_play(SND_LAP_CROSSED);
         g.banner[player] = 0x06;
         g.banner_timer[player] = 0x17;
         LapSplit(3);
@@ -502,14 +501,14 @@ void RaceLapCrossed(int player)
         return;
     }
     if (v != 0x01) {
-        sound_port0_push(0x48);
+        sound_play(SND_LAP_CROSSED);
         return;
     }
     TimeLeftAddLap2();
     g.hud_hold = 0x012C;
     g.banner[player] = 0x04;
     g.banner_timer[player] = 0x17;
-    sound_port0_push(0x48);
+    sound_play(SND_LAP_CROSSED);
     LapSplit(0);
     RecordCompareTime0();
 }
@@ -534,7 +533,7 @@ time_up:
         phases_both(0x14);
         g.freeze = 0;
     }
-    sound_port0_push(0x31);
+    sound_play(SND_TIME_UP);
     return;
 progress:
     w = (uint16_t)(g.car_flags_high[player] << 8 | g.car_flags_low[player]);
@@ -565,7 +564,7 @@ progress:
         }
         g.player_phase[player] = 0x10;
         g.finish_timer = 0x0C;
-        sound_port0_push(0x37);
+        sound_play(SND_RACE_OVER);
         g.freeze = 0xFF;
         RaceFinishPhases(player, 0x10);
         return;
@@ -756,7 +755,7 @@ static void pause_results(void)
     if (g.end_timer) {
         if (--g.end_timer)
             return;
-        sound_port0_push(0x51);
+        sound_play(SND_RACE_END);
         g.pause_player = 0x00;
         WindowSlideUpSound();
         g.pause_stage = 0x08;
@@ -768,7 +767,7 @@ static void pause_results(void)
         return;
     }
     if ((uint8_t)g.clock_minutes == 0x09 && (uint8_t)g.clock_seconds == 0x59)
-        sound_port0_push_raw(0x30);
+        sound_play_for(0, SND_RESULTS_IN);
     pause_stage_ten();
     OamStagePauseLoop();
 }
@@ -824,7 +823,7 @@ static void time_up_end(uint8_t t)
     g.split_stage = 0x06;
     g.time_up_timer = t;
     g.end_panel_in = 0;
-    sound_port0_push_raw(0x30);
+    sound_play_for(0, SND_RESULTS_IN);
     RaceEndCountdown();
 }
 
@@ -834,7 +833,7 @@ void TimeUpBattle(void)
     BigSpritesRow6();
     if (!g.time_up_shown) {
         if (!g.time_up_timer) {
-            sound_port0_push(0x51);
+            sound_play(SND_RACE_END);
             HudSpritesHide();
             g.time_up_timer = 0x3C;
             g.time_up_shown = 0x3C;
@@ -870,7 +869,7 @@ void TimeUpStunt(void)
         if (time_up_wait() == 1) {
             g.time_up_timer = 0x20;
             g.time_up_shown--;
-            sound_port0_push(0x51);
+            sound_play(SND_RACE_END);
             HudSpritesHide();
         }
         return;
@@ -897,7 +896,7 @@ void TimeUpRace(int player)
         if (time_up_wait() == 1) {
             g.time_up_timer = 0x24;
             g.time_up_shown--;
-            sound_port0_push(0x51);
+            sound_play(SND_RACE_END);
             TryUsed();
         }
         return;

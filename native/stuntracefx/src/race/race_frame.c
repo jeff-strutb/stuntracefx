@@ -437,7 +437,7 @@ static void finish_tail(void)
     g.end_timer = 0x30;
     g.finish_mark = 0;
     g.palette_animate = 0;
-    SoundPort0QueuePushRaw(0x02);
+    music_play(SONG_WIN);
 }
 
 /*
@@ -449,7 +449,7 @@ static void finish_tail(void)
  */
 void RaceFinishPhases(int player, uint8_t phase)
 {
-    SoundPort0QueuePush(0x37);
+    sound_play(SND_RACE_OVER);
     if (player != 0) {
         g.player_phase[0] = 0x12;
         g.player_phase[1] = phase;
@@ -487,7 +487,7 @@ void RaceFinishSplit(int player)
         g.player_phase[1] = 0x12;
         g.player_phase[0] = 0x0A;
     }
-    SoundPort0QueuePush(0x08);
+    sound_play(SND_CAR_FINISHED);
     finish_tail();
 }
 
@@ -535,7 +535,7 @@ void RaceVarsReset(void)
     g.quit_cars_shown = 0;
     g.pause_choice = 0;
     g.start_light = 0;
-    g.speed_gauge[0] = g.speed_gauge[1] = 0;     /* $0E49, $0E47: also what the sound sends on ports 3 and 2 */
+    g.speed_gauge[0] = g.speed_gauge[1] = 0;     /* $0E49, $0E47: also the speeds the sound is given */
     g.panel_top = 0;
     g.panel_bottom = 0;
     g.lap_mark[0] = g.lap_mark[1] = g.lap_mark[2] = 0;

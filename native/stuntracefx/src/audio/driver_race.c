@@ -1766,15 +1766,6 @@ void music_fade(void)
  */
 void race_sound_tick(void)
 {
-    if (s.port_latch[0] != s.port_seen) {
-        s.port_seen = s.port_latch[0];
-        s.port_in[0] = s.port_latch[0];
-    } else {
-        s.port_in[0] = 0;
-    }
-    s.port_in[1] = s.port_copy[1] = s.port_latch[1];
-    s.port_in[2] = s.port_copy[2] = s.port_latch[2];
-    s.port_in[3] = s.port_copy[3] = s.port_latch[3];
     if (d.flags & 2)
         d.flags &= (uint8_t)~3;
     if ((s.game_flags & 0x80) && s.port_in[1] == 9)

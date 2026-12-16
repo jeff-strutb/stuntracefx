@@ -10,48 +10,43 @@
 #include "driver_sfx.h"
 #include "music.h"
 
-enum { MESSAGE_BANK, MESSAGE_STOP, MESSAGE_PUSH, MESSAGE_QUEUES_RESET, MESSAGE_PORT0, MESSAGE_FRAME, MESSAGE_PAUSE };
+enum { MESSAGE_BANK, MESSAGE_STOP, MESSAGE_REQUEST, MESSAGE_RESET, MESSAGE_START, MESSAGE_FRAME, MESSAGE_PAUSE };
 
 typedef struct {
     uint8_t kind, battle;
-    uint8_t port, value;                /* a push, or port 0's byte */
-    uint8_t held, port2, port3;         /* a frame */
+    uint8_t queue, value;               /* a request, or the song started at once */
+    uint8_t held, speed2, speed3;       /* a frame */
     const SoundBank *bank;
 } Message;
 
 /*
- * The original's two command rings and its frame's sends to the ports live
- * here, beside the driver, because the sends wait on the driver's echo of each
- * port: a port showing a command gets 0 only once the driver shows that it
- * has taken it. The game thread pushes commands and says when a frame ends.
+ * What the game asks for waits in two queues, the sounds and music, and the
+ * cues of the sounds that last. Each frame's end that is not held lets one
+ * request of each go; the sound's tick takes it, and the tick after a taken
+ * request sees nothing, as the rules expect (a request the same as the one
+ * before is a new one). While the game holds its sound (the attract demo),
+ * nothing goes.
  */
 typedef struct {
     uint8_t ring[16], head, count;
+    uint8_t open;                       /* a frame's end has let the next request go */
+    uint8_t wait;                       /* frame ends still to pass after a taken request */
 } Queue;
 
+/* Frame ends a queue waits after a taken request before the next goes: the
+   pace of the original's handshake on its ports, where a request stayed until
+   the driver showed it had taken it, then 0 went, then the next. (One fewer
+   and a sound can cut short the one before it that the original let play.) */
+enum { REQUEST_FRAMES = 3 };
+
 static Queue queue[2];
-static uint8_t wire[4];                 /* what the game has on the four ports */
+static uint8_t start_song;              /* a song to start at the next tick after the frame's end, ahead of the queue */
+static uint8_t start_ready;             /* the frame has ended since the song was asked for */
+static uint8_t speed[2];                /* the two speeds, as the last frame not held gave them */
 static uint32_t pass_left;              /* frames to the driver's next pass */
 static uint8_t paused;                  /* the pause screen: the sound silent, the driver held */
 
-/* Whether the echo on ports 0 and 1 answers what they now carry: a count of
-   the changes to each port, the count a music tick's exchange took in, the
-   count a sound tick then read, and the count the echo the next exchange
-   shows was read from. The original sent the next byte as soon as a port's
-   echo showed 0, which it also shows after the driver has read a new byte and
-   before it has echoed it; a command sent twice running was then heard once
-   (seen in a race: two of 227 commands). Here a port changes only on an echo
-   of what it carries. */
-static uint8_t wire_count[2], latched_count[2], read_count[2], echo_count[2];
-
-static void wire_set(int q, uint8_t value)
-{
-    if (wire[q] != value)
-        wire_count[q]++;
-    wire[q] = value;
-}
-
-/* Append a byte unless the ring is full. An empty ring takes it at its head. */
+/* Append a byte unless the ring is full. */
 static void queue_push(Queue *q, uint8_t value)
 {
     if (q->count >= 16)
@@ -60,57 +55,31 @@ static void queue_push(Queue *q, uint8_t value)
     q->count++;
 }
 
-/* One ring to its port: 0 while the driver still shows a command there, else
-   the oldest byte (the head steps on unless that was the last). */
-static void ring_send(int port)
+static uint8_t queue_take(Queue *q)
 {
-    Queue *q = &queue[port];
+    uint8_t v;
 
-    if (echo_count[port] != wire_count[port])
-        return;                         /* the echo is from before this port's last change */
-    if (s.port_out[port]) {
-        wire_set(port, 0);
-        return;
-    }
-    if (!q->count)
-        return;
-    wire_set(port, q->ring[q->head]);
+    if (!q->open || !q->count)
+        return 0;
+    v = q->ring[q->head];
+    q->head = (q->head + 1) & 15;
     q->count--;
-    if (q->count)
-        q->head = (q->head + 1) & 15;
+    q->open = 0;
+    q->wait = REQUEST_FRAMES;
+    return v;
 }
 
-/*
- * @routine 7E:B112 SoundPortsSend
- * WHAT IT DOES: The frame's sound output: unless a hold is set, each port
- * gets 0 while the driver still shows its last command, else the next byte of
- * its queue, then ports 2 and 3 get their values. (The original sent on odd
- * frames only, its interrupt's pace; here every frame, each send still waiting
- * on the driver's echo.)
- */
-static void ports_send(const Message *m)
+/* the tick's input to the rules */
+static void requests_take(void)
 {
-    if (m->held)
-        return;
-    ring_send(0);
-    ring_send(1);
-    wire[2] = m->port2;
-    wire[3] = m->port3;
-}
-
-/* The four port exchanges after a music tick: the driver shows the bytes it
-   keeps for the ports and reads what the game has put there. */
-static void port_exchange(void)
-{
-    echo_count[0] = read_count[0];
-    echo_count[1] = read_count[1];
-    s.port_out[0] = s.port_seen;
-    s.port_out[1] = s.port_copy[1];
-    s.port_out[2] = s.port_copy[2];
-    s.port_out[3] = s.port_copy[3];
-    memcpy(s.port_latch, wire, 4);
-    latched_count[0] = wire_count[0];
-    latched_count[1] = wire_count[1];
+    s.port_in[0] = queue_take(&queue[0]);
+    if (start_song && start_ready) {
+        s.port_in[0] = start_song;
+        start_song = start_ready = 0;
+    }
+    s.port_in[1] = queue_take(&queue[1]);
+    s.port_in[2] = speed[0];
+    s.port_in[3] = speed[1];
 }
 
 void music_pass(void)
@@ -119,23 +88,20 @@ void music_pass(void)
 
     d.sfx_acc = (uint8_t)(d.sfx_acc + 0x20);
     if (d.sfx_acc < 0x20) {
+        requests_take();
         if (s.battle)
             battle_sound_tick();
         else
             race_sound_tick();
-        read_count[0] = latched_count[0];
-        read_count[1] = latched_count[1];
         if (d.echo_delay_wait != d.echo_delay)
             d.echo_delay_wait++;
     }
     tempo = (uint8_t)(d.tempo >> 8);
     d.music_acc = (uint8_t)(d.music_acc + tempo);
-    if (d.music_acc < tempo) {
+    if (d.music_acc < tempo)
         driver_music_tick();
-        port_exchange();
-    } else {
+    else
         driver_between_ticks();
-    }
     driver_output();
 }
 
@@ -147,30 +113,45 @@ static void pass(void)
 
     while (nshvc_music_receive(&m, sizeof m)) {
         switch (m.kind) {
-        case MESSAGE_BANK:              /* the driver starts: its ports read 0 and show 0 */
+        case MESSAGE_BANK:              /* the driver starts, and forgets what it had not yet taken */
             d.bank = m.bank;
             driver_reset();
             s.battle = m.battle;
-            memset(wire, 0, sizeof wire);
-            for (q = 0; q < 2; q++)
-                wire_count[q] = latched_count[q] = read_count[q] = echo_count[q] = 0;
+            start_song = start_ready = 0;
+            for (q = 0; q < 2; q++) {
+                if (queue[q].open && queue[q].count) {
+                    queue[q].head = (queue[q].head + 1) & 15;
+                    queue[q].count--;
+                }
+                queue[q].open = queue[q].wait = 0;
+            }
             break;
         case MESSAGE_STOP:
             driver_leave();
             break;
-        case MESSAGE_PUSH:
-            queue_push(&queue[m.port & 1], m.value);
+        case MESSAGE_REQUEST:
+            queue_push(&queue[m.queue & 1], m.value);
             break;
-        case MESSAGE_QUEUES_RESET:
+        case MESSAGE_RESET:
             for (q = 0; q < 2; q++)
-                queue[q].head = queue[q].count = 0;
-            wire[2] = wire[3] = 0;
+                queue[q].head = queue[q].count = queue[q].open = 0;
+            speed[0] = speed[1] = 0;
             break;
-        case MESSAGE_PORT0:
-            wire_set(0, m.value);
+        case MESSAGE_START:
+            start_song = m.value;
+            start_ready = 0;
             break;
-        case MESSAGE_FRAME:
-            ports_send(&m);
+        case MESSAGE_FRAME:             /* held, the speeds stay as they were too */
+            start_ready = start_song != 0;
+            if (!m.held) {
+                for (q = 0; q < 2; q++) {   /* what waits at the frame's end, not what comes after */
+                    if (queue[q].wait)
+                        queue[q].wait--;
+                    queue[q].open = queue[q].count && !queue[q].wait;
+                }
+                speed[0] = m.speed2;
+                speed[1] = m.speed3;
+            }
             break;
         case MESSAGE_PAUSE:
             paused = m.value;
@@ -205,45 +186,45 @@ void music_mix(float *lr, uint32_t frames)
 
 static void send(const Message *m) { nshvc_music_send(m, sizeof *m); }
 
-void music_push(int port, uint8_t value)
+void music_request(int q, uint8_t value)
 {
     Message m;
 
     memset(&m, 0, sizeof m);
-    m.kind = MESSAGE_PUSH;
-    m.port = (uint8_t)port;
+    m.kind = MESSAGE_REQUEST;
+    m.queue = (uint8_t)q;
     m.value = value;
     send(&m);
 }
 
-void music_queues_reset(void)
+void music_requests_reset(void)
 {
     Message m;
 
     memset(&m, 0, sizeof m);
-    m.kind = MESSAGE_QUEUES_RESET;
+    m.kind = MESSAGE_RESET;
     send(&m);
 }
 
-void music_port0(uint8_t value)
+void music_song_start(uint8_t song)
 {
     Message m;
 
     memset(&m, 0, sizeof m);
-    m.kind = MESSAGE_PORT0;
-    m.value = value;
+    m.kind = MESSAGE_START;
+    m.value = song;
     send(&m);
 }
 
-void music_frame(int held, uint8_t port2, uint8_t port3)
+void music_frame(int hold, uint8_t speed2, uint8_t speed3)
 {
     Message m;
 
     memset(&m, 0, sizeof m);
     m.kind = MESSAGE_FRAME;
-    m.held = (uint8_t)(held != 0);
-    m.port2 = port2;
-    m.port3 = port3;
+    m.held = (uint8_t)(hold != 0);
+    m.speed2 = speed2;
+    m.speed3 = speed3;
     send(&m);
 }
 
