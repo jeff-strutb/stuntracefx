@@ -15,6 +15,7 @@
 #include "video/race_hud.h"
 #include "video/screen_2d.h"
 #include "menu/menu.h"
+#include "menu/menu_look.h"
 #include "menu/menu_window.h"
 #include "video/video.h"
 
@@ -320,59 +321,163 @@ static void split_half_send(void)
 
 static void list_only(nshvc_draw_list d);
 
-/* The course screen over the whole window: the game's own 2D, one draw list
-   (screen_2d.c): the static (BG1's list, drawn into an image), the cards
-   and records' rows (BG2's map, kept to the original's picture), the pieces
-   from row 55, kept to it too. BG2's scroll in bands and the wipe's window
-   (the zoom to the records' box, the box, the previews' bands) are the
-   screen's rows as course_lines_send worked them out; the wipe out of the
-   screen (state $0A) is laid over the window (course_wipe.c), the maths left
-   off for it. */
-static void course_full_draw(const ScreenShape *sh)
+/* the race's slot-written pieces (OamDmaAll's) as a screen's pieces; placed: their places on the screen */
+static void pieces_from_slots(Pieces *out, const nshvc_sprite *in, uint32_t n, int placed)
 {
-    static LineValues lines;
-    Picture shown = pic;
-    Screen2D s;
-    int32_t v[224], l1[224], r1[224];
-    int r;
+    const ScreenShape *sh = screen_shape();
+    uint32_t i;
 
-    memset(lines.sent, 0, sizeof lines.sent);
-    for (r = 0; r < 224; r++)
-        lines.v[NSHVC_LINE_SPRITES_MAIN][r] = r >= 55;
-    lines.sent[NSHVC_LINE_SPRITES_MAIN] = 1;
+    out->count = 0;
+    out->art = n ? in[0].tiles : (nshvc_tiles){ 0 };
+    for (i = 0; i < n && i < PIECES_MAX; i++) {
+        Piece *p = &out->p[out->count++];
+
+        p->x = (int16_t)(in[i].x - (placed ? sh->origin_x : 0));
+        p->y = (int16_t)(in[i].y - (placed ? sh->origin_y : 0));
+        p->w = (uint8_t)in[i].width;
+        p->h = (uint8_t)in[i].height;
+        p->art = (uint16_t)in[i].tile;
+        p->colours = (uint8_t)in[i].palette;
+        p->depth = (uint8_t)in[i].priority;
+        p->hflip = (uint8_t)in[i].hflip;
+        p->vflip = (uint8_t)in[i].vflip;
+        p->key = (uint16_t)i;
+    }
+}
+
+/* the light a screen's maths gives inside its window: the grey `level` added or taken away, halved or not */
+static Light maths_light(int on, int subtract, int half, uint16_t tint)
+{
+    Light l = { LIGHT_NONE, tint };
+
+    if (on)
+        l.how = (uint8_t)((subtract ? LIGHT_TAKE : LIGHT_ADD) | (half ? LIGHT_HALF : 0));
+    return l;
+}
+
+/* what a screen draws over a part of it, and in which light inside its shape */
+typedef struct {
+    int kind;                           /* 0 colour, 1 map, 2 image, 3 pieces */
+    MapPicture *map;
+    int front, x, y;
+    nshvc_image image;
+    const Pieces *pieces;
+    int depth;
+    uint16_t colour;
+    Light in, out;
+} Part2D;
+
+static void part_draw(Box b, int inside, void *ctx)
+{
+    const Part2D *d = (const Part2D *)ctx;
+    Light l = inside ? d->in : d->out;
+
+    switch (d->kind) {
+    case 0: s2d_fill(b, d->colour, l); break;
+    case 1: s2d_map_draw(d->map, d->front, b, d->x, d->y, l); break;
+    case 2: s2d_image_draw(d->image, b, l); break;
+    default: s2d_pieces(d->pieces, d->depth, b, l); break;
+    }
+}
+
+/* The course screen over the whole window, drawn from its own state: the
+   static over the whole screen (the 3D's picture of it), the cards and
+   records' rows kept to the original's picture, at their places by band
+   (course_scroll_values), the screen's pieces from row 55. Inside the wipe
+   (its rows' edges, course_wipe_values; the zoom to the records' box, the
+   box, the previews' bands) the grey level is added or taken from what the
+   wipe's maths names; the wipe out of the screen (state $0A) stretched over
+   the whole screen and taken from everything (course_wipe.c). */
+static void course_screen_draw(const ScreenShape *sh)
+{
+    static Pieces pieces;
+    int32_t v[224], l1[224], r1[224];
+    uint8_t level = windows.fixed_level & 31, layers = windows.maths.layers;
+    uint16_t grey = (uint16_t)(level | level << 5 | level << 10);
+    Light dark = maths_light(layers != 0, windows.maths.subtract, windows.maths.half, grey), none = { 0, 0 };
+    int out = g.line_effects.course_wipe && g.course_screen_state == 0x0A, r, r0, k;
+    MapPicture *cards = NULL;
+    nshvc_image fuzz = s2d_list_image(0, fx_draw_picture(0));
+    Box keep, pieces_box;
+    Shape wipe;
+    Part2D d;
+
+    s2d_begin(sh, pic.brightness, pic.palette);
+    cards = s2d_map(race_video.course_tiles, race_video.course_map, COLOURS_16, 0);
+    pieces_from_slots(&pieces, pic.sprites, pic.sprite_count > 128 ? 128 : pic.sprite_count, 0);
+    keep = s2d_original();
+    pieces_box = s2d_cut(keep, s2d_rows(55, 224));
     course_scroll_values(v);
-    if (newest_lines.ready && newest_lines.course)     /* the bands' scroll as it moves, between updates */
+    if (newest_lines.ready && newest_lines.course)     /* the bands' places as they move, between updates */
         tween_lines(v, newest_lines.scroll, 224, 0, TWEEN_SCROLL);
-    memcpy(lines.v[NSHVC_LINE_SCROLL_Y + 1], v, sizeof v);
-    lines.sent[NSHVC_LINE_SCROLL_Y + 1] = 1;
+    memset(&wipe, 0, sizeof wipe);
     if (g.line_effects.course_wipe) {
         course_wipe_values(l1, r1);
         if (newest_lines.ready && newest_lines.wipe) {  /* the wipe as it moves, between updates */
             tween_lines(l1, newest_lines.wipe_edges[0], 224, LINE_EDGE_FAR, 0);
             tween_lines(r1, newest_lines.wipe_edges[1], 224, LINE_EDGE_FAR, 0);
         }
-        if (g.course_screen_state == 0x0A) {
-            course_wipe_overlay(l1, r1, &pic.blend);
-            shown.blend.layers = 0;
+        if (out) {
+            Box boxes[SHAPE_RUNS];
+            int n = course_wipe_boxes(l1, r1, boxes, SHAPE_RUNS);
+
+            for (k = 0; k < n; k++)
+                shape_add(&wipe, boxes[k]);
+            dark = maths_light(level != 0, 1, 0, grey);     /* the wipe out: taken from everything */
         } else {
-            course_wipe_overlay_off();
-            for (r = 0; r < 224; r++) {
-                lines.v[NSHVC_LINE_WIN1_LEFT][r] = l1[r] + sh->origin_x;
-                lines.v[NSHVC_LINE_WIN1_RIGHT][r] = r1[r] + sh->origin_x;
+            course_wipe_forget();
+            for (r0 = 0; r0 < 224; r0 = r) {
+                for (r = r0 + 1; r < 224 && l1[r] == l1[r0] && r1[r] == r1[r0]; r++)
+                    ;
+                if (l1[r0] <= r1[r0])
+                    shape_add(&wipe, (Box){ sh->origin_x + l1[r0], sh->origin_y + r0, sh->origin_x + r1[r0] + 1,
+                                            sh->origin_y + r });
             }
-            lines.sent[NSHVC_LINE_WIN1_LEFT] = lines.sent[NSHVC_LINE_WIN1_RIGHT] = 1;
         }
+    } else {
+        course_wipe_forget();
     }
-    memset(&s, 0, sizeof s);
-    s.sh = sh;
-    s.p = &shown;
-    s.lines = &lines;
-    s.top_windows = shown.windows;
-    s.top_blend = shown.blend;
-    s.keep[1] = s.keep[4] = 1;          /* the cards and pieces kept to the original's picture */
-    s.brightness = pic.brightness;
+    /* back to front: the colour behind, the cards' cells behind, the deepest pieces, the static, the pieces of
+       depth 1, the cards' cells in front, the pieces in front */
+    memset(&d, 0, sizeof d);
+    d.colour = pic.palette[0];
+    d.in = (out || (layers & 0x20)) ? dark : none;
+    s2d_parts(s2d_whole(), &wipe, part_draw, &d);
+    for (k = 0; k < 2; k++) {
+        memset(&d, 0, sizeof d);
+        d.kind = 1;
+        d.map = cards;
+        d.front = k;
+        d.in = (out || (layers & 2)) ? dark : none;
+        for (r0 = 0; r0 < 224; r0 = r) {
+            for (r = r0 + 1; r < 224 && v[r] == v[r0]; r++)
+                ;
+            d.x = 0;
+            d.y = v[r0] + 1;
+            s2d_parts(s2d_cut(keep, s2d_rows(r0, r)), &wipe, part_draw, &d);
+        }
+        memset(&d, 0, sizeof d);
+        d.kind = 3;
+        d.pieces = &pieces;
+        d.depth = 2 * k;
+        d.in = (out || (layers & 0x10)) ? dark : none;
+        s2d_parts(pieces_box, &wipe, part_draw, &d);
+        if (k == 0 && fuzz.id) {
+            memset(&d, 0, sizeof d);
+            d.kind = 2;
+            d.image = fuzz;
+            d.in = (out || (layers & 1)) ? dark : none;
+            s2d_parts(s2d_whole(), &wipe, part_draw, &d);
+        }
+        memset(&d, 0, sizeof d);
+        d.kind = 3;
+        d.pieces = &pieces;
+        d.depth = 2 * k + 1;
+        d.in = (out || (layers & 0x10)) ? dark : none;
+        s2d_parts(pieces_box, &wipe, part_draw, &d);
+    }
     bands_overlay_off();
-    list_only(screen_2d_draw(&s));
+    list_only(s2d_end());
 }
 
 /* One player, the per-line tables the original turned on in $0D45: BG1 off
@@ -622,100 +727,74 @@ static int bands_full(nshvc_windows *w)
 /* The one-player results' page in the whole window (Jeff, 2026-11-17,
    GitHub issue 8: "make the results screen properly resolution agnostic
    just like the rest of the game/menus", the blue texture full screen, the
-   frame's grey and dark grey gone), as the game's own 2D: one draw list
-   (screen_2d.c) in the original's mode 3 stacking (the page's car, its
-   pieces of depth 1, over the page and under the panel boxes): the blue
-   texture over the window with the box's entries at the original's place
-   about the picture's (race_results_map, the page's alone), the panel row's
-   boxes (race_results_list, drawn into an image), the pieces as
-   sprites_place_results puts them. The page's opening and closing bands are
-   laid over the window by overlays (bands_full); otherwise window 1's edges
-   by line, the original's sides reaching the window's. The fixed colour by
-   line from its table. */
-static void results_full_draw(const ScreenShape *sh)
+   frame's grey and dark grey gone), drawn from its own state: the blue
+   texture over the screen with the box's entries at the original's place
+   (race_results_map), the panel row's boxes (race_results_list), the
+   pieces (sprites_place_results puts them on the screen), back to front as
+   the original stacked them (the page's car over the page and under the
+   panel's boxes). The fixed colour's bands by row (its fades) on what the
+   maths names; the page's opening and closing bands black over everything,
+   stretched over the screen (course_wipe.c bands_boxes). */
+static void results_page_draw(const ScreenShape *sh)
 {
-    static Picture shown;
     static nshvc_sprite placed[128];
-    static LineValues lines;
+    static Pieces pieces;
     int32_t l1[224], r1[224], l2[224], r2[224], fixed[224];
-    Screen2D s;
-    int ox = sh->origin_x, oy = sh->origin_y, at = race_results_map_box_at(), r;
-    uint32_t i, n = pic.sprite_count > 128 ? 128 : pic.sprite_count;
+    uint32_t n = pic.sprite_count > 128 ? 128 : pic.sprite_count;
+    int at = race_results_map_box_at(), page_x = at + pic.race.backdrop_x[0], page_y = at + pic.race.backdrop_y[0] + 1;
+    int fades = g.line_effects.fixed_bands && pic.blend.layers, r, r0, k;
+    MapPicture *page;
+    nshvc_image boxes_image;
 
-    shown = pic;
-    shown.mode = 3;
-    shown.bg3_priority = 0;
-    shown.bg[0].draw_list = race_results_list();
-    shown.bg[1].map = race_results_map();
-    /* the box's first column where the original's scroll put it (x - scroll), its first line where the
-       original's line r + 1 + scroll did */
-    shown.bg[1].scroll_x = at + pic.race.backdrop_x[0];
-    shown.bg[1].scroll_y = at + pic.race.backdrop_y[0];
-    shown.bg[1].draw_list.id = 0;
-    shown.bg[2].draw_list.id = 0;
-    memset(lines.sent, 0, sizeof lines.sent);
-    if (!bands_full(&shown.windows) && g.line_effects.window_bands) {
-        window_band_values(l1, r1, l2, r2);
-        for (r = 0; r < 224; r++) {
-            if (l1[r] > r1[r]) {            /* covers nothing: still nothing */
-                lines.v[NSHVC_LINE_WIN1_LEFT][r] = l1[r] + ox;
-                lines.v[NSHVC_LINE_WIN1_RIGHT][r] = r1[r] + ox;
-            } else {
-                lines.v[NSHVC_LINE_WIN1_LEFT][r] = l1[r] == 0 ? 0 : l1[r] + ox;
-                lines.v[NSHVC_LINE_WIN1_RIGHT][r] = r1[r] >= 255 ? sh->width - 1 : r1[r] + ox;
-            }
-        }
-        lines.sent[NSHVC_LINE_WIN1_LEFT] = lines.sent[NSHVC_LINE_WIN1_RIGHT] = 1;
-    } else if (shown.windows.w[0].left <= shown.windows.w[0].right) {
-        shown.windows.w[0].left = shown.windows.w[0].left == 0 ? 0 : shown.windows.w[0].left + ox;
-        shown.windows.w[0].right = shown.windows.w[0].right >= 255 ? sh->width - 1 : shown.windows.w[0].right + ox;
-    }
-    if (g.line_effects.fixed_bands) {
-        fixed_line_values(pic.blend.fixed_bgr15, fixed);
-        memcpy(lines.v[NSHVC_LINE_FIXED], fixed, sizeof fixed);
-        lines.sent[NSHVC_LINE_FIXED] = 1;
-    }
+    s2d_begin(sh, pic.brightness, pic.palette);
+    page = s2d_map(race_video.tiles, race_results_map(), COLOURS_16, 0);
+    boxes_image = s2d_list_image(0, race_results_list());
     sprites_place_results(placed, pic.sprites, n);
-    for (i = 0; i < n; i++) {
-        shown.sprites[i] = placed[i];
-        shown.sprites[i].x -= ox;           /* placed on the screen: the list adds the origin */
-        shown.sprites[i].y -= oy;
+    pieces_from_slots(&pieces, placed, n, 1);
+    if (fades)
+        fixed_line_values(pic.blend.fixed_bgr15, fixed);
+    /* row runs in the same light: back to front, the colour behind, the page's cells behind, the deepest
+       pieces, the panel's boxes, the pieces of depth 1, the page's cells in front, the pieces in front */
+    for (r0 = 0; r0 < 224; r0 = r) {
+        Box rows;
+        Light l = { LIGHT_NONE, 0 }, pl;
+
+        for (r = r0 + 1; r < 224 && (!fades || fixed[r] == fixed[r0]); r++)
+            ;
+        rows = s2d_rows(r0, r);
+        if (fades)
+            l = maths_light(1, pic.blend.subtract, pic.blend.half, (uint16_t)fixed[r0]);
+        pl.how = (uint8_t)(pic.blend.layers & 0x10 ? l.how : 0);
+        pl.tint = l.tint;
+        s2d_fill(rows, pic.palette[0], pic.blend.layers & 0x20 ? l : (Light){ 0, 0 });
+        for (k = 0; k < 2; k++) {
+            s2d_map_draw(page, k, rows, page_x, page_y, pic.blend.layers & 2 ? l : (Light){ 0, 0 });
+            s2d_pieces(&pieces, 2 * k, rows, pl);
+            if (k == 0)
+                s2d_image_draw(boxes_image, rows, pic.blend.layers & 1 ? l : (Light){ 0, 0 });
+            s2d_pieces(&pieces, 2 * k + 1, rows, pl);
+        }
     }
-    memset(&s, 0, sizeof s);
-    s.sh = sh;
-    s.p = &shown;
-    s.lines = &lines;
-    s.top_windows = shown.windows;
-    s.top_blend = shown.blend;
-    if (lines.sent[NSHVC_LINE_WIN1_LEFT]) {     /* the rows above take line 0's */
-        s.top_windows.w[0].left = lines.v[NSHVC_LINE_WIN1_LEFT][0];
-        s.top_windows.w[0].right = lines.v[NSHVC_LINE_WIN1_RIGHT][0];
+    /* the page's opening and closing bands */
+    if (!windows.bands_kind && windows.bands_state && !pic.race.split) {
+        Box bands[SHAPE_RUNS];
+        int nb;
+
+        window_band_values(l1, r1, l2, r2);
+        nb = bands_boxes(l1, r1, bands, SHAPE_RUNS);
+        for (k = 0; k < nb; k++)
+            s2d_fill(bands[k], 0, (Light){ LIGHT_BLACK, 0 });
     }
-    if (lines.sent[NSHVC_LINE_FIXED])
-        s.top_blend.fixed_bgr15 = (uint16_t)lines.v[NSHVC_LINE_FIXED][0];
-    s.brightness = pic.brightness;
-    list_only(screen_2d_draw(&s));
+    bands_overlay_off();
+    list_only(s2d_end());
 }
 
 /* A menu screen over the whole window (logo, title, loader, the course
-   menu's selects, the championship's close): the game's own 2D, one draw list
-   (screen_2d.c) from the screen's pictures, pieces, 3D car, windows and
-   per-line tables (menu_lines.c), in the screen's light (list_only). */
+   menu, the championship's close), drawn from its own state (menu_draw.c). */
 static void menu_full_draw(const ScreenShape *sh)
 {
-    Screen2D s;
-    int k;
-
-    memset(&s, 0, sizeof s);
-    s.sh = sh;
-    s.p = &pic;
-    s.lines = menu_lines_values(&s.top_windows, &s.top_blend);
-    for (k = 0; k < 5; k++)
-        s.keep[k] = pic.layer_clip[k];
-    s.granite = menu_window_granite();
-    s.brightness = pic.brightness;
     bands_overlay_off();
-    list_only(screen_2d_draw(&s));
+    list_only(menu_draw(sh));
 }
 
 /* The picture: between two updates the update before's game state drawn
@@ -738,9 +817,7 @@ static void draw_picture(void)
     sh = screen_shape();
     full = race_full_window() || race_two_full_window();
     menu_full = pic.fills_window && !pic.race.on;
-    course_full = pic.race.on && pic.race.course_screen;   /* drawn whole as the game's own (course_full_draw) */
-    if (pic.race.on && pic.race.course_screen)
-        pic.bg[0].draw_list = fx_draw_picture(0);   /* the static as this frame's loop drew it */
+    course_full = pic.race.on && pic.race.course_screen;   /* drawn from its own state (course_screen_draw) */
     memset(&s, 0, sizeof s);
     results = race_results_page();
     s.width = full || menu_full || course_full || results ? sh->width : 256;
@@ -751,7 +828,7 @@ static void draw_picture(void)
     s.blank = pic.blank;
     nshvc_screen_set(&s);
     if (!(course_full && g.line_effects.course_wipe))
-        course_wipe_overlay_off();      /* the wipe's overlays only on its screen, blank or not */
+        course_wipe_forget();           /* the wipe's start box only while it runs, blank or not */
     if (pic.blank)
         return;
     /* The race keeps mode 1 for its draw list (race_screen_layers); the
@@ -766,7 +843,7 @@ static void draw_picture(void)
         nshvc_limits_set(&l);
     }
     if (results) {
-        results_full_draw(sh);
+        results_page_draw(sh);
         return;
     }
     if (menu_full) {
@@ -774,7 +851,7 @@ static void draw_picture(void)
         return;
     }
     if (course_full) {
-        course_full_draw(sh);
+        course_screen_draw(sh);
         return;
     }
     if (!(full && !pic.race.split))
@@ -794,29 +871,7 @@ static void draw_picture(void)
     nshvc_blend_set(&pic.blend);
     nshvc_palette_write(0, 256, pic.palette);
     nshvc_sprites_show((pic.main_screen >> 4) & 1, (pic.sub_screen >> 4) & 1);
-    if (menu_full || course_full) {
-        static nshvc_sprite moved[128];
-        uint32_t k, n = pic.sprite_count > 128 ? 128 : pic.sprite_count;
-
-        for (k = 0; k < n; k++) {
-            moved[k] = pic.sprites[k];
-            moved[k].x += sh->origin_x;
-            moved[k].y += sh->origin_y;
-        }
-        nshvc_sprites_set(moved, n, 0);
-    } else if (pic.race.on && race_ending_running()) {
-        /* the ending shows no panels: the HUD's sprites in their band (from line 161) are left out */
-        static nshvc_sprite kept[128];
-        uint32_t k, n = pic.sprite_count > 128 ? 128 : pic.sprite_count;
-
-        for (k = 0; k < n; k++) {
-            kept[k] = pic.sprites[k];
-            if (kept[k].priority == 3 && kept[k].y + kept[k].height * 8 > 161)
-                kept[k].y = 0x7FF;
-        }
-        nshvc_sprites_set(kept, n, 0);
-    } else
-        nshvc_sprites_set(pic.sprites, pic.sprite_count, 0);
+    nshvc_sprites_set(pic.sprites, pic.sprite_count, 0);
     if (pic.race.on)
         race_lines_send();
 }

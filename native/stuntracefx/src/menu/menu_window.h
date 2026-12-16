@@ -1,8 +1,7 @@
 /*
  * menu_window.h: the menus over the whole window (plan stage 10). The
  * original's 256 x 224 picture sits at the screen's origin (video's screen
- * shape); each screen's background goes on past it, and its other layers
- * are kept to it.
+ * shape); each screen's draw (menu_draw.c) fills the screen past it.
  */
 #ifndef STUNTRACEFX_MENU_WINDOW_H
 #define STUNTRACEFX_MENU_WINDOW_H
@@ -12,39 +11,22 @@
 #include "nshvc/nshvc.h"
 #include "video/picture.h"
 
-/* the layers a screen keeps to the original's picture (picture.h layer_clip) */
-enum { KEEP_BG1 = 1, KEEP_BG2 = 2, KEEP_BG3 = 4, KEEP_SPRITES = 16 };
-
-/* A screen opening: the layers kept to the picture, and whether BG1 is the
-   course menu's granite with the car window cut in it (the granite going
-   on around the picture). */
-void menu_window_screen(uint8_t kept, int granite_bg1);
-
-/* BG1 shows the course menu's granite page: the granite goes on past the picture (video/screen_2d.c) */
-int menu_window_granite(void);
+/* A screen opening: whether it has the course menu's 3D car. */
+void menu_window_screen(int with_car);
 
 /* The 3D car's place: the original's (32, 96) on the picture, at its origin. */
 void menu_window_car_origin(void);
 
-/* The menus' update ends: the layers and the windows as
-   the larger screen shows them. It begins: the original's back, for the
-   game's own code. */
+/* The menus' update ends and begins. */
 void menu_window_frame_end(void);
 void menu_window_frame_begin(void);
 
 /* the menus' updates so far: a picture between two updates eases between
-   the last two (menu_tween.c) */
+   the last two (menu_draw.c, menu_lines.c) */
 uint32_t menu_window_updates(void);
 
-/* the menu screens' moving 2D eased in place for a picture between two
-   updates (menu_tween.c); video calls it while it draws */
-void menu_tween(Picture *shown, float between);
-void menu_tween_keep(void);             /* at an update's end: who drew its sprites */
-void menu_lines_keep(void);             /* at an update's end: what its per-line tables are made from */
-
-/* A window's edge from the original's columns to the screen's: the left
-   edge at column 0 and the right at 255 reach the screen's edges. */
-int32_t menu_window_left(int32_t x);
-int32_t menu_window_right(int32_t x);
+/* video's hook for the pictures between the menus' updates (menu_draw.c) */
+void menu_between(Picture *shown, float between);
+void menu_lines_keep(void);             /* at an update's end: what its row tables are made from */
 
 #endif

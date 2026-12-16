@@ -76,10 +76,7 @@ nshvc_map race_results_map(void);              /* its BG2: the blue texture over
 int race_results_map_box_at(void);             /* where in that map the box's first pixel is, each way */
 int race_two_full_window(void);                /* two players fill the window */
 int race_course_full_window(void);             /* the course screen fills the window */
-/* The course screen's wipe laid over the whole window (course_wipe.c): the
-   edges window 1 has by original line, and the blend that gives its level; off. */
-void course_wipe_overlay(const int32_t left[224], const int32_t right[224], const nshvc_blend *blend);
-void course_wipe_overlay_off(void);
+/* The race's bands laid over the one-player race's window as overlays (course_wipe.c); off. */
 void bands_overlay(const int32_t left[224], const int32_t right[224]); /* the race's bands over the whole window */
 void bands_overlay_off(void);
 nshvc_image fx_noise_image(void);              /* fx_draw.c: the static's noise texture */

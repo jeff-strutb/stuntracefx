@@ -41,10 +41,9 @@ The game's logic (what the original computed) stays. What changes is how its res
 | race, two players | backdrop and panels (already images in the list), frame (BG1 tiles), sprites | |
 | race | the view from above | nothing to do: a camera of the 3D, no 2D of its own (`race/overhead.c`) |
 | race | the ending | on the one-player full window (its three demos), so drawn as the race is; no 2D of its own |
-| race | results page after a race (and the championship's pages between races, the same page) | **drawn as one list** (`video/screen_2d.c`, `picture.c results_full_draw`); pieces still from the slot table (`sprites_place_results`) |
-| course screen | static, cards, records' box, wipe | **drawn as one list** (`course_full_draw`); the wipe's state $0A and the cards' bands still laid by engine overlays (`course_wipe.c`) |
-| menus | logo, title, loader, selects, records, between-screens, the championship's close | **drawn as one list** (`menu_full_draw`); the championship's close not yet seen in a run |
-| menus, course screen, results | pieces from the objects' piece list (`pic.sprites`) and the screens' description in `pic` (layers, windows, per-line tables) | the compositor reads them; each screen to describe itself in its own terms next |
+| race | results page after a race (and the championship's pages between races, the same page) | **drawn from its own state** (`picture.c results_page_draw`), its bands as black rectangles; pieces still from the race's slot table (`sprites_place_results`), its fades still from `pic.blend` |
+| course screen | static, cards, records' box, wipe | **drawn from its own state** (`course_screen_draw`): the wipe's rows and level, the cards' bands; the wipe out as rectangles, no overlays; pieces still from the race's slot table |
+| menus | logo, title, loader, selects, records, between-screens, the championship's close | **drawn from their own state** (`menu/menu_draw.c`, `menu_look.h`), pieces their own (`menu_pieces`); not yet seen in a run |
 | pause | its own screen (already its own drawing, over the blurred picture) | **checked**: images, overlays and shaders of its own, no `pic` |
 
 ### The race's sky and hills (2026-12-16)
@@ -232,3 +231,37 @@ Checked headless on Metal at 960 x 540, every picture compared to the pixel with
 - **Builds:** macOS, headless and Windows (mingw cross).
 - **Not run:** the championship's pages and close (no run reached one), the records screen from the menu, the easing
   between updates (headless pictures are taken at updates), Windows, any Intel GPU.
+
+### The screens drawn from their own state (2026-12-16, later)
+
+Jeff: no more harnesses or picture comparisons, write the code. This step replaced the compositor above (which turned
+the screens' console-shaped description, layers, windows, colour maths and per-line values, into rectangles) with each
+screen drawing itself. It was compiled on macOS and not run.
+
+- **`video/screen_2d.c`** is now a kit: colour rectangles, maps of art made into pictures (behind and in front),
+  a map lit by another (the title's glow), the course menu's granite, images (the 3D's), pieces, and shapes of row
+  runs that split what is drawn into inside and outside. Light is colour: added or taken away, halved, black, the fade.
+- **The menus** (`menu/menu_look.h`, `menu/menu_draw.c`). The screens' code sets `menu_look`: which screen, what it
+  shows, the title's lit art, its falling art and its erase box, the course menu's stage (fading from the loader,
+  panels sliding in, selections beside the car), the granite's place, the car box's darkening, the championship's
+  objects. The row tables (`menu_lines.c`) are read as the screens' rows: the title's art and glow rows and its erase
+  box; the course menu's panel places, darkened and covered rows and reveal edge; the championship's panel places,
+  rows and object edge. The objects' pieces are the menus' own list (`actors.c`, `menu_pieces`). Between updates the
+  update before's look, rows and pieces, their places eased toward the newest's. No menu code writes `pic`'s layers,
+  windows, colour maths, main or sub screens, or sprites any more. `menu_tween.c` is gone.
+- **The course screen** draws the static, the cards by band and the pieces from row 55. Inside the wipe the grey
+  level is added or taken from what the wipe's maths names. The wipe out (state $0A) is the wipe's rows stretched to
+  the screen (`course_wipe.c course_wipe_boxes`), taken from everything. There are no overlays.
+- **The results' page** draws the texture, the panel's boxes and the pieces. Its fades take the fixed colour by row.
+  Its opening and closing bands are black rectangles over the screen (`bands_boxes`). There are no overlays.
+- **The old ending branch** in `draw_picture` (HUD sprites hidden from line 161) is gone: the ending runs on the
+  full window, which never reached it.
+
+Still left:
+- The course screen's and the results' pieces come from the race's slot table (`pic.sprites` via `OamDmaAll`;
+  `sprites_place_results` for the results). They need the race's own pieces, as the HUD has (`race_hud.c`).
+- The results' fades read `pic.blend` (the race's windows code sets it). Its window 1 outside the bands is not drawn.
+- Colours stay in `pic.palette` and the fade in `pic.brightness` (the 3D's indexed images need the palette).
+  `pic.fills_window` still tells `fx_draw.c` a menu fills the window.
+- The race's one-player window still lays its bands as engine overlays (`full_window_draw`, the race screens' work).
+- Nothing of this step has been run: every screen it touches is to be looked at.

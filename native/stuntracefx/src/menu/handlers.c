@@ -8,6 +8,7 @@
 #include "data/menu_tables.h"
 #include "menu/actors.h"
 #include "menu/menu.h"
+#include "menu/menu_look.h"
 #include "menu/menu_tables.h"
 #include "nshvc/nshvc.h"
 #include "object/object.h"
@@ -19,10 +20,10 @@
 
 /* --- the title's handlers ---------------------------------------------- */
 
-/* BG1's vertical scroll follows the object's height and its sprite follows too. */
+/* The falling art follows the object's height and its piece follows too. */
 static void height_to_scroll(Actor *a)
 {
-    pic.bg[0].scroll_y = (int16_t)(uint16_t)(0 - a->vy_frac);
+    menu_look.art_y = (int16_t)(uint16_t)(0 - a->vy_frac);
     a->y = (uint16_t)(a->vy_frac + 0x4D);
 }
 
@@ -37,23 +38,17 @@ static void drop_step(Actor *a)
 
 /*
  * @routine 0B:D07C MenuDropAwayFinish
- * WHAT IT DOES: Once BG1 has fallen away: the screen's title layout back, and
- * the object counts 64 frames under the cross fade out.
+ * WHAT IT DOES: Once the art has fallen away: the title's look back (its art
+ * lit by its glow), and the object counts 64 frames under the cross fade out.
  */
 static void drop_away_finish(Actor *a)
 {
-    pic.bg[0].scroll_y = 0;
+    menu_look.art_y = 0;
     menu_lines_set(MENU_LINES_TITLE, 0);
-    memset(pic.windows.mask_sub, 0, sizeof pic.windows.mask_sub);
-    memset(pic.windows.mask_main, 0, sizeof pic.windows.mask_main);
-    pic.blend.use_fixed = 0;
-    pic.blend.layers = 1;
-    pic.sub_screen = SHOW_BG2;
-    pic.bg[0].map = menu_video.pages_0_1;
-    pic.bg[1].map = menu_video.pages_1_2;
-    pic.bg[0].tiles = menu_video.tiles_a;
-    pic.bg[1].tiles = menu_video.tiles_b;
-    pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_BG3 | SHOW_SPRITES;
+    menu_look.title_drop = 0;
+    menu_look.title_erase = 0;
+    menu_look.title_lit = 1;
+    menu_look.shows = SHOWS_ART | SHOWS_SECOND | SHOWS_BACK | SHOWS_PIECES;
     actors_set_hidden(0x0011, 0xFFFF);
     a->hidden = 0xFFFF;
     a->handler = HANDLER_CROSS_FADE_OUT;
@@ -110,18 +105,10 @@ static void button_sequence(Actor *a)
     a->count++;
     if (a->count != 8)
         return;
+    /* the question in a black box (its rows in the title's table), the art no longer lit */
     menu_lines_set(MENU_LINES_TITLE, LINES_WINDOW | LINES_TM_C);
-    pic.windows.mask_sub[0] = pic.windows.mask_sub[1] = pic.windows.mask_sub[2] = 1;
-    pic.blend.fixed_bgr15 = 0x7FFF;
-    pic.blend.layers = 0x27;
-    pic.blend.subtract = 1;
-    pic.blend.half = 0;
-    pic.blend.use_fixed = 1;
-    pic.blend.clip = 0;
-    pic.blend.prevent = 2;
-    memset(pic.windows.layer_use, 0, sizeof pic.windows.layer_use);
-    pic.windows.layer_use[4] = 0;
-    pic.windows.layer_use[5] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
+    menu_look.title_erase = 1;
+    menu_look.title_lit = 0;
     sound_port0_push(0x46);
     a->handler = HANDLER_ERASE_CONFIRM;
     a->count = 0;
@@ -137,7 +124,7 @@ static void erase_cancel(Actor *a, int with_sound)
 {
     a->handler = HANDLER_BUTTON_SEQUENCE;
     menu_lines_set(MENU_LINES_TITLE, LINES_TM_C);
-    pic.windows.mask_sub[0] = pic.windows.mask_sub[1] = pic.windows.mask_sub[2] = 0;
+    menu_look.title_erase = 0;
     if (with_sound)
         sound_port0_push(0x47);
     actor_start_animation(a, 0x0002);
@@ -235,7 +222,7 @@ static void fixed_colour_step(int down)
     }
     menu.fixed_colour = (uint16_t)v;
     if (!menu.fixed_colour_queued)
-        pic.blend.fixed_bgr15 = (uint16_t)(v | v << 5 | v << 10);
+        menu_look.darken = (uint16_t)v;  /* the car's box darkened by this grey */
     menu.fixed_colour_queued = 1;
 }
 
@@ -276,30 +263,17 @@ static void select_arrive(Actor *a)
         sound_port0_push(0x19);
         a->handler = HANDLER_MODE_SELECT;
         a->count = 0;
+        /* the selections beside the car's box: its shutter and darkening by the row tables */
         menu_lines_set(MENU_LINES_PREVIEW, 0xE0);
-        pic.windows.layer_use[0] = pic.windows.layer_use[1] = NSHVC_WIN1;
-        pic.windows.layer_use[5] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
-        pic.windows.w[0].left = 0x20;
-        pic.windows.w[0].right = 0x88;
-        pic.windows.w[1].left = 0x20;
-        pic.windows.w[1].right = 0x87;
-        pic.windows.mask_main[0] = 1;
-        pic.windows.mask_sub[0] = 1;
-        pic.sub_screen = SHOW_BG1;
-        pic.blend.subtract = 1;
-        pic.blend.half = 0;
-        pic.blend.use_fixed = 1;
-        pic.blend.clip = 0;
-        pic.blend.prevent = 2;
-        pic.blend.layers = 1;
-        pic.blend.fixed_bgr15 = 0x7FFF;
+        menu_look.course_stage = COURSE_SELECT;
+        menu_look.darken = 0x1F;
         menu_grid_load(0x58, 1);
         pos = 0;
     }
     actors.scroll_x = pos;
     menu.slide_top_next = pos;
     menu.slide_low_next = (uint16_t)(pos + 0xA8);
-    pic.bg[0].scroll_x = (int16_t)pos;
+    menu_look.granite_x = (int16_t)pos;
     d = (uint16_t)(0x0100 - pos);
     if (d >= 0x01FF)
         d = 0x01FF;
@@ -1481,15 +1455,11 @@ void menu_actor_run(Actor *a)
             break;
         a->handler = HANDLER_DROP_BOUNCE;
         a->vy = 1;
-        pic.bg[0].scroll_y = (int16_t)(uint16_t)(0 - a->vy_frac);
+        /* the falling art in front of the title's own, unlit */
+        menu_look.art_y = (int16_t)(uint16_t)(0 - a->vy_frac);
         menu_lines_set(MENU_LINES_TITLE, LINES_TM_C);
-        pic.blend.use_fixed = 1;
-        pic.blend.layers = 0;
-        memset(pic.windows.mask_sub, 0, sizeof pic.windows.mask_sub);
-        pic.bg[0].map = menu_video.pages_2_3;
-        pic.bg[1].map = menu_video.pages_0_1;
-        pic.bg[0].tiles = menu_video.sprites;
-        pic.bg[1].tiles = menu_video.tiles_a;
+        menu_look.title_lit = 0;
+        menu_look.title_drop = 1;
         break;
     case HANDLER_DROP_BOUNCE:
         actor_animate_frame(a);

@@ -10,9 +10,11 @@
 #include "menu/menu.h"
 #include "system/game.h"
 #include "video/between.h"
+#include "menu/menu_look.h"
 #include "video/picture.h"
 
 Actors actors;
+Pieces menu_pieces;                     /* the objects' pieces, built each update */
 uint16_t menu_idle;                     /* the idle count that starts the demos */
 
 _Static_assert(sizeof actors.groups == MENU_BLOCK_BYTES, "the objects' block");
@@ -57,7 +59,7 @@ void actors_reset(void)
     actors.free_used = 0;
     actors.live_count = 0;
     actors.next_group = menu_groups_free_from();
-    pic.sprite_count = 0;
+    menu_pieces.count = 0;
 }
 
 /*
@@ -359,41 +361,42 @@ void actors_run(void)
     menu_typing_run_end();
 }
 
-/* Adds a sprite if it is on the screen: X from -16 to 255, Y from -16 to 223;
-   `key` says who drew it. */
-static void sprite_add(uint16_t sx, uint16_t sy, uint16_t attr, int large, uint16_t key)
+/* Adds a piece if it is on the screen: X from -16 to 255, Y from -16 to 223;
+   `key` says who drew it. Its word: the art's first character, its colours,
+   its depth among the screen's pictures, its flips. */
+static void piece_add(uint16_t sx, uint16_t sy, uint16_t attr, int large, uint16_t key)
 {
-    nshvc_sprite *s;
+    Piece *s;
 
     if ((sx & 0x8000) ? sx < 0xFFF0 : sx >= 0x0100)
         return;
     if ((sy & 0x8000) ? sy < 0xFFF0 : sy >= 0x00E0)
         return;
-    actors.sprite_key[pic.sprite_count] = key;
-    s = &pic.sprites[pic.sprite_count++];
+    s = &menu_pieces.p[menu_pieces.count++];
+    s->key = key;
     s->x = (int16_t)sx;
     s->y = (int16_t)sy;
-    s->width = s->height = large ? 2 : 1;
-    s->tiles = menu_video.sprites;
-    s->tile = attr & 0x01FF;
-    s->palette = (attr >> 9) & 7;
-    s->priority = (attr >> 12) & 3;
+    s->w = s->h = large ? 2 : 1;
+    s->art = attr & 0x01FF;
+    s->colours = (attr >> 9) & 7;
+    s->depth = (attr >> 12) & 3;
     s->hflip = (attr >> 14) & 1;
     s->vflip = (attr >> 15) & 1;
 }
 
 /*
  * @routine 0B:B64A MenuOamBuild
- * WHAT IT DOES: Builds the sprite list from the objects, last live object
+ * WHAT IT DOES: Builds the pieces' list from the objects, last live object
  * first, relative to the scroll position; an object with hidden = $FFFF or
  * group $FFFF is skipped, group 0 is a single sprite from the record,
  * otherwise a group of entries placed at the object.
  */
-void actors_build_sprites(void)
+void actors_build_pieces(void)
 {
     int i;
 
-    pic.sprite_count = 0;
+    menu_pieces.count = 0;
+    menu_pieces.art = menu_video.sprites;
     for (i = actors.live_count - 1; i >= 0; i--) {
         const Actor *a = &actors.actor[actors.live[i]];
         uint16_t px, py, at;
@@ -404,15 +407,15 @@ void actors_build_sprites(void)
         px = (uint16_t)(a->x - actors.scroll_x);
         py = (uint16_t)(a->y - actors.scroll_y);
         if (a->group == 0) {
-            if (pic.sprite_count < 128)
-                sprite_add(px, py, (uint16_t)(a->tile | a->hidden), a->large & 1, (uint16_t)(actors.live[i] << 8));
+            if (menu_pieces.count < PIECES_MAX)
+                piece_add(px, py, (uint16_t)(a->tile | a->hidden), a->large & 1, (uint16_t)(actors.live[i] << 8));
             continue;
         }
         at = a->group;
         n = (int16_t)group_word(at);
         at = (uint16_t)(at + 2);
-        for (k = 1; n >= 0 && pic.sprite_count < 128; n--, k++, at = (uint16_t)(at + 8))
-            sprite_add((uint16_t)(group_word(at) + px), (uint16_t)(group_word((uint16_t)(at + 2)) + py),
+        for (k = 1; n >= 0 && menu_pieces.count < PIECES_MAX; n--, k++, at = (uint16_t)(at + 8))
+            piece_add((uint16_t)(group_word(at) + px), (uint16_t)(group_word((uint16_t)(at + 2)) + py),
                        group_word((uint16_t)(at + 4)), group_word((uint16_t)(at + 6)) & 1,
                        (uint16_t)(actors.live[i] << 8 | (k & 0xFF)));
     }

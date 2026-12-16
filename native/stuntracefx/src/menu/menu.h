@@ -8,7 +8,6 @@
 #include <stdint.h>
 
 #include "menu/actors.h"
-#include "video/screen_2d.h"
 
 /* Screens that wait for the player are run a frame at a time: called once
    per update, they return nonzero on the update they finish. */
@@ -59,10 +58,6 @@ typedef struct {
 } MenuState;
 
 extern MenuState menu;
-
-/* what the current screen's per-line tables change down it, worked out for the picture (NULL: none on), and
-   the windows and colour maths of the rows above the original's picture */
-const LineValues *menu_lines_values(nshvc_windows *top_w, nshvc_blend *top_b);
 
 /* after a run of the objects: the keyboard's text input off once the
    initials screen no longer runs */

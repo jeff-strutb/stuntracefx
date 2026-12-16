@@ -39,8 +39,6 @@ typedef struct {
     uint16_t fast_animation;
     uint16_t exit_request;
     uint16_t next_group;                /* $120B: where the next copied group goes */
-    uint16_t sprite_key[128];           /* who drew each of pic's sprites: the object's slot << 8, its group
-                                           entry + 1 (0 a single sprite); the pictures between updates match by it */
     uint8_t groups[0x3800];             /* $7F:0800-$7F:3FFF: the sprite groups and line tables from the cartridge
                                            ($0800-$33FF), and from $3BD7 the groups the objects copy for themselves */
 } Actors;
@@ -52,7 +50,7 @@ void actors_reset(void);
 void actors_spawn_list(uint16_t list);
 Actor *actor_spawn(uint16_t entry);
 void actors_run(void);
-void actors_build_sprites(void);
+void actors_build_pieces(void);
 Actor *actor_find(uint16_t kind);
 void actor_free(Actor *a);
 void actors_set_hidden(uint16_t kind, uint16_t value);
