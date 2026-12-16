@@ -3302,7 +3302,6 @@ FxModelFacingResult FxModelFacing(uint16_t *stack, uint16_t rom_at)
  */
 FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_t divisor_made, uint16_t quotient_sign_in, uint16_t *stack)
 {
-    int run_l9EFB = 0;
     uint16_t model_96;
     uint16_t quotient;
     uint16_t top_cur_u;
@@ -4139,20 +4138,10 @@ FxPolygonClipScreenUVResult FxPolygonClipScreenUV(uint16_t vertex_count, uint16_
                     if (!(bottom_extra_vertices & 0x8000)) {
                         fx_unspill(stack);
                         return (FxPolygonClipScreenUVResult){(uint16_t)(bottom_extra_vertices + 3), divisor_made, quotient_sign_in};
-                    } else {
-                        run_l9EFB = 1;
                     }
-                } else {
-                    run_l9EFB = 1;
                 }
-            } else {
-                run_l9EFB = 1;
             }
-        } else {
-            run_l9EFB = 1;
         }
-    } else {
-        run_l9EFB = 1;
     }
     fx_unspill(stack);
     return (FxPolygonClipScreenUVResult){0, divisor_made, quotient_sign_in};

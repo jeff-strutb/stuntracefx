@@ -198,7 +198,6 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
                         clip_dest_ptr = (uint16_t)(crossing_z_ptr + 2);
                         clip_count_crossing = fx_ldw(0x0040);
                         fx_stw(0x0040, (uint16_t)(clip_count_crossing + 1));
-                    } else {
                     }
                 } else {
                     { FxSegmentCrossZResult r_ = FxSegmentCrossZ(ends_1, ends_2, edge_start_z, ends_4, ends_5, kept_z); cut_x = r_.cut_x; cut_y = r_.cut_y; cut_z = r_.cut_z; kept_z = r_.kept_z; };
@@ -211,7 +210,6 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
                     clip_count_entering = fx_ldw(0x0040);
                     fx_stw(0x0040, (uint16_t)(clip_count_entering + 1));
                 }
-            } else {
             }
             edges_remaining = (uint16_t)(edges_left - 1);
             edges_left = edges_remaining;
@@ -371,10 +369,9 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
  */
 FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t prev_end_y, uint16_t divide_remainder_in, uint16_t *stack)
 {
-    int run_lA362 = 0;
-    int run_lA44D = 0;
-    int run_lA53E = 0;
-    int run_lA65C = 0;
+    int clip_right_next = 0;
+    int clip_top_next = 0;
+    int clip_bottom_next = 0;
     uint16_t count;
     uint16_t outcodes;
     uint16_t quotient;
@@ -774,15 +771,13 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
             left_count_minus_3 = (uint16_t)(vertex_count_save_3 - 3);
             if (!(left_count_minus_3 & 0x8000)) {
                 vertex_count = (uint16_t)(left_count_minus_3 + 3);
-                run_lA362 = 1;
-            } else {
-                run_lA65C = 1;
+                clip_right_next = 1;
             }
         } else {
-            run_lA362 = 1;
+            clip_right_next = 1;
         }
-        if (run_lA362) {
-            run_lA362 = 0;
+        if (clip_right_next) {
+            clip_right_next = 0;
             outcodes_2 = fx_ldw(FX_OUTCODES);
             if ((outcodes_2 & 8) != 0) {
                 right_src_buf_ptr = fx_ldw(0x0060);
@@ -866,15 +861,13 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                 right_count_minus_3 = (uint16_t)(vertex_count_save_6 - 3);
                 if (!(right_count_minus_3 & 0x8000)) {
                     vertex_count = (uint16_t)(right_count_minus_3 + 3);
-                    run_lA44D = 1;
-                } else {
-                    run_lA65C = 1;
+                    clip_top_next = 1;
                 }
             } else {
-                run_lA44D = 1;
+                clip_top_next = 1;
             }
-            if (run_lA44D) {
-                run_lA44D = 0;
+            if (clip_top_next) {
+                clip_top_next = 0;
                 outcodes_3 = fx_ldw(FX_OUTCODES);
                 if ((outcodes_3 & 1) != 0) {
                     top_src_buf_ptr = fx_ldw(0x0060);
@@ -955,15 +948,13 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                     top_count_minus_3 = (uint16_t)(vertex_count_save_9 - 3);
                     if (!(top_count_minus_3 & 0x8000)) {
                         vertex_count = (uint16_t)(top_count_minus_3 + 3);
-                        run_lA53E = 1;
-                    } else {
-                        run_lA65C = 1;
+                        clip_bottom_next = 1;
                     }
                 } else {
-                    run_lA53E = 1;
+                    clip_bottom_next = 1;
                 }
-                if (run_lA53E) {
-                    run_lA53E = 0;
+                if (clip_bottom_next) {
+                    clip_bottom_next = 0;
                     outcodes_4 = fx_ldw(FX_OUTCODES);
                     if ((outcodes_4 & 2) != 0) {
                         bottom_src_buf_ptr = fx_ldw(0x0060);
@@ -1073,8 +1064,6 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                             }
                             fx_unspill(stack);
                             return (FxPolygonClipScreenResult){vertex_count, prev_end_y, divide_remainder_in};
-                        } else {
-                            run_lA65C = 1;
                         }
                     } else {
                         copy_poly_buf_base = fx_ldw(0x005A);
@@ -1407,17 +1396,9 @@ FxPolygonClipScreenResult FxPolygonClipScreen(uint16_t vertex_count, uint16_t pr
                     if (!((uint16_t)(vertex_count_save_24 - 2) & 0x8000)) {
                         fx_unspill(stack);
                         return (FxPolygonClipScreenResult){2, prev_end_y, divide_remainder_in};
-                    } else {
-                        run_lA65C = 1;
                     }
-                } else {
-                    run_lA65C = 1;
                 }
-            } else {
-                run_lA65C = 1;
             }
-        } else {
-            run_lA65C = 1;
         }
     }
     fx_unspill(stack);

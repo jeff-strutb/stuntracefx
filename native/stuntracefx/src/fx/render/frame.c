@@ -333,7 +333,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                                 lod_near_low = fx_getb();
                                 fx_r14((uint16_t)(lod_near_ptr_ptr + 1));
                                 selected_model_ptr = (uint16_t)((lod_near_low & 0xFF) | fx_getb() << 8);
-                            } else {
                             }
                         }
                     }
@@ -454,7 +453,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                         draw_list_end = FxParticlesDraw(model_148_3, stack);
                     }
                 }
-            } else {
             }
             fx_face_object(0);                  /* no object's: what follows draws from the chip's numbers */
             popped_object_ptr = fx_pull(stack);
@@ -501,7 +499,6 @@ FxObjectSpriteResult FxObjectSprite(uint16_t sprite_scale, uint16_t draw_list_en
 
 static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_list_end, uint16_t *stack)
 {
-    int run_lB14C = 0;
     uint16_t place_x = 0, place_y = 0, place_size = 0;  /* the place projected, for fx_sprite_place */
     uint16_t x;
     uint16_t y;
@@ -602,7 +599,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             size_negated = (uint16_t)((uint16_t)~pulled_size + 1);
             ce_2 = size_negated;
             if (size_negated != 0) {
-                run_lB14C = 1;
             } else {
                 fx_unspill(stack);
                 return (FxObjectSpriteResult){draw_list_end, 0};
@@ -655,7 +651,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                 size_1 = 1;
             ce_2 = size_1;
             if (size_1 != 0) {
-                run_lB14C = 1;
             } else {
                 fx_unspill(stack);
                 return (FxObjectSpriteResult){draw_list_end, 0};
@@ -1335,7 +1330,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                     }
                                     fx_stb((uint16_t)(slot_ptr + 2), (uint8_t)kind6_frame_byte);
                                 }
-                            } else {
                             }
                         } else {
                             kind4_seed_rot_1 = (uint16_t)((uint16_t)(random_seed << 8 | random_seed >> 8) >> 1 | kind_at_most_4 << 15);
@@ -1394,7 +1388,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                     random_seed = (uint16_t)((uint16_t)(kind2_seed_rot_5 + kind2_seed_next_4) + kind2_seed_next_4 + ((uint32_t)kind2_seed_rot_5 + kind2_seed_next_4 > 0xFFFF));
                     fx_stb((uint16_t)(slot_ptr + 2), (uint8_t)(uint16_t)((3 & random_seed) + 0x0068));
                 }
-            } else {
             }
             particles_left_after = (uint16_t)(particles_left - 1);
             particles_left = particles_left_after;
@@ -2266,9 +2259,8 @@ uint16_t FxWeatherReset(uint16_t weather, uint16_t *stack)
  */
 uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16_t *stack)
 {
-    int run_lBC97 = 0;
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
+    int drop_x_in_box = 0;
+    int drop_y_in_box = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -2375,10 +2367,8 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
         return FxWeatherReset(weather, stack);
     }
     if (weather == 1) {
-        run_lBC97 = 1;
     } else {
         if (weather == 2) {
-            run_lBC97 = 1;
         } else {
             return plot_y;
         }
@@ -2474,7 +2464,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                             drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                             if (drop_x_over_max & 0x8000) {
-                                run_lBDDD = 1;
+                                drop_x_in_box = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
                                 fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -2487,7 +2477,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                             drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                             if (!(drop_x_biased & 0x8000)) {
-                                run_lBDDD = 1;
+                                drop_x_in_box = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)(0 + 0x01FE);
                                 fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -2497,8 +2487,8 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 drop_ptr = (uint16_t)(drop_z_ptr_after_x_reset + 2);
                             }
                         }
-                        if (run_lBDDD) {
-                            run_lBDDD = 0;
+                        if (drop_x_in_box) {
+                            drop_x_in_box = 0;
                             fx_stw(drop_x_ptr, drop_x_wrapped);
                             drop_x_clamped = drop_x_wrapped;
                             haze_x8_2 = fx_work.turned_point[1];
@@ -2509,7 +2499,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                                 drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                                 if (drop_y_over_max & 0x8000) {
-                                    run_lBE0C = 1;
+                                    drop_y_in_box = 1;
                                 } else {
                                     drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
                                     fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -2522,7 +2512,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                 drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                                 drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                                 if (!(drop_y_biased & 0x8000)) {
-                                    run_lBE0C = 1;
+                                    drop_y_in_box = 1;
                                 } else {
                                     drop_y_low_bound = (uint16_t)(0 + 0x00FE);
                                     fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -2532,8 +2522,8 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                     drop_ptr = (uint16_t)(drop_extra_ptr_after_y_reset + 2);
                                 }
                             }
-                            if (run_lBE0C) {
-                                run_lBE0C = 0;
+                            if (drop_y_in_box) {
+                                drop_y_in_box = 0;
                                 fx_stw(drop_y_ptr, drop_y_wrapped);
                                 drop_y_clamped = drop_y_wrapped;
                                 me_z = fx_work.turned_point[2];
@@ -2714,9 +2704,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                     break;
                 }
             }
-        } else {
         }
-    } else {
     }
     fx_weather_end();
     fx_work.effects_seed = effect_seed;
@@ -2738,8 +2726,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
  */
 FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t *stack, uint16_t weather_kind, uint16_t count, int past_drop_end)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -2871,7 +2857,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -2885,7 +2870,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -2906,7 +2890,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -2920,7 +2903,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -3132,8 +3114,6 @@ FxWeatherUnusedResult FxWeatherUnused(uint16_t seed, uint16_t drop_at, uint16_t 
  */
 FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, uint16_t *stack, uint16_t weather_kind, uint16_t count, int past_drop_end)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -3265,7 +3245,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -3279,7 +3258,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -3300,7 +3278,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -3314,7 +3291,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -3526,8 +3502,6 @@ FxWeatherUnusedLoopResult FxWeatherUnusedLoop(uint16_t seed, uint16_t drop_at, u
  */
 FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, uint16_t *stack, uint16_t weather_kind, uint16_t count)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -3666,7 +3640,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -3680,7 +3653,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -3701,7 +3673,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -3715,7 +3686,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -3927,8 +3897,6 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
  */
 FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint16_t *stack, uint16_t weather_kind, uint16_t count)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     uint16_t dx;
     uint16_t dy;
     uint16_t me_z;
@@ -4067,7 +4035,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                         if (drop_x_over_max & 0x8000) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -4081,7 +4048,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                         drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                         if (!(drop_x_biased & 0x8000)) {
-                            run_lBDDD = 1;
                         } else {
                             drop_x_low_bound = (uint16_t)(0 + 0x01FE);
                             fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -4102,7 +4068,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                         if (drop_y_over_max & 0x8000) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -4116,7 +4081,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
                         drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                         drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                         if (!(drop_y_biased & 0x8000)) {
-                            run_lBE0C = 1;
                         } else {
                             drop_y_low_bound = (uint16_t)(0 + 0x00FE);
                             fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -4330,8 +4294,6 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
  */
 FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint16_t *stack, uint16_t weather_kind, uint16_t count)
 {
-    int run_lBDDD = 0;
-    int run_lBE0C = 0;
     int escape = 0;                    /* a way out of loops within loops */
     uint16_t dx;
     uint16_t dy;
@@ -4469,7 +4431,6 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_x_over_max = (uint16_t)(drop_x_moved - 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_over_max + 0x01FF);
                             if (drop_x_over_max & 0x8000) {
-                                run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)((uint16_t)~0x01FF + 1);
                                 fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -4483,7 +4444,6 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_x_biased = (uint16_t)(drop_x_moved + 0x01FF);
                             drop_x_wrapped = (uint16_t)(drop_x_biased - 0x01FF);
                             if (!(drop_x_biased & 0x8000)) {
-                                run_lBDDD = 1;
                             } else {
                                 drop_x_low_bound = (uint16_t)(0 + 0x01FE);
                                 fx_stw(drop_x_ptr, drop_x_low_bound);
@@ -4504,7 +4464,6 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_y_over_max = (uint16_t)(drop_y_moved - 0x00FF);
                             drop_y_wrapped = (uint16_t)(drop_y_over_max + 0x00FF);
                             if (drop_y_over_max & 0x8000) {
-                                run_lBE0C = 1;
                             } else {
                                 drop_y_low_bound = (uint16_t)((uint16_t)~0x00FF + 1);
                                 fx_stw(drop_y_ptr, drop_y_low_bound);
@@ -4518,7 +4477,6 @@ FxWeatherDropNextResult FxWeatherDropNext(uint16_t seed, uint16_t drop_ptr, uint
                             drop_y_biased = (uint16_t)(drop_y_moved + 0x00FF);
                             drop_y_wrapped = (uint16_t)(drop_y_biased - 0x00FF);
                             if (!(drop_y_biased & 0x8000)) {
-                                run_lBE0C = 1;
                             } else {
                                 drop_y_low_bound = (uint16_t)(0 + 0x00FE);
                                 fx_stw(drop_y_ptr, drop_y_low_bound);

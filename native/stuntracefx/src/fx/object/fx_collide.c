@@ -258,7 +258,6 @@ FxRecordsApartResult FxRecordsApart(uint16_t records_1, uint16_t records_2, uint
  */
 FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint16_t other, uint16_t *stack)
 {
-    int run_lA375 = 0;
     uint16_t list;
     uint16_t next;
     uint16_t half_x;
@@ -292,7 +291,6 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
         list = fx_rec(record)->contacts;
         contact_ptr_in = list;
         if (list == 0) {
-            run_lA375 = 1;
         } else {
             for (;;) {
                 fxcon_other = fx_contact(contact_ptr_in)->other;
@@ -323,7 +321,6 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
                     return (FxContactNoteResult){contact_ptr_in, contact_flag};
                 }
             }
-            run_lA375 = 1;
         }
         fx_push(stack, other);
         pool_block_ptr = FX_AT(pool_first);

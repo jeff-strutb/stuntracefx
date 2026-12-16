@@ -392,8 +392,8 @@ void FxTimersProgram(void)
  */
 uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
 {
-    int run_lBAB9 = 0;
-    int run_lBB3D = 0;
+    int in_front = 0;
+    int tail_in_front = 0;
     uint16_t pool;
     uint16_t count;
     uint16_t depth;
@@ -508,15 +508,15 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                 }
                 depth_below_min = (uint16_t)((uint16_t)(0 - depth) + 0x0100);
                 if (depth_below_min & 0x8000) {
-                    run_lBAB9 = 1;
+                    in_front = 1;
                 } else {
                     if (depth_below_min == 0) {
-                        run_lBAB9 = 1;
+                        in_front = 1;
                     } else {
                     }
                 }
-                if (run_lBAB9) {
-                    run_lBAB9 = 0;
+                if (in_front) {
+                    in_front = 0;
                     recip_ptr = (uint16_t)((uint16_t)(depth & ~1) - 0x7694);
                     fx_r14(recip_ptr);
                     recip_lo = fx_getb();
@@ -548,15 +548,15 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                                 }
                                 tail_depth_below_min = (uint16_t)((uint16_t)(0 - tail_depth) + 0x0100);
                                 if (tail_depth_below_min & 0x8000) {
-                                    run_lBB3D = 1;
+                                    tail_in_front = 1;
                                 } else {
                                     if (tail_depth_below_min == 0) {
-                                        run_lBB3D = 1;
+                                        tail_in_front = 1;
                                     } else {
                                     }
                                 }
-                                if (run_lBB3D) {
-                                    run_lBB3D = 0;
+                                if (tail_in_front) {
+                                    tail_in_front = 0;
                                     tail_recip_ptr = (uint16_t)((uint16_t)(tail_depth & ~1) - 0x7694);
                                     fx_r14(tail_recip_ptr);
                                     tail_recip_lo = fx_getb();
