@@ -21,7 +21,7 @@
  * the places less than the two touch boxes apart, the wheel's $14 and the
  * piece's, and the wheel's +$1A sharing no bit with the piece's +$16).
  * The car's body never touches a piece: its +$1A ($0505) shares bits
- * with every piece's +$16 ($0181, FxRecordNew422); a wheel's ($0068,
+ * with every piece's +$16 ($0181, FxRecordNewStill); a wheel's ($0068,
  * FxCarAddPart) shares none.
  *
  * So this is the track: each drawn piece's cells, made here in view space

@@ -243,19 +243,19 @@ static int record_new(Object *o, FxHandler run)
 }
 
 /* @routine 08:CB98 GsuRecordNew422: a record that runs nothing, from the second pool (mode $0422) */
-int GsuRecordNewStill(Object *o) { FxRecordNew422(); return record_new(o, FX_HANDLER_NONE); }
+int GsuRecordNewStill(Object *o) { FxRecordNewStill(); return record_new(o, FX_HANDLER_NONE); }
 /* @routine 08:CBB2 GsuRecordNew42D: a trigger: no mass, it marks what touches it (mode $042D) */
-int GsuRecordNewTrigger(Object *o) { FxRecordNew42D(); return record_new(o, FX_HANDLER_MARK_TOUCHED); }
+int GsuRecordNewTrigger(Object *o) { FxRecordNewTrigger(); return record_new(o, FX_HANDLER_MARK_TOUCHED); }
 /* @routine 08:CBCC GsuRecordNew424Piece: a piece that falls and bounces (mode $0424) */
-int GsuRecordNewBouncing(Object *o) { FxRecordNew424(); return record_new(o, FX_HANDLER_BOUNCE); }
+int GsuRecordNewBouncing(Object *o) { FxRecordNewSolid(); return record_new(o, FX_HANDLER_BOUNCE); }
 /* @routine 08:CBE6 GsuRecordNew424: a body of mass $40 that falls while it touches something (mode $0424) */
-int GsuRecordNewFalling(Object *o) { FxRecordNew424(); return record_new(o, FX_HANDLER_FALL); }
+int GsuRecordNewFalling(Object *o) { FxRecordNewSolid(); return record_new(o, FX_HANDLER_FALL); }
 /* @routine 08:CC18 GsuRecordNew424Alt: a trigger of mass $40, marking what touches it (mode $0424) */
-int GsuRecordNewSolidTrigger(Object *o) { FxRecordNew424(); return record_new(o, FX_HANDLER_MARK_TOUCHED); }
+int GsuRecordNewSolidTrigger(Object *o) { FxRecordNewSolid(); return record_new(o, FX_HANDLER_MARK_TOUCHED); }
 /* @routine 08:CC4A GsuRecordNewCamera */
 int GsuRecordNewCamera(Object *o) { FxRecordNewCamera(); return record_new(o, FX_HANDLER_COLLIDE_ONLY); }
 /* @routine 08:CC63 GsuRecordNew426: as GsuRecordNewFalling, mode $0426: it also takes contacts with records whose +$16 has bit 1 */
-int GsuRecordNewFallingPart(Object *o) { FxRecordNew426(); return record_new(o, FX_HANDLER_FALL); }
+int GsuRecordNewFallingPart(Object *o) { FxRecordNewPart(); return record_new(o, FX_HANDLER_FALL); }
 
 /* the record and the amount (as the high byte) go to the Super FX */
 static void record_amount_args(uint16_t rec, uint8_t amount)

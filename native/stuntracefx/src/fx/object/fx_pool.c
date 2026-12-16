@@ -264,7 +264,7 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
 
 
 /*
- * @routine 04:8B33 FxRecordNew426
+ * @routine 04:8B33 FxRecordNewPart
  * WHAT IT DOES: A program: a new $34-byte record from the first pool with
  * mass +$2A = $40, flags +$16 = 8 and mode +$1A = $0426; its address (or
  * 0) to $238E. The S-CPU side is GsuRecordNewFallingPart (object/fx_record.asm).
@@ -273,7 +273,7 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
  * + $1A; R2 = $0426; R11 = $8B41; OV, S, CY, Z from the last ADD; the last
  * RAM address R1 + $1A. No record: R1 = 0; Z set from R1.
  */
-void FxRecordNew426(void)
+void FxRecordNewPart(void)
 {
     uint16_t record;
 
@@ -290,7 +290,7 @@ void FxRecordNew426(void)
 
 
 /*
- * @routine 04:8B64 FxRecordNew422
+ * @routine 04:8B64 FxRecordNewStill
  * WHAT IT DOES: A program: a new $2A-byte record from the second pool with
  * mode +$1A = $0422 and bits $0181 set in its flags +$16; it is counted at
  * $2482 and put at the head of the list at $2398 (the old head's +$26
@@ -302,7 +302,7 @@ void FxRecordNew426(void)
  * + $1A; R2 = $0422; R11 = $8B72; OV, S, CY, Z from the last ADD; the last
  * RAM address R1 + $1A. No record: R1 = 0; Z set from R1.
  */
-void FxRecordNew422(void)
+void FxRecordNewStill(void)
 {
     uint16_t record;
     uint16_t flags16;
@@ -330,14 +330,14 @@ void FxRecordNew422(void)
 
 
 /*
- * @routine 04:8C0A FxRecordNew424
- * WHAT IT DOES: A program: as FxRecordNew426 with mode $0424. The S-CPU
+ * @routine 04:8C0A FxRecordNewSolid
+ * WHAT IT DOES: A program: as FxRecordNewPart with mode $0424. The S-CPU
  * side is GsuRecordNewFalling (object/fx_record.asm).
- * HOW: As FxRecordNew426.
- * Entry: the S-CPU starts it. Exit: (at its STOP) as FxRecordNew426; R2 =
+ * HOW: As FxRecordNewPart.
+ * Entry: the S-CPU starts it. Exit: (at its STOP) as FxRecordNewPart; R2 =
  * $0424; R11 = $8C18.
  */
-void FxRecordNew424(void)
+void FxRecordNewSolid(void)
 {
     uint16_t record;
 
@@ -380,14 +380,14 @@ void FxRecordNewCamera(void)
 
 
 /*
- * @routine 04:8C95 FxRecordNew42D
- * WHAT IT DOES: A program: as FxRecordNew426 with mass 0, flags $20 and
+ * @routine 04:8C95 FxRecordNewTrigger
+ * WHAT IT DOES: A program: as FxRecordNewPart with mass 0, flags $20 and
  * mode $042D. The S-CPU side is GsuRecordNewTrigger (object/fx_record.asm).
- * HOW: As FxRecordNew426.
- * Entry: the S-CPU starts it. Exit: (at its STOP) as FxRecordNew426; R2 =
+ * HOW: As FxRecordNewPart.
+ * Entry: the S-CPU starts it. Exit: (at its STOP) as FxRecordNewPart; R2 =
  * $042D; R11 = $8CA3.
  */
-void FxRecordNew42D(void)
+void FxRecordNewTrigger(void)
 {
     uint16_t record;
 

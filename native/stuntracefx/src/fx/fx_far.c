@@ -291,7 +291,7 @@ static void merged_pass(void)
             slot_original[k] = (uint16_t)(SLOT_FIRST + e[b + k].at * SLOT_SIZE);
         }
         fx_work.draw_list = SLOT_FIRST;
-        fx_work.model_1b4 = 0;
+        fx_work.draw_mode = 0;
         FxObjectsDraw(0);
         fx_ground_object_end();
     }

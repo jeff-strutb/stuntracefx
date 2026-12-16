@@ -293,7 +293,7 @@ void fx_solid_begin(void)
     halving = exact_view ? 0 : fx_far_shift();
     /* the sprite's size (01:B100, B128): a negative own size alone, else
        the shape's twice and the own shifted by $0032; 0 as 1 */
-    own = (int16_t)fx_work.model_ce;
+    own = (int16_t)fx_work.sprite_scale;
     size = own < 0 ? -own : 2 * fx_work.sprite_size + (own << (fx_work.detail_level & 15));
     size_halved = own >= 0 && halving;
     if (size_halved)                    /* a far object's, halved with its place (fx_far.c) */

@@ -47,8 +47,8 @@ void FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entr
     uint16_t all_next;
     uint16_t fxcar_0a;
     uint16_t flags1c_2;
-    uint16_t init_2470;
-    uint16_t init_2472;
+    uint16_t steps_now;
+    uint16_t touch_wait_now;
     uint16_t view_246c;
     uint16_t record_out;
     uint16_t init_2472_2;
@@ -58,13 +58,13 @@ void FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entr
     fx_romb(0);
     view_246c = fx_work.physics_on;
     if (view_246c != 0) {
-        init_2472 = fx_work.touch_wait;
-        if (init_2472 == 0) {
+        touch_wait_now = fx_work.touch_wait;
+        if (touch_wait_now == 0) {
         } else {
-            fx_work.touch_wait = (uint16_t)(init_2472 - 1);
+            fx_work.touch_wait = (uint16_t)(touch_wait_now - 1);
         }
-        init_2470 = fx_work.steps;
-        fx_work.steps = (uint16_t)(init_2470 + 1);
+        steps_now = fx_work.steps;
+        fx_work.steps = (uint16_t)(steps_now + 1);
         fx_work.physics_busy = 0xFFFF;
         init_2472_2 = fx_work.touch_wait;
         if (init_2472_2 != 0) {
@@ -575,8 +575,8 @@ static void collide_face_normal(const FxCollideFace *f, uint16_t n[3])
     fx_work.vector_y = (uint16_t)u1[1];
     fx_work.vector_z = (uint16_t)u1[2];
     fx_work.vector_b_x = n[0];
-    fx_work.in_a2 = n[1];
-    fx_work.in_a4 = n[2];
+    fx_work.cross_y = n[1];
+    fx_work.cross_z = n[2];
 }
 
 FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t rom_at)
@@ -2136,8 +2136,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t flags40_9;
     uint16_t fxpart_46;
     uint16_t fxpart_50;
-    uint16_t init_2470;
-    uint16_t init_2472;
+    uint16_t steps_now;
+    uint16_t touch_wait_now;
     uint16_t last_part;
     uint16_t lift_base;
     uint16_t new_value;
@@ -2244,8 +2244,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             continue;
         }
     }
-    init_2472 = fx_work.touch_wait;
-    if (init_2472 == 0) {
+    touch_wait_now = fx_work.touch_wait;
+    if (touch_wait_now == 0) {
         flags1c_3 = fx_rec(car)->flags1c;
         fx_rec(car)->flags1c = (uint16_t)(flags1c_3 & ~2);
         fx_rec(car)->part_contacts = 0;
@@ -2518,8 +2518,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                         }
                     }
                 }
-                init_2470 = fx_work.steps;
-                if ((init_2470 & 3) != 0) {
+                steps_now = fx_work.steps;
+                if ((steps_now & 3) != 0) {
                 } else {
                     current_curve_index = fx_rec(car)->part_offset_z;
                     if (current_curve_index == curve_index) {
@@ -2556,8 +2556,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             } else {
                 if ((0x0410 & sides) == 0) {
                     curve_index = 0;
-                    init_2470 = fx_work.steps;
-                    if ((init_2470 & 3) != 0) {
+                    steps_now = fx_work.steps;
+                    if ((steps_now & 3) != 0) {
                     } else {
                         current_curve_index = fx_rec(car)->part_offset_z;
                         if (current_curve_index == curve_index) {

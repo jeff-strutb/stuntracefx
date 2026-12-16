@@ -59,7 +59,7 @@ static void frame_program(uint16_t draw_list_end)
     } else {
         FxScreenClear();
     }
-    fx_work.model_1b4 = 0;
+    fx_work.draw_mode = 0;
     if (race_full_window() || race_two_full_window()) {
         nshvc_profile_begin(perf_ground);
         fx_ground_draw();               /* the course's ground or water under everything (fx_ground.c) */
@@ -125,7 +125,7 @@ static uint16_t object_materials(const FxDrawRecord *dr)
 
 static void object_model(const FxDrawRecord *dr)
 {
-    fx_work.model_1b6 = dr->look;
+    fx_work.draw_look = dr->look;
     fx_work.tex_u_off = (uint16_t)(dr->tex_u << 8);
     fx_work.tex_v_off = (uint16_t)(dr->tex_v << 8);
     if (fx_work.points != 0)
@@ -141,14 +141,11 @@ static uint16_t object_draw(const FxDrawRecord *dr, uint16_t draw_list_end)
     fx_work.turned[0] = dr->x;
     fx_work.turned[2] = dr->z;
     if (dr->flags & 4) {                /* an effect: its particles */
-        fx_work.model_148 = dr->particles;
-        fx_work.model_14e = dr->effect_a;
-        fx_work.model_150 = dr->effect_b;
         count = (uint16_t)(dr->effect_count & 7);
         fx_work.points_total = count ? count : 0xFFFF;
         if (!(fx_work.points_total & 0x8000))
-            FxEffectsAdd(fx_work.points_total, fx_work.model_150, fx_work.model_148, fx_work.model_14e);
-        return FxParticlesDraw(fx_work.model_148);
+            FxEffectsAdd(fx_work.points_total, dr->effect_b, dr->particles, dr->effect_a);
+        return FxParticlesDraw(dr->particles);
     }
     if (!(dr->flags & 2) || (dr->flags & 8))
         fx_work.material_table = object_materials(dr);
@@ -169,14 +166,14 @@ static uint16_t object_draw(const FxDrawRecord *dr, uint16_t draw_list_end)
     fx_work.object_kind = dr->kind;
     fx_work.part_word = dr->part;
     fx_work.material_mask = dr->material_mask;
-    if (!(dr->flags & 8) || (fx_work.model_1b4 & 0xFF)) {
+    if (!(dr->flags & 8) || (fx_work.draw_mode & 0xFF)) {
         object_model(dr);
         return draw_list_end;
     }
     fx_romb(0);                         /* a sprite */
     fx_work.sprite_size = fx_model_header(model).sprite_size;
     fx_work.sprite_material = dr->look;
-    fx_work.model_ce = (uint16_t)(int16_t)(int8_t)dr->tex_u;
+    fx_work.sprite_scale = (uint16_t)(int16_t)(int8_t)dr->tex_u;
     if (fx_work.geometry != 0)
         draw_list_end = FxObjectSprite(8, draw_list_end).source_row_accum_out;
     return draw_list_end;
@@ -293,7 +290,7 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
         if (!((uint16_t)((uint16_t)(0 - depth_positive) + 0x0080) & 0x8000))
             depth_positive = 0x0081;
         fx_solid_begin();
-        ce = fx_work.model_ce;
+        ce = fx_work.sprite_scale;
         sprite_size_field = ce;
         if (ce & 0x8000) {
             x = fx_work.turned[0];
@@ -301,8 +298,8 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             { FxProjectScaledResult r_ = FxProjectScaled(x, y, depth_positive, sprite_scale); screen_position_x = r_.screen_position_x; screen_position_y = r_.screen_position_y; scale = r_.scale; };
             place_x = x;
             place_y = y;
-            fx_work.model_ba = screen_position_x;
-            fx_work.model_bc = screen_position_y;
+            fx_work.sprite_screen_x = screen_position_x;
+            fx_work.sprite_screen_y = screen_position_y;
             pulled_size = sprite_size_field;
             size_negated = (uint16_t)((uint16_t)~pulled_size + 1);
             ce_2 = size_negated;
@@ -345,8 +342,8 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             place_x = x_2;
             place_y = y_2;
             place_size = projection_scale;
-            fx_work.model_ba = screen_position_x_2;
-            fx_work.model_bc = screen_position_y;
+            fx_work.sprite_screen_x = screen_position_x_2;
+            fx_work.sprite_screen_y = screen_position_y;
             /* A zoomed view (fx_view.h) shows the sprite `zoom` times the
                size the chip works out, so one the chip rounds to nothing
                (a car's tyre far off: 50 * 128 / 17000, under half a pixel)
@@ -367,18 +364,18 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
         } else {
             ce_2 = (uint16_t)(size_headroom + ce_2);
         }
-        fx_work.model_ce = ce_2;
-        fx_sprite_place(place_x, place_y, depth_positive, place_size, fx_work.model_ba,
-                        fx_work.model_bc, ce_2);
+        fx_work.sprite_scale = ce_2;
+        fx_sprite_place(place_x, place_y, depth_positive, place_size, fx_work.sprite_screen_x,
+                        fx_work.sprite_screen_y, ce_2);
         sprite_material = fx_work.sprite_material;
         FxSpriteMaterial(sprite_material, screen_position_y, scale);
         sprite_visible = fx_work.face_word;
         if (sprite_visible == 0) {
             return (FxObjectSpriteResult){draw_list_end};
         } else {
-            ce_3 = fx_work.model_ce;
+            ce_3 = fx_work.sprite_scale;
             tex_mask = fx_work.tex_mask;
-            fx_work.model_c8 = (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1);
+            fx_work.sprite_texture_size = (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1);
             sprite_colour = fx_work.colour;
             fx_color((uint8_t)sprite_colour);
             fx_cmode((uint16_t)(sprite_colour << 8 | sprite_colour >> 8));
@@ -386,29 +383,29 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             fx_work.sprite_clip_x = (uint16_t)((uint16_t)~ce_3 + 1);
             clip_width = fx_work.view_right;
             fx_work.sprite_clip_w = (uint16_t)(clip_width - ce_3);
-            ba = fx_work.model_ba;
+            ba = fx_work.sprite_screen_x;
             sprite_left_x = (uint16_t)(ba - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1)));
-            fx_work.model_ba = sprite_left_x;
+            fx_work.sprite_screen_x = sprite_left_x;
             sprite_clip_x = fx_work.sprite_clip_x;
             if (!((uint16_t)((uint16_t)(sprite_left_x - sprite_clip_x) - 1) & 0x8000)) {
                 clip_width_recheck = fx_work.view_right;
                 if (!((uint16_t)(sprite_left_x - clip_width_recheck) & 0x8000)) {
                     return (FxObjectSpriteResult){draw_list_end};
                 } else {
-                    bc = fx_work.model_bc;
-                    fx_work.model_bc = (uint16_t)(bc - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1)));
-                    c8 = fx_work.model_c8;
+                    bc = fx_work.sprite_screen_y;
+                    fx_work.sprite_screen_y = (uint16_t)(bc - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1)));
+                    c8 = fx_work.sprite_texture_size;
                     if (ce_3 < c8) {
                         fx_romb(0);
                         scale_word = fx_reciprocal(ce_3);
                         scale_product = (uint32_t)((int32_t)(int16_t)(uint16_t)(c8 << 8 | c8 >> 8) * (int16_t)scale_word);
                         texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
-                        bc_2 = fx_work.model_bc;
-                        ce_4 = fx_work.model_ce;
+                        bc_2 = fx_work.sprite_screen_y;
+                        ce_4 = fx_work.sprite_scale;
                         tex_bank = fx_work.tex_bank;
                         fx_romb(tex_bank);
                         tex_base = fx_work.tex_base;
-                        ba_2 = fx_work.model_ba;
+                        ba_2 = fx_work.sprite_screen_x;
                         tex_mask_2 = fx_work.tex_mask;
                         {
                             uint16_t accum = fx_sprite_shrink(ce_4, c8, texel_step, ba_2, bc_2, tex_bank, tex_base, tex_mask_2);
@@ -464,9 +461,9 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     } else {
         texel_step = 0xFFFF;
     }
-    c8 = fx_work.model_c8;
-    ba = fx_work.model_ba;
-    bc = fx_work.model_bc;
+    c8 = fx_work.sprite_texture_size;
+    ba = fx_work.sprite_screen_x;
+    bc = fx_work.sprite_screen_y;
     row_error = 0;
     tex_bank = fx_work.tex_bank;
     fx_romb(tex_bank);

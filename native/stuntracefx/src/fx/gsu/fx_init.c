@@ -39,16 +39,16 @@ void FxInit(void)
         fx_work.ram_fault = 0x000F;
     }
     memset(fx_work.pools, 0, offsetof(FxWork, ram_fault) - offsetof(FxWork, pools));    /* $0B2C words from $1098 */
-    fx_work.init_2636 = 0x0100;
+    fx_work.unused_2636 = 0x0100;
     fx_work.points_frame = 0xFFFF;
     fx_work.points_model = 0xFFFF;
     fx_work.smoothed_gap = 0xFFFF;
     fx_pool_reset();                    /* the pools each one free block ($1098, $CD8 bytes; $1D70, $5BE) */
     fx_work.weather = 0;
-    fx_work.weather_2b92 = 0;
-    fx_work.init_2684 = 0;
-    fx_work.init_2686 = 0;
-    fx_work.init_1090 = 0;
+    fx_work.unused_2b92 = 0;
+    fx_work.unused_2684 = 0;
+    fx_work.unused_2686 = 0;
+    fx_work.unused_1090 = 0;
     fx_work.steps = 0;
     fx_work.replay_flags = 0;
     fx_work.touch_wait = 3;

@@ -412,12 +412,12 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t clip_end2_attr2;
     uint16_t view_scale_a;                  /* $0092, $0094: the view's scales */
     uint16_t view_scale_b;
-    uint16_t model_96;                      /* $0096 */
+    uint16_t unused_96;                     /* $0096 */
     uint16_t vertex_count_save;             /* $0098 */
     uint16_t clip_kept[3];                  /* $009A-$009E: the clipper's kept point */
     uint16_t clip_stack;                    /* $00A0 */
-    uint16_t in_a2;                         /* $00A2, $00A4: the drawing's arguments */
-    uint16_t in_a4;
+    uint16_t cross_y;                       /* $00A2, $00A4: a cross product's y and z (its x is vector_b_x) */
+    uint16_t cross_z;
     uint16_t tex_bank;                      /* $00A6-$00A8: the texture's bank and place */
     uint16_t tex_base;
     uint16_t sprite_size;                   /* $00AA */
@@ -426,17 +426,17 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t sprite_clip_x;                 /* $00B2 */
     uint16_t sprite_clip_w;                 /* $00B4 */
     uint8_t pad_00B6[0x0004];
-    uint16_t model_ba;                      /* $00BA-$00BE */
-    uint16_t model_bc;
-    uint16_t model_be;
+    uint16_t sprite_screen_x;               /* $00BA-$00BE: a sprite's place on the screen and depth */
+    uint16_t sprite_screen_y;
+    uint16_t sprite_depth;
     uint16_t tex_u_off;                     /* $00C0 */
     uint16_t tex_v_off;                     /* $00C2 */
     uint8_t pad_00C4[0x0004];
-    uint16_t model_c8;                      /* $00C8 */
+    uint16_t sprite_texture_size;           /* $00C8: a sprite's texture size (its mask + 1) */
     uint8_t pad_00CA[0x0004];
-    uint16_t model_ce;                      /* $00CE */
+    uint16_t sprite_scale;                  /* $00CE: a model's sprite's step ($0100, $80 for a large texture), a sprite record's signed u */
     uint8_t pad_00D0[0x0002];
-    uint16_t model_d2;                      /* $00D2 */
+    uint16_t sprite_spare;                  /* $00D2: cleared by a model's sprite, read by nothing here */
     uint16_t tex_mask;                      /* $00D4 */
     uint16_t sprite_material;               /* $00D6 */
     uint16_t view_pos[3];                   /* $00D8-$00DC: the view's place */
@@ -451,17 +451,17 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t view_matrix[9];                /* $0132-$0142: the view matrix */
     uint16_t points_total;                  /* $0144 */
     uint16_t point_count;                   /* $0146 */
-    uint16_t model_148;                     /* $0148 */
+    uint16_t depth_count;                   /* $0148: the depth sort's sub-lists (command $10) */
     uint16_t outcodes;                      /* $014A: the polygon's clip outcodes */
     uint8_t pad_014C[0x0002];
-    uint16_t model_14e;                     /* $014E */
-    uint16_t model_150;                     /* $0150 */
+    uint16_t depth_left;                    /* $014E: those still to run */
+    uint16_t depth_lists;                   /* $0150: their table in the cartridge (the chip kept it less $07B0) */
     uint8_t pad_0152[0x005A];
     uint16_t gauge_top;                     /* $01AC-$01CE: the gauge's edges */
     uint16_t gauge_top_inner;
     uint8_t pad_01B0[0x0004];
-    uint16_t model_1b4;                     /* $01B4 */
-    uint16_t model_1b6;                     /* $01B6 */
+    uint16_t draw_mode;                     /* $01B4: low byte 0 a frame's drawing; else sprites drawn as models, a model's flags kept */
+    uint16_t draw_look;                     /* $01B6: the draw record's look word, its low byte the model's index */
     uint8_t pad_01B8[0x000C];
     uint16_t screen_clear;                  /* $01C4: the low byte not 0, the frame program clears the screen first */
     uint8_t pad_01C6[0x0002];
@@ -492,7 +492,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t material_override;             /* $108A: a material table used for the default one when not 0 (nothing writes it) */
     uint16_t not_menu;                      /* $108C: 0 for the course menu's view, else the players' */
     uint16_t step_frames;                   /* $108E: the frames of the last step */
-    uint16_t init_1090;                     /* $1090: cleared by FxInit, read by nothing in fx/ */
+    uint16_t unused_1090;                   /* $1090: cleared by FxInit, read by nothing */
     uint16_t track_table;                   /* $1092, $1094: the course's track table, its address and bank */
     uint16_t track_table_bank;
     uint8_t pad_1096[0x0002];
@@ -546,14 +546,14 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint8_t pad_247C[0x0002];
     uint16_t push_turn;
     uint16_t push_flags;
-    uint16_t still_count;                   /* $2482: the stills made (FxRecordNew422) */
+    uint16_t still_count;                   /* $2482: the stills made (FxRecordNewStill) */
     uint16_t wheel_flags;
     uint16_t collide_model;
     uint16_t collide_points[210];           /* $2488-$262B: a collision model's points, x, y, z (FxModelPoints) */
     uint8_t pad_262C[0x0002];
     uint16_t cars;                          /* $262E: the first car */
     uint8_t pad_2630[0x0006];
-    uint16_t init_2636;                     /* $2636: set to $0100 by FxInit, read by nothing in fx/ */
+    uint16_t unused_2636;                   /* $2636: set to $0100 by FxInit, read by nothing */
     uint16_t traffic_close;
     uint16_t traffic_dist;
     uint16_t hit_on;
@@ -592,8 +592,8 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t param_speed_cap;
     uint16_t param_slide_limit;
     uint16_t param_jump;
-    uint16_t init_2684;                     /* $2684, $2686: cleared by FxInit */
-    uint16_t init_2686;
+    uint16_t unused_2684;                   /* $2684, $2686: cleared by FxInit, read by nothing */
+    uint16_t unused_2686;
     FxHaze hazes[FX_HAZES];                 /* $2688-$26E7 */
     uint8_t pad_26E8[0x0006];
     uint16_t effect_max;
@@ -617,7 +617,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint8_t pad_2B84[0x000A];
     uint16_t weather_turn;
     uint16_t weather_drift;
-    uint16_t weather_2b92;                  /* $2B92: cleared by FxInit */
+    uint16_t unused_2b92;                   /* $2B92: cleared by FxInit, read by nothing */
     uint16_t weather;
 } FxWork;
 
@@ -630,7 +630,7 @@ _Static_assert(offsetof(FxWork, unused_12) == 0x0012
                && offsetof(FxWork, vector_b_x) == 0x006A
                && offsetof(FxWork, clip_start_attr1) == 0x008A
                && offsetof(FxWork, tex_bank) == 0x00A6
-               && offsetof(FxWork, model_ce) == 0x00CE
+               && offsetof(FxWork, sprite_scale) == 0x00CE
                && offsetof(FxWork, points_total) == 0x0144
                && offsetof(FxWork, gauge_left) == 0x01CA
                && offsetof(FxWork, track_table) == 0x1092
@@ -911,10 +911,10 @@ FxRecordHeadingAheadResult FxRecordHeadingAhead(uint16_t stale_entry_number, uin
 void FxRecordHoldY(uint16_t record);
 void FxRecordLower82(void);
 uint16_t FxRecordMove(uint16_t object_kind, uint16_t record);
-void FxRecordNew422(void);
-void FxRecordNew424(void);
-void FxRecordNew426(void);
-void FxRecordNew42D(void);
+void FxRecordNewStill(void);
+void FxRecordNewSolid(void);
+void FxRecordNewPart(void);
+void FxRecordNewTrigger(void);
 void FxRecordNewCamera(void);
 void FxRecordNewFlag1Program(void);
 void FxRecordNewMarkedProgram(void);

@@ -45,7 +45,7 @@ static void model_draw(uint16_t model_flags);
  */
 void FxModelDraw(void)
 {
-    if ((fx_work.model_1b4 & 0xFF) == 0)
+    if ((fx_work.draw_mode & 0xFF) == 0)
         model_draw(0x8000);
     else
         model_draw((uint16_t)((fx_work.model_flags & 0x1000) | 0x2000));
@@ -93,23 +93,23 @@ static void model_depth_sort(uint16_t at)
 {
     uint16_t n = model_byte(at), i, deepest, pick = 0;
 
-    fx_work.model_150 = (uint16_t)(at + 1 + n - 0x07B0);
-    fx_work.model_14e = n;
-    fx_work.model_148 = n;
+    fx_work.depth_lists = (uint16_t)(at + 1 + n);
+    fx_work.depth_left = n;
+    fx_work.depth_count = n;
     for (i = 0; i < n && i < 11; i++)
         fx_work.depth_slots[i] = fx_model_vertex(model_byte((uint16_t)(at + 1 + i)))->z;
     do {
         deepest = 0x8000;
-        for (i = 0; i < fx_work.model_148 && i < 11; i++) {
+        for (i = 0; i < fx_work.depth_count && i < 11; i++) {
             if ((int16_t)fx_work.depth_slots[i] >= (int16_t)deepest) {
                 deepest = fx_work.depth_slots[i];
                 pick = i;
             }
         }
         fx_work.depth_slots[pick] = 0x8000;
-        model_run(model_word((uint16_t)(fx_work.model_150 + 0x07B0 + 2 * pick)));
-        fx_work.model_14e = (uint16_t)(fx_work.model_14e - 1);
-    } while (fx_work.model_14e != 0);
+        model_run(model_word((uint16_t)(fx_work.depth_lists + 2 * pick)));
+        fx_work.depth_left = (uint16_t)(fx_work.depth_left - 1);
+    } while (fx_work.depth_left != 0);
 }
 
 /*
@@ -236,7 +236,7 @@ static void model_draw(uint16_t model_flags)
     uint16_t light_z;
     uint16_t lod_bias;
     uint16_t rom_at_2;
-    uint16_t model_1b6;
+    uint16_t draw_look;
     uint16_t scale_bit;
     uint16_t shade_base;
     uint16_t angle_xz_or;
@@ -325,8 +325,8 @@ static void model_draw(uint16_t model_flags)
     fx_romb(3);
     rom_at = fx_work.course_models;
     at = rom_at;
-    model_1b6 = fx_work.model_1b6;
-    model_index = (uint16_t)(model_1b6 & 0xFF);
+    draw_look = fx_work.draw_look;
+    model_index = (uint16_t)(draw_look & 0xFF);
     if (model_index == 0) {
     } else {
         model_index_minus_one = (uint16_t)(model_index - 1);
@@ -952,13 +952,13 @@ static uint16_t model_sprite(uint16_t rom_at)
     next_ptr = (uint16_t)(rom_at + 1);
     at = next_ptr;
     ba = fx_model_vertex(FX_VIEW_POINTS + (uint8_t)sprite_index)->x;
-    fx_work.model_ba = ba;
+    fx_work.sprite_screen_x = ba;
     bc = fx_model_vertex(FX_VIEW_POINTS + (uint8_t)sprite_index)->y;
-    fx_work.model_bc = bc;
+    fx_work.sprite_screen_y = bc;
     sprite_depth_base = fx_model_vertex((uint8_t)sprite_index)->z;
     depth_bias = fx_work.turned[2];
     sprite_depth = (uint16_t)(sprite_depth_base + depth_bias);
-    fx_work.model_be = sprite_depth;
+    fx_work.sprite_depth = sprite_depth;
     if ((uint16_t)(sprite_depth - 0x0020) & 0x8000) {
         skip_ptr_1 = (uint16_t)(next_ptr + 1);
         at = skip_ptr_1;
@@ -971,15 +971,15 @@ static uint16_t model_sprite(uint16_t rom_at)
         at = after_flags_ptr;
         tex_mask = fx_work.tex_mask;
         texture_size = (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1);
-        fx_work.model_c8 = texture_size;
+        fx_work.sprite_texture_size = texture_size;
         ce = 0x0100;
         if (!((uint16_t)((uint16_t)(texture_size + texture_size) << 8 | (uint16_t)(texture_size + texture_size) >> 8) & 0x8000)) {
         } else {
             ce = (uint16_t)(ce >> 1);
         }
-        fx_work.model_ce = ce;
+        fx_work.sprite_scale = ce;
         fx_work.model_at = after_flags_ptr;
-        fx_work.model_d2 = 0;
+        fx_work.sprite_spare = 0;
         model_bank = fx_work.model_bank;
         fx_romb(model_bank);
         rom_at_2 = fx_work.model_at;
