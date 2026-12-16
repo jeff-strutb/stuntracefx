@@ -312,39 +312,163 @@ static nshvc_draw_list cover_list(const Light *l, const ScreenShape *sh)
     return list;
 }
 
-/* The opening and closing bands' rows (WindowBandsAnimate) in the HUD's list, after its pieces: black where window 1
-   holds, the view's rectangle stretched over the screen; one rectangle a run of lines with the same edges. */
+/* The opening and closing bands (WindowBandsAnimate) in the HUD's list, after its pieces: black wherever window 1 or
+   window 2 holds (every layer kept out of both, the setup the animation selects), so the view shows only between
+   them: window 1 from the view's left edge to the gap, window 2 from the gap to its right edge, a gap that opens out
+   from the player's car, or closes onto it. The view's rectangle (columns 24-232, lines 32-160) is stretched over the
+   screen. The gap is drawn at the screen's own resolution: its edges, a pair of columns on each of the original's
+   lines, are joined from one line's middle to the next by sloping edges, not stepped a line at a time; a line it is
+   shut on is black across, and the gap's first and last lines end flat at their outer edges. A line whose windows
+   leave more than one gap (no table of the game's does) is drawn as it is, a black rectangle a window. */
 enum { VIEW_LEFT = 24, VIEW_RIGHT = 232, VIEW_TOP = 32, VIEW_BOTTOM = 160 };
 
-static float view_to(float c, float lo, float hi, float size)
-{
-    float t = (c - lo) / (hi - lo);
+/* the view's place in a list: columns c0-c1 and lines t0-t1 of the original over the rectangle x, y, w, h */
+typedef struct { float c0, c1, t0, t1, x, y, w, h; } BandsView;
 
-    return roundf((t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t) * size);
+static float bands_x(const BandsView *v, float c)
+{
+    float x = v->x + (c - v->c0) / (v->c1 - v->c0) * v->w;
+
+    return x < v->x ? v->x : x > v->x + v->w ? v->x + v->w : x;
+}
+
+static float bands_y(const BandsView *v, float line) { return v->y + (line - v->t0) / (v->t1 - v->t0) * v->h; }
+
+/* a black four-sided shape: (xa0, ya)-(xa1, ya) along the top, (xb0, yb)-(xb1, yb) along the bottom */
+static void bands_shape(nshvc_draw_list list, float ya, float xa0, float xa1, float yb, float xb0, float xb1)
+{
+    nshvc_vertex v[6];
+    int i;
+
+    if (yb <= ya || (xa1 <= xa0 && xb1 <= xb0))
+        return;
+    memset(v, 0, sizeof v);
+    v[0].x = xa0; v[0].y = ya;
+    v[1].x = xa1; v[1].y = ya;
+    v[2].x = xb1; v[2].y = yb;
+    v[3] = v[0];
+    v[4] = v[2];
+    v[5].x = xb0; v[5].y = yb;
+    for (i = 0; i < 6; i++)
+        v[i].colour = 0xFF000000u;
+    nshvc_draw_tris(list, v, 6, NULL);
+}
+
+/* line's gap between the windows, in columns [*gl, *gr): 1 one gap, 0 none (shut), -1 more than one. Black is
+   inside window 1 or window 2; an open run of fewer than EDGE_RUN columns at the view's left or right edge is black
+   too: the original's tables round the view's corners so, leaving its edge columns open on some lines, which its
+   frame covered, and the whole window has no frame. */
+enum { EDGE_RUN = 8 };
+
+static int bands_gap(const BandsView *v, int32_t l1, int32_t r1, int32_t l2, int32_t r2, float *gl, float *gr)
+{
+    uint8_t black[256];
+    int c0 = (int)v->c0, c1 = (int)v->c1, c, run, gaps = 0;
+
+    for (c = c0; c < c1; c++)
+        black[c] = (uint8_t)((l1 <= r1 && c >= l1 && c <= r1) || (l2 <= r2 && c >= l2 && c <= r2));
+    for (run = 0; c0 + run < c1 && !black[c0 + run]; run++)
+        ;
+    if (run < EDGE_RUN && c0 + run < c1)
+        memset(&black[c0], 1, (size_t)run);
+    for (run = 0; c1 - 1 - run >= c0 && !black[c1 - 1 - run]; run++)
+        ;
+    if (run < EDGE_RUN && c1 - 1 - run >= c0)
+        memset(&black[c1 - run], 1, (size_t)run);
+    for (c = c0; c < c1; c++) {
+        if (black[c])
+            continue;
+        if (gaps++)
+            return -1;
+        *gl = (float)c;
+        while (c + 1 < c1 && !black[c + 1])
+            c++;
+        *gr = (float)(c + 1);
+    }
+    return gaps ? 1 : 0;
+}
+
+static void bands_view_draw(nshvc_draw_list list, const BandsView *v)
+{
+    enum { SMOOTH = 2 };                /* an edge averaged over this many lines each side, within its gap */
+    int32_t l1[224], r1[224], l2[224], r2[224];
+    int kind[224], line, t0 = (int)v->t0, t1 = (int)v->t1, i;
+    float gl[224], gr[224], sl[224], sr[224];
+    float x0 = v->x, x1 = v->x + v->w;
+
+    if (t0 < 0)
+        t0 = 0;
+    if (t1 > 224)
+        t1 = 224;
+    race_window_lines(l1, r1, l2, r2);
+    for (line = t0; line < t1; line++)
+        kind[line] = bands_gap(v, l1[line], r1[line], l2[line], r2[line], &gl[line], &gr[line]);
+    /* the edges smoothed: the original's whole columns, a step every few lines, made the straight lines they stand
+       for; a gap's first and last lines keep their own */
+    for (line = t0; line < t1; line++) {
+        float al = 0, ar = 0;
+        int n = 0;
+
+        if (kind[line] != 1)
+            continue;
+        for (i = line - SMOOTH; i <= line + SMOOTH; i++) {
+            int j, run = 1;
+
+            if (i < t0 || i >= t1)
+                continue;
+            for (j = i < line ? i : line; j <= (i < line ? line : i); j++)
+                run &= kind[j] == 1;
+            if (!run)
+                continue;
+            al += gl[i];
+            ar += gr[i];
+            n++;
+        }
+        sl[line] = al / (float)n;
+        sr[line] = ar / (float)n;
+    }
+    for (line = t0; line < t1; line++) {
+        float top = bands_y(v, (float)line), mid = bands_y(v, line + 0.5f), bot = bands_y(v, (float)(line + 1));
+
+        if (kind[line] == 1) {
+            float xl = bands_x(v, sl[line]), xr = bands_x(v, sr[line]);
+            int first = line == t0 || kind[line - 1] != 1, last = line + 1 == t1 || kind[line + 1] != 1;
+
+            if (first) {                /* the gap's first line: flat at its top */
+                bands_shape(list, top, x0, xl, mid, x0, xl);
+                bands_shape(list, top, xr, x1, mid, xr, x1);
+            }
+            if (last) {                 /* its last line: flat at its bottom */
+                bands_shape(list, mid, x0, xl, bot, x0, xl);
+                bands_shape(list, mid, xr, x1, bot, xr, x1);
+            } else {                    /* to the next line's middle */
+                float nl = bands_x(v, sl[line + 1]), nr = bands_x(v, sr[line + 1]), nmid = bands_y(v, line + 1.5f);
+
+                bands_shape(list, mid, x0, xl, nmid, x0, nl);
+                bands_shape(list, mid, xr, x1, nmid, nr, x1);
+            }
+            continue;
+        }
+        if (kind[line] == 0) {
+            bands_shape(list, top, x0, x1, bot, x0, x1);
+            continue;
+        }
+        if (l1[line] <= r1[line])
+            bands_shape(list, top, bands_x(v, (float)l1[line]), bands_x(v, (float)r1[line] + 1.0f), bot,
+                        bands_x(v, (float)l1[line]), bands_x(v, (float)r1[line] + 1.0f));
+        if (l2[line] <= r2[line])
+            bands_shape(list, top, bands_x(v, (float)l2[line]), bands_x(v, (float)r2[line] + 1.0f), bot,
+                        bands_x(v, (float)l2[line]), bands_x(v, (float)r2[line] + 1.0f));
+    }
 }
 
 static void bands_draw(nshvc_draw_list hud, const ScreenShape *sh)
 {
-    int32_t l1[224], r1[224], l2[224], r2[224];
-    int line = 0;
+    BandsView v = { VIEW_LEFT, VIEW_RIGHT, VIEW_TOP, VIEW_BOTTOM, 0, 0, (float)sh->width, (float)sh->height };
 
     if (!windows.bands_state || windows.bands_kind)
         return;
-    race_window_lines(l1, r1, l2, r2);
-    while (line < 224) {
-        int end = line + 1;
-
-        if (l1[line] > r1[line]) {
-            line++;
-            continue;
-        }
-        while (end < 224 && l1[end] == l1[line] && r1[end] == r1[line])
-            end++;
-        quad(hud, view_to((float)l1[line], VIEW_LEFT, VIEW_RIGHT, (float)sh->width), view_to((float)line, VIEW_TOP, VIEW_BOTTOM, (float)sh->height),
-             view_to((float)r1[line] + 1.0f, VIEW_LEFT, VIEW_RIGHT, (float)sh->width), view_to((float)end, VIEW_TOP, VIEW_BOTTOM, (float)sh->height),
-             0xFF000000u, NULL);
-        line = end;
-    }
+    bands_view_draw(hud, &v);
 }
 
 void race_light_lists(nshvc_draw_list hud, nshvc_draw_list *scene, nshvc_draw_list *back)
@@ -417,28 +541,19 @@ static void two_take(int p, Light *l)
         l->way = l->cover_way = 0;      /* nothing added or taken off */
 }
 
-/* the opening's and closing's bands' rows on player p's view: black over its rectangle where window 1 holds */
+/* the opening's and closing's bands on player p's view: its original view (144 x 80) over its rectangle */
 static void two_bands_draw(nshvc_draw_list list, int p)
 {
     static const int view_x[2] = { 16, 96 }, view_y[2] = { 23, 127 };
-    int32_t l1[224], r1[224], l2[224], r2[224];
-    int line, end, x, y, w, h;
+    int x, y, w, h;
+    BandsView v;
 
     if (!windows.bands_state || windows.bands_kind)
         return;
-    race_window_lines(l1, r1, l2, r2);
     screen_two_rect(p, &x, &y, &w, &h);
-    for (line = view_y[p]; line < view_y[p] + 80; line = end) {
-        end = line + 1;
-        if (l1[line] > r1[line])
-            continue;
-        while (end < view_y[p] + 80 && l1[end] == l1[line] && r1[end] == r1[line])
-            end++;
-        quad(list, (float)x + view_to((float)l1[line], (float)view_x[p], (float)(view_x[p] + 144), (float)w),
-             (float)y + view_to((float)line, (float)view_y[p], (float)(view_y[p] + 80), (float)h),
-             (float)x + view_to((float)r1[line] + 1.0f, (float)view_x[p], (float)(view_x[p] + 144), (float)w),
-             (float)y + view_to((float)end, (float)view_y[p], (float)(view_y[p] + 80), (float)h), 0xFF000000u, NULL);
-    }
+    v = (BandsView){ (float)view_x[p], (float)(view_x[p] + 144), (float)view_y[p], (float)(view_y[p] + 80),
+                     (float)x, (float)y, (float)w, (float)h };
+    bands_view_draw(list, &v);
 }
 
 void race_light_two_cover(nshvc_draw_list list)
