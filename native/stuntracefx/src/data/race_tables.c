@@ -12,7 +12,8 @@
 static DataTable
     SINE = DATA_TABLE("race/sine"),             /* 320 bytes: the sine by angle, the cosine 64 on */
     DEMO_SCRIPTS = DATA_TABLE("race/demo_scripts"),
-    COURSE_SCRIPTS = DATA_TABLE("race/course_scripts"),   /* three bytes a course: its script's address, then its bank */
+    CATCH_UP = DATA_TABLE("race/catch_up"),     /* a word a course: its pairs' place; then the pairs */
+    DRIVE_FACTORS = DATA_TABLE("race/drive_factors"),   /* a word a course */
     STUNT_COURSES = DATA_TABLE("race/stunt_courses"), BATTLE_COURSES = DATA_TABLE("race/battle_courses"),
     ZOOM_BOXES = DATA_TABLE("race/zoom_boxes"), ZOOM_TARGETS = DATA_TABLE("race/zoom_targets"),
     FLASH_SPRITE_PLACES = DATA_TABLE("race/flash_sprite_places"),
@@ -72,10 +73,14 @@ static DataTable k_results_pictures[] = {
     [RESULTS_OVERLAY] = DATA_TABLE("results/overlay"),
 };
 
+/* the catch-up file starts with its course words, naming places in the bank from $C4D1 */
+enum { CATCH_UP_LEVELS = 48, CATCH_UP_ORIGIN = 0xC4D1 };
+static uint8_t catch_up_first[CATCH_UP_LEVELS];
+
 void race_tables_load(void)
 {
     static DataTable *const tables[] = {
-        &SINE, &DEMO_SCRIPTS, &COURSE_SCRIPTS, &STUNT_COURSES, &BATTLE_COURSES, &ZOOM_BOXES, &ZOOM_TARGETS,
+        &SINE, &DEMO_SCRIPTS, &CATCH_UP, &DRIVE_FACTORS, &STUNT_COURSES, &BATTLE_COURSES, &ZOOM_BOXES, &ZOOM_TARGETS,
         &FLASH_SPRITE_PLACES, &COURSE_PALETTE, &COURSE_TIMES, &CLASS_TIMES, &STUNT_TIMES, &START_TIME_SIZES,
         &BANNER_SIZES, &TALLY_GLYPHS, &TALLY_X_ENDS, &STUNT_COUNT_STEPS, &CAR_PICTURES, &CAR_CHOICES,
         &CHAMPION_PALETTE, &TOTALS_WORD_LETTERS, &CLASS_NAME_TILES, &BIG_DIGIT_GLYPHS, &SMALL_DIGIT_GLYPHS, &DIGIT_GROW_SIZES,
@@ -92,7 +97,19 @@ void race_tables_load(void)
                    "every picture loaded");
 
     DATA_TABLES_LOAD(tables);
+    /* each course's place among the catch-up pairs, from its word */
+    for (int i = 0; i < CATCH_UP_LEVELS; i++)
+        catch_up_first[i] = (uint8_t)((data_word(&CATCH_UP, (unsigned)(2 * i)) - CATCH_UP_ORIGIN) / 4);
 }
+
+CatchUp race_catch_up(uint8_t level, uint16_t rank_gap)
+{
+    unsigned at = (unsigned)(4 * (catch_up_first[level % CATCH_UP_LEVELS] + (int16_t)rank_gap));
+
+    return (CatchUp){data_word(&CATCH_UP, at), data_word(&CATCH_UP, at + 2)};
+}
+
+uint16_t race_drive_factor(uint8_t level) { return data_word(&DRIVE_FACTORS, (unsigned)(2 * level)); }
 
 uint8_t trig_sine(uint8_t angle) { return data_byte(&SINE, angle); }
 uint8_t trig_cosine(uint8_t angle) { return data_byte(&SINE, 64u + angle); }
@@ -103,17 +120,6 @@ uint8_t trig_cosine_in_bank(uint8_t bank, uint8_t angle) { return cart8(bank, (u
 
 uint8_t demo_script_byte(uint16_t at) { return data_byte(&DEMO_SCRIPTS, at); }
 uint16_t demo_script_word(uint16_t at) { return data_word(&DEMO_SCRIPTS, at); }
-
-CartRef course_script(uint8_t course)
-{
-    unsigned i = (uint8_t)(course * 3);
-    CartRef r = {data_byte(&COURSE_SCRIPTS, i + 2), data_word(&COURSE_SCRIPTS, i)};
-
-    return r;
-}
-
-/* the course menu's race: the first script of the first scripts' bank ($05) */
-CartRef course_menu_script(void) { return cart_ref(0x05, 0x8000); }
 
 uint8_t course_in_list(CourseList list, uint16_t slot)
 {

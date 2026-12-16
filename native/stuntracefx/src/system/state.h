@@ -32,7 +32,7 @@ typedef struct {
     uint16_t choices[3];                /* $18CD-$18D1: the three car settings, 0-2 each */
     /* $18D3-$18E9: what the menus derive from the choices */
     uint16_t selection_out[4];          /* $18D3: each racer's model (words) */
-    uint16_t selection_handler[4];      /* $18DB: each racer's control word, the handler address */
+    uint16_t selection_handler[4];      /* $18DB: each racer's car (CarScript) */
     uint16_t selection_derived[4];      /* $18E3: each racer's word from the choice tables */
     uint16_t settings_row[3];           /* $18EF-$18F3: the settings also shown as initials */
     uint8_t car_settings[3];            /* $1184-$1186 */

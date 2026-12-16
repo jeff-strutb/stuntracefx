@@ -821,7 +821,6 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
     uint16_t flags40_2;
     uint16_t fxpart_3c;
     uint16_t fxpart_46;
-    uint16_t param_push;
     uint16_t part_z_car;
     uint16_t push_x_out;
     uint16_t quotient_2;
@@ -844,7 +843,6 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
     uint16_t offset_x_car;
     uint16_t offset_y_car;
     uint16_t offset_z_car;
-    uint16_t param_push_2;
     uint16_t part_speed_x;
     uint16_t part_speed_y;
     uint16_t part_z_speed;
@@ -981,11 +979,9 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             fxpart_3c = fx_rec(part)->part3c;
             parts_2 = fx_rec(part)->parts;
             flags40 = fx_rec(part)->flags40;
-            fx_romb(4);
             fx_table_bank = 0x04;
-            param_push = fx_work.param_push;
-            push_variant = fx_push_variant(param_push);
-            push_variant_hi_ptr = (uint16_t)(0x9BC6 + param_push + 1); /* R14 */
+            push_variant = fx_work.param_push;
+            push_variant_hi_ptr = 0;
             { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c, parts_2, flags40, quotient_2, place_y_out, high_words_hi_2, push_variant); push_x_out_2 = r_.push_x_out; push_y_out_3 = r_.push_y_out; model_record_out = r_.model_record_out; };
             return (FxPartPullResult){push_x_out_2, push_y_out_3, model_record_out, push_variant_hi_ptr};
         } else {
@@ -1035,11 +1031,9 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             fxpart_3c_2 = fx_rec(part)->part3c;
             parts_4 = fx_rec(part)->parts;
             flags40_2 = fx_rec(part)->flags40;
-            fx_romb(4);
             fx_table_bank = 0x04;
-            param_push_2 = fx_work.param_push;
-            push_variant_car = fx_push_variant(param_push_2);
-            push_variant_hi_ptr_car = (uint16_t)(0x9BC6 + param_push_2 + 1); /* R14 */
+            push_variant_car = fx_work.param_push;
+            push_variant_hi_ptr_car = 0;
             { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_2, parts_4, flags40_2, quotient_3, place_y_out_2, high_words_hi_3, push_variant_car); push_x_out_4 = r_.push_x_out; push_y_out_5 = r_.push_y_out; model_record_out_2 = r_.model_record_out; };
             return (FxPartPullResult){push_x_out_4, push_y_out_5, model_record_out_2, push_variant_hi_ptr_car};
         } else {
@@ -1102,7 +1096,6 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
     uint16_t world_sum;
     uint16_t grip_limit;
     uint16_t last_low_2;
-    uint16_t param_push;
     uint16_t steer_bias;
     uint16_t wheel_side;
     uint16_t ahead_speed;
@@ -1694,11 +1687,9 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                     flags40_3 = fx_rec(wheel)->flags40;
                     push_point_y_offset = fx_rec(car)->push_offset_y;
                     push_point_z_offset = fx_rec(car)->push_offset_z;
-                    fx_romb(4);
                     fx_table_bank = 0x04;
-                    param_push = fx_work.param_push;
-                    push_routine_addr = fx_push_variant(param_push);
-                    rom_at = (uint16_t)(0x9BC6 + param_push + 1); /* R14 */
+                    push_routine_addr = fx_work.param_push;
+                    rom_at = 0;
                     { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_3, (uint16_t)(parts + push_point_y_offset), (uint16_t)(flags40_3 + push_point_z_offset), last_low_2, push_y, model_record, push_routine_addr); push_y = r_.push_y_out; model_record = r_.model_record_out; };
                 }
                 param_bounce = fx_work.param_bounce;
@@ -2087,7 +2078,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t s1;
     uint16_t s2;
     uint16_t roll;
-    uint16_t entry;
     uint16_t parts;
     uint16_t pitch;
     uint16_t sides;
@@ -2249,10 +2239,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
         flags1c_3 = fx_rec(car)->flags1c;
         fx_rec(car)->flags1c = (uint16_t)(flags1c_3 & ~2);
         fx_rec(car)->part_contacts = 0;
-        fx_romb(9);
-        entry = fx_rec(car)->entry;
-        fx_car_params(entry);
-        rom_at_out = (uint16_t)(entry + FX_CAR_PARAMS_BYTES);
+        fx_car_params(&fx_car_script(fx_rec(car)->car_script)->tuning);
+        rom_at_out = 0;
         flags1c_4 = fx_rec(car)->flags1c;
         if ((0x0020 & flags1c_4) == 0) {
             if ((0x0010 & flags1c_4) == 0) {
@@ -3384,17 +3372,17 @@ FxPushAtVariantResult FxPushAtVariant(uint16_t point_x, uint16_t point_y, uint16
 {
 
     switch (count) {
-    case 0x9A9B:
+    case FX_PUSH_AT_4:
         { FxPushAt4Result tr_ = FxPushAt4(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.place_x, tr_.place_y, tr_.model_record}; }
-    case 0x99A1:
+    case FX_PUSH_AT_2:
         { FxPushAt2Result tr_ = FxPushAt2(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
-    case 0x99C9:
+    case FX_PUSH_AT_1:
         { FxPushAt1Result tr_ = FxPushAt1(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x_out, tr_.push_y_out, tr_.model_record}; }
-    case 0x99EE:
+    case FX_PUSH_AT_HALF:
         { FxPushAtHalfResult tr_ = FxPushAtHalf(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
-    case 0x9A19:
+    case FX_PUSH_AT_QUARTER:
         { FxPushAtQuarterResult tr_ = FxPushAtQuarter(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
-    case 0x9A4A:
+    case FX_PUSH_AT_4_TWIST:
         { FxPushAt4TwistResult tr_ = FxPushAt4Twist(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
     default:
         fx_bad_dispatch(count);

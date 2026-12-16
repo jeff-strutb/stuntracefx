@@ -456,7 +456,6 @@ void FxNearestCar(uint16_t prev_nearest_car)
                 half_x_3 = fx_rec(prev_nearest_car)->pos_x;
                 nearest_car_z = fx_rec(prev_nearest_car)->pos_z;
                 param_00e0 = fx_work.view_angles[1];
-                fx_romb(0);
                 { FxTurned t = FxTurn((int16_t)(half_x_3 - half_x), (uint8_t)(param_00e0 >> 8), (int16_t)(nearest_car_z - param_00dc), 0x00); new_x_x = (uint16_t)t.x; new_z = (uint16_t)t.z; };
                 fx_work.near_z = new_z;
                 fx_work.near_x = (uint16_t)((uint16_t)~new_x_x + 1);

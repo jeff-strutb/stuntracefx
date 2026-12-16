@@ -19,7 +19,7 @@
  * @routine 04:941C FxPushesApply
  * WHAT IT DOES: Applies the 19 pushes at $23AE (FxPushApply each) with the
  * push flags at $2480 cleared first, and returns the flags they set.
- * HOW: The return address is kept on the R10 stack; the ROM bank is set to 0;
+ * HOW: The return address is kept on the R10 stack; the table bank is set to 0;
  * R13 counts the pushes from 1, stopping at $14.
  * Entry: R10 = stack; R11 = return address. Exit: R0 = the flags at $2480;
  * R3 past the last push; R13 = $14; R11 = $943F; CY, OV from the last count
@@ -30,7 +30,6 @@ FxPushesApplyResult FxPushesApply(uint16_t push_x, uint16_t push_y, uint16_t pus
     FxPush *push_out;
     uint16_t slot_counter;
 
-    fx_romb(0);
     fx_table_bank = 0x00;
     fx_work.push_flags = 0;
     push_out = &fx_work.push[1];

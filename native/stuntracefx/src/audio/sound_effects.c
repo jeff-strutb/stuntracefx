@@ -3,6 +3,7 @@
  * the car nearest the player.
  */
 #include "audio/sound.h"
+#include "data/object_tables.h"
 #include "data/race_tables.h"
 #include "fx/fx.h"
 #include "fx/fx_rt.h"
@@ -132,19 +133,13 @@ void EngineSoundsPlayer1(uint8_t player, uint16_t pressed, uint16_t held)
 
 /*
  * @routine 03:EC43 HandlerSoundIndex
- * WHAT IT DOES: Maps a selection handler (the word the menu keeps for a
- * racer) to its sound index: $81B9 to 0, $853D to 1, $8411 to 2, $82E5 to 3,
- * any other to 4.
+ * WHAT IT DOES: Maps a racer's car (CarScript, as the menu keeps it) to its
+ * sound index: the F-Type 0, the Coupe 1, the 4WD 2, the 2WD 3, any other 4.
  */
 uint8_t HandlerSoundIndex(uint16_t handler)
 {
-    static const uint16_t known[4] = {0x81B9, 0x853D, 0x8411, 0x82E5};
-    uint8_t i;
-
-    for (i = 0; i < 4; i++)
-        if (handler == known[i])
-            return i;
-    return 4;
+    /* the four cars to choose from (CarScript, in the menu's order); 4 for any other */
+    return handler >= CAR_F_TYPE && handler <= CAR_2WD ? (uint8_t)(handler - CAR_F_TYPE) : 4;
 }
 
 /*
@@ -183,11 +178,11 @@ void SoundNearCarOnce(void)
     if (fx_rec(near_record)->rank < fx_rec(player_record)->rank)       /* the S-CPU's +$88 of each record */
         return;
     script = fx_rec(near_record)->car_script;
-    if (script == 0x876E)
+    if (script == CAR_RIVAL_F_TYPE)
         sound_play(SND_NEAR_CAR_A);
-    else if (script == 0x8AA8)
+    else if (script == CAR_RIVAL_COUPE)
         sound_play(SND_NEAR_CAR_B);
-    else if (script == 0x8990)
+    else if (script == CAR_RIVAL_4WD)
         sound_play(SND_NEAR_CAR_C);
 }
 

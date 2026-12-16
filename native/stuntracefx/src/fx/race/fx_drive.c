@@ -480,7 +480,7 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
                 { FxCourseNearestResult r_ = FxCourseNearest(half_x, y, point_z, entry_scratch_a, entry_scratch_b, segment_scratch_a, segment_scratch_b); number_1 = r_.number_1; entry_words_z = r_.entry_words_z; entry_scratch_a = r_.count; entry_scratch_b = r_.entry; rom_at = r_.rom_at; };
                 if (number_1 != 0) {
                     fx_rec(car_record)->segment = number_1;
-                    { FxCourseNextEntryResult r_ = FxCourseNextEntry(number_1, entry_scratch_b, car_record, rom_at); words_1 = r_.words_1; words_3 = r_.words_3; words_4_2 = r_.words_4; rom_at = r_.rom_at_out; };
+                    { FxCourseNextEntryResult r_ = FxCourseNextEntry(number_1, car_record); words_1 = r_.words_1; words_3 = r_.words_3; words_4_2 = r_.words_4; };
                     { FxDriveDecideResult r_ = FxDriveDecide(words_1, words_3, words_4_2, car_record); entry_scratch_a = r_.angle_sign_xor; entry_scratch_b = r_.swap_mark; };
                 } else {
                 }

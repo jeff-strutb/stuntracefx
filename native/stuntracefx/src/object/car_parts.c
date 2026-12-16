@@ -303,7 +303,7 @@ void PlayerCar1(Object *o)
     ObjectListAppend(o);
     o->y = (uint16_t)(o->y + 0xFF60);
     if (g.hud_mode == 0 && obj_at(g.director[0])->handler == object_handler_word(H_DIRECTOR_PATH_START))
-        o->car.car_script = car_script_word(CAR_BONUS_TRUCK);
+        o->car.car_script = CAR_BONUS_TRUCK;
     player_record(o, 0x0001, &fx_work.player1);
     player_attach(o, H_PLAYER_CAR_1_STEP, g.director[0]);
     PlayerCar1Step(o);
@@ -436,7 +436,7 @@ int CarCrashParts(Object *o, uint8_t flags)
 
     if (o->car.state & (CAR_LOOSE | CAR_DETACHING))
         return 1;
-    for (i = 0; i < 8 && o->car.car_script != car_script_word(cars[i]); i++)
+    for (i = 0; i < 8 && o->car.car_script != cars[i]; i++)
         ;
     if (i == 8)
         return 1;

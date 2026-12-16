@@ -4,10 +4,12 @@
  * original's: the address sum kept to 16 bits, a word little-endian.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "data/cart.h"
 #include "data/object_tables.h"
 #include "data/tables.h"
+#include "fx/fx_scripts.h"
 
 enum {
     MODEL_DEPTH_BIAS = 0x05,            /* a model record's depth bias, a word */
@@ -24,66 +26,276 @@ static DataTable
     PATHS = DATA_TABLE("objects/paths"),
     MODELS = DATA_TABLE("objects/models");      /* bank $00's data from $8000: the model records, 28 bytes each */
 
-/* The course scripts' three banks, each a file: a script, and a course's
-   track table, is named by the data as its bank and its address there.
-   That and a model's word are addresses in a bank's half from $8000, which
-   the bank's lower half repeats, as the original's reads had it. */
-static struct { uint8_t bank; DataTable scripts; } k_script_banks[] = {
-    {0x05, DATA_TABLE("course/scripts_05")},    /* courses 0-7, 20-22 and 27's, and the course menu's */
-    {0x0D, DATA_TABLE("course/scripts_0D")},    /* courses 8-13 and 15's */
-    {0x15, DATA_TABLE("course/scripts_15")},    /* courses 14, 16-19 and 23-26's */
+/* The cars' scripts (the original's bank $09 from $8134: their records and
+   what stands between them), and each script's place there, by which the data's words name
+   the car. */
+static DataTable CAR_SCRIPT_DATA = DATA_TABLE("cars/scripts");
+enum {
+    CAR_DATA_ORIGIN = 0x8134,
+    OBJECT_LISTS_ORIGIN = 0x8090,       /* where the object lists file starts */
+    CAR_CAMERA = 0x17,                  /* a script's camera points */
+    CAR_PARTS = 0x25,                   /* and its parts */
+    CAR_PART_BYTES = 14
 };
-/* where a bank's file starts in it, the first entry of its scripts: where a restart goes */
-enum { SCRIPT_BANK_START = 0x8000 };
+static const uint16_t CAR_SCRIPT_WORDS[CAR_SCRIPTS] = {
+    [CAR_F_TYPE] = 0x81B9,
+    [CAR_COUPE] = 0x853D,
+    [CAR_4WD] = 0x8411,
+    [CAR_2WD] = 0x82E5,
+    [CAR_RIVAL_F_TYPE] = 0x876E,
+    [CAR_RIVAL_COUPE] = 0x8AA8,
+    [CAR_RIVAL_4WD] = 0x8990,
+    [CAR_RIVAL_2WD] = 0x8886,
+    [CAR_BONUS_TRUCK] = 0x8669,
+};
+static FxCarScript cars[CAR_SCRIPTS];
+
+CarScript car_script_of(uint16_t word)
+{
+    int i;
+
+    for (i = CAR_NONE + 1; i < CAR_SCRIPTS; i++)
+        if (CAR_SCRIPT_WORDS[i] == word)
+            return (CarScript)i;
+    return CAR_NONE;
+}
+
+const FxCarScript *fx_car_script(uint16_t car)
+{
+    return &cars[car > CAR_NONE && car < CAR_SCRIPTS ? car : CAR_F_TYPE];
+}
+
+static uint8_t car_byte(unsigned at) { return data_byte(&CAR_SCRIPT_DATA, at - CAR_DATA_ORIGIN); }
+static uint16_t car_word(unsigned at) { return data_word(&CAR_SCRIPT_DATA, at - CAR_DATA_ORIGIN); }
+
+/* a car's parameters at `at`: 25 words */
+static void car_tuning_load(FxCarTuning *t, unsigned at)
+{
+    uint16_t *const words[] = {
+        &t->hit, &t->push, &t->bounce, &t->thrust_boost, &t->thrust, &t->reverse, &t->wheel_drag, &t->turn_grip,
+        &t->steer_rate, &t->steer_rate2, &t->steer_max, &t->steer_max2, &t->steer_back, &t->grip_free,
+        &t->grip_slide, &t->spin_damp, &t->lift, &t->grip_side, &t->grip_ahead, &t->hit_scale, &t->curve_a,
+        &t->curve_b, &t->speed_cap, &t->slide_limit, &t->jump,
+    };
+
+    for (unsigned i = 0; i < sizeof words / sizeof words[0]; i++)
+        *words[i] = car_word(at + 2 * i);
+}
+
+static void car_scripts_load(void)
+{
+    int car;
+
+    for (car = CAR_NONE + 1; car < CAR_SCRIPTS; car++) {
+        FxCarScript *s = &cars[car];
+        unsigned at = CAR_SCRIPT_WORDS[car], entries, i;
+
+        s->amount = car_word(at);
+        s->amount_racing = car_word(at + 0x02);
+        s->frame = car_byte(at + 0x04);
+        s->push_offset_y = car_word(at + 0x07);
+        s->push_offset_z = car_word(at + 0x09);
+        s->flags16 = car_word(at + 0x0B);
+        s->flags40 = car_word(at + 0x0D);
+        s->mode = car_word(at + 0x0F);
+        s->touch_x = car_word(at + 0x11);
+        s->touch_y = car_word(at + 0x13);
+        s->touch_z = car_word(at + 0x15);
+        s->mass = car_word(at + 0x21);
+        s->script = car_word(at + 0x23);
+        s->camera_points = (uint16_t)(at + CAR_CAMERA - OBJECT_LISTS_ORIGIN);
+        s->part_count = car_byte(at + CAR_PARTS);
+        if (s->part_count > FX_CAR_PARTS)
+            s->part_count = FX_CAR_PARTS;
+        s->part_mode = car_word(at + CAR_PARTS + 1);
+        for (i = 0; i < s->part_count; i++) {
+            unsigned p = at + CAR_PARTS + 3 + CAR_PART_BYTES * i;
+
+            s->parts[i] = (FxPartScript){car_word(p), car_word(p + 2), car_word(p + 4), car_word(p + 6),
+                                         car_word(p + 8), car_word(p + 10), car_word(p + 12)};
+        }
+        /* the attachment list after the parts, a count and five bytes each; the physics' parameters after it */
+        entries = at + CAR_PARTS + 3 + CAR_PART_BYTES * car_byte(at + CAR_PARTS);
+        s->attachments = (uint16_t)(entries - OBJECT_LISTS_ORIGIN);
+        car_tuning_load(&s->tuning, entries + 1 + 5 * car_byte(entries));
+    }
+}
+
+/* The courses: each a file of its script, then its track table (a count word
+   and 8 bytes a segment). A course's track table's id is its number and 1. */
+enum { COURSES = 28, COURSE_SCRIPTS = COURSES + 1, MENU_SCRIPT = COURSES };
+static CourseScript courses[COURSE_SCRIPTS];
+
+const CourseScript *course_script(uint8_t course) { return &courses[course < COURSES ? course : 0]; }
+const CourseScript *course_menu_script(void) { return &courses[MENU_SCRIPT]; }
+
+const TrackTable *track_table(uint16_t id)
+{
+    static const TrackTable none;
+
+    return id && id <= COURSE_SCRIPTS ? &courses[id - 1].track : &none;
+}
+
+TrackPoint track_point(uint16_t id, uint16_t number)
+{
+    const TrackTable *t = track_table(id);
+
+    return number && number <= t->count ? t->point[number - 1] : (TrackPoint){0, 0, 0, 0};
+}
+
+/* an entry's bytes by command, 0 for none of the script's */
+static unsigned entry_bytes(uint8_t command)
+{
+    switch (command) {
+    case SCRIPT_SPAWN:
+    case SCRIPT_SPAWN_FLAGGED: return 0x16;
+    case SCRIPT_SPAWN_NUMBERED: return 0x18;
+    case SCRIPT_SPAWN_COUNTED: return 0x19;
+    case SCRIPT_SPAWN_CAR: return 0x1A;
+    case SCRIPT_PLACE: return 9;
+    case SCRIPT_DIRECTOR_1:
+    case SCRIPT_DIRECTOR_2: return 4;
+    case SCRIPT_COURSE_FLAGS:
+    case SCRIPT_OPTIONS: return 3;
+    case SCRIPT_MIRROR: return 2;
+    case SCRIPT_CLEAR:
+    case SCRIPT_END: return 1;
+    default: return 0;
+    }
+}
+
+static CourseEntry course_entry(DataTable *t, unsigned at)
+{
+    CourseEntry e = {0};
+
+    e.command = data_byte(t, at);
+    switch (e.command) {
+    case SCRIPT_SPAWN:
+    case SCRIPT_SPAWN_FLAGGED:
+    case SCRIPT_SPAWN_NUMBERED:
+    case SCRIPT_SPAWN_COUNTED:
+    case SCRIPT_SPAWN_CAR:
+        e.x = data_word(t, at + 0x01);
+        e.y = data_word(t, at + 0x03);
+        e.z = data_word(t, at + 0x05);
+        e.model = data_word(t, at + 0x07);
+        e.script = data_word(t, at + 0x09);
+        e.handler = data_word(t, at + 0x0B);
+        e.handler_bank = data_byte(t, at + 0x0D);
+        e.touch_x = data_word(t, at + 0x0E);
+        e.touch_y = data_word(t, at + 0x10);
+        e.touch_z = data_word(t, at + 0x12);
+        e.flags = data_word(t, at + 0x14);
+        break;
+    case SCRIPT_MIRROR:
+        e.heading = data_byte(t, at + 1);
+        break;
+    case SCRIPT_PLACE:
+        e.number = data_byte(t, at + 1);
+        e.x = data_word(t, at + 2);
+        e.y = data_word(t, at + 4);
+        e.z = data_word(t, at + 6);
+        e.heading = data_byte(t, at + 8);
+        break;
+    case SCRIPT_COURSE_FLAGS:
+    case SCRIPT_OPTIONS:
+        e.value = data_word(t, at + 1);
+        break;
+    case SCRIPT_DIRECTOR_1:
+    case SCRIPT_DIRECTOR_2:
+        e.handler = data_word(t, at + 1);
+        e.handler_bank = data_byte(t, at + 3);
+        break;
+    }
+    if (e.command == SCRIPT_SPAWN_NUMBERED)
+        e.link = data_word(t, at + 0x16);
+    if (e.command == SCRIPT_SPAWN_COUNTED) {
+        e.count = data_byte(t, at + 0x16);
+        e.step = data_byte(t, at + 0x17);
+        e.counter = data_byte(t, at + 0x18);
+    }
+    if (e.command == SCRIPT_SPAWN_CAR) {
+        e.link = car_script_of(data_word(t, at + 0x16));
+        e.player = data_byte(t, at + 0x18);
+        e.heading = data_byte(t, at + 0x19);
+    }
+    return e;
+}
+
+static void *course_room(size_t n, size_t size)
+{
+    void *p = calloc(n ? n : 1, size);
+
+    if (!p) {
+        fprintf(stderr, "Stunt Race FX: out of memory loading the courses\n");
+        exit(1);
+    }
+    return p;
+}
+
+static void course_load(CourseScript *c, const char *name, uint16_t id)
+{
+    DataTable file = DATA_TABLE(name);
+    DataTable *const files[] = {&file};
+    unsigned at = 0, n = 0, i, bytes;
+    CourseEntry *entries;
+    TrackPoint *points;
+
+    DATA_TABLES_LOAD(files);
+    for (;;) {
+        uint8_t command = data_byte(&file, at);
+
+        if (!(bytes = entry_bytes(command))) {
+            fprintf(stderr, "Stunt Race FX: command $%02X at %u of data/%s is not a script's\n", command, at, name);
+            exit(1);
+        }
+        at += bytes;
+        n++;
+        if (command == SCRIPT_END)
+            break;
+    }
+    entries = course_room(n, sizeof *entries);
+    for (i = 0, at = 0; i < n; i++, at += entry_bytes(entries[i - 1].command))
+        entries[i] = course_entry(&file, at);
+    c->entry = entries;
+    c->track_id = id;
+    c->track.count = data_word(&file, at);
+    points = course_room(c->track.count, sizeof *points);
+    for (i = 0; i < c->track.count; i++) {
+        unsigned p = at + 2 + 8 * i;
+
+        points[i] = (TrackPoint){data_word(&file, p), data_word(&file, p + 2), data_word(&file, p + 4),
+                                 data_word(&file, p + 6)};
+    }
+    c->track.point = points;
+    free((void *)file.bytes);
+}
+
+static void courses_load(void)
+{
+    static char names[COURSES][24];
+    int i;
+
+    for (i = 0; i < COURSES; i++) {
+        snprintf(names[i], sizeof names[i], "course/%02d/script", i);
+        course_load(&courses[i], names[i], (uint16_t)(i + 1));
+    }
+    course_load(&courses[MENU_SCRIPT], "course/menu/script", MENU_SCRIPT + 1);
+}
 
 void object_tables_load(void)
 {
     static DataTable *const tables[] = {
         &OBJECT_DATA, &OBJECT_LISTS, &FACING_FRAMES_32, &FACING_FRAMES_64, &JUMP_RISE, &EYE_BLINKS[0], &EYE_BLINKS[1],
-        &EYE_BLINKS[2], &EYE_BLINKS[3], &PATHS, &MODELS,
-        &k_script_banks[0].scripts, &k_script_banks[1].scripts, &k_script_banks[2].scripts,
+        &EYE_BLINKS[2], &EYE_BLINKS[3], &PATHS, &MODELS, &CAR_SCRIPT_DATA,
     };
 
     DATA_TABLES_LOAD(tables);
+    car_scripts_load();
+    courses_load();
 }
 
 static unsigned in_bank(uint16_t address, unsigned offset) { return (uint16_t)(address + offset) & 0x7FFFu; }
-
-/* the byte a script reference names, with `offset` added as the original's 16-bit sum */
-static uint8_t script_byte(CartRef r, unsigned offset)
-{
-    static int reported;
-    unsigned i;
-
-    for (i = 0; i < sizeof k_script_banks / sizeof k_script_banks[0]; i++)
-        if (k_script_banks[i].bank == r.bank)
-            return data_byte(&k_script_banks[i].scripts, in_bank(r.addr, offset));
-    if (!reported) {
-        reported = 1;
-        fprintf(stderr, "Stunt Race FX: a script named in bank $%02X, not one of the scripts' banks\n", r.bank);
-    }
-    return 0;
-}
-
-static uint16_t script_word(CartRef r, unsigned offset)
-{
-    return (uint16_t)(script_byte(r, offset) | script_byte(r, offset + 1) << 8);
-}
-
-CartRef course_script_next(CartRef entry, unsigned bytes)
-{
-    entry.addr = (uint16_t)(entry.addr + bytes);
-    return entry;
-}
-
-CartRef course_script_restart(CartRef entry)
-{
-    entry.addr = SCRIPT_BANK_START;
-    return entry;
-}
-
-uint8_t course_script_byte(CartRef entry, unsigned field) { return script_byte(entry, field); }
-uint16_t course_script_word(CartRef entry, unsigned field) { return script_word(entry, field); }
 
 static uint16_t model_field(uint16_t record, unsigned field)
 {
@@ -109,16 +321,6 @@ uint16_t eye_blink_look(EyeBlink blink, uint8_t step) { return data_word(&EYE_BL
 
 uint8_t path_byte(uint16_t at) { return data_byte(&PATHS, at); }
 uint16_t path_word(uint16_t at) { return data_word(&PATHS, at); }
-
-uint16_t track_table_last(CartRef table) { return script_word(table, 0); }
-
-void track_table_place(CartRef table, uint16_t entry, uint16_t out[3])
-{
-    unsigned at = (uint16_t)((uint16_t)(entry - 1) << 3) + 2u;
-
-    for (int i = 0; i < 3; i++)
-        out[i] = script_word(table, at + 2u * (unsigned)i);
-}
 
 /* the trigger areas' tables in the block of code and data the original runs from work RAM */
 enum {
@@ -222,22 +424,10 @@ uint16_t look_word(ObjectLook look) { return LOOK_WORDS[look]; }
 uint16_t look_word_split(uint16_t look) { return (uint16_t)(look + 2); }
 uint16_t look_word_tilted(uint16_t look, int8_t tilt) { return (uint16_t)(tilt + 8 + look); }
 
-/* the object scripts' records (bank $00) and the car scripts (bank $09) */
+/* the object scripts' records (bank $00) */
 static const uint16_t OBJECT_SCRIPT_WORDS[] = {
     [OBJECT_SCRIPT_SIGNAL] = 0xC6DC,
     [OBJECT_SCRIPT_BLINKER] = 0xD354,
     [OBJECT_SCRIPT_MARKER] = 0xECD0,
 };
-static const uint16_t CAR_SCRIPT_WORDS[] = {
-    [CAR_F_TYPE] = 0x81B9,
-    [CAR_COUPE] = 0x853D,
-    [CAR_4WD] = 0x8411,
-    [CAR_2WD] = 0x82E5,
-    [CAR_RIVAL_F_TYPE] = 0x876E,
-    [CAR_RIVAL_COUPE] = 0x8AA8,
-    [CAR_RIVAL_4WD] = 0x8990,
-    [CAR_RIVAL_2WD] = 0x8886,
-    [CAR_BONUS_TRUCK] = 0x8669,
-};
 uint16_t object_script_word(ObjectScript script) { return OBJECT_SCRIPT_WORDS[script]; }
-uint16_t car_script_word(CarScript script) { return CAR_SCRIPT_WORDS[script]; }

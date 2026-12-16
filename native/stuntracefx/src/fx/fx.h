@@ -207,11 +207,11 @@ typedef struct __attribute__((may_alias)) FxRecord {
     uint16_t y_held;                            /* +$60 */
     uint16_t impact;                            /* +$62 */
     uint16_t flags64;                           /* +$64: bit 3 the computer drives it */
-    uint16_t car_script;                        /* +$66 */
+    uint16_t car_script;                        /* +$66: its CarScript */
     uint16_t analog_steer;                      /* +$68: the Modern controls' steer (FX_ANALOG_ON) */
     uint16_t boost;                             /* +$6A: $180 full */
     uint16_t align;                             /* +$6C: how closely its velocity points along it */
-    uint16_t entry;                             /* +$6E */
+    uint16_t unused_6e;                         /* +$6E */
     uint16_t direction;                         /* +$70 */
     uint16_t catch_up;                          /* +$72: counted up while it is put back on the course */
     uint16_t next_car;                          /* +$74 */
@@ -493,8 +493,8 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t not_menu;                      /* $108C: 0 for the course menu's view, else the players' */
     uint16_t step_frames;                   /* $108E: the frames of the last step */
     uint16_t unused_1090;                   /* $1090: cleared by FxInit, read by nothing */
-    uint16_t track_table;                   /* $1092, $1094: the course's track table, its address and bank */
-    uint16_t track_table_bank;
+    uint16_t track_table;                   /* $1092: the course's track table (track_table), 0 for none */
+    uint16_t pad_1094;
     uint8_t pad_1096[0x0002];
     uint8_t pools[0x129A];                  /* $1098-$2331: the record pools' place, their blocks kept in fx_pool */
     uint16_t records;                       /* $2332: the first of all records */
@@ -712,11 +712,11 @@ typedef struct { uint16_t contact; uint16_t contact_flag_out; } FxContactNoteRes
 typedef struct { FxPush *next_slot_ptr; uint16_t push_x_out; uint16_t push_y_out; uint16_t model_record_out; uint16_t rom_at_out; } FxContactResolveResult;
 typedef struct { uint16_t any_touch; uint16_t depth; } FxContactsAnyTouchResult;
 typedef struct { uint16_t push_flags_out; uint16_t entry_product_lo; uint16_t push_y_out; uint16_t model_record_out; uint16_t rom_at_out; } FxContactsResolveResult;
-typedef struct { uint16_t words_1; uint16_t words_2; uint16_t words_3; uint16_t words_4; uint16_t rom_at; } FxCourseEntryReadResult;
+typedef struct { uint16_t words_1; uint16_t words_2; uint16_t words_3; uint16_t words_4; } FxCourseEntryReadResult;
 typedef struct { uint16_t number_1; uint16_t entry_words_z; uint16_t count; uint16_t entry; uint16_t number_2; uint16_t last_dist_sum; uint16_t rom_at; } FxCourseNearestResult;
 typedef struct { uint16_t distance; uint16_t x_part; uint16_t next_entry_end_ptr; uint16_t rom_at_out; } FxCourseNextDistanceResult;
-typedef struct { uint16_t number_1; uint16_t words_1; uint16_t words_3; uint16_t words_4; uint16_t entry_out; uint16_t rom_at_out; } FxCourseNextEntryResult;
-typedef struct { uint16_t number_1; uint16_t words_1; uint16_t words_3; uint16_t words_4; uint16_t entry_out; uint16_t rom_at; } FxCoursePrevEntryResult;
+typedef struct { uint16_t number_1; uint16_t words_1; uint16_t words_3; uint16_t words_4; } FxCourseNextEntryResult;
+typedef struct { uint16_t number_1; uint16_t words_1; uint16_t words_3; uint16_t words_4; } FxCoursePrevEntryResult;
 typedef struct { uint16_t right_x; uint16_t next_row_y; } FxDrawBitmap120x16Result;
 typedef struct { uint16_t end_x; uint16_t end_row_y; } FxDrawBitmap120x24Result;
 typedef struct { uint16_t right_x; uint16_t bottom_row_y; } FxDrawBitmap120x32Result;
@@ -767,7 +767,6 @@ typedef struct { uint16_t new_value; uint16_t pose_aux; } FxSteerFromInputResult
 typedef struct { uint16_t world_sum_x; uint16_t world_sum_y; } FxSumsApplyResult;
 typedef struct { uint16_t push_x_out; uint16_t push_y_out; } FxSumsPushWorldResult;
 typedef struct { uint16_t old_world; uint16_t y_row; } FxSumsRotateLocalResult;
-typedef struct { uint16_t entry_out; uint16_t address; } FxTableEntryWordsResult;
 typedef struct { uint16_t entry_scratch_b_out; uint16_t last_other_car; uint16_t old; } FxTrafficSidesResult;
 typedef struct { uint16_t moved; uint16_t bit_buffer_lo_out; uint16_t bits; uint16_t rom_at_out; } FxUnpackBitsResult;
 typedef struct { uint16_t buffer_hi; uint16_t buffer_lo; uint16_t rom_at_out; int out_rC; } FxUnpackRefillResult;
@@ -779,11 +778,9 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
 void FxAngleProgram(void);
 uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y);
 FxBearingToResult FxBearingTo(uint16_t x, uint16_t z, uint16_t swap_mark, uint16_t record);
-uint16_t FxCarAddPart(uint16_t car_record, uint16_t rom_at);
 FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t segment_scratch_a, uint16_t car_record, uint16_t segment_scratch_b);
 FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t car, uint16_t rom_at);
 FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t entry_scratch_b, uint16_t segment_scratch_a, uint16_t car_record, uint16_t segment_scratch_b, uint16_t rom_at);
-void FxCarFromScript(uint16_t car_record, uint16_t rom_at);
 FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr);
 FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t rom_at);
 FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t rom_at);
@@ -804,11 +801,11 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
 FxContactResolveResult FxContactResolve(FxPush *slot, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t contact_record, uint16_t rom_at);
 FxContactsAnyTouchResult FxContactsAnyTouch(uint16_t place_x);
 FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t contact_record, uint16_t rom_at);
-FxCourseEntryReadResult FxCourseEntryRead(uint16_t entry_address);
+FxCourseEntryReadResult FxCourseEntryRead(uint16_t number);
 FxCourseNearestResult FxCourseNearest(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t prev_entry_count, uint16_t prev_entry_ptr, uint16_t prev_best_number, uint16_t prev_dist_sum);
 FxCourseNextDistanceResult FxCourseNextDistance(uint16_t entry, uint16_t car_record, uint16_t rom_at);
-FxCourseNextEntryResult FxCourseNextEntry(uint16_t number, uint16_t entry, uint16_t car_record, uint16_t rom_at);
-FxCoursePrevEntryResult FxCoursePrevEntry(uint16_t number, uint16_t entry);
+FxCourseNextEntryResult FxCourseNextEntry(uint16_t number, uint16_t car_record);
+FxCoursePrevEntryResult FxCoursePrevEntry(uint16_t number);
 uint16_t FxDivide32By16(uint16_t dividend_hi, uint16_t dividend_lo, uint16_t divisor);
 uint16_t FxDivide32By16Halving(uint16_t dividend_high, uint16_t dividend_low, uint16_t divisor);
 uint16_t FxDivideHalving(uint16_t dividend_hi, uint16_t dividend_lo, uint16_t divisor);
@@ -946,7 +943,6 @@ FxSumsPushWorldResult FxSumsPushWorld(uint16_t push_x, uint16_t push_y, uint16_t
 FxSumsRotateLocalResult FxSumsRotateLocal(void);
 void FxTextPalettesProgram(void);
 void FxTable7C6Byte(uint16_t rom_at);
-FxTableEntryWordsResult FxTableEntryWords(uint16_t entry);
 void FxText3D(uint16_t colour);
 void FxText3DLeftColumn(uint16_t font_bits_entry, uint16_t column_x, uint16_t row_y, uint16_t font_row, uint16_t string_ptr, uint16_t row_sum, uint16_t column_sum, uint16_t row_step, uint16_t column_step, uint16_t count);
 void FxText3DRowEndNop(uint16_t screen_row, uint16_t font_row, uint16_t row_accum, uint16_t row_step, uint16_t col_step);
