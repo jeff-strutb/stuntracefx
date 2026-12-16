@@ -155,11 +155,10 @@ typedef struct {
     uint16_t view_fixed_origin[3];      /* $1EFB, $1EFD, $1EFF: the fixed area's */
     uint16_t camera_flags;              /* $05FA: the camera's mode bits, for the renderer too */
     uint16_t camera_target;             /* $1F33: the object it follows */
-    uint16_t screen_start;              /* $48: the Super FX's draw buffer start */
     uint8_t fx_buffer;                  /* $0D7F: which of the two Super FX buffers is drawn */
     uint16_t fx_upload_stage;           /* $0D7D: the picture's upload stage */
     uint8_t picture_uploaded;           /* $0357: set when the frame's picture has gone up */
-    uint8_t fx_screen_mode;             /* $0374: the Super FX screen mode */
+    uint8_t sixteen_colours;            /* $0374: the 3D draws in 16 colours (two players), else 256 */
     uint8_t demo_car_count;             /* $116A: the demo cars made since RaceStart cleared it (ObjectDemoCarStart) */
     uint16_t demo_cars[4];              /* $116C-$1173: those cars in order; the camera follows the first after RaceStart */
     uint16_t view_left, view_right;     /* $2A, $2E: the view's window, left and right */

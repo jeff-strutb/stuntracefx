@@ -1,6 +1,6 @@
 /*
- * fx_rt.h: what the Super FX logic reads and writes: its RAM, the cartridge
- * through a cursor, and the plot state its drawing routines set.
+ * fx_rt.h: what the Super FX logic reads and draws with: the cartridge, and
+ * the pen its drawing routines set.
  */
 #ifndef STUNTRACEFX_FX_RT_H
 #define STUNTRACEFX_FX_RT_H
@@ -10,57 +10,31 @@
 #include "data/cart.h"
 #include "nshvc/nshvc.h"
 
-extern uint8_t fx_ram[0x20000];
-
-/* The chip's working words (FxWork, fx.h) are their own struct, no longer in fx_ram: a place below FX_WORK_SIZE
-   names a byte of it, the rest of the chip's RAM (the pictures, the unpack area, bank $71) stays in fx_ram. */
+/* The working words (FxWork, fx.h) */
 #define FX_WORK_SIZE 0x2B96
 struct FxWork;
 extern struct FxWork fx_work;
 
-/* the byte at a place of the chip's RAM, in `work` below FX_WORK_SIZE (bank 0), else in `ram` */
-static inline uint8_t *fx_place_in(uint8_t *work, uint8_t *ram, uint32_t a)
-{
-    return a < FX_WORK_SIZE ? work + a : ram + a;
-}
-
-static inline uint8_t *fx_place(uint32_t a) { return fx_place_in((uint8_t *)(void *)&fx_work, fx_ram, a); }
-
 typedef struct {
-    uint8_t rombr, colr, por, scmr;
+    uint8_t rombr;
 } FxState;
 
 extern FxState fxs;
 
-static inline uint16_t fx_ldw(uint16_t a)
-{
-    return (uint16_t)(*fx_place(a) | *fx_place((uint16_t)(a ^ 1)) << 8);
-}
+/* What the drawing routines draw in: the colour the shapes and points after take, and how it is taken (bit 0:
+   colour 0 is drawn too; bit 2: the source's high nibble; bit 3: the colour's high nibble kept). */
+typedef struct {
+    uint8_t colour, options;
+} FxPen;
 
-static inline uint8_t fx_ldb(uint16_t a)
-{
-    return *fx_place(a);
-}
-
-static inline void fx_stw(uint16_t a, uint16_t v)
-{
-    *fx_place(a) = (uint8_t)v;
-    *fx_place((uint16_t)(a ^ 1)) = (uint8_t)(v >> 8);
-}
-
-static inline void fx_stb(uint16_t a, uint8_t v)
-{
-    *fx_place(a) = v;
-}
+extern FxPen fx_pen;
 
 static inline uint8_t fx_rom_read(uint8_t bank, uint16_t a)
 {
-    if (bank >= 0x70)
-        return *fx_place((uint32_t)(bank & 1) << 16 | a);
     return cart[(bank < 0x40 ? (uint32_t)bank << 15 | (a & 0x7FFFu) : (uint32_t)(bank - 0x40) << 16 | a) & (CART_SIZE - 1)];
 }
 
-/* A word of the chip's bus (a ROM bank, or RAM in banks $70/$71) */
+/* A word of a ROM bank */
 static inline uint16_t fx_rom_word_in(uint8_t bank, uint16_t a)
 {
     return (uint16_t)(fx_rom_read(bank, a) | fx_rom_read(bank, (uint16_t)(a + 1)) << 8);
@@ -74,17 +48,17 @@ static inline uint16_t fx_rom_high(uint16_t a, uint16_t low) { return (uint16_t)
 static inline uint16_t fx_rom_word(uint16_t a) { return fx_rom_word_in(fxs.rombr, a); }
 static inline void fx_romb(uint16_t a) { fxs.rombr = (uint8_t)(a & 0x7F); }
 
-static inline void fx_color(uint8_t v)
+static inline void fx_pen_colour(uint8_t v)
 {
-    if (fxs.por & 0x04)
-        fxs.colr = (uint8_t)((fxs.colr & 0xF0) | v >> 4);
-    else if (fxs.por & 0x08)
-        fxs.colr = (uint8_t)((fxs.colr & 0xF0) | (v & 0x0F));
+    if (fx_pen.options & 0x04)
+        fx_pen.colour = (uint8_t)((fx_pen.colour & 0xF0) | v >> 4);
+    else if (fx_pen.options & 0x08)
+        fx_pen.colour = (uint8_t)((fx_pen.colour & 0xF0) | (v & 0x0F));
     else
-        fxs.colr = v;
+        fx_pen.colour = v;
 }
 
-static inline void fx_cmode(uint16_t a) { fxs.por = (uint8_t)(a & 0x1F); }
+static inline void fx_pen_options(uint16_t a) { fx_pen.options = (uint8_t)(a & 0x1F); }
 
 /* The drawing the Super FX does: going over to draw lists (fx/fx_draw.c). */
 void fx_list_begin(void);
@@ -157,7 +131,7 @@ void fx_solid_begin(void);
 /* Whether the object FxObjectsDraw took (fx_solid_object) is a tree drawn
    in 3D in this picture: its sprite's depth test does not leave it out. */
 int fx_solid_tree_now(void);
-void fx_solid_colour(uint8_t colr, uint8_t por);
+void fx_solid_colour(uint8_t colour, uint8_t options);
 void fx_solid_end(void);
 /* The land's forest (fx_ground.c): copies of the course's own tree, once
    the race has drawn one, trunk and canopy together (one player's

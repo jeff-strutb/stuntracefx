@@ -53,23 +53,15 @@ static uint8_t split_byte(unsigned i)
 /* The results' tables are in data/race_tables.h: each car's picture word
    and choice byte, the five letters of the word over the totals, the
    championship screen's palette, and the packed pictures (ResultsPicture). */
-enum { UNPACK_ROOM = 0xC000 /* the chip's RAM from the unpack area on */ };
-
-/* A Super FX picture (program $01:CF42, the unpacker) to the chip's RAM at `to`. */
-static void picture_unpack(ResultsPicture p, uint16_t to)
-{
-    results_picture_unpack(p, fx_ram + to, UNPACK_ROOM);
-}
-
 /* A panel: the picture unpacked to the unpack area, its $440 bytes copied
    into the map buffer, then the name's digits. */
 static void panel(ResultsPicture p)
 {
     unsigned i;
 
-    picture_unpack(p, FX_UNPACK_AREA);
+    results_picture_unpack(p, unpack_buffer, UNPACK_ROOM);
     for (i = 0; i < 0x440; i++)
-        map_byte_set((uint16_t)i, fx_ram[FX_UNPACK_AREA + i]);
+        map_byte_set((uint16_t)i, unpack_buffer[i]);
     CarSettingsDigits();
 }
 
@@ -251,10 +243,10 @@ static void ResultsPanelRace(void)
     step_next();
 }
 
-/* @routine 07:CC83 ResultsPicture4000: picture $18:C770 to $70:4000. */
+/* @routine 07:CC83 ResultsPicture4000: picture $18:C770, unpacked to results_picture. */
 static void ResultsPictureLoad(void)
 {
-    picture_unpack(RESULTS_OVERLAY, FX_RESULTS_PICTURE);
+    results_picture_unpack(RESULTS_OVERLAY, results_picture, sizeof results_picture);
     step_next();
     g.overlay_state = 0;
 }
@@ -840,9 +832,9 @@ void ChampionshipStagePicture(void)
 
     g.race_again = 0;
     palettes.tile_cycle = 0;
-    picture_unpack(RESULTS_PANEL_MENU, FX_UNPACK_AREA);
+    results_picture_unpack(RESULTS_PANEL_MENU, unpack_buffer, UNPACK_ROOM);
     for (i = 0; i < 0x440; i++)
-        map_byte_set((uint16_t)i, fx_ram[FX_UNPACK_AREA + i]);
+        map_byte_set((uint16_t)i, unpack_buffer[i]);
     CarSettingsDigits();
     step_next();
     g.line_effects.results_bg1_off = 1;     /* bit 1 on, bits 2 and 3 (the sky) off */

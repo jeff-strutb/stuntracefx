@@ -223,7 +223,7 @@ void race_car_picture_write(const uint8_t *picture)
  * @routine 7F:0B56 CoursePictureToVram
  * @routine 7F:0BCE VramWriteRowFromGsuRam
  * WHAT IT DOES: Four 64-word rows of the course's picture, as unpacked at
- * FX_UNPACK_AREA, to the sprites' characters $48, $58, $4C and $5C (four
+ * unpack_buffer, to the sprites' characters $48, $58, $4C and $5C (four
  * each), from the place the course's entry gives
  * (menu_course_picture_place). The race's art load and the two-player
  * course screen both call it.
@@ -236,7 +236,7 @@ void race_course_picture_write(void)
     int i;
 
     for (i = 0; i < 4; i++, at = (uint16_t)(at + 0x0200))
-        race_art_write(to[i], fx_ram + FX_UNPACK_AREA + at, 0x80);
+        race_art_write(to[i], unpack_buffer + at, 0x80);
 }
 
 /* two players: the half's 3D characters (0 the top, 1 the bottom), from the
@@ -285,19 +285,21 @@ void race_backdrop_two_write(int page, const uint16_t *words)
 
 /* ---- one unpacked block to the art or a map ---- */
 
-/* the chip's RAM from the unpack area on */
-enum { UNPACK_ROOM = 0xC000 };
+_Alignas(4) uint8_t unpack_buffer[UNPACK_ROOM];
+uint8_t results_picture[0x2000];
 
-/* A block unpacked to the chip RAM's $3000; the length its transfer record
-   gives (where the original sent it is each caller's named destination). */
+static uint16_t unpack_word(unsigned at) { return (uint16_t)(unpack_buffer[at] | unpack_buffer[at + 1] << 8); }
+
+/* A block unpacked; the length its transfer record gives (where the original
+   sent it is each caller's named destination). */
 static uint32_t unpacked(VideoBlock block)
 {
-    return video_block_unpack(block, fx_ram + FX_UNPACK_AREA, UNPACK_ROOM);
+    return video_block_unpack(block, unpack_buffer, UNPACK_ROOM);
 }
 
 static uint32_t course_unpacked(CourseBlock block)
 {
-    return course_block_unpack(g.course, block, fx_ram + FX_UNPACK_AREA, UNPACK_ROOM);
+    return course_block_unpack(g.course, block, unpack_buffer, UNPACK_ROOM);
 }
 
 /* The one-player frame's art by character: its frame and HUD from FRAME_HUD,
@@ -343,7 +345,7 @@ static void picture_rows(uint16_t *out, uint16_t base)
     int i;
 
     for (i = 0; i < 192; i++)
-        out[i] = (uint16_t)(fx16((uint16_t)(FX_UNPACK_AREA + i * 2)) + base);
+        out[i] = (uint16_t)(unpack_word((unsigned)i * 2) + base);
 }
 
 /* The two panels of frame, gradient and picture rows. */
@@ -373,8 +375,6 @@ void VideoRegsReset(void)
     g.results_page_shown = 0;           /* BG2 on the race's hills again */
     g.results_car.shown = g.results_arrows.shown = 0;
     g.results_name_shown = g.results_word_shown = g.results_cars_shown = 0;
-    fx_work.screen_start = FX_PICTURE_0;
-    g.screen_start = FX_PICTURE_0;
 }
 
 /* The maps of the course: rows copied out of the unpacked picture, with the priority bit. */
@@ -387,7 +387,7 @@ static void course_map_rows(int which)
     for (x = 0; x < 0x800; x = (uint16_t)(x + 0x40))
         for (n = 0; n < 5; n++)
             for (r = 0; r < 32; r++) {
-                backdrop_map(which)[y] = (uint16_t)(fx16((uint16_t)(FX_UNPACK_AREA + src[n] + x + 2 * r)) | 0x2000);
+                backdrop_map(which)[y] = (uint16_t)(unpack_word((unsigned)(src[n] + x + 2 * r)) | 0x2000);
                 y++;
             }
     }
@@ -398,10 +398,10 @@ static void hud_art_mode0(void)
     uint8_t row[0x100];
     int i;
 
-    race_frame_art_write(FRAME_HUD, fx_ram + FX_UNPACK_AREA, unpacked(VIDEO_BLOCK_HUD_FRAME_SPEED));
+    race_frame_art_write(FRAME_HUD, unpack_buffer, unpacked(VIDEO_BLOCK_HUD_FRAME_SPEED));
     unpacked(VIDEO_BLOCK_HUD_CARS);
     for (i = 0; i < 0x100; i++)
-        row[i] = fx_ram[FX_UNPACK_AREA + k + (uint16_t)i];
+        row[i] = unpack_buffer[k + i];
     race_frame_art_write(FRAME_HUD_CAR, row, 0x100);
     unpacked(VIDEO_BLOCK_AFTER_SPEED);
 }
@@ -426,22 +426,22 @@ static void race_screen_layers(void);
 static void two_player_art(void)
 {
     course_unpacked(COURSE_BACKDROP_ART);
-    race_art_write(RACE_ART_TWO_BACKDROP + 0x0C0, fx_ram + FX_UNPACK_AREA, 0x1800);
+    race_art_write(RACE_ART_TWO_BACKDROP + 0x0C0, unpack_buffer, 0x1800);
     course_unpacked(COURSE_BACKDROP_MAP);
-    race_backdrop_two_pages_write(0, (const uint16_t *)(const void *)(fx_ram + FX_UNPACK_AREA), 4);
+    race_backdrop_two_pages_write(0, (const uint16_t *)(const void *)unpack_buffer, 4);
     unpacked(VIDEO_BLOCK_SPLIT_FRAME_ART);
-    race_frame_two_art_write(RACE_FRAME_TWO_FRAME, fx_ram + FX_UNPACK_AREA, 0x600);
+    race_frame_two_art_write(RACE_FRAME_TWO_FRAME, unpack_buffer, 0x600);
     unpacked(VIDEO_BLOCK_SPLIT_FRAME_MAP);
-    race_frame_map_two_write((const uint16_t *)(const void *)(fx_ram + FX_UNPACK_AREA));
+    race_frame_map_two_write((const uint16_t *)(const void *)unpack_buffer);
 }
 
 void RaceVideoSetup(void)
 {
     VideoRegsReset();
-    g.fx_screen_mode = 3;
+    g.sixteen_colours = 0;
     clear_all();
     SoundIndicesFromHandlers();
-    race_art_write(RACE_ART_SPRITES, fx_ram + FX_UNPACK_AREA, unpacked(VIDEO_BLOCK_SPRITE_ART));
+    race_art_write(RACE_ART_SPRITES, unpack_buffer, unpacked(VIDEO_BLOCK_SPRITE_ART));
     PaletteCourseLoad(g.course);
     CgramDmaAll();
     GradientBuildColours(g.course);
@@ -451,37 +451,37 @@ void RaceVideoSetup(void)
            in a half's 3D place (split_picture) is this, a blank picture */
         memset((uint8_t *)bank7f_words + 0x800, 0, 0x2001);
         unpacked(VIDEO_BLOCK_SPLIT_PANEL_MAP);
-        race_panel_map_write((const uint16_t *)(const void *)(fx_ram + FX_UNPACK_AREA));
-        memcpy(backdrop_map(0), fx_ram + FX_UNPACK_AREA, 0x800);
+        race_panel_map_write((const uint16_t *)(const void *)unpack_buffer);
+        memcpy(backdrop_map(0), unpack_buffer, 0x800);
         unpacked(VIDEO_BLOCK_SPLIT_SPRITE_ART);
-        race_art_write(RACE_ART_SPRITES + 0x1C0, fx_ram + FX_UNPACK_AREA, 0x800);
-        race_art_write(RACE_ART_SPRITES + 0x060, fx_ram + FX_UNPACK_AREA + 0x600, 0x400);
+        race_art_write(RACE_ART_SPRITES + 0x1C0, unpack_buffer, 0x800);
+        race_art_write(RACE_ART_SPRITES + 0x060, unpack_buffer + 0x600, 0x400);
         race_screen_layers();
         return;
     }
     /* the course's backdrop art: BG2's characters $C0 on (with one player
        BG2's start is the sprites') */
-    race_art_write(RACE_ART_SPRITES + 0x0C0, fx_ram + FX_UNPACK_AREA, course_unpacked(COURSE_BACKDROP_ART));
+    race_art_write(RACE_ART_SPRITES + 0x0C0, unpack_buffer, course_unpacked(COURSE_BACKDROP_ART));
     if (course_block_present(g.course, COURSE_BACKDROP_ART_2))
-        race_art_write(RACE_ART_SPRITES + 0x140, fx_ram + FX_UNPACK_AREA, course_unpacked(COURSE_BACKDROP_ART_2));
-    race_art_write(RACE_ART_SPRITES + 0x040, fx_ram + FX_UNPACK_AREA, unpacked(VIDEO_BLOCK_SHARED_ART));
+        race_art_write(RACE_ART_SPRITES + 0x140, unpack_buffer, course_unpacked(COURSE_BACKDROP_ART_2));
+    race_art_write(RACE_ART_SPRITES + 0x040, unpack_buffer, unpacked(VIDEO_BLOCK_SHARED_ART));
     unpacked(VIDEO_BLOCK_COURSE_PICTURES);
     race_course_picture_write();
     switch (g.hud_mode) {
     case 1:
         if (!g.hud_blank) {
-            race_frame_art_write(FRAME_HUD, fx_ram + FX_UNPACK_AREA, unpacked(VIDEO_BLOCK_HUD_FRAME_STUNT));
+            race_frame_art_write(FRAME_HUD, unpack_buffer, unpacked(VIDEO_BLOCK_HUD_FRAME_STUNT));
             unpacked(VIDEO_BLOCK_HUD_PIECES);
-            race_frame_art_write(FRAME_HUD_PIECES, fx_ram + FX_UNPACK_AREA, 0x180);
+            race_frame_art_write(FRAME_HUD_PIECES, unpack_buffer, 0x180);
             unpacked(VIDEO_BLOCK_AFTER_STUNT);
             break;
         }
         /* fall through */
     case 3:
         if (!g.race_skipped) {
-            race_frame_art_write(FRAME_HUD, fx_ram + FX_UNPACK_AREA, unpacked(VIDEO_BLOCK_HUD_FRAME_STUNT));
+            race_frame_art_write(FRAME_HUD, unpack_buffer, unpacked(VIDEO_BLOCK_HUD_FRAME_STUNT));
             unpacked(VIDEO_BLOCK_HUD_PIECES);
-            race_frame_art_write(FRAME_HUD_PIECES, fx_ram + FX_UNPACK_AREA + 0x180, 0x100);
+            race_frame_art_write(FRAME_HUD_PIECES, unpack_buffer + 0x180, 0x100);
             unpacked(VIDEO_BLOCK_AFTER_ALL);
             break;
         }
@@ -1066,12 +1066,12 @@ void ResultsMapRowsUpload(void)
     stale(&results_box_stale);
 }
 
-/* The unpacked course picture ($1000 bytes at the chip RAM's $3000) kept as
+/* The unpacked course picture ($1000 bytes at the chip RAM's the unpack buffer) kept as
    both maps, $7F:93D7 and $7F:BBD7. */
 void race_course_maps_keep(void)
 {
-    memcpy(backdrop_map(0), fx_ram + FX_UNPACK_AREA, 0x1000);
-    memcpy(backdrop_map(1), fx_ram + FX_UNPACK_AREA, 0x1000);
+    memcpy(backdrop_map(0), unpack_buffer, 0x1000);
+    memcpy(backdrop_map(1), unpack_buffer, 0x1000);
 }
 
 /* The preview's half of the first map put back from the second: $800 bytes
@@ -1144,7 +1144,7 @@ uint8_t race_pictures[0x3000];          /* $7F:63D7: the three art pictures the 
 /* One character of the unpacked HUD picture to the sprites' character `to`. */
 static void hud_tile(uint16_t from, uint16_t tile, unsigned to)
 {
-    race_art_write(RACE_ART_SPRITES + to, fx_ram + (uint16_t)(from + (uint16_t)(tile << 5)), 32);
+    race_art_write(RACE_ART_SPRITES + to, unpack_buffer + (uint16_t)(from + (uint16_t)(tile << 5)), 32);
 }
 
 /* The race's sound and HUD art: tiles of the unpacked HUD picture, its big picture for the results, the race time, then the HUD's setup. */
@@ -1159,26 +1159,26 @@ void RaceHudLoad(void)
     unpacked(VIDEO_BLOCK_HUD_PICTURE);
     switch (g.hud_mode) {
     case 0:
-        hud_tile(FX_UNPACK_AREA + 0xA0, g.selection_derived[1], 0x2F);
-        hud_tile(FX_UNPACK_AREA + 0xA0, g.selection_derived[2], 0x3E);
-        hud_tile(FX_UNPACK_AREA + 0xA0, g.selection_derived[3], 0x3F);
+        hud_tile(0xA0, g.selection_derived[1], 0x2F);
+        hud_tile(0xA0, g.selection_derived[2], 0x3E);
+        hud_tile(0xA0, g.selection_derived[3], 0x3F);
         /* fall through */
     case 1:
         if (g.hud_blank)
-            race_art_write(RACE_ART_SPRITES + 0x3F, fx_ram + FX_UNPACK_AREA + 0x80, 0x20);
+            race_art_write(RACE_ART_SPRITES + 0x3F, unpack_buffer + 0x80, 0x20);
         break;
     case 2:
-        hud_tile(FX_UNPACK_AREA, g.selection_derived[1], 0x2F);
+        hud_tile(0, g.selection_derived[1], 0x2F);
         break;
     default:
-        race_art_write(RACE_ART_SPRITES + 0x3F, fx_ram + FX_UNPACK_AREA + 0x80, 0x20);
+        race_art_write(RACE_ART_SPRITES + 0x3F, unpack_buffer + 0x80, 0x20);
         break;
     }
-    hud_tile(FX_UNPACK_AREA, g.selection_derived[0], 0x2E);
-    race_art_write(RACE_ART_SPRITES + 0x0A0, fx_ram + FX_UNPACK_AREA,
-                   race_block_unpack(RACE_BLOCK_SPLIT_ART, fx_ram + FX_UNPACK_AREA, UNPACK_ROOM));
+    hud_tile(0, g.selection_derived[0], 0x2E);
+    race_art_write(RACE_ART_SPRITES + 0x0A0, unpack_buffer,
+                   race_block_unpack(RACE_BLOCK_SPLIT_ART, unpack_buffer, UNPACK_ROOM));
     unpacked(VIDEO_BLOCK_RESULTS_CARS);
-    memcpy(race_pictures, fx_ram + FX_UNPACK_AREA, sizeof race_pictures);
+    memcpy(race_pictures, unpack_buffer, sizeof race_pictures);
     SoundReset();
     RaceTimeInit();
     fx_work.course_models = course_models_word(g.course);
@@ -1991,10 +1991,24 @@ void race_two_player_list(void)
 
 /* ---- the pause screen's turning picture ---- */
 
+/* The turning picture: 96 tiles of one bit a pixel as unpacked, made the
+   four-bit tiles the sprites' art takes. */
+enum { TURN_TILES = 96 };
+static uint8_t turn_picture[TURN_TILES * 32];
+
+static void turn_picture_tiles(void)
+{
+    int t, r;
+
+    memset(turn_picture, 0, sizeof turn_picture);
+    for (t = 0; t < TURN_TILES; t++)
+        for (r = 0; r < 8; r++)
+            turn_picture[t * 32 + r * 2] = unpack_buffer[t * 8 + r];
+}
+
 /* The next picture when its delay is up: the pace by the buttons held, the
-   number back with Select, unpacked and made 4-bit by the chip into the half of
-   its RAM the other buffer is not using. It goes to the sprites' art at the
-   next vertical blank (VramUploadGsuBuffer). */
+   number back with Select, unpacked and made 4-bit. It goes to the sprites'
+   art at the next picture's update (VramUploadGsuBuffer). */
 void PictureTurnStep(void)
 {
     uint16_t held = g.pad_last[0], t = g.picture_turn_number;
@@ -2015,13 +2029,8 @@ void PictureTurnStep(void)
     }
     t = turn_picture_resolve(t);        /* an entry may name the picture to go to instead */
     g.picture_turn_number = t;
-    if (g.fx_buffer) {
-        turn_picture_unpack(t, fx_ram + FX_UNPACK_AREA, UNPACK_ROOM);
-        FxTiles2bppTo4bppLow();
-    } else {
-        turn_picture_unpack(t, fx_ram + FX_TURN_UNPACK_HIGH, UNPACK_ROOM);
-        FxTiles2bppTo4bppHigh();
-    }
+    turn_picture_unpack(t, unpack_buffer, UNPACK_ROOM);
+    turn_picture_tiles();
     g.picture_turn_pending = 0xFF;
 }
 
@@ -2030,7 +2039,7 @@ void VramUploadGsuBuffer(void)
 {
     if (!g.picture_turn_pending)
         return;
-    race_art_write(RACE_ART_SPRITES + 0x060, fx_ram + (g.fx_buffer ? FX_TURN_PICTURE_LOW : FX_TURN_PICTURE_HIGH), 0x0C00);
+    race_art_write(RACE_ART_SPRITES + 0x060, turn_picture, sizeof turn_picture);
     g.picture_turn_pending = 0;
 }
 

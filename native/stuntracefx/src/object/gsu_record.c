@@ -17,7 +17,6 @@
 
 /* a word $400 past a record, which the button sequence sets to $1000 with the
    boost (the original's +$400); what reads it is not worked out here */
-enum { CHEAT_WORD_PAST_RECORD = 0x0400 };
 #include "object/object.h"
 #include "data/fx_handlers.h"
 #include "race/race.h"
@@ -528,7 +527,6 @@ static void RecordButtonSequence(uint16_t rec, uint16_t held)
     sound_play(SND_LAP_CROSSED);
     fx_rec(rec)->flags40 |= 0x2000;
     fx_rec(rec)->boost = 0x0180;
-    fx16_set((uint16_t)(rec + CHEAT_WORD_PAST_RECORD), 0x1000);
     g.seq_count = 0;
     g.seq_stage = 0;
 }

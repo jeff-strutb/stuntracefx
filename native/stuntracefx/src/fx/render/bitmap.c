@@ -16,7 +16,7 @@ static void bitmap_draw(uint16_t x, uint16_t y, uint16_t width, uint16_t rows, c
         fx_bitmap_row(x, (uint16_t)(y + r), width, palette, at);
         last = fx_rom_read(fxs.rombr, (uint16_t)(at + width / 4 - 1));
     }
-    fx_color(palette[last >> 6 & 3]);
+    fx_pen_colour(palette[last >> 6 & 3]);
 }
 
 /* @routine 01:D4E4 FxDrawBitmap16x32: a 16 x 32 bitmap at R14 with its top left at (R4, R2), through the palette

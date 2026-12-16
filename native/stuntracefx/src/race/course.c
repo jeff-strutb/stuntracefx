@@ -924,14 +924,12 @@ void RecordsPanelTile(uint16_t offset, uint8_t tile)
 
 /* ---- the race's load and the screen's loop ---- */
 
-enum { UNPACK_ROOM = 0xC000 /* the chip's RAM from the unpack area on */ };
-
 /* @routine 03:CF42 GsuCF42ToVram (as the race calls it): a packed block of
-   the race load unpacked to the unpack area; its length. The caller sends
+   the race load unpacked; its length. The caller sends
    it to its named destination. */
 static uint32_t unpacked(RaceBlock block)
 {
-    return race_block_unpack(block, fx_ram + FX_UNPACK_AREA, UNPACK_ROOM);
+    return race_block_unpack(block, unpack_buffer, UNPACK_ROOM);
 }
 
 /* The course screen's art: the course's from character 0, the mode's from COURSE_MODE_ART. */
@@ -940,13 +938,13 @@ enum { COURSE_MODE_ART = 0x180 };
 /* the views to the course screen's map (32 entries a row), kept as both maps */
 static void views(RaceBlock in)
 {
-    race_course_screen_map_write((const uint16_t *)(const void *)(fx_ram + FX_UNPACK_AREA), unpacked(in) / 64u);
+    race_course_screen_map_write((const uint16_t *)(const void *)unpack_buffer, unpacked(in) / 64u);
     race_course_maps_keep();
 }
 
 static void mode_art(RaceBlock in)
 {
-    race_course_screen_art_write(COURSE_MODE_ART, fx_ram + FX_UNPACK_AREA, unpacked(in));
+    race_course_screen_art_write(COURSE_MODE_ART, unpack_buffer, unpacked(in));
 }
 
 /* $0E35 and $0E31 are only written: not kept. */
@@ -969,7 +967,7 @@ void RaceLoad(void)
     VideoRegsReset();
     SaveUnlocksCheck();
     RaceLoadSound();
-    g.fx_screen_mode = 0x03;
+    g.sixteen_colours = 0;
     VramNoiseTiles();
     for (i = 0; i < 256; i++)
         palettes.buffer[i] = course_palette_colour(i);
@@ -977,8 +975,8 @@ void RaceLoad(void)
     course_pieces_hide();
     VideoRegsReset();
     RaceVarsReset();
-    race_course_screen_art_write(0, fx_ram + FX_UNPACK_AREA, unpacked(RACE_BLOCK_COURSE_ART));
-    race_art_write(RACE_ART_SPRITES, fx_ram + FX_UNPACK_AREA, unpacked(RACE_BLOCK_SHARED_ART));
+    race_course_screen_art_write(0, unpack_buffer, unpacked(RACE_BLOCK_COURSE_ART));
+    race_art_write(RACE_ART_SPRITES, unpack_buffer, unpacked(RACE_BLOCK_SHARED_ART));
     /* by the mode (the original's table of handlers at $03:F1B2) */
     switch (g.hud_mode) {
     case 0:                             /* Speed Trax */
@@ -1043,13 +1041,13 @@ void CourseScreenRasterBlank(void)
 {
     RaceCourseUpload();
     if (g.fx_buffer) {
-        /* $0D7F: the loop drew the static (NoiseFillWithRamp) and it goes up now.
+        /* $0D7F: the loop drew the static (FxNoiseFill) and it goes up now.
            It is drawn here, the frame the original shows it; only the
            static's programs read its seed ($70:021C). */
         g.fx_buffer = 0;
         fx_draw_begin(0);
         fx_op_clear();
-        NoiseFillWithRamp();
+        FxNoiseFill();
         fx_draw_flush();
     }
     pic.brightness = g.fade_level & 0x0F;

@@ -133,7 +133,7 @@ static void draw_kept(float (*p)[2], int n)
             tri[m].u = tri[m].v = 0;
         }
     }
-    fx_draw_flat(tri, (uint32_t)m, fxs.colr);
+    fx_draw_flat(tri, (uint32_t)m, fx_pen.colour);
 }
 
 /* a streak from (x0, y0) to (x1, y1), picture pixels, RAIN_WIDE of the

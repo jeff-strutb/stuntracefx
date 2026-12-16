@@ -277,6 +277,23 @@ _Static_assert(sizeof(FxDrawRecord) == 30, "a draw record is 30 bytes");
 #define FX_DRAW_RECORDS_AT 0x0AAA                /* the first draw record's handle */
 #define FX_DRAW_RECORDS 49
 
+/* The race's far objects (fx/fx_far.h), which the draw list writes and the frame program takes once: each a draw
+   record as the near ones, its place from the view in 32 bits (X, Y, Z) and whether its depth key is lifted by
+   $1F40, as the near record's. `view` is the view's place in the world the records are from, which the ground's
+   surface is placed by. */
+#define FX_FAR_MAX 1024
+typedef struct {
+    FxDrawRecord draw;
+    int32_t place[3];
+    uint8_t lift;
+} FxFarRecord;
+typedef struct {
+    unsigned count;
+    uint16_t view[3];
+    FxFarRecord record[FX_FAR_MAX];
+} FxFarList;
+extern FxFarList fx_far_list;
+
 /*
  * The record pools: the original's first-fit allocator over the chip's RAM from $1098 (the first pool, $CD8 bytes)
  * and $1D70 (the second, $5BE), kept here in native storage. A record or contact is still named by its handle, the
@@ -284,7 +301,7 @@ _Static_assert(sizeof(FxDrawRecord) == 30, "a draw record is 30 bytes");
  * link the same numbers; each block's header (its chain link and size) is kept by its place, and each record or
  * contact taken has an entry of the arrays, found from its place. A record's fields past the size its kind takes
  * are its own (zero from its taking), where the original's were the next block's bytes. A handle outside the pools
- * reaches the chip's RAM as before.
+ * names entry 0, as a place with none does.
  */
 #define FX_POOL_FIRST 0x1098                    /* the first pool: its first block, where its chain starts */
 #define FX_POOL_SECOND 0x1D70
@@ -313,37 +330,36 @@ static inline int fx_pool_place(uint16_t h)
     return p < FX_POOL_END - FX_POOL_FIRST && !(h & 1) ? p >> 1 : -1;
 }
 
-static inline FxRecord *fx_pool_rec(FxPool *pool, uint16_t h, uint8_t *work, uint8_t *ram)
+static inline FxRecord *fx_pool_rec(FxPool *pool, uint16_t h)
 {
     int p = fx_pool_place(h);
 
-    return p >= 0 ? &pool->record[pool->record_at[p]] : (FxRecord *)(void *)fx_place_in(work, ram, h);
+    return &pool->record[p >= 0 ? pool->record_at[p] : 0];
 }
 
-static inline FxContact *fx_pool_contact(FxPool *pool, uint16_t h, uint8_t *work, uint8_t *ram)
+static inline FxContact *fx_pool_contact(FxPool *pool, uint16_t h)
 {
     int p = fx_pool_place(h);
 
-    return p >= 0 ? &pool->contact[pool->contact_at[p]] : (FxContact *)(void *)fx_place_in(work, ram, h);
+    return &pool->contact[p >= 0 ? pool->contact_at[p] : 0];
 }
 
 #ifdef FX_CHECK_RECORDS
 void fx_check_record(uint16_t h, const char *file, int line);
-#define fx_rec(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_rec(&fx_pool, (uint16_t)(h), (uint8_t *)(void *)&fx_work, fx_ram))
-#define fx_contact(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_contact(&fx_pool, (uint16_t)(h), (uint8_t *)(void *)&fx_work, fx_ram))
+#define fx_rec(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_rec(&fx_pool, (uint16_t)(h)))
+#define fx_contact(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_contact(&fx_pool, (uint16_t)(h)))
 #else
 /* the record or contact whose handle is h */
-static inline FxRecord *fx_rec(uint16_t h) { return fx_pool_rec(&fx_pool, h, (uint8_t *)(void *)&fx_work, fx_ram); }
-static inline FxContact *fx_contact(uint16_t h) { return fx_pool_contact(&fx_pool, h, (uint8_t *)(void *)&fx_work, fx_ram); }
+static inline FxRecord *fx_rec(uint16_t h) { return fx_pool_rec(&fx_pool, h); }
+static inline FxContact *fx_contact(uint16_t h) { return fx_pool_contact(&fx_pool, h); }
 #endif
 
 
 /*
  * The chip's working words by name (PLAN.md, stage 5, "The Super FX state", step 3): the words the main CPU and the
  * chip exchange (the view, the vectors, the matrices, the program arguments) and the race's state the physics keeps
- * from step to step ($1080-$2B95), as fields: the struct fx_work, apart from the chip's RAM (fx_ram keeps the
- * pictures and the unpack area). The fields keep the original's order and places ($xxxx in the comments), so the
- * few places still named by number (FX_AT, fx_place) and the draw records' handles find the same field. The
+ * from step to step ($1080-$2B95), as fields: the struct fx_work. The fields keep the original's order and places ($xxxx in the comments), so the
+ * few places still named by number (FX_AT) and the draw records' handles find the same field. The
  * renderer's scratch in $0000-$03FF is here too, under the names its code gives it.
  */
 typedef struct __attribute__((may_alias)) FxWork {
@@ -355,10 +371,10 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t model_at;                      /* $001A: the model's next command in the cartridge */
     uint16_t model_bank;                    /* $001C: the cartridge bank the model is in */
     uint16_t points_out;                    /* $001E: the next turned point (fx_model_vertex) */
-    uint16_t angles[3];                     /* $0020-$0024: the angles a matrix is made from (FXIN_ANGLES): x, y, z */
-    uint16_t turned[3];                     /* $0026-$002A: a vector turned by the view (FXIN_ROTATED), the view's offset for the particles */
-    uint16_t vector_y;                      /* $002C: a vector's y (FXIN_VECTOR_Y), a new car's y */
-    uint16_t vector_z;                      /* $002E: its z (FXIN_VECTOR_Z), a new car's z */
+    uint16_t angles[3];                     /* $0020-$0024: the angles a matrix is made from: x, y, z */
+    uint16_t turned[3];                     /* $0026-$002A: a vector turned by the view, the view's offset for the particles */
+    uint16_t vector_y;                      /* $002C: a vector's y, a new car's y */
+    uint16_t vector_z;                      /* $002E: its z, a new car's z */
     uint16_t model_scale;                   /* $0030: the model's scale */
     uint16_t detail_level;                  /* $0032: the model's detail level, the points' count */
     uint16_t view_centre_x;                 /* $0034 */
@@ -369,7 +385,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t view_bottom;
     union {
         uint16_t vertex_count;              /* $0040: the polygon's vertices */
-        uint16_t angle_result;              /* the angle FxAngleOf gives the main CPU (FXIN_ANGLE_RESULT) */
+        uint16_t angle_result;              /* the angle FxAngleOf gives the main CPU */
     };
     uint16_t face_word;                     /* $0042: the face's word: untextured, its sign, a sprite seen */
     uint16_t part_word;                     /* $0044: the model part's word */
@@ -389,7 +405,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t clip_in;                       /* $0060: the clipper's vertex list in */
     uint16_t clip_out;                      /* $0062: and out */
     uint8_t pad_0064[0x0004];
-    uint16_t vector_x;                      /* $0068: a vector's x (FXIN_VECTOR_X), a new car's x */
+    uint16_t vector_x;                      /* $0068: a vector's x, a new car's x */
     uint16_t vector_b_x;                    /* $006A: a second vector's x (a normal, a corner) */
     uint8_t pad_006C[0x0002];
     uint16_t right_slope;                   /* $006E-$0088: the edges' steps across the polygon */
@@ -473,7 +489,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t sprite_x;                      /* $01D2, $01D4 */
     uint16_t sprite_y;
     uint8_t pad_01D6[0x0044];
-    uint16_t screen_start;                  /* $021A: the picture buffer drawn into */
+    uint8_t pad_021A[0x0002];
     uint8_t pad_021C[0x0020];
     uint16_t draw_list;                     /* $023C: the first draw record by depth */
     uint8_t pad_023E[0x0102];
@@ -661,9 +677,9 @@ static inline FxDrawRecord *fx_draw_record(uint16_t h)
     return &none;
 }
 
-/* The Super FX's state kept whole and put back (fx_tween.c's steps, the far and ground passes): its RAM and pools */
+/* The Super FX's state kept whole and put back (fx_tween.c's steps): the far objects, the pools and the working words */
 typedef struct {
-    _Alignas(16) uint8_t ram[0x20000];
+    FxFarList far_list;
     FxPool pool;
     FxWork work;
 } FxSaved;
@@ -671,7 +687,7 @@ void fx_save(FxSaved *s);
 void fx_restore(const FxSaved *s);
 static inline const FxRecord *fx_saved_rec(const FxSaved *s, uint16_t h)
 {
-    return fx_pool_rec((FxPool *)(void *)&s->pool, h, (uint8_t *)(void *)&s->work, (uint8_t *)(void *)s->ram);
+    return fx_pool_rec((FxPool *)(void *)&s->pool, h);
 }
 
 /* the handle of draw record i */
@@ -931,7 +947,6 @@ void FxRotateXZByte(uint16_t point_x, uint16_t angle, uint16_t point_z);
 void FxRowsCopyProgram(void);
 void FxScaleFromTable14(void);
 void FxScaleFromTable14Pull(void);
-void FxScreenClear(void);
 void FxSortObjectsProgram(void);
 FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record);
 void FxSprite32Program(void);
@@ -953,8 +968,6 @@ void FxText3DRowEndNop(uint16_t screen_row, uint16_t font_row, uint16_t row_accu
 void FxTextDraw(void);
 void FxTextNotice(void);
 void FxTextProgram(void);
-void FxTiles2bppTo4bppHigh(void);
-void FxTiles2bppTo4bppLow(void);
 void FxTimersProgram(void);
 FxTrafficSidesResult FxTrafficSides(uint16_t entry_scratch_b, uint16_t car_record);
 FxUnpackBitsResult FxUnpackBits(uint16_t bit_buffer_hi, uint16_t bit_buffer_lo, uint16_t loop_addr, uint16_t count, uint16_t rom_at);

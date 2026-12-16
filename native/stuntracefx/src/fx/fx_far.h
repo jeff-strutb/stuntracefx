@@ -1,35 +1,13 @@
 /*
  * fx_far.h: the race's view distance (plan stage 10): the objects past the
- * block of map cells the trigger list names, handed to the chip in its
- * RAM's second 64 KB by the draw list (object/draw_list.c) and drawn by
- * fx/fx_far.c before the near list, farthest first.
+ * block of map cells the trigger list names, put in fx_far_list (fx.h) by
+ * the draw list (object/draw_list.c) and drawn by fx/fx_far.c before the
+ * near list, farthest first.
  */
 #ifndef STUNTRACEFX_FX_FAR_H
 #define STUNTRACEFX_FX_FAR_H
 
 #include <stdint.h>
-
-/* The far records at $1:0000 of the chip's RAM: the count, then each a
-   draw record as the near ones at $0AAA (30 bytes), its place from the
-   view in 32 bits (X, Y, Z at +FX_FAR_PLACE, 4 bytes each, low first) and
-   whether its depth key is lifted by $1F40 (+FX_FAR_LIFT), as the near
-   record's; +FX_FAR_PARKED 1: a parked tyre of a car in the near list,
-   drawn among the near objects by depth, not behind them (its car's
-   child, which ObjectChildFollow hides). The frame program takes them
-   once: the count is cleared.
-   Beside them the view's place in the world the records are from (X, Y,
-   Z words at FX_FAR_VIEW), which the ground's surface is placed by. */
-enum {
-    FX_FAR_BANK = 0x10000,
-    FX_FAR_COUNT = 0x0000,
-    FX_FAR_VIEW = 0x0002,
-    FX_FAR_RECORDS = 0x0100,
-    FX_FAR_SIZE = 0x30,
-    FX_FAR_PLACE = 0x20,
-    FX_FAR_LIFT = 0x2C,
-    FX_FAR_PARKED = 0x2D,
-    FX_FAR_MAX = 1024
-};
 
 /* The frame program's far objects in view, after the screen is cleared
    (render/frame.c): turned to the view, kept for fx_far_parked. */

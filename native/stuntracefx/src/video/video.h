@@ -17,6 +17,12 @@
 #include "video/art.h"
 #include "system/state.h"
 
+/* Where a packed block is unpacked before it goes to its art, map or table. */
+enum { UNPACK_ROOM = 0xC000 };
+extern uint8_t unpack_buffer[UNPACK_ROOM];
+/* The results' big picture, unpacked and kept until the screen takes it. */
+extern uint8_t results_picture[0x2000];
+
 /* The per-line effects all set at once, as a store of the whole of $0D45 set them. */
 static inline void line_effects_set(int results_bg1_off, int course_wipe, int course_scroll, int sky, int window_bands, int fixed_bands)
 {
@@ -127,7 +133,7 @@ void race_panel_map_write(const uint16_t *words);  /* two players: the panel's m
 /* the results screens' pictures, by what they hold (the art the sprites draw from) */
 void race_results_picture_write(const uint8_t *picture); /* the big picture, $A00 bytes: 5 rows of 16 characters */
 void race_car_picture_write(const uint8_t *picture);     /* the car's picture, $C00 bytes */
-void race_course_picture_write(void);   /* the course's picture, unpacked at FX_UNPACK_AREA: its four rows to the sprites' art */
+void race_course_picture_write(void);   /* the course's picture, unpacked in unpack_buffer: its four rows to the sprites' art */
 void race_half_characters_write(int half, const uint8_t *characters); /* two players: a half's 3D characters, $1680 bytes, for the quit menu */
 void race_frame_map_two_write(const uint16_t *words);
 void race_two_player_list(void);

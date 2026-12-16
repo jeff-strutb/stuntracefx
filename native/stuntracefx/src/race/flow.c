@@ -210,7 +210,7 @@ static void split_upload(void)
         CgramUploadAll();
         break;
     case 0x04:
-        race_results_picture_write(fx_ram + FX_RESULTS_PICTURE);
+        race_results_picture_write(results_picture);
         g.split_stage = 0x00;
         break;
     case 0x0A:
@@ -837,7 +837,7 @@ static int demo_step(void)
    ended it, -1 when it ran out. */
 static void demo_start(uint16_t offset)
 {
-    g.fx_screen_mode = 1;
+    g.sixteen_colours = 1;
     demo_setup(offset);
     flow.pace_count = 0;
     flow.wait = WAIT_NONE;

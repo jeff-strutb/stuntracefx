@@ -129,13 +129,11 @@ void RaceFrameStep(int step_only)
  */
 void RaceStart(void)
 {
-    g.fx_screen_mode = 3;
+    g.sixteen_colours = 0;
     g.split_screen = 0;
     fx_work.shade_base = FX_SHADE_BASE_RACE;
     ObjectPoolInit();
     ViewDefaults();
-    fx_work.screen_start = FX_PICTURE_0;
-    g.screen_start = FX_PICTURE_0;
     fx_work.screen_clear = 2;
     fx_work.not_menu = 0;
     FxInit();
@@ -146,7 +144,6 @@ void RaceStart(void)
     RaceFrameStep(1);
     cameras[0].object = g.demo_cars[0];
     g.picture_uploaded = 1;
-    memset(&fx_ram[FX_PICTURE_0], 0, FX_PICTURE_0_CLEARED_END - FX_PICTURE_0);
 }
 
 /* The camera a car's links lead to: the object two links on names one. */
@@ -504,8 +501,6 @@ void RaceVarsReset(void)
     g.fade_level = 0;
     g.clock_step = 0x0166;
     g.fx_buffer = 0;
-    fx_work.screen_start = FX_PICTURE_0;
-    g.screen_start = FX_PICTURE_0;
     g.clock_fraction = 0;
     g.clock_seconds = 0;
     g.clock_minutes = 0;

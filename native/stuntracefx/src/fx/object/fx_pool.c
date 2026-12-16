@@ -18,20 +18,20 @@
 
 FxPool fx_pool;
 
-/* a block's header words by its place; a place outside the pools (never one the chains reach) its RAM words */
-static uint16_t *pool_link(uint16_t block)
+/* a block's header words by its place; a place outside the pools (never one the chains reach) a word of nothing */
+static uint16_t *pool_word(uint16_t *words, uint16_t block)
 {
+    static uint16_t none;
     int p = fx_pool_place(block);
 
-    return p >= 0 ? &fx_pool.link[p] : (uint16_t *)(void *)fx_place(block & ~1);
+    if (p >= 0)
+        return &words[p];
+    none = 0;
+    return &none;
 }
 
-static uint16_t *pool_size(uint16_t block)
-{
-    int p = fx_pool_place(block);
-
-    return p >= 0 ? &fx_pool.size[p] : (uint16_t *)(void *)fx_place((uint16_t)(block + 2) & ~1);
-}
+static uint16_t *pool_link(uint16_t block) { return pool_word(fx_pool.link, block); }
+static uint16_t *pool_size(uint16_t block) { return pool_word(fx_pool.size, block); }
 
 /* an entry for a record or contact taken at a place: the first not in use, cleared; entry 0 when all are */
 static uint8_t pool_entry(uint8_t *used, int n)
@@ -62,14 +62,14 @@ void fx_pool_clear(void)
 
 void fx_save(FxSaved *s)
 {
-    memcpy(s->ram, fx_ram, sizeof s->ram);
+    s->far_list = fx_far_list;
     s->pool = fx_pool;
     s->work = fx_work;
 }
 
 void fx_restore(const FxSaved *s)
 {
-    memcpy(fx_ram, s->ram, sizeof s->ram);
+    fx_far_list = s->far_list;
     fx_pool = s->pool;
     fx_work = s->work;
 }
