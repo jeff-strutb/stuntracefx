@@ -1974,7 +1974,9 @@ static void two_full_boxes(nshvc_draw_list list)
             screen_two_box(p, b, &x, &y, &w, &h);
             image_quad_scaled(list, two_box_image[p], x, y, w, h, sx, sy, sw, sh, 0, 0);
         }
-        for (i = 0; i < n; i++) {
+        /* the readouts come last sprite first; in the boxes the first sprite goes under the later ones, as the
+           boxes always drew them (the damage bar's first cell over its marker at the start) */
+        for (i = n - 1; i >= 0; i--) {
             const HudGlyph *o = &glyphs[i];
             int size = o->size * 8, rx, ry, cx, cy;
 
