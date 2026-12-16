@@ -35,11 +35,6 @@ FxDrawBitmap8x16Result FxDrawBitmap8x16(uint16_t row_y, uint16_t left_x, uint16_
 }
 
 /* @routine 01:D652 FxDrawBitmap120x48 */
-void FxDrawBitmap120x48(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, uint16_t rom_at)
-{
-    bitmap_draw(left_x, row_y, 120, 48, palette_ptr, rom_at);
-}
-
 /* @routine 01:DCD6 FxDrawBitmap120x24 */
 FxDrawBitmap120x24Result FxDrawBitmap120x24(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, uint16_t rom_at)
 {

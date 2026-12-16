@@ -402,7 +402,6 @@ FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_reco
 /* a car following the course: moved from fx/dispatch.c, where the generator put the routine it could not tag */
 FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t entry_scratch_b, uint16_t segment_scratch_a, uint16_t car_record, uint16_t segment_scratch_b, uint16_t *stack, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     uint16_t y;
     uint16_t old;
     uint16_t list;
@@ -472,10 +471,9 @@ FxCarFollowCourseResult FxCarFollowCourse(uint16_t entry_scratch_a, uint16_t ent
         } else {
             fx_rec(car_record)->flags1c = (uint16_t)(flags1c_3 & ~0x0010);
             { FxCarPoseResult r_ = FxCarPose(car_record, stack); last_change_low_2 = r_.last_change_low; last_change_high_2 = r_.last_change_high; segment_scratch_a = r_.pose_aux; segment_scratch_b = r_.last_part_ptr; rom_at_4 = r_.rom_at; };
-            { FxCarVelocityFromSegmentResult r_ = FxCarVelocityFromSegment(last_change_low_2, last_change_high_2, segment_scratch_a, car_record, segment_scratch_b, stack, rom_at_4); up_ = r_.up; course_followed_2 = r_.course_followed; entry_scratch_a = r_.result_speed; entry_scratch_b = r_.segment_entry_ptr; rom_at = r_.rom_at_out; };
-            if (up_) {                       /* it returned past us */
-                return (FxCarFollowCourseResult){course_followed_2, entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b, rom_at, up_ == 1 ? 0 : up_ - 1};
-            }
+            { FxCarVelocityFromSegmentResult r_ = FxCarVelocityFromSegment(last_change_low_2, last_change_high_2, segment_scratch_a, car_record, segment_scratch_b, stack, rom_at_4); course_followed_2 = r_.course_followed; entry_scratch_a = r_.result_speed; entry_scratch_b = r_.segment_entry_ptr; rom_at = r_.rom_at_out; };
+            /* it ends the car's step: FxCarHandler returns at once */
+            return (FxCarFollowCourseResult){course_followed_2, entry_scratch_a, entry_scratch_b, segment_scratch_a, car_record, segment_scratch_b, rom_at, 1};
         }
         direction_2 = fx_rec(car_record)->direction;
         if ((4 & direction_2) == 0) {

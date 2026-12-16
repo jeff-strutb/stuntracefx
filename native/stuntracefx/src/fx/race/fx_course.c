@@ -698,6 +698,6 @@ FxCarVelocityFromSegmentResult FxCarVelocityFromSegment(uint16_t in_scratch_4, u
     } else {
     }
     fx_unspill(stack);
-    return (FxCarVelocityFromSegmentResult){course_followed_2, in_scratch_4, in_scratch_5, last_scan_value, car_record, last_scan_aux, rom_at, 2};
+    return (FxCarVelocityFromSegmentResult){course_followed_2, in_scratch_4, in_scratch_5, last_scan_value, car_record, last_scan_aux, rom_at};
 }
 

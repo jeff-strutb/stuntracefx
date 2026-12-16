@@ -608,87 +608,6 @@ FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t v
 
 
 /*
- * @routine 04:9927 FxPushAtTurned
- * WHAT IT DOES: As FxPushAt4 at the point (R1, R2, R3) turned by the
- * matrix at $00E4 first (left at $26F6/$26F8/$26FA).
- * HOW: The matrix rows (FMULT, ROL) as in the shared part, SM to
- * $26F6-$26FA, LM back into R1-R3, then a jump to FxPushAt4. Nothing
- * calls it.
- * Entry: as FxPushAt4. Exit: as FxPushAt4.
- */
-void FxPushAtTurned(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t *stack)
-{
-    uint16_t me_z;
-    uint16_t haze_x8;
-    uint16_t point_x_2;
-    uint32_t x_m0_prod;
-    uint32_t x_m1_prod;
-    uint32_t x_m2_prod;
-    uint32_t y_m3_prod;
-    uint32_t y_m4_prod;
-    uint32_t y_m5_prod;
-    uint32_t z_m6_prod;
-    uint32_t z_m7_prod;
-    uint32_t z_m8_prod;
-    uint16_t object_matrix_0;
-    uint16_t object_matrix_1;
-    uint16_t object_matrix_2;
-    uint16_t object_matrix_3;
-    uint16_t object_matrix_4;
-    uint16_t object_matrix_5;
-    uint16_t object_matrix_6;
-    uint16_t object_matrix_7;
-    uint16_t object_matrix_8;
-
-    object_matrix_0 = fx_work.object_matrix[0];
-    x_m0_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)object_matrix_0);
-    object_matrix_3 = fx_work.object_matrix[3];
-    y_m3_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)object_matrix_3);
-    object_matrix_6 = fx_work.object_matrix[6];
-    z_m6_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)object_matrix_6);
-    fx_work.turned_point[0] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m6_prod >> 16) << 1 | (int)(z_m6_prod >> 15 & 1)) + (uint16_t)((uint16_t)(x_m0_prod >> 16) << 1 | (int)(x_m0_prod >> 15 & 1))) + (uint16_t)((uint16_t)(y_m3_prod >> 16) << 1 | (int)(y_m3_prod >> 15 & 1)));
-    object_matrix_1 = fx_work.object_matrix[1];
-    x_m1_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)object_matrix_1);
-    object_matrix_4 = fx_work.object_matrix[4];
-    y_m4_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)object_matrix_4);
-    object_matrix_7 = fx_work.object_matrix[7];
-    z_m7_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)object_matrix_7);
-    fx_work.turned_point[1] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m7_prod >> 16) << 1 | (int)(z_m7_prod >> 15 & 1)) + (uint16_t)((uint16_t)(x_m1_prod >> 16) << 1 | (int)(x_m1_prod >> 15 & 1))) + (uint16_t)((uint16_t)(y_m4_prod >> 16) << 1 | (int)(y_m4_prod >> 15 & 1)));
-    object_matrix_2 = fx_work.object_matrix[2];
-    x_m2_prod = (uint32_t)((int32_t)(int16_t)point_x * (int16_t)object_matrix_2);
-    object_matrix_5 = fx_work.object_matrix[5];
-    y_m5_prod = (uint32_t)((int32_t)(int16_t)point_y * (int16_t)object_matrix_5);
-    object_matrix_8 = fx_work.object_matrix[8];
-    z_m8_prod = (uint32_t)((int32_t)(int16_t)point_z * (int16_t)object_matrix_8);
-    fx_work.turned_point[2] = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(z_m8_prod >> 16) << 1 | (int)(z_m8_prod >> 15 & 1)) + (uint16_t)((uint16_t)(x_m2_prod >> 16) << 1 | (int)(x_m2_prod >> 15 & 1))) + (uint16_t)((uint16_t)(y_m5_prod >> 16) << 1 | (int)(y_m5_prod >> 15 & 1)));
-    point_x_2 = fx_work.turned_point[0];
-    haze_x8 = fx_work.turned_point[1];
-    me_z = fx_work.turned_point[2];
-    FxPushAt4(point_x_2, haze_x8, me_z, stack); return;
-}
-
-
-/*
- * @routine 04:9985 FxPushAt4Kept
- * WHAT IT DOES: As FxPushAt4.
- * HOW: R11, R9 and R8 are pushed and pulled straight back (R11 into R11)
- * before the jump to FxPushAt4. Nothing calls it.
- * Entry: as FxPushAt4. Exit: as FxPushAt4.
- */
-void FxPushAt4Kept(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t *stack)
-{
-
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_spill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    FxPushAt4(point_x, point_y, point_z, stack); return;
-}
-
-
-/*
  * @routine 04:99A1 FxPushAt2
  * WHAT IT DOES: As FxPushAt4 with twice the world sum.
  * HOW: As FxPushAt4, one ADD per word. Not reached in the traces so far.
@@ -1384,39 +1303,6 @@ FxPushAt4TwistResult FxPushAt4Twist(uint16_t offset_x, uint16_t offset_y, uint16
     fx_work.spin[1] = (uint16_t)((uint16_t)(cross_x_x4 + cross_x_x4) + twist_base_x);
     fx_unspill(stack);
     return (FxPushAt4TwistResult){twist_base_x, place_y, model_record_2};
-}
-
-
-/*
- * @routine 04:9A65 FxSumScale
- * WHAT IT DOES: Scales the world sum by R6 as an 8.8 fraction: each word
- * becomes bits 8-23 of its product with R6.
- * HOW: LMULT per word: the high word's low byte (LOB, SWAP) ORed with the
- * low word's high byte (HIB), then three SMs. Returns with MOVE R15,R11.
- * Not reached in the traces so far.
- * Entry: R6 = the scale; R11 = return address. Exit: R1-R3 the new sum;
- * R0 = the high byte part of z, R4 its low byte part; flags from the
- * last OR; the last RAM address $2344.
- */
-void FxSumScale(uint16_t scale)
-{
-    uint16_t world_sum;
-    uint16_t world_sum_y;
-    uint16_t world_sum_z;
-    uint32_t scaled_sum_x;
-    uint32_t scaled_sum_y;
-    uint32_t scaled_sum_z;
-
-    world_sum = fx_work.world_sum[0];
-    world_sum_y = fx_work.world_sum[1];
-    world_sum_z = fx_work.world_sum[2];
-    scaled_sum_x = (uint32_t)((int32_t)(int16_t)world_sum * (int16_t)scale);
-    scaled_sum_y = (uint32_t)((int32_t)(int16_t)world_sum_y * (int16_t)scale);
-    scaled_sum_z = (uint32_t)((int32_t)(int16_t)world_sum_z * (int16_t)scale);
-    fx_work.world_sum[0] = ((uint16_t)((uint16_t)((uint16_t)(scaled_sum_x >> 16) & 0xFF) << 8 | (uint16_t)((uint16_t)(scaled_sum_x >> 16) & 0xFF) >> 8) | (uint16_t)((uint16_t)scaled_sum_x >> 8));
-    fx_work.world_sum[1] = ((uint16_t)((uint16_t)((uint16_t)(scaled_sum_y >> 16) & 0xFF) << 8 | (uint16_t)((uint16_t)(scaled_sum_y >> 16) & 0xFF) >> 8) | (uint16_t)((uint16_t)scaled_sum_y >> 8));
-    fx_work.world_sum[2] = ((uint16_t)((uint16_t)((uint16_t)(scaled_sum_z >> 16) & 0xFF) << 8 | (uint16_t)((uint16_t)(scaled_sum_z >> 16) & 0xFF) >> 8) | (uint16_t)((uint16_t)scaled_sum_z >> 8));
-    return;
 }
 
 

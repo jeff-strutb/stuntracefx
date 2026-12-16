@@ -271,43 +271,6 @@ FxCarMovePartsResult FxCarMoveParts(uint16_t entry_scratch_a, uint16_t entry_scr
 
 
 /*
- * @routine 04:A5E4 FxCarMovePartsAfterWalk
- * WHAT IT DOES: The bytes after FxCarMoveParts' jump back to its walk (a
- * NOP, then a BRA to its return): no path reaches them, since the jump
- * before them always goes. A unit start runs them so the C is judged
- * against the original.
- * HOW: NOP; BRA to 04:A602 (the return, NOP in the delay slot); the
- * return pulls R15 from the R10 stack.
- * Entry: R10 = stack, the return address the word below it. Exit: R10
- * two lower; S, Z from R10.
- */
-FxCarMovePartsAfterWalkResult FxCarMovePartsAfterWalk(uint16_t *stack)
-{
-
-    fx_unspill(stack);
-    return (FxCarMovePartsAfterWalkResult){1};
-}
-
-
-/*
- * @routine 04:A601 FxCarMovePartsAfterStill
- * WHAT IT DOES: The NOP after the still part's jump back to the walk in
- * FxCarMoveParts, which no path reaches (the jump before it always
- * goes); it runs on into the return. A unit start runs it so the C is
- * judged against the original.
- * HOW: NOP; then the return at 04:A602 pulls R15 from the R10 stack.
- * Entry: R10 = stack, the return address the word below it. Exit: R10
- * two lower; S, Z from R10.
- */
-FxCarMovePartsAfterStillResult FxCarMovePartsAfterStill(uint16_t *stack)
-{
-
-    fx_unspill(stack);
-    return (FxCarMovePartsAfterStillResult){1};
-}
-
-
-/*
  * @routine 04:B9AC FxCarPose
  * WHAT IT DOES: Sets up the matrix at $00E4 for car R8 (from its angles,
  * negated: +$26, +$24, +$28 as angles 0-2, by FxMatrixFromAngles, then

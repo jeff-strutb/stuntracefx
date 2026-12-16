@@ -482,33 +482,6 @@ void FxRecordNew424(void)
 
 
 /*
- * @routine 04:8C3B FxRecordNew426B
- * WHAT IT DOES: A program: as FxRecordNew426 with flags $20. The S-CPU
- * side is GsuRecordNew424B (object/fx_record.asm).
- * HOW: As FxRecordNew426.
- * Entry: the S-CPU starts it. Exit: (at its STOP) as FxRecordNew426; R2 =
- * $0426; R11 = $8C49.
- */
-void FxRecordNew426B(void)
-{
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
-    uint16_t record;
-
-    *stack = 0x0240;
-    record = FxPoolTake(FX_AT(pool_first), 0x0034, stack);
-    fx_work.record_arg = record;
-    if (record == 0) {
-    } else {
-        fx_rec(record)->mass = 0x0040;
-        fx_rec(record)->flags16 = 0x0020;
-        fx_rec(record)->mode = 0x0426;
-    }
-    return;
-}
-
-
-/*
  * @routine 04:8C6C FxRecordNewCamera
  * WHAT IT DOES: A program: a new $34-byte record from the first pool with
  * flags +$16 = $20 and mode +$1A = $042E, its mass left as the pool had
