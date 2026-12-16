@@ -1,13 +1,17 @@
 /*
- * bank.c: a sound memory image made into the bank the driver plays from: its
- * tables read into native tables, its samples decoded, the effects' noise
- * made. Run on the game thread when a load ends.
+ * bank.c: the bank the driver plays from, filled part by part as the sound's
+ * data is loaded: instrument records read into instruments, samples decoded,
+ * sequences placed at their positions, the effects' noise made. Run on the
+ * game thread.
  */
 #include <string.h>
 
 #include "audio/samples.h"
 #include "driver.h"
 #include "music.h"
+
+/* sequences the driver's rules look at to tell which race sounds are loaded */
+enum { COUNTDOWN_A = 0xCB10, COUNTDOWN_B = 0xEE40 };
 
 /*
  * The original's source $23 is 28 blocks at $FF00 that the driver rewrites
@@ -45,14 +49,16 @@ static const SynthSample *noise_make(uint8_t header)
 
 /* The headers the bank's sound effects use: each script sets sample $23 and
    then its header. */
-static void noise_samples_make(SoundBank *b, const uint8_t *image)
+static void noise_samples_make(SoundBank *b)
 {
     uint32_t i;
 
     memset(b->noise, 0, sizeof b->noise);
     for (i = 0; i + 3 < 0x10000; i++) {
-        if (image[i] == 0xE3 && image[i + 1] == 0x23 && image[i + 2] == 0xFD) {
-            uint8_t header = (uint8_t)(image[i + 3] & 0xFE);
+        const uint8_t *at = b->bytes + i;
+
+        if (at[0] == 0xE3 && at[1] == 0x23 && at[2] == 0xFD) {
+            uint8_t header = (uint8_t)(at[3] & 0xFE);
 
             if (!b->noise[header >> 1])
                 b->noise[header >> 1] = noise_make(header);
@@ -60,84 +66,59 @@ static void noise_samples_make(SoundBank *b, const uint8_t *image)
     }
 }
 
-/* where the tables sit in a sound memory image */
-enum {
-    INSTRUMENTS = 0x0590,       /* 6 bytes each */
-    GATES = 0x0650,
-    VELOCITIES = 0x0658,
-    EFFECTS = 0x0702,
-    SONGS = 0x07F4,
-    SAMPLE_DIRECTORY = 0x3F00,  /* start and loop, 4 bytes each */
-    FIR_SETS = 0x3FAA,
-    COUNTDOWN_A = 0xCB10,
-    POSITION_PITCH = 0xEE20,
-    POSITION_SIDES = 0xEE30,
-    COUNTDOWN_B = 0xEE40
-};
-
-/* Positions wrap at the image's end, as the sound CPU's addresses did. */
-static uint8_t byte_at(const uint8_t *image, uint32_t at) { return image[at & 0xFFFF]; }
-static uint16_t word_at(const uint8_t *image, uint32_t at)
+void bank_instruments(SoundBank *b, int first, const uint8_t *records, uint32_t size)
 {
-    return (uint16_t)(byte_at(image, at) | byte_at(image, at + 1) << 8);
+    uint32_t i;
+
+    for (i = 0; (i + 1) * 6 <= size && first + i < 256; i++) {
+        const uint8_t *r = records + i * 6;
+        Instrument *in = &b->instruments[first + i];
+
+        in->sample = r[0];
+        in->adsr1 = r[1];
+        in->adsr2 = r[2];
+        in->gain = r[3];
+        in->pitch_scale = (uint16_t)(r[4] << 8 | r[5]);
+    }
 }
 
-static void tables_read(SoundBank *b, const uint8_t *image)
+void bank_notes(SoundBank *b, const uint8_t *notes, uint32_t size)
 {
-    int i, k;
-
-    for (i = 0; i < 256; i++) {
-        uint32_t at = INSTRUMENTS + (uint32_t)i * 6;
-        Instrument *in = &b->instruments[i];
-
-        in->sample = byte_at(image, at);
-        in->adsr1 = byte_at(image, at + 1);
-        in->adsr2 = byte_at(image, at + 2);
-        in->gain = byte_at(image, at + 3);
-        in->pitch_scale = (uint16_t)(byte_at(image, at + 4) << 8 | byte_at(image, at + 5));
-        b->songs[i] = word_at(image, SONGS + (uint32_t)i * 2);
-        for (k = 0; k < 8; k++)
-            b->fir_sets[i][k] = (int8_t)byte_at(image, FIR_SETS + (uint32_t)i * 8 + k);
-    }
-    for (i = 0; i < 8; i++) {
-        b->gates[i] = image[GATES + i];
-        b->position_pitch[i] = word_at(image, POSITION_PITCH + (uint32_t)i * 2);
-    }
-    for (i = 0; i < 16; i++) {
-        b->velocities[i] = image[VELOCITIES + i];
-        b->position_sides[i][0] = image[POSITION_SIDES + i * 2];
-        b->position_sides[i][1] = image[POSITION_SIDES + i * 2 + 1];
-    }
-    for (i = 0; i < 128; i++)
-        b->effects[i] = word_at(image, EFFECTS + (uint32_t)i * 2);
-    b->countdown_a = image[COUNTDOWN_A];
-    b->countdown_b = image[COUNTDOWN_B];
+    if (size < sizeof b->gates + sizeof b->velocities)
+        return;
+    memcpy(b->gates, notes, sizeof b->gates);
+    memcpy(b->velocities, notes + sizeof b->gates, sizeof b->velocities);
 }
 
-/* A sound memory image and its samples as a bank the driver can use. */
-void music_bank_fill(SoundBank *b, const uint8_t image[0x10000])
+void bank_samples(SoundBank *b, int first, const uint8_t *directory, uint32_t directory_size,
+                  const uint8_t *samples, uint32_t size, uint16_t start)
 {
-    int e;
+    uint32_t i;
 
-    memcpy(b->bytes, image, 0x10000);
-    tables_read(b, image);
-    noise_samples_make(b, image);
-    for (e = 0; e < DRIVER_SAMPLES; e++) {
-        uint16_t start = word_at(image, (uint16_t)(SAMPLE_DIRECTORY + e * 4));
-        uint16_t loop = word_at(image, (uint16_t)(SAMPLE_DIRECTORY + e * 4 + 2));
-        uint32_t size = 0;
+    for (i = 0; (i + 1) * 4 <= directory_size && first + i < DRIVER_SAMPLES; i++) {
+        const uint8_t *entry = directory + i * 4;
+        uint16_t from = (uint16_t)(entry[0] | entry[1] << 8);
+        uint16_t loop = (uint16_t)(entry[2] | entry[3] << 8);
+        uint32_t at = (uint32_t)(from - start);
 
-        b->samples[e] = NULL;
-        if (start < 0x200)
-            continue;
-        while ((uint32_t)start + size + 9 <= 0x10000 && size < 0x10000) {
-            uint8_t header = image[(uint32_t)start + size];
-
-            size += 9;
-            if (header & 1)
-                break;
-        }
-        if (size)
-            b->samples[e] = sample_decode(image + start, size, loop >= start ? (uint32_t)(loop - start) : 0);
+        /* an entry outside the set's samples is an unused one */
+        b->samples[first + i] = from >= start && at < size
+            ? sample_decode(samples + at, size - at, loop >= from ? (uint32_t)(loop - from) : 0)
+            : NULL;
     }
+}
+
+void bank_sequences(SoundBank *b, uint16_t at, const uint8_t *data, uint32_t size)
+{
+    uint32_t i;
+
+    for (i = 0; i < size; i++)
+        b->bytes[(uint16_t)(at + i)] = data[i];
+}
+
+void bank_finish(SoundBank *b)
+{
+    b->countdown_a = b->bytes[COUNTDOWN_A];
+    b->countdown_b = b->bytes[COUNTDOWN_B];
+    noise_samples_make(b);
 }
