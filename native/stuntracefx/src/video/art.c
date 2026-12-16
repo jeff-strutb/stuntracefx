@@ -1,5 +1,5 @@
 /*
- * art.c: the game's art as images and the pictures composed from them
+ * art.c: the game's art images and the pictures composed from them
  * (art.h).
  */
 #include <stdlib.h>
@@ -34,39 +34,21 @@ static void place_write(ArtImage *a, unsigned n, const uint8_t px[64])
         a->stamp[n] = a->serial = ++writes;
 }
 
-/* the data holds 8 x 8 pieces, two bit planes by rows at a time */
-void art_decode(ArtImage *a, unsigned first, const uint8_t *data, uint32_t bytes, int bpp)
-{
-    uint32_t size = (uint32_t)bpp * 8u, i, count = bytes / size;
-
-    for (i = 0; i < count && first + i < (unsigned)a->places; i++) {
-        const uint8_t *from = data + (size_t)i * size;
-        uint8_t px[64];
-        int x, y, k;
-
-        for (y = 0; y < 8; y++)
-            for (x = 0; x < 8; x++) {
-                int bit = 7 - x, v = 0;
-
-                for (k = 0; k < bpp / 2; k++)
-                    v |= ((from[16 * k + 2 * y] >> bit) & 1) << (2 * k) | ((from[16 * k + 2 * y + 1] >> bit) & 1) << (2 * k + 1);
-                px[8 * y + x] = (uint8_t)v;
-            }
-        place_write(a, first + i, px);
-    }
-}
-
 void art_copy(ArtImage *to, unsigned first, const ArtImage *from, unsigned from_first, unsigned count)
 {
     unsigned i;
 
-    for (i = 0; i < count && first + i < (unsigned)to->places && from_first + i < (unsigned)from->places; i++) {
+    for (i = 0; i < count && first + i < (unsigned)to->places; i++) {
         unsigned n = from_first + i;
-        uint8_t px[64];
+        uint8_t px[64] = {0};
         int y;
 
-        for (y = 0; y < 8; y++)
-            memcpy(px + 8 * y, from->px + (size_t)(ART_Y(n) + y) * ART_WIDTH + ART_X(n), 8);
+        if (from) {
+            if (n >= (unsigned)from->places)
+                break;
+            for (y = 0; y < 8; y++)
+                memcpy(px + 8 * y, from->px + (size_t)(ART_Y(n) + y) * ART_WIDTH + ART_X(n), 8);
+        }
         place_write(to, first + i, px);
     }
 }

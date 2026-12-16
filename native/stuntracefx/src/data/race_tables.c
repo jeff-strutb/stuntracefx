@@ -6,7 +6,6 @@
  */
 #include "data/race_tables.h"
 #include "data/tables.h"
-#include "data/unpack.h"
 
 static DataTable
     SINE = DATA_TABLE("race/sine"),             /* 320 bytes: the sine by angle, the cosine 64 on */
@@ -39,38 +38,10 @@ static DataTable
     MESSAGES = DATA_TABLE("hud/messages"),      /* a word a message, then the messages: a length byte, then a glyph word a letter */
     SOUND_RACE_START = DATA_TABLE("sound/race_start_by_car"),
     SOUND_COURSE_SCREEN = DATA_TABLE("sound/course_screen_by_car"),
-    SOUND_FLAG = DATA_TABLE("sound/flag_by_car"),
-    TRANSFERS = DATA_TABLE("video/transfers");  /* seven bytes a block's transfer: its length at +5 */
+    SOUND_FLAG = DATA_TABLE("sound/flag_by_car");
 
 /* the place the messages' words name their first: the list's own, in bank $04 */
 enum { MESSAGES_ORIGIN = 0xDF6D };
-
-/* ---- the race load's and the results' packed pictures ---- */
-static DataTable k_blocks[] = {
-    [RACE_BLOCK_COURSE_ART] = DATA_TABLE("race/course_art"),
-    [RACE_BLOCK_SHARED_ART] = DATA_TABLE("race/shared_art"),
-    [RACE_BLOCK_SPLIT_ART] = DATA_TABLE("race/split_art"),
-    [RACE_BLOCK_VIEWS_SPEED] = DATA_TABLE("race/views_speed"),
-    [RACE_BLOCK_VIEWS_TEST_RUN] = DATA_TABLE("race/views_test_run"),
-    [RACE_BLOCK_VIEWS_BATTLE] = DATA_TABLE("race/views_battle"),
-    [RACE_BLOCK_VIEWS_STUNT] = DATA_TABLE("race/views_stunt"),
-    [RACE_BLOCK_MODE_ART_SPEED] = DATA_TABLE("race/mode_art_speed"),
-    [RACE_BLOCK_MODE_ART_BATTLE] = DATA_TABLE("race/mode_art_battle"),
-    [RACE_BLOCK_MODE_ART_STUNT] = DATA_TABLE("race/mode_art_stunt"),
-};
-/* each block's transfer record among video/transfers */
-static const uint8_t k_block_transfers[] = {
-    [RACE_BLOCK_COURSE_ART] = 6, [RACE_BLOCK_SHARED_ART] = 3, [RACE_BLOCK_SPLIT_ART] = 8,
-    [RACE_BLOCK_VIEWS_SPEED] = 13, [RACE_BLOCK_VIEWS_TEST_RUN] = 13, [RACE_BLOCK_VIEWS_BATTLE] = 13,
-    [RACE_BLOCK_VIEWS_STUNT] = 13, [RACE_BLOCK_MODE_ART_SPEED] = 7, [RACE_BLOCK_MODE_ART_BATTLE] = 7,
-    [RACE_BLOCK_MODE_ART_STUNT] = 7,
-};
-static DataTable k_results_pictures[] = {
-    [RESULTS_PANEL_RACE] = DATA_TABLE("results/panel_race"), [RESULTS_PANEL_STUNT] = DATA_TABLE("results/panel_stunt"),
-    [RESULTS_PANEL_TIMED] = DATA_TABLE("results/panel_timed"), [RESULTS_RECORDS_STUNT] = DATA_TABLE("results/records_stunt"),
-    [RESULTS_RECORDS_TIMED] = DATA_TABLE("results/records_timed"), [RESULTS_PANEL_MENU] = DATA_TABLE("results/panel_menu"),
-    [RESULTS_OVERLAY] = DATA_TABLE("results/overlay"),
-};
 
 /* the catch-up file starts with its course words, naming places in the bank from $C4D1 */
 enum { CATCH_UP_LEVELS = 48, CATCH_UP_ORIGIN = 0xC4D1 };
@@ -86,14 +57,8 @@ void race_tables_load(void)
         &FRAME_X_OFFSETS, &FRAME_TAIL_A_WIDTHS, &FRAME_TAIL_A_STEPS, &FRAME_TAIL_B_WIDTHS, &FRAME_TAIL_B_STEPS,
         &FRAME_MIDDLE_WIDTHS, &FRAME_MIDDLE_STEPS, &LAPS_TO_GO_HEIGHTS, &COUNTDOWN_SHAPES, &GLYPH_SPRITE_XS,
         &GLYPH_SPRITE_GLYPHS, &GROW_SIZES, &GROW_SCALES, &GROW_X_OFFSETS, &GROW_Y_OFFSETS, &MESSAGES,
-        &SOUND_RACE_START, &SOUND_COURSE_SCREEN, &SOUND_FLAG, &TRANSFERS,
-        &k_blocks[0], &k_blocks[1], &k_blocks[2], &k_blocks[3], &k_blocks[4], &k_blocks[5], &k_blocks[6],
-        &k_blocks[7], &k_blocks[8], &k_blocks[9],
-        &k_results_pictures[0], &k_results_pictures[1], &k_results_pictures[2], &k_results_pictures[3],
-        &k_results_pictures[4], &k_results_pictures[5], &k_results_pictures[6],
+        &SOUND_RACE_START, &SOUND_COURSE_SCREEN, &SOUND_FLAG,
     };
-    _Static_assert(sizeof k_blocks / sizeof k_blocks[0] == 10 && sizeof k_results_pictures / sizeof k_results_pictures[0] == 7,
-                   "every picture loaded");
 
     DATA_TABLES_LOAD(tables);
     /* each course's place among the catch-up pairs, from its word */
@@ -124,19 +89,6 @@ uint16_t course_zoom_box_word(uint16_t box, int i) { return data_word(&ZOOM_BOXE
 uint16_t course_zoom_target_word(uint16_t target, int i) { return data_word(&ZOOM_TARGETS, (unsigned)(target + 2 * i)); }
 uint16_t course_flash_sprite_place(uint16_t stage) { return data_word(&FLASH_SPRITE_PLACES, (unsigned)(stage * 2)); }
 uint16_t course_palette_colour(int i) { return data_word(&COURSE_PALETTE, (unsigned)(2 * i)); }
-
-uint16_t block_transfer_length(int record) { return data_word(&TRANSFERS, (unsigned)(record * 7 + 5)); }
-
-uint32_t race_block_unpack(RaceBlock block, uint8_t *out, uint32_t room)
-{
-    unpack_table(&k_blocks[block], out, room);
-    return block_transfer_length(k_block_transfers[block]);
-}
-
-uint32_t results_picture_unpack(ResultsPicture which, uint8_t *out, uint32_t room)
-{
-    return unpack_table(&k_results_pictures[which], out, room);
-}
 
 uint8_t course_lap_time(uint8_t entry, int lap) { return data_byte(&COURSE_TIMES, (unsigned)(lap + entry)); }
 uint8_t class_time(uint8_t course_class) { return data_byte(&CLASS_TIMES, course_class); }

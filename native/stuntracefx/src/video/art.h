@@ -1,9 +1,9 @@
 /*
- * art.h: the game's art as its own images. The data files' art is decoded
- * into images of colour numbers as it is loaded; a piece of an object is a
- * rectangle of one, and a screen's picture is composed from one by the
- * data's layout. The draws use these images and nothing else: no art goes
- * to the engine as tiles.
+ * art.h: the game's art as its own images of colour numbers, converted by
+ * the builder (data/art_files.h). A piece of an object is a rectangle of
+ * one, and a screen's picture is composed from one by the data's layout.
+ * The draws use these images and nothing else: no art goes to the engine as
+ * tiles.
  *
  * An image is 128 pixels wide, and the data's piece numbers are places in
  * it, sixteen to a row, 8 pixels each (ART_X, ART_Y): a 16 x 16 piece is
@@ -14,7 +14,9 @@
 
 #include <stdint.h>
 
-enum { ART_WIDTH = 128 };
+#include "data/formats/art.h"
+
+enum { ART_WIDTH = SRFX_ART_WIDTH };
 #define ART_X(number) ((int)(((number) & 15u) * 8u))
 #define ART_Y(number) ((int)(((number) >> 4) * 8u))
 #define ART_NUMBER(x, y) ((unsigned)((y) / 8 * 16 + (x) / 8))
@@ -28,9 +30,7 @@ typedef struct {
 
 /* an image with room for `places` pieces of 8 x 8, all see-through */
 void art_image_make(ArtImage *a, int places);
-/* the data's art (bpp 2, 4 or 8, as its files hold it) into the image from place `first` on */
-void art_decode(ArtImage *a, unsigned first, const uint8_t *data, uint32_t bytes, int bpp);
-/* `count` places of `from`, from `from_first` on, over `to`'s from `first` on */
+/* `count` places of `from`, from `from_first` on, over `to`'s from `first` on; `from` NULL: made see-through */
 void art_copy(ArtImage *to, unsigned first, const ArtImage *from, unsigned from_first, unsigned count);
 
 /* ---- pictures composed by a layout ---- */
@@ -38,7 +38,7 @@ void art_copy(ArtImage *to, unsigned first, const ArtImage *from, unsigned from_
 /* how many colours a layout's colour set holds */
 enum { ART_4 = 4, ART_16 = 16, ART_256 = 256 };
 /* a picture's pixel: its palette entry, with these; 0 see-through */
-enum { PICTURE_FRONT = 0x100, PICTURE_OPAQUE = 0x200 };
+enum { PICTURE_FRONT = SRFX_PICTURE_FRONT, PICTURE_OPAQUE = SRFX_PICTURE_OPAQUE };
 
 typedef struct {
     int cols, rows, w, h;               /* in 8 x 8 cells, in pixels */

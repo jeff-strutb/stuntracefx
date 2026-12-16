@@ -16,39 +16,9 @@
 
 void video_tables_load(void);
 
-/* ---- packed art and maps, unpacked into `out` (`room` bytes) ---- */
-typedef enum {
-    VIDEO_BLOCK_SPRITE_ART,             /* the race's sprite art */
-    VIDEO_BLOCK_SHARED_ART,             /* the sprites' characters $40 on */
-    VIDEO_BLOCK_HUD_FRAME_SPEED,        /* the frame and HUD, mode 0 */
-    VIDEO_BLOCK_HUD_FRAME_STUNT,        /* the frame and HUD, modes 1 and 3 */
-    VIDEO_BLOCK_SPLIT_PANEL_MAP,        /* the two-player panel's map */
-    VIDEO_BLOCK_HUD_CARS,               /* mode 0's car pictures for the HUD */
-    VIDEO_BLOCK_HUD_PIECES,             /* modes 1 and 3's HUD pieces */
-    VIDEO_BLOCK_AFTER_SPEED,            /* what each mode's load leaves unpacked in the chip's RAM */
-    VIDEO_BLOCK_AFTER_STUNT,
-    VIDEO_BLOCK_AFTER_ALL,
-    VIDEO_BLOCK_SPLIT_FRAME_ART,        /* the two-player frame's characters */
-    VIDEO_BLOCK_SPLIT_FRAME_MAP,        /* and its map */
-    VIDEO_BLOCK_SPLIT_SPRITE_ART,       /* the two-player sprite art */
-    VIDEO_BLOCK_COURSE_PICTURES,        /* the courses' pictures (race_course_picture_write) */
-    VIDEO_BLOCK_HUD_PICTURE,            /* the HUD's picture (RaceHudLoad) */
-    VIDEO_BLOCK_RESULTS_CARS            /* the cars' pictures for the results */
-} VideoBlock;
-/* returns the length its transfer record gives, or the unpacked size where it has none */
-uint32_t video_block_unpack(VideoBlock block, uint8_t *out, uint32_t room);
-
-/* a course's packed blocks: its backdrop's art (a second part on some
-   courses) and its backdrop's map (a second map on some) */
-typedef enum { COURSE_BACKDROP_ART, COURSE_BACKDROP_ART_2, COURSE_BACKDROP_MAP, COURSE_BACKDROP_MAP_2 } CourseBlock;
-int course_block_present(int course, CourseBlock block);
-/* returns the length the art's transfer record gives, or the unpacked size for a map */
-uint32_t course_block_unpack(int course, CourseBlock block, uint8_t *out, uint32_t room);
-
-/* the turning pictures: a number's entry, following those that name another
-   picture instead, and that picture unpacked */
+/* the turning pictures: a number, following the entries that name another
+   picture instead */
 uint16_t turn_picture_resolve(uint16_t number);
-uint32_t turn_picture_unpack(uint16_t number, uint8_t *out, uint32_t room);
 
 /* the course's models as the Super FX's program takes them (an address in their bank) */
 uint16_t course_models_word(int course);

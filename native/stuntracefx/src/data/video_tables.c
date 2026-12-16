@@ -7,86 +7,26 @@
  */
 #include <stdio.h>
 
-#include "data/race_tables.h"
 #include "data/tables.h"
-#include "data/unpack.h"
 #include "data/video_tables.h"
 
-/* ---- packed art and maps ---- */
-
-/* by its picture, and its transfer record's number among video/transfers (-1: none, its unpacked size) */
-static struct { DataTable pack; int transfer; } k_video_blocks[] = {
-    [VIDEO_BLOCK_SPRITE_ART] = {DATA_TABLE("video/sprite_art"), 0},
-    [VIDEO_BLOCK_SHARED_ART] = {DATA_TABLE("video/shared_art"), 1},
-    [VIDEO_BLOCK_HUD_FRAME_SPEED] = {DATA_TABLE("video/hud_frame_speed"), 4},
-    [VIDEO_BLOCK_HUD_FRAME_STUNT] = {DATA_TABLE("video/hud_frame_stunt"), 5},
-    [VIDEO_BLOCK_SPLIT_PANEL_MAP] = {DATA_TABLE("video/split_panel_map"), 9},
-    [VIDEO_BLOCK_HUD_CARS] = {DATA_TABLE("video/hud_cars"), -1},
-    [VIDEO_BLOCK_HUD_PIECES] = {DATA_TABLE("video/hud_pieces"), -1},
-    [VIDEO_BLOCK_AFTER_SPEED] = {DATA_TABLE("video/after_speed"), -1},
-    [VIDEO_BLOCK_AFTER_STUNT] = {DATA_TABLE("video/after_stunt"), -1},
-    [VIDEO_BLOCK_AFTER_ALL] = {DATA_TABLE("video/after_all"), -1},
-    [VIDEO_BLOCK_SPLIT_FRAME_ART] = {DATA_TABLE("video/split_frame_art"), -1},
-    [VIDEO_BLOCK_SPLIT_FRAME_MAP] = {DATA_TABLE("video/split_frame_map"), -1},
-    [VIDEO_BLOCK_SPLIT_SPRITE_ART] = {DATA_TABLE("video/split_sprite_art"), -1},
-    [VIDEO_BLOCK_COURSE_PICTURES] = {DATA_TABLE("video/course_pictures"), -1},
-    [VIDEO_BLOCK_HUD_PICTURE] = {DATA_TABLE("video/hud_picture"), -1},
-    [VIDEO_BLOCK_RESULTS_CARS] = {DATA_TABLE("video/results_cars"), -1},
-};
-enum { VIDEO_BLOCKS = sizeof k_video_blocks / sizeof k_video_blocks[0] };
-
-uint32_t video_block_unpack(VideoBlock block, uint8_t *out, uint32_t room)
-{
-    uint32_t size = unpack_table(&k_video_blocks[block].pack, out, room);
-
-    return k_video_blocks[block].transfer < 0 ? size : block_transfer_length(k_video_blocks[block].transfer);
-}
-
-/* each course's own files, course/NN/<name>: its backdrop's art and map (a
-   second of each on some courses), its colours 16-255 by day and by night
-   and 0-15 by day and by night (the low blocks running on into its sky's
-   colours, $20 on) */
+/* each course's own colour files, course/NN/<name>: its colours 16-255 by
+   day and by night and 0-15 by day and by night (the low blocks running on
+   into its sky's colours, $20 on) */
 enum { COURSES = 28 };
-typedef enum { COURSE_DAY_COLOURS = 4, COURSE_NIGHT_COLOURS, COURSE_DAY_LOW_COLOURS, COURSE_NIGHT_LOW_COLOURS, COURSE_FILES } CourseFile;
+typedef enum { COURSE_DAY_COLOURS, COURSE_NIGHT_COLOURS, COURSE_DAY_LOW_COLOURS, COURSE_NIGHT_LOW_COLOURS, COURSE_FILES } CourseFile;
 static const char *const k_course_files[COURSE_FILES] = {
-    [COURSE_BACKDROP_ART] = "backdrop_art", [COURSE_BACKDROP_ART_2] = "backdrop_art_2",
-    [COURSE_BACKDROP_MAP] = "backdrop_map", [COURSE_BACKDROP_MAP_2] = "backdrop_map_2",
     [COURSE_DAY_COLOURS] = "day_colours", [COURSE_NIGHT_COLOURS] = "night_colours",
     [COURSE_DAY_LOW_COLOURS] = "day_low_colours", [COURSE_NIGHT_LOW_COLOURS] = "night_low_colours",
 };
 static DataTable k_course[COURSES][COURSE_FILES];
 static char k_course_names[COURSES][COURSE_FILES][40];
 
-/* the art's transfer records among video/transfers, the first part's and the second's */
-enum { COURSE_ART_TRANSFER = 10, COURSE_ART_2_TRANSFER = 11 };
-
 static DataTable *course_file(int course, int file) { return &k_course[(unsigned)course % COURSES][file]; }
 
-int course_block_present(int course, CourseBlock block) { return data_table_present(course_file(course, block)); }
-
-uint32_t course_block_unpack(int course, CourseBlock block, uint8_t *out, uint32_t room)
-{
-    uint32_t size = unpack_table(course_file(course, block), out, room);
-
-    switch (block) {
-    case COURSE_BACKDROP_ART:
-        return block_transfer_length(COURSE_ART_TRANSFER);
-    case COURSE_BACKDROP_ART_2:
-        return block_transfer_length(COURSE_ART_2_TRANSFER);
-    default:
-        return size;
-    }
-}
-
-/* the turning pictures: three bytes each, the packed data's end and bank;
-   an end below $8000 is another picture's number */
-enum { TURN_PICTURES = 8 };
+/* the turning pictures' list: three bytes a number, an end below $8000 being
+   another picture's number (the pictures are converted art) */
 static DataTable TURN_PICTURE_LIST = DATA_TABLE("video/turn_pictures");
-static DataTable k_turn_pictures[TURN_PICTURES] = {
-    DATA_TABLE("video/turn_picture_0"), DATA_TABLE("video/turn_picture_1"), DATA_TABLE("video/turn_picture_2"),
-    DATA_TABLE("video/turn_picture_3"), DATA_TABLE("video/turn_picture_4"), DATA_TABLE("video/turn_picture_5"),
-    DATA_TABLE("video/turn_picture_6"), DATA_TABLE("video/turn_picture_7"),
-};
 
 uint16_t turn_picture_resolve(uint16_t number)
 {
@@ -97,11 +37,6 @@ uint16_t turn_picture_resolve(uint16_t number)
             return number;
         number = end;
     }
-}
-
-uint32_t turn_picture_unpack(uint16_t number, uint8_t *out, uint32_t room)
-{
-    return number < TURN_PICTURES ? unpack_table(&k_turn_pictures[number], out, room) : 0;
 }
 
 static DataTable
@@ -150,14 +85,10 @@ void video_tables_load(void)
         &RECORDS_CAR_PALETTES, &PRESET_EDGES, &RECORD_PAIRS_TWO, &RECORD_PAIRS_ONE, &RECORD_BLOCKS, &RECORD_LAST,
         &START_BANDS, &EDGE_LIST_ROWS, &EDGE_LISTS, &LEVEL_TABLE, &TIME_GATE_BONUSES, &TOP_BAND_STARTS,
     };
-    DataTable *each[VIDEO_BLOCKS + TURN_PICTURES + 6 + COURSES * COURSE_FILES];
+    DataTable *each[6 + COURSES * COURSE_FILES];
     int n = 0, i, c, f;
 
     DATA_TABLES_LOAD(tables);
-    for (i = 0; i < VIDEO_BLOCKS; i++)
-        each[n++] = &k_video_blocks[i].pack;
-    for (i = 0; i < TURN_PICTURES; i++)
-        each[n++] = &k_turn_pictures[i];
     for (i = 0; i < 6; i++)
         each[n++] = &k_cycles[i];
     for (c = 0; c < COURSES; c++)
@@ -166,8 +97,8 @@ void video_tables_load(void)
 
             snprintf(k_course_names[c][f], sizeof k_course_names[c][f], "course/%02d/%s", c, k_course_files[f]);
             t->name = k_course_names[c][f];
-            /* a second backdrop and a night sky only where the course has them */
-            t->optional = f == COURSE_BACKDROP_ART_2 || f == COURSE_BACKDROP_MAP_2 || f == COURSE_NIGHT_LOW_COLOURS;
+            /* a night sky only where the course has one */
+            t->optional = f == COURSE_NIGHT_LOW_COLOURS;
             each[n++] = t;
         }
     data_tables_load(each, n);

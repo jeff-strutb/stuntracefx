@@ -41,23 +41,11 @@ typedef struct { uint16_t restart_limit, position_scale; } CatchUp;
 CatchUp race_catch_up(uint8_t level, uint16_t rank_gap);
 uint16_t race_drive_factor(uint8_t level);      /* what a car's speed on a segment is scaled by */
 
-/* ---- the race load's packed art blocks ---- */
-typedef enum {
-    RACE_BLOCK_COURSE_ART, RACE_BLOCK_SHARED_ART, RACE_BLOCK_SPLIT_ART,
-    RACE_BLOCK_VIEWS_SPEED, RACE_BLOCK_VIEWS_TEST_RUN, RACE_BLOCK_VIEWS_BATTLE, RACE_BLOCK_VIEWS_STUNT,
-    RACE_BLOCK_MODE_ART_SPEED, RACE_BLOCK_MODE_ART_BATTLE, RACE_BLOCK_MODE_ART_STUNT
-} RaceBlock;
-/* the block unpacked into `out` (`room` bytes); returns its length from its transfer record */
-uint32_t race_block_unpack(RaceBlock block, uint8_t *out, uint32_t room);
-
-/* ---- the results' packed pictures ---- */
+/* ---- the results' panels, their maps converted art ---- */
 typedef enum {
     RESULTS_PANEL_RACE, RESULTS_PANEL_STUNT, RESULTS_PANEL_TIMED,
-    RESULTS_RECORDS_STUNT, RESULTS_RECORDS_TIMED, RESULTS_PANEL_MENU,
-    RESULTS_OVERLAY                     /* the results' picture, for the screen's overlay */
+    RESULTS_RECORDS_STUNT, RESULTS_RECORDS_TIMED, RESULTS_PANEL_MENU
 } ResultsPicture;
-/* the picture unpacked into `out` (`room` bytes); returns its size */
-uint32_t results_picture_unpack(ResultsPicture which, uint8_t *out, uint32_t room);
 
 /* ---- the race's times ---- */
 uint8_t course_lap_time(uint8_t entry, int lap);                /* the BCD seconds for lap 0-2; entry: its byte offset (CourseIndex12) */
@@ -127,8 +115,5 @@ uint8_t sound_flag_command(uint8_t car);                /* SoundIfFlag40's */
 
 /* a map marker's tile (low byte) and attributes (high) by its object's list kind (0-7) */
 uint16_t map_marker_look(int kind);
-
-/* a block's transfer length: its transfer record's, by the record's number among them */
-uint16_t block_transfer_length(int record);
 
 #endif

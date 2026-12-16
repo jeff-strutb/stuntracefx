@@ -9,7 +9,6 @@
 #include "data/object_tables.h"
 #include "data/race_tables.h"
 #include "data/tables.h"
-#include "data/unpack.h"
 #include "data/video_tables.h"
 
 static DataTable
@@ -36,9 +35,7 @@ static DataTable
     PANEL_ROWS_STUNT = DATA_TABLE("records/panel_rows_stunt"),           /* words, by row */
     PANEL_COLUMNS_STUNT = DATA_TABLE("records/panel_columns_stunt"),     /* bytes, by character */
     PANEL_ROWS = DATA_TABLE("records/panel_rows"), PANEL_COLUMNS = DATA_TABLE("records/panel_columns"),
-    /* tiles and palettes */
-    LOGO_SPRITES = DATA_TABLE("menu/logo_sprites"), TITLE_TEXT_TILES = DATA_TABLE("menu/title_text_tiles"),
-    LOADER_TILES = DATA_TABLE("menu/loader_tiles"),
+    /* palettes */
     PALETTE_TITLE = DATA_TABLE("menu/palette_title"), PALETTE_MENU = DATA_TABLE("menu/palette_menu"),
     PALETTE_CHAMPION = DATA_TABLE("menu/palette_champion"),
     CONTROL_BY_CHOICE = DATA_TABLE("menu/control_by_choice"),   /* words, by choice */
@@ -62,28 +59,6 @@ static DataTable
     FRAME_OFFSETS = DATA_TABLE("menu/frame_offsets"),           /* words */
     CROSS_FADE_LEVELS = DATA_TABLE("menu/cross_fade_levels");   /* words, by step (even) */
 
-/* the screens' packed pictures */
-static DataTable pictures[MENU_PICS] = {
-    [MENU_PIC_TITLE_SPRITES] = DATA_TABLE("menu/title_sprites"),
-    [MENU_PIC_TITLE_BG2_PAGE2] = DATA_TABLE("menu/title_bg2_page2"),
-    [MENU_PIC_TITLE_BG1_TILES] = DATA_TABLE("menu/title_bg1_tiles"),
-    [MENU_PIC_TITLE_BG1_MAP] = DATA_TABLE("menu/title_bg1_map"),
-    [MENU_PIC_TITLE_BG2_TILES] = DATA_TABLE("menu/title_bg2_tiles"),
-    [MENU_PIC_TITLE_BG2_PAGE1] = DATA_TABLE("menu/title_bg2_page1"),
-    [MENU_PIC_TITLE_CHECKS_MAP] = DATA_TABLE("menu/title_checks_map"),
-    [MENU_PIC_GRANITE_MAP] = DATA_TABLE("menu/granite_map"),
-    [MENU_PIC_MENU_BG2_TILES] = DATA_TABLE("menu/menu_bg2_tiles"),
-    [MENU_PIC_MENU_BG2_MAP] = DATA_TABLE("menu/menu_bg2_map"),
-    [MENU_PIC_MENU_SPRITES] = DATA_TABLE("menu/menu_sprites"),
-    [MENU_PIC_GRANITE_FRAMES] = DATA_TABLE("menu/granite_frames"),
-    [MENU_PIC_SPRITE_FRAMES] = DATA_TABLE("menu/sprite_frames"),
-    [MENU_PIC_CHAMPION_FRAMES] = DATA_TABLE("menu/champion_frames"),
-    [MENU_PIC_CHAMPION_SPRITES] = DATA_TABLE("menu/champion_sprites"),
-    [MENU_PIC_CHAMPION_8BPP] = DATA_TABLE("menu/champion_8bpp"),
-    [MENU_PIC_CHAMPION_BG2_TILES] = DATA_TABLE("menu/champion_bg2_tiles"),
-    [MENU_PIC_CHAMPION_MAP] = DATA_TABLE("menu/champion_map"),
-    [MENU_PIC_COURSE_PICTURES] = DATA_TABLE("menu/course_pictures"),
-};
 enum {
     SPRITE_FRAMES_ART = 0x3FD7,         /* the frame art's names for the two sets of frames: */
     GRANITE_FRAMES_ART = 0xA7D7,        /* where the original unpacked them in its RAM */
@@ -95,19 +70,13 @@ void menu_tables_load(void)
         &SETTING_ANIMATIONS, &INITIAL_TILES, &CHOICE_REPEAT, &CHOICE_LEFT, &CHOICE_RIGHT, &PAIR_ANIMATIONS,
         &BUTTON_SEQUENCE, &PLACE_CAR_ANIMATIONS, &LEADER_CAR_ANIMATIONS, &LEADER_PALETTES, &LETTER_TILES,
         &GAUGE_NEEDLES, &COURSE_PICTURE_PLACES, &RECORD_TAGS, &PANEL_ROWS_STUNT,
-        &PANEL_COLUMNS_STUNT, &PANEL_ROWS, &PANEL_COLUMNS, &LOGO_SPRITES, &TITLE_TEXT_TILES, &LOADER_TILES,
+        &PANEL_COLUMNS_STUNT, &PANEL_ROWS, &PANEL_COLUMNS,
         &PALETTE_TITLE, &PALETTE_MENU, &PALETTE_CHAMPION, &CONTROL_BY_CHOICE, &CONTROL_BY_SETTING, &CHOICE_SAVED,
         &PAIR_MODELS, &PAIR_ROWS, &CURSOR_COLUMNS, &CHAMPION_FRAME_STEPS, &CHAMPION_FRAME_CHOICES,
         &CHAMPION_CLASS_CELLS, &CHAMPION_ENTRY_PLACES, &CHAMPION_CHOICE_ATTRS, &ACTOR_TEMPLATE, &SPAWN_LISTS,
         &SPAWN_ENTRIES, &ANIMATIONS, &FRAME_ART_SLOTS, &FRAME_ART_BASES, &FRAME_OFFSETS, &CROSS_FADE_LEVELS,
     };
-    DataTable *each[MENU_PICS];
-    int i;
-
     DATA_TABLES_LOAD(tables);
-    for (i = 0; i < MENU_PICS; i++)
-        each[i] = &pictures[i];
-    data_tables_load(each, MENU_PICS);
 }
 
 /* the objects' block (data/tables.h's menu/object_block), and the places its data names */
@@ -295,12 +264,6 @@ uint8_t records_panel_column(int stunt, int character)
     return data_byte(stunt ? &PANEL_COLUMNS_STUNT : &PANEL_COLUMNS, (uint32_t)character);
 }
 
-/* the sound driver's uploads take a bank and address */
-uint32_t menu_picture_unpack(MenuPicture p, uint8_t *to, uint32_t room)
-{
-    return unpack_table(&pictures[p], to, room);
-}
-
 MenuFrames menu_frames_place(uint16_t art, uint32_t *at)
 {
     if (art >= GRANITE_FRAMES_ART) {
@@ -309,14 +272,6 @@ MenuFrames menu_frames_place(uint16_t art, uint32_t *at)
     }
     *at = (uint32_t)(art - SPRITE_FRAMES_ART);
     return MENU_FRAMES_SPRITES;
-}
-
-const uint8_t *menu_tiles(MenuTiles t)
-{
-    static DataTable *const tiles[] = { [MENU_TILES_LOGO_SPRITES] = &LOGO_SPRITES, [MENU_TILES_TITLE_TEXT] = &TITLE_TEXT_TILES,
-                                        [MENU_TILES_LOADER] = &LOADER_TILES };
-
-    return tiles[t]->bytes;
 }
 
 uint16_t menu_palette_colour(MenuPalette p, int i)

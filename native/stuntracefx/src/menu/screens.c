@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "data/art_files.h"
 #include "audio/sound.h"
 #include "data/menu_tables.h"
 #include "fx/fx_draw.h"
@@ -26,7 +27,7 @@
 
 MenuState menu;
 
-static uint8_t picture[0x8000];         /* the championship's layout, unpacked */
+static uint8_t picture[0x8000];         /* the championship's layout, as the screen colours it */
 
 static void palette_from(MenuPalette p)
 {
@@ -845,7 +846,13 @@ static void champion_open(void)
 
     menu_art_sprites(MENU_SPRITES_CHAMPION);
 
-    menu_picture_unpack(MENU_PIC_CHAMPION_MAP, picture, sizeof picture);
+    {
+        uint32_t size = 0;
+        const uint8_t *from = art_map("menu/champion_map", &size);
+
+        if (from)
+            memcpy(picture, from, size < sizeof picture ? size : sizeof picture);
+    }
     map = picture;
     {
         /* the four panel entries, coloured for the class */

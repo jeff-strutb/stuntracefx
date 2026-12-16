@@ -9,6 +9,7 @@
  */
 #include <stdint.h>
 
+#include "data/art_files.h"
 #include "audio/sound.h"
 #include "data/race_tables.h"
 #include "fx/fx_draw.h"
@@ -924,27 +925,24 @@ void RecordsPanelTile(uint16_t offset, uint8_t tile)
 
 /* ---- the race's load and the screen's loop ---- */
 
-/* @routine 03:CF42 GsuCF42ToVram (as the race calls it): a packed block of
-   the race load unpacked; its length. The caller sends
-   it to its named destination. */
-static uint32_t unpacked(RaceBlock block)
-{
-    return race_block_unpack(block, unpack_buffer, UNPACK_ROOM);
-}
-
 /* The course screen's art: the course's from character 0, the mode's from COURSE_MODE_ART. */
-enum { COURSE_MODE_ART = 0x180 };
+enum { COURSE_ART_PLACES = 384, COURSE_MODE_ART = 0x180, MODE_ART_PLACES = 336, SHARED_ART_PLACES = 512 };
 
 /* the views to the course screen's map (32 entries a row), kept as both maps */
-static void views(RaceBlock in)
+static void views(const char *name)
 {
-    race_course_screen_map_write((const uint16_t *)(const void *)unpack_buffer, unpacked(in) / 64u);
-    race_course_maps_keep();
+    uint32_t size = 0;
+    const uint8_t *map = art_map(name, &size);
+
+    if (!map || size < 0x1000)
+        return;
+    race_course_screen_map_write((const uint16_t *)(const void *)map, size / 64u);
+    race_course_maps_keep(map);
 }
 
-static void mode_art(RaceBlock in)
+static void mode_art(const char *name)
 {
-    race_course_screen_art_write(COURSE_MODE_ART, unpack_buffer, unpacked(in));
+    race_course_screen_art_write(COURSE_MODE_ART, name, 0, MODE_ART_PLACES);
 }
 
 /* $0E35 and $0E31 are only written: not kept. */
@@ -975,25 +973,25 @@ void RaceLoad(void)
     course_pieces_hide();
     VideoRegsReset();
     RaceVarsReset();
-    race_course_screen_art_write(0, unpack_buffer, unpacked(RACE_BLOCK_COURSE_ART));
-    race_art_write(RACE_ART_SPRITES, unpack_buffer, unpacked(RACE_BLOCK_SHARED_ART));
+    race_course_screen_art_write(0, "race/course_art", 0, COURSE_ART_PLACES);
+    race_art_write(RACE_ART_SPRITES, "race/shared_art", 0, SHARED_ART_PLACES);
     /* by the mode (the original's table of handlers at $03:F1B2) */
     switch (g.hud_mode) {
     case 0:                             /* Speed Trax */
     case 3:                             /* the test run */
-        views(g.hud_mode == 0 ? RACE_BLOCK_VIEWS_SPEED : RACE_BLOCK_VIEWS_TEST_RUN);
-        mode_art(RACE_BLOCK_MODE_ART_SPEED);
+        views(g.hud_mode == 0 ? "race/views_speed" : "race/views_test_run");
+        mode_art("race/mode_art_speed");
         scroll_set(g.course_page ? 0x0000 : 0x0050);
         break;
     case 2:                             /* Battle Trax */
-        views(RACE_BLOCK_VIEWS_BATTLE);
-        mode_art(RACE_BLOCK_MODE_ART_BATTLE);
+        views("race/views_battle");
+        mode_art("race/mode_art_battle");
         scroll_set(0x0000);
         g.champ_stage = 0;
         break;
     case 1:                             /* Stunt Trax */
-        views(RACE_BLOCK_VIEWS_STUNT);
-        mode_art(RACE_BLOCK_MODE_ART_STUNT);
+        views("race/views_stunt");
+        mode_art("race/mode_art_stunt");
         scroll_set(0x0000);
         if (!g.course_page) {
             scroll_set(0x0050);

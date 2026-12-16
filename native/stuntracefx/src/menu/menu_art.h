@@ -1,7 +1,7 @@
 /*
- * menu_art.h: the menu screens' art, decoded from their data files as the
- * game starts: each screen's pictures, composed and named, the objects'
- * art for each screen, and the animation frames their pieces show.
+ * menu_art.h: the menu screens' art, as the builder converted it
+ * (data/art_files.h): each screen's pictures, composed and named, the
+ * objects' art for each screen, and the animation frames their pieces show.
  */
 #ifndef STUNTRACEFX_MENU_ART_H
 #define STUNTRACEFX_MENU_ART_H
