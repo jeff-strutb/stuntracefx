@@ -79,7 +79,6 @@ int race_course_full_window(void);             /* the course screen fills the wi
 /* The race's bands laid over the one-player race's window as overlays (course_wipe.c); off. */
 nshvc_image fx_noise_image(void);              /* fx_draw.c: the static's noise texture */
 uint16_t fx_static_seed(int line);             /* fx_draw.c: the seed line 0-127 of the static's block was drawn with */
-void race_two_full_window_ready(int on);       /* interim: the 3D's side turns it on with its two-player rectangles */
 void race_hills_full(void);                    /* its hills and sky for the picture shown, or one between steps */
 const uint8_t *race_art(void);                 /* the race art as loaded, 4bpp, 32 bytes a character (backdrop.c) */
 const uint16_t *race_panorama(int which);      /* the course's panorama map `which`: 32 rows of 160 entries */
@@ -312,9 +311,6 @@ void WindowBandsAnimate(void);
 void WindowSplitAnimate(void);
 void WindowsSetupSelect(void);
 const WindowEdges *window_edges_next(const WindowEdges *e, int k);   /* a repeating band's edges k lines on */
-void WindowsColourAddBg12(void);
-void WindowsColourWindowOnly(void);
-void WindowsAllInverted(void);
 void CourseWipeTable(void);
 void WindowEdgesStep(void);
 void ColourFadeBg12(void);

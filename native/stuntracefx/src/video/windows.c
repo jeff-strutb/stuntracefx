@@ -748,94 +748,25 @@ void WindowEdgesStep(void)
 
 /* ---- the setups ---- */
 
-/* The window choices of the setups below, for each layer: one bit a layer
-   (BG1 to BG4, the sprites), the layer kept out of the main screen inside
-   its windows. */
-static void masks_main(uint8_t bits)
+/* The colour maths the colour window's inside takes: subtracting or adding
+   the fixed colour, over which layers (BG1 to BG4, the sprites, colour 0). */
+static void setup_maths(uint8_t subtract, uint8_t layers)
 {
-    int i;
-
-    for (i = 0; i < 5; i++) {
-        pic.windows.mask_main[i] = (bits >> i) & 1;
-        pic.windows.mask_sub[i] = 0;
-    }
+    windows.setup_maths.subtract = subtract;
+    windows.setup_maths.half = 0;
+    windows.setup_maths.layers = layers;
 }
 
-void WindowsColourAddBg12(void)
-{
-    memset(pic.windows.layer_use, 0, sizeof pic.windows.layer_use);
-    pic.windows.layer_use[0] = NSHVC_WIN1_INVERT | NSHVC_WIN2;
-    pic.windows.layer_use[1] = NSHVC_WIN1_INVERT | NSHVC_WIN2;
-    pic.windows.layer_use[4] = NSHVC_WIN_AND;
-    pic.windows.layer_use[5] = NSHVC_WIN1 | NSHVC_WIN1_INVERT;
-    pic.blend.use_fixed = 0;
-    pic.blend.clip = 0;
-    pic.blend.prevent = 2;
-    pic.blend.subtract = windows.setup_maths.subtract = 0;
-    pic.blend.half = windows.setup_maths.half = 0;
-    pic.blend.layers = windows.setup_maths.layers = 0x03;
-    masks_main(0x17);
-}
-
-void WindowsColourWindowOnly(void)
-{
-    memset(pic.windows.layer_use, 0, sizeof pic.windows.layer_use);
-    pic.windows.layer_use[5] = NSHVC_WIN1;
-    pic.blend.use_fixed = 1;
-    pic.blend.clip = 0;
-    pic.blend.prevent = 1;
-    masks_main(0x03);
-}
-
-void WindowsAllInverted(void)
-{
-    int i;
-
-    for (i = 0; i < 5; i++)
-        pic.windows.layer_use[i] = NSHVC_WIN1;
-    pic.windows.layer_use[5] = NSHVC_WIN1;
-    pic.blend.use_fixed = 1;
-    pic.blend.clip = 0;
-    pic.blend.prevent = 1;
-    pic.blend.subtract = windows.setup_maths.subtract = 1;
-    pic.blend.half = windows.setup_maths.half = 0;
-    pic.blend.layers = windows.setup_maths.layers = 0x3F;
-    masks_main(0x1F);
-}
-
-/* Setups 2 and 6, which colour maths they use with the colour window. */
-static void setup_colour_only(uint8_t subtract, uint8_t layers)
-{
-    WindowsColourWindowOnly();
-    pic.blend.subtract = windows.setup_maths.subtract = subtract;
-    pic.blend.half = windows.setup_maths.half = 0;
-    pic.blend.layers = windows.setup_maths.layers = layers;
-}
-
-/* Window setup 6, which no script selects: the colour window from window 1, subtracting. */
 /* @routine 7E:E054 WindowsColourSub81 */
-void WindowsSubtractSetup(void)
-{
-    memset(pic.windows.layer_use, 0, sizeof pic.windows.layer_use);
-    pic.windows.layer_use[5] = NSHVC_WIN1;
-    pic.blend.use_fixed = 1;
-    pic.blend.clip = 0;
-    pic.blend.prevent = 1;
-    pic.blend.subtract = windows.setup_maths.subtract = 1;
-    pic.blend.half = windows.setup_maths.half = 0;
-    pic.blend.layers = windows.setup_maths.layers = 0x01;
-    masks_main(0x01);
-}
-
 void WindowsSetupSelect(void)
 {
     windows.setup_shown = windows.setup;
     switch (windows.setup) {
-    case 0: WindowsColourAddBg12(); break;
-    case 2: setup_colour_only(1, 0x03); break;
-    case 4: setup_colour_only(0, 0x03); break;
-    case 6: WindowsSubtractSetup(); break;
-    default: WindowsAllInverted(); break;
+    case 0: setup_maths(0, 0x03); break;
+    case 2: setup_maths(1, 0x03); break;
+    case 4: setup_maths(0, 0x03); break;
+    case 6: setup_maths(1, 0x01); break;       /* no script selects it */
+    default: setup_maths(1, 0x3F); break;
     }
 }
 

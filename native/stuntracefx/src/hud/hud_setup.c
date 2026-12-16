@@ -143,10 +143,6 @@ void RaceHudSetup(void)
         mode_speed_battle(0);
         break;
     }
-    pic.bg[0].scroll_x = 0;
-    pic.bg[0].scroll_y = (int16_t)0xFFEF;
-    pic.bg[1].scroll_x = 0;
-    pic.bg[1].scroll_y = 0x0080;
     g.raster_chain = RASTER_ONE_PLAYER;
     g.gauge_place[4] = 0xC4;
     g.gauge_place[6] = 0x93;

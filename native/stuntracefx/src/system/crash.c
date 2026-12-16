@@ -21,11 +21,8 @@ static void crash(uint16_t colour, const char *name)
 {
     fprintf(stderr, "stop screen: %s\n", name);
     pic.palette[0] = colour;
-    pic.main_screen = 0;
-    pic.sub_screen = 0;
     pic.blank = 0;
     pic.brightness = 15;
-    pic.line_tables = 0;
     pic.race.on = 0;
     music_start(SONG_LOSE);
     stopped = 1;

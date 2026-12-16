@@ -52,18 +52,10 @@ static int shown_buffer;
 
 /* The one-player race fills the window: its screen, not the course
    screen's, the split screen's or the results' page. */
-/* Two players fill the window: once the 3D draws each player's picture in
-   its rectangle (the Enhanced 3D session turns this on with that). */
-static int two_full_ready;
-
-void race_two_full_window_ready(int on)
-{
-    two_full_ready = on;
-}
-
+/* Two players fill the window, each player's 3D in its rectangle. */
 int race_two_full_window(void)
 {
-    return two_full_ready && pic.race.on && pic.race.split && !pic.race.course_screen;
+    return pic.race.on && pic.race.split && !pic.race.course_screen;
 }
 
 int race_full_window(void)
@@ -390,12 +382,8 @@ static void screen_frame_and_pictures(void)
 /* Colour 0 black, every screen setting off. */
 void VideoRegsReset(void)
 {
-    pic.main_screen = pic.sub_screen = 0;
-    memset(&pic.windows, 0, sizeof pic.windows);
-    memset(&pic.blend, 0, sizeof pic.blend);
-    pic.blend.use_fixed = 1;
+    pic.fixed_bgr15 = 0;
     pic.palette[0] = 0;
-    pic.line_tables = 0;
     g.results_page_shown = 0;           /* BG2 on the race's hills again */
     g.results_car.shown = g.results_arrows.shown = 0;
     g.results_name_shown = g.results_word_shown = g.results_cars_shown = 0;
@@ -647,12 +635,10 @@ void race_picture_shown(int buffer)
 {
     if (g.split_screen)
         return;                         /* both pictures are always in its list: race_two_player_list */
-    pic.bg[0].draw_list = fx_draw_picture(buffer);
+    pic.scene = fx_draw_picture(buffer);
     pic.race.gradient_start[0] = gradient.source[buffer];
     pic.race.backdrop_x[0] = (int16_t)g.backdrop_x[buffer];
     pic.race.backdrop_y[0] = (int16_t)g.backdrop_y[buffer];
-    pic.bg[1].scroll_x = pic.race.backdrop_x[0];
-    pic.bg[1].scroll_y = pic.race.backdrop_y[0];
     race_backdrop_rows_upload(buffer);
     video_copy(&shown_buffer, &buffer, sizeof shown_buffer);
 }
@@ -767,17 +753,11 @@ uint16_t race_full_sky_colour(int row)
    none of the race's are left behind it. */
 void race_screen_end(void)
 {
-    int i;
-
     pic.race.on = 0;
     pic.race.split = 0;
     pic.race.course_screen = 0;
     fx_draw_set_palette_row(0);
-    for (i = 0; i < 3; i++) {
-        pic.bg[i].draw_list.id = 0;
-        pic.bg[i].tiles.id = 0;
-        pic.bg[i].map.id = 0;
-    }
+    pic.scene.id = 0;
 }
 
 /* the half shows the finished player's panel: scrolls as the original set them */
@@ -999,47 +979,17 @@ static uint16_t fixed_from(const uint8_t *c)
     return (uint16_t)(r | gc << 5 | b << 10);
 }
 
-/* The layers of a race screen: the 3D picture and the frame around it are one
-   draw list on BG1, the backdrop on BG2. The engine composes a draw list as
-   priority 0, so both screens use mode 1 with the backdrop at priority 0:
-   the order is then the original's, sprites of priority 3 over the picture,
-   the backdrop behind it and over sprites of priority 0 and 1. (The original's
-   one-player screen is mode 3; in mode 3 the backdrop could not sit between
-   the draw list and those sprites. The results' page, with BG1 as tiles and
-   no list, shows in mode 3: results_bg1_send in picture.c.) */
+/* A race screen's setup: its halves, the 3D picture's palette row and the
+   sky's gradient (picture.c draws the screen's list from these). */
 static void race_screen_layers(void)
 {
     pic.race.on = 1;
     pic.race.course_screen = 0;
     pic.race.split = g.split_screen != 0;
-    pic.bg3_priority = 0;
-    pic.mode = 1;
     /* the two-player pictures are 4-bit; the original's map shows their
        tiles in palette row 2 (entries $08xx at $1C00); one player's are 8-bit */
     fx_draw_set_palette_row(pic.race.split ? 2 : 0);
-    if (pic.race.split) {
-        /* the frame at its own priority on BG1, tiles; the 3D, backdrop and
-           panel in the list, in BG2's place under it (race_frame_art_draw) */
-        pic.bg[0].tiles = race_video.frame_tiles_two;
-        pic.bg[0].map = race_video.frame_map_two;
-        pic.bg[0].draw_list.id = 0;
-        pic.bg[1].tiles.id = 0;
-        pic.bg[1].map.id = 0;
-        pic.bg[1].draw_list = fx_draw_picture(0);
-    } else {
-        pic.bg[0].tiles.id = 0;
-        pic.bg[0].map.id = 0;
-        pic.bg[0].draw_list = fx_draw_picture(0);
-        pic.bg[1].tiles = race_video.tiles;
-        pic.bg[1].map = race_video.backdrop_one;
-        pic.bg[1].draw_list.id = 0;
-    }
-    pic.bg[2].tiles.id = 0;
-    pic.bg[2].map.id = 0;
-    pic.bg[2].draw_list.id = 0;        /* the menus' 3D layer off: left on, the engine filled the race's list twice */
-    pic.line_tables = 0;
-    pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_SPRITES;
-    pic.sub_screen = 0;
+    pic.scene = fx_draw_picture(0);
     GradientSetup();
 }
 
@@ -1055,8 +1005,7 @@ void RaceVideoUpload1P(void)
 {
     HudStartStageStep();
     RasterColoursUnlessSplitStages();
-    pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_SPRITES;
-    pic.blend.fixed_bgr15 = fixed_from(windows.colours);
+    pic.fixed_bgr15 = fixed_from(windows.colours);
     WindowsSetupSelect();
 }
 
@@ -1090,8 +1039,7 @@ void RaceVideoUpload2P(void)
     } else {
         Bg2ScrollFromTable(0);
     }
-    pic.main_screen = SHOW_BG1 | SHOW_BG2 | SHOW_SPRITES;
-    pic.blend.fixed_bgr15 = fixed_from(windows.colours);
+    pic.fixed_bgr15 = fixed_from(windows.colours);
     WindowsSetupSelect();
     GradientStartsFromViews();
 }
@@ -1208,7 +1156,6 @@ void RaceScreenSetup(void)
     pic.race.on = 1;
     pic.race.split = 0;
     pic.race.course_screen = 1;
-    pic.bg[2].draw_list.id = 0;        /* the menus' 3D layer off: left on, the engine filled the race's list twice */
     pic.palette[1] = 0;
 }
 
@@ -1756,7 +1703,7 @@ static void two_boxes_build(void)
     static const int box_x[2] = { 168, 8 }, box_y[2] = { 16, 120 };
     static uint8_t frame[256 * 256], img[96 * 80], keep[96][80];
     static int16_t stack[96 * 80][2];
-    int sx = pic.bg[0].scroll_x, sy = pic.bg[0].scroll_y, r, c, p;
+    int sx = 0, sy = -17, r, c, p;          /* the frame's scroll */
 
     memset(frame, 0, sizeof frame);
     for (r = 0; r < 32; r++)
@@ -2071,7 +2018,7 @@ void race_two_player_list(void)
         memcpy(shown.panel, pic.race.panel, sizeof shown.panel);
         which ^= 1;
     }
-    pic.bg[1].draw_list = fx_draw_picture(which);
+    pic.scene = fx_draw_picture(which);
 }
 
 /* ---- the pause screen's turning picture ---- */

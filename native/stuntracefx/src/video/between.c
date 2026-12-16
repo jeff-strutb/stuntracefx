@@ -21,7 +21,6 @@
 
 enum {
     SCROLL_FAR = 64,                    /* a layer scrolled further: set anew */
-    EDGE_FAR = 64,                      /* a window edge moved further */
 };
 
 /* ---- places between two updates ---- */
@@ -310,30 +309,21 @@ int video_between_menus_whole(void)
 /* the same screen: the race's kind, split and course screen unchanged */
 static int same_screen(const Picture *a, const Picture *b)
 {
-    return a->race.on == b->race.on && a->race.split == b->race.split && a->race.course_screen == b->race.course_screen &&
-           a->mode == b->mode;
+    return a->race.on == b->race.on && a->race.split == b->race.split && a->race.course_screen == b->race.course_screen;
 }
 
-/* The race's screens: the update before's picture `p`, its moving parts
-   towards the newest `now`: the layers' scrolls; the windows' edges; the two
-   halves' scrolls (a finished player's sliding panel; the hills between
-   steps take the 3D's angles instead, race_two_player_list). */
+/* The race's screens: the update before's picture `p`, its two halves'
+   scrolls towards the newest `now` (a finished player's sliding panel; the
+   hills between steps take the 3D's angles instead, race_two_player_list). */
 static void race_ease(Picture *p, const Picture *now, float t)
 {
     int i;
 
-    for (i = 0; i < 3; i++) {
-        p->bg[i].scroll_x = scroll_tween(p->bg[i].scroll_x, now->bg[i].scroll_x, t);
-        p->bg[i].scroll_y = scroll_tween(p->bg[i].scroll_y, now->bg[i].scroll_y, t);
-    }
-    for (i = 0; i < 2; i++) {
-        p->windows.w[i].left = tween_position(p->windows.w[i].left, now->windows.w[i].left, t, EDGE_FAR);
-        p->windows.w[i].right = tween_position(p->windows.w[i].right, now->windows.w[i].right, t, EDGE_FAR);
+    for (i = 0; i < 2; i++)
         if (p->race.panel[i] == now->race.panel[i]) {
             p->race.backdrop_x[i] = scroll_tween(p->race.backdrop_x[i], now->race.backdrop_x[i], t);
             p->race.backdrop_y[i] = scroll_tween(p->race.backdrop_y[i], now->race.backdrop_y[i], t);
         }
-    }
 }
 
 void video_between_begin(float between)
