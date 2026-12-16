@@ -25,7 +25,7 @@
 # or on PATH, makes their DXIL, which the Windows game, Direct3D 12, loads),
 # mingw-w64 (x86_64-w64-mingw32-*) for Windows, and the Vulkan headers (brew's
 # vulkan-headers) for Linux. Linux is built on a Linux machine over ssh (LINUX_HOST,
-# default strutb@192.168.1.25, in ~/srfx-linux there): builder/linux/
+# default strutb@192.168.1.23, in ~/srfx-linux there): builder/linux/
 # build-linux.sh says what it needs on it.
 set -e
 cd "$(dirname "$0")/.."
@@ -103,7 +103,7 @@ python3 builder/check_payload.py "$ROM" "$G/tools/assets.csv" $B/payload-macos/s
 
 # ---- the payload and builder: Linux, x86_64 and arm64 -----------------------------------------
 # built on a Linux machine against Ubuntu 22.04's C library (builder/linux/), from the same commit
-LINUX_HOST=${LINUX_HOST:-strutb@192.168.1.25}
+LINUX_HOST=${LINUX_HOST:-strutb@192.168.1.23}
 LW=srfx-linux
 ssh -o BatchMode=yes $LINUX_HOST "mkdir -p $LW/src/native $LW/nshvc $LW/vk"
 rsync -a --delete --exclude build --exclude assets "$G" $LINUX_HOST:$LW/src/native/
