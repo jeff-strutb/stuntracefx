@@ -79,7 +79,6 @@ int race_course_full_window(void);             /* the course screen fills the wi
 /* The race's bands laid over the one-player race's window as overlays (course_wipe.c); off. */
 nshvc_image fx_noise_image(void);              /* fx_draw.c: the static's noise texture */
 uint16_t fx_static_seed(int line);             /* fx_draw.c: the seed line 0-127 of the static's block was drawn with */
-void race_two_full_window_ready(int on);       /* interim: the 3D's side turns it on with its two-player rectangles */
 void race_hills_full(void);                    /* its hills and sky for the picture shown, or one between steps */
 const uint8_t *race_art(void);                 /* the race art as loaded, 4bpp, 32 bytes a character (backdrop.c) */
 const uint16_t *race_panorama(int which);      /* the course's panorama map `which`: 32 rows of 160 entries */
@@ -91,7 +90,6 @@ uint16_t race_ground_colour(int panel, float row);   /* colour 1 shown on a scre
 uint16_t race_full_sky_colour(int row);             /* one player's full window: colour 1 on a screen row, by the 3D's horizon */
 uint16_t race_two_sky_colour(int player, int row);  /* two players' colour 1 on a screen row */
 int race_underwater_cells(uint8_t texels[80][64], uint16_t colours[16]); /* Aqua Tunnel's ripple cells; 0 if not loaded */
-unsigned sprite_name_of(const nshvc_sprite *s);  /* a sprite's 9-bit character name, as the original's table holds it */
 
 /* The race screen's engine objects, by role. */
 typedef struct {
@@ -150,7 +148,6 @@ void VramUploadGsuBuffer(void);
 void RaceCourseUpload(void);
 uint16_t *race_map_buffer(void);
 void RaceHudLoad(void);
-void NmiFrameUploadSprites(void);
 extern uint8_t race_pictures[0x3000];
 void race_screen_start(void);
 void race_screen_end(void);                    /* the race hands the screen back: its layers cleared */
@@ -314,9 +311,6 @@ void WindowBandsAnimate(void);
 void WindowSplitAnimate(void);
 void WindowsSetupSelect(void);
 const WindowEdges *window_edges_next(const WindowEdges *e, int k);   /* a repeating band's edges k lines on */
-void WindowsColourAddBg12(void);
-void WindowsColourWindowOnly(void);
-void WindowsAllInverted(void);
 void CourseWipeTable(void);
 void WindowEdgesStep(void);
 void ColourFadeBg12(void);
@@ -359,97 +353,8 @@ void ChampionshipStageMap(void);
 void ChampionshipStageWaitClosed(void);
 int WindowClosedDigitStep(void);
 
-/* ---- sprites ---- */
+/* ---- the second colour-flash record (fade.c) ---- */
 
-extern nshvc_sprite sprites[128];
-/* the tile set and page starts sprite tile numbers count in: each screen sets its own */
-void sprites_use_tiles(nshvc_tiles set, uint16_t first_page, uint16_t second_page);
-/* One sprite's fields by its number (0-127), never by the original's table
-   addresses: X's low eight bits (the ninth with the size, four sprites a
-   call: sprite_high), Y, the character in its page, and the attributes as
-   the original's byte (page, palette, priority, flips). */
-void sprite_x_set(int n, uint8_t x);
-void sprite_y_set(int n, uint8_t y);
-void sprite_tile_set(int n, uint8_t tile);
-void sprite_attributes_set(int n, uint8_t attributes);
-void sprite_high_set(int first, uint8_t bits);  /* sprites first..first+3, two bits each: X's ninth, large */
-uint8_t sprite_x_get(int n);
-uint8_t sprite_y_get(int n);
-uint8_t sprite_tile_get(int n);
-uint8_t sprite_attributes_get(int n);
-uint8_t sprite_high_get(int first);
-typedef enum { SPRITE_X, SPRITE_Y, SPRITE_TILE, SPRITE_ATTRIBUTES } SpriteField;
-void sprite_field_set(int n, SpriteField field, uint8_t v);  /* for tables of sprites' fields */
-void OamDmaAll(void);
-nshvc_tiles sprites_art(void);                  /* the art the race's sprites count in */
-uint16_t sprite_art_name(uint8_t tile, uint8_t attr); /* a sprite's character from its tile and attribute bytes */
-void OamDirectStage(void);
-void OamHideRange(int first, int count);
-void OamBufferClear(void);
-void OamBufferHideLarge(void);
-void SpriteSlot1Countdown(void);
-int SpriteSlotFirst(void);
-void OamFromList(int *slot, uint16_t *list);   /* the HUD's sprite lists from byte offset *list */
-void OamSprite0AddY(uint8_t lines);
-void oam_attr_fill(int first, int count, uint8_t attr);
-void OamAttr36x4(int first);
-void OamAttr36x6(int first);
-void OamAttr36x7(int first);
-void OamAttr38x4(int first);
-void OamAttr38x6(int first);
-void OamAttr38x7(int first);
-void OamHideEntries3And9(int first);
-void OamHideEntries0To2(int first);
-void OamSetPalette(uint8_t bits, int count, int first);
-void StuntRecordsPagePalette(void);
-void SpeedRecordsPagePalette(void);
-void AllRecordsPagePalette(void);
-void BattleRecordsPagePalettes(void);
-void SpeedRecordsLinePalette(void);
-void PauseChoiceLeft(void);
-void PauseChoiceRight(void);
-void PauseChoiceLeftPad1(void);
-void PauseChoiceRightPad1(void);
-void PauseChoiceLeftPad2(void);
-void PauseChoiceRightPad2(void);
-void OamColumn8(int first, uint16_t pos, uint16_t tile);
-void TopGaugeSpritesOff(void);
-void BottomGaugeSpritesOff(void);
-void TopHudSpritesOff(void);
-void BottomHudSpritesOff(void);
-void ChampionshipSpritesHide(void);
-void OamLargeColumns(void);
-void HudSpritesPlace(void);
-void SpriteStrip4(uint16_t selector, int first, uint16_t pos);
-void SpriteStrip6(uint16_t selector, int first, uint16_t pos);
-int MetaspriteDraw(uint16_t group, int slot);              /* returns the sprites used */
-void FlashingMetaspriteDraw(void);
-void FlashingMetaspriteDraw0(void);
-void FlashingMetaspriteDrawByMode(void);
-void SpritePiecesAtLeft(uint16_t set, int slot);
-void SpritePiecesAtRight(uint16_t set, int slot);
-void StuntRecordsRow1Car(uint16_t set, int slot);
-void StuntRecordsRow2Car(uint16_t set, int slot);
-void StuntRecordsRow3Car(uint16_t set, int slot);
-void AllRecordsRow1Car(uint16_t set, int slot);
-void AllRecordsRow2Car(uint16_t set, int slot);
-void AllRecordsRow3Car(uint16_t set, int slot);
-void RecordsBestTimeCar(uint16_t car, int slot);
-void SpritePiecesTwoCars(void);
-void SpritePiecesTwoCarsTop(void);
-void OverlaySpritesStep(void);
-void OamTextLine(int slot, uint8_t tile_base, uint8_t x, uint8_t y, uint8_t attr);
-void SpeedRecordsTextLine(void);
-void StuntBattleRecordsTextLine(void);
-void AllRecordsTextLine(void);
-
-/* wanted (menu/records_screen.c): a row's car, three pieces */
-void SpritePieces3(uint16_t x, uint8_t y, uint16_t set, uint16_t palette, int slot);
-/* wanted by the race (race/phases.c, the lap and results panels) */
-uint8_t SpriteYOnScreen(uint8_t y);                /* 7E:B005 */
-void SpriteBar4WithMarker(uint8_t value, uint16_t pos, int first);  /* from sprite `first` */
-void SpriteBar6WithMarker(uint8_t value, uint16_t pos, int first);
-void HudSpritesHide(void);
-void OamHideForHudMode(void);
+void ColourRecord1Countdown(void);
 
 #endif

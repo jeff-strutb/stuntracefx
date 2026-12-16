@@ -82,10 +82,6 @@ uint16_t champion_palette_colour(int i);
 uint8_t results_totals_word_letter(int i);
 
 /* ---- the HUD ---- */
-uint8_t hud_sprite_list_byte(uint16_t at);                      /* the sprite lists' bytes; at: a list's byte offset */
-uint16_t split_panel_sprite_word(uint16_t at);                  /* the split screen's panel and map sprites; at: byte offset */
-uint16_t split_map_sprite_word(uint16_t at);
-uint8_t split_sprite_size(uint16_t i);
 uint8_t class_name_tile(uint16_t at);                           /* the class names' tiles; at: byte offset */
 uint16_t hud_big_digit_glyph(uint16_t at);                      /* the digits' glyphs; at: the digit's byte offset (digit * 2) */
 uint16_t hud_small_digit_glyph(uint16_t at);

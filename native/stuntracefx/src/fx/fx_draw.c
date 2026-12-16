@@ -288,7 +288,6 @@ void fx_draw_init(void)
        a shader in the picture after it is loaded (on Metal from its source),
        which loaded at the first view from above held that view's first picture */
     fade_shader = nshvc_shader_load("fade");
-    race_two_full_window_ready(1);      /* each player's 3D drawn in its rectangle (video's interim switch) */
 }
 
 /* Where each picture's pixel (x, y) goes on the screen. */

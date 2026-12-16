@@ -80,7 +80,7 @@ Replaced by the engine or by the design (no counterpart by intent)
   03:AEEE ReadTable9022 -> reads a table and keeps nothing but a scratch byte ($64): no state
   03:F329 ReturnOnly -> changes no state (an empty handler; where named, nothing is called)
   0B:E3F7 FrameByteWritePush -> as OamDmaIfPending
-  7E:A2FD WaitHBlank -> no lines to wait for: a frame's per-line changes go through nshvc_lines
+  7E:A2FD WaitHBlank -> no lines to wait for: a frame's per-line changes are drawn as rows
   7E:A305 RasterStage -> race/flow.c raster_frame and race/course.c CourseScreenRaster*: the stages as each update's work
   7E:A7A3 FrameSoundAndJoypads -> system/frame.c input_read and audio sound_frame
   7E:E18B DataBankTest -> changes no state (N and Z only)
