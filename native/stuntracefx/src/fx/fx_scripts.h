@@ -23,14 +23,28 @@ typedef struct {
 
 #define FX_CAR_PARTS 5                  /* the bonus truck's; a car has four or three */
 
-/* A car's physics parameters: 25 words */
+/* A car's physics parameters */
 typedef struct {
     uint16_t hit, push, bounce, thrust_boost, thrust, reverse, wheel_drag, turn_grip;
     uint16_t steer_rate, steer_rate2, steer_max, steer_max2, steer_back;
     uint16_t grip_free, grip_slide, spin_damp, lift, grip_side, grip_ahead, hit_scale;
-    uint16_t curve_a, curve_b;          /* its gears' top speeds and their thrust curves, by their places */
     uint16_t speed_cap, slide_limit, jump;
 } FxCarTuning;
+
+#define FX_CAR_GEARS 6                  /* the most a car has */
+#define FX_GEAR_STEPS 16
+
+/* A gear's thrust, stepped by how far the speed is past the gear under it */
+typedef struct {
+    uint8_t scale;                      /* from that speed past to a step */
+    uint8_t thrust[FX_GEAR_STEPS];      /* the thrust's share, out of 256 */
+} FxGear;
+
+typedef struct {
+    uint8_t count;                      /* its gears */
+    uint16_t top_speed[FX_CAR_GEARS];   /* each one's */
+    FxGear gear[FX_CAR_GEARS + 1];      /* 0 standing or backing, then 1 to count */
+} FxCarGears;
 
 /* A car's script (FxCarNew): its record's words, its camera's points, its parts and its physics */
 typedef struct {
@@ -51,6 +65,7 @@ typedef struct {
     uint8_t part_count;
     FxPartScript parts[FX_CAR_PARTS];
     FxCarTuning tuning;
+    FxCarGears gears;
 } FxCarScript;
 
 /* the script of a car (CarScript, data/object_tables.h); the F-Type's for none */
@@ -79,8 +94,6 @@ static inline void fx_car_params(const FxCarTuning *t)
     fx_work.param_grip_side = t->grip_side;
     fx_work.param_grip_ahead = t->grip_ahead;
     fx_work.hit_scale = t->hit_scale;
-    fx_work.param_curve_a = t->curve_a;
-    fx_work.param_curve_b = t->curve_b;
     fx_work.param_speed_cap = t->speed_cap;
     fx_work.param_slide_limit = t->slide_limit;
     fx_work.param_jump = t->jump;

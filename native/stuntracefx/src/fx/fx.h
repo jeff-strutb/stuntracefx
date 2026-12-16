@@ -587,8 +587,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t param_grip_side;
     uint16_t param_grip_ahead;
     uint16_t hit_scale;
-    uint16_t param_curve_a;
-    uint16_t param_curve_b;
+    uint8_t pad_267A[0x0004];
     uint16_t param_speed_cap;
     uint16_t param_slide_limit;
     uint16_t param_jump;
@@ -640,7 +639,7 @@ _Static_assert(offsetof(FxWork, unused_12) == 0x0012
                && offsetof(FxWork, wheel_flags) == 0x2484
                && offsetof(FxWork, near_car) == 0x2648
                && offsetof(FxWork, steer_rate) == 0x2662
-               && offsetof(FxWork, param_curve_a) == 0x267A
+               && offsetof(FxWork, param_speed_cap) == 0x267E
                && offsetof(FxWork, me_velocity) == 0x26FC
                && offsetof(FxWork, screen_points) == 0x04E4
                && offsetof(FxWork, model_queue) == 0x0788

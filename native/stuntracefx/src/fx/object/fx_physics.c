@@ -7,6 +7,8 @@
  * C: src/stuntracefx/object/fx_physics.c.
  */
 
+#include <stdbool.h>
+
 #include "data/race_tables.h"
 #include "fx/fx.h"
 #include "fx/fx_scripts.h"
@@ -2094,8 +2096,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t segment;
     uint16_t sides_2;
     uint16_t speed_2;
-    uint16_t speed_3;
-    uint16_t speed_4;
     uint16_t speed_5;
     uint16_t speed_6;
     uint16_t y_row_2;
@@ -2122,11 +2122,9 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t flags40_5;
     uint16_t flags40_6;
     uint16_t flags40_7;
-    uint16_t flags40_8;
     uint16_t flags40_9;
     uint16_t fxpart_46;
     uint16_t fxpart_50;
-    uint16_t steps_now;
     uint16_t touch_wait_now;
     uint16_t last_part;
     uint16_t lift_base;
@@ -2136,7 +2134,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t fxcar_64_2;
     uint16_t fxcar_64_3;
     uint16_t fxrec_6a_2;
-    uint16_t gear_index;
     uint16_t grip_value;
     uint16_t last_low_2;
     uint16_t lift_value;
@@ -2147,11 +2144,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t pose_aux_3;
     uint16_t record_ptr;
     uint16_t rom_at_out;
-    uint16_t speed_span;
     uint16_t spread_out;
     uint16_t car_mode_44;
-    uint16_t curve_index;
-    uint16_t curve_scale;
     uint16_t direction_2;
     uint16_t direction_3;
     uint16_t segment_out;
@@ -2163,13 +2157,9 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t rom_at_out_4;
     uint16_t rom_at_out_5;
     uint16_t share_before;
-    uint16_t thrust_scale;
-    uint16_t curve_row_ptr;
     uint16_t heading_angle;
     uint16_t last_part_ptr;
     uint16_t other_car_out;
-    uint16_t param_curve_a;
-    uint16_t param_curve_b;
     uint16_t param_reverse;
     uint16_t speed_doubled;
     uint16_t spin_damp_abs;
@@ -2189,18 +2179,14 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t param_spin_damp;
     uint16_t param_turn_grip;
     uint16_t record_angle_26;
-    uint16_t speed_remaining;
     uint16_t speed_threshold;
     uint16_t car_countdown_5e;
     uint16_t contact_force_up;
     uint16_t last_change_high;
     uint16_t model_record_out;
-    uint16_t prev_curve_speed;
     uint16_t speed_quadrupled;
     uint16_t state_flags_copy;
     uint16_t course_followed_2;
-    uint16_t curve_entry_index;
-    uint16_t curve_speed_limit;
     uint16_t last_change_low_2;
     uint16_t last_change_low_3;
     uint16_t contact_force_side;
@@ -2211,12 +2197,10 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t record_state_flags;
     uint16_t state_flags_reload;
     uint16_t caller_scratch_back;
-    uint16_t current_curve_index;
     uint16_t world_z_partial_sum;
     uint16_t last_part_velocity_z;
     uint16_t next_entry_end_ptr_2;
     uint16_t next_entry_end_ptr_3;
-    uint16_t curve_ptr_after_scale;
     uint16_t signed_speed_octupled;
     uint16_t normalize_work_reg_out;
 
@@ -2483,104 +2467,41 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                 param_thrust = (uint16_t)(thrust_doubled + thrust_doubled);
             }
             fx_rec(car)->thrust = param_thrust;
-            fx_romb(9);
             fx_table_bank = 0x09;
-            param_curve_a = fx_work.param_curve_a;
-            curve_index = 1;
-            prev_curve_speed = 0;
-            speed_3 = fx_rec(car)->speed;
-            if (!(speed_3 & 0x8000)) {
-                for (;;) {
-                    curve_speed_limit = fx_rom_word(param_curve_a);
-                    param_curve_a = (uint16_t)(param_curve_a + 2);
-                    if (curve_speed_limit == 0) {
-                        curve_index = (uint16_t)(curve_index - 1);
-                        break;
-                    } else {
-                        if (!((uint16_t)(curve_speed_limit - speed_3) & 0x8000)) {
-                            break;
-                        } else {
-                            prev_curve_speed = curve_speed_limit;
-                            curve_index = (uint16_t)(curve_index + 1);
-                            continue;
-                        }
-                    }
-                }
-                steps_now = fx_work.steps;
-                if ((steps_now & 3) != 0) {
-                } else {
-                    current_curve_index = fx_rec(car)->part_offset_z;
-                    if (current_curve_index == curve_index) {
-                    } else {
-                        fx_rec(car)->part_offset_z = curve_index;
-                        if (curve_index != 4) {
-                        } else {
-                            flags40_8 = fx_rec(car)->flags40;
-                            fx_rec(car)->flags40 = (flags40_8 | 2);
-                        }
-                    }
-                }
-                param_curve_b = fx_work.param_curve_b;
-                gear_index = fx_rec(car)->part_offset_z;
-                curve_row_ptr = (uint16_t)(param_curve_b + (uint16_t)((int8_t)(uint16_t)(gear_index - 1) * (int8_t)0x0011));
-                curve_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(curve_row_ptr) << 8);
-                curve_ptr_after_scale = (uint16_t)(curve_row_ptr + 1);
-                speed_4 = fx_rec(car)->speed;
-                speed_remaining = speed_4;
-                if (!(speed_4 & 0x8000)) {
-                } else {
-                    speed_remaining = (uint16_t)((uint16_t)~speed_remaining + 1);
-                }
-                speed_span = (uint16_t)(speed_remaining - prev_curve_speed);
-                curve_entry_index = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(speed_span + speed_span) * (int16_t)curve_scale) >> 16);
-                if ((uint16_t)(curve_entry_index - 0x000F) & 0x8000) {
-                } else {
-                    curve_entry_index = 0x000F;
-                }
-                y_row = curve_entry_index;
-                param_curve_a = (uint16_t)(curve_ptr_after_scale + curve_entry_index);
-                thrust_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(param_curve_a) << 8);
-                param_thrust = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(param_thrust + param_thrust) * (int16_t)thrust_scale) >> 16);
-            } else {
-                if ((0x0410 & sides) == 0) {
-                    curve_index = 0;
-                    steps_now = fx_work.steps;
-                    if ((steps_now & 3) != 0) {
-                    } else {
-                        current_curve_index = fx_rec(car)->part_offset_z;
-                        if (current_curve_index == curve_index) {
-                        } else {
-                            fx_rec(car)->part_offset_z = curve_index;
-                            if (curve_index != 4) {
-                            } else {
-                                flags40_8 = fx_rec(car)->flags40;
-                                fx_rec(car)->flags40 = (flags40_8 | 2);
-                            }
-                        }
-                    }
-                    param_curve_b = fx_work.param_curve_b;
-                    gear_index = fx_rec(car)->part_offset_z;
-                    curve_row_ptr = (uint16_t)(param_curve_b + (uint16_t)((int8_t)(uint16_t)(gear_index - 1) * (int8_t)0x0011));
-                    curve_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(curve_row_ptr) << 8);
-                    curve_ptr_after_scale = (uint16_t)(curve_row_ptr + 1);
-                    speed_4 = fx_rec(car)->speed;
-                    speed_remaining = speed_4;
-                    if (!(speed_4 & 0x8000)) {
-                    } else {
-                        speed_remaining = (uint16_t)((uint16_t)~speed_remaining + 1);
-                    }
-                    speed_span = (uint16_t)(speed_remaining - prev_curve_speed);
-                    curve_entry_index = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(speed_span + speed_span) * (int16_t)curve_scale) >> 16);
-                    if ((uint16_t)(curve_entry_index - 0x000F) & 0x8000) {
-                    } else {
-                        curve_entry_index = 0x000F;
-                    }
-                    y_row = curve_entry_index;
-                    param_curve_a = (uint16_t)(curve_ptr_after_scale + curve_entry_index);
-                    thrust_scale = (uint16_t)((0 & 0xFF) | fx_rom_byte(param_curve_a) << 8);
-                    param_thrust = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(param_thrust + param_thrust) * (int16_t)thrust_scale) >> 16);
-                } else {
+            {
+                const FxCarGears *gears = &fx_car_script(fx_rec(car)->car_script)->gears;
+                uint16_t speed = fx_rec(car)->speed;
+                bool backing = (speed & 0x8000) != 0;
+
+                if (backing && (0x0410 & sides) != 0) {
                     y_row = 0x000F;
+                } else {
+                    uint16_t gear_now = 0, floor = 0, span;
+                    const FxGear *gear;
+                    int stored, step;
+
+                    if (!backing) {
+                        /* the gear the speed is in, and the top of the gear under it */
+                        while (gear_now < gears->count
+                               && (int16_t)(uint16_t)(gears->top_speed[gear_now] - speed) < 0)
+                            floor = gears->top_speed[gear_now++];
+                        if (gear_now < gears->count)
+                            gear_now++;
+                    }
+                    if ((fx_work.steps & 3) == 0 && fx_rec(car)->part_offset_z != gear_now) {
+                        fx_rec(car)->part_offset_z = gear_now;  /* the car's gear, changed every fourth step */
+                        if (gear_now == 4)
+                            fx_rec(car)->flags40 |= 2;
+                    }
+                    stored = (int16_t)fx_rec(car)->part_offset_z;
+                    gear = &gears->gear[stored < 0 ? 0 : stored > gears->count ? gears->count : stored];
+                    span = (uint16_t)((backing ? (uint16_t)-speed : speed) - floor);
+                    step = (int16_t)(uint16_t)(((int32_t)(int16_t)(uint16_t)(span + span)
+                                                * (int16_t)(uint16_t)(gear->scale << 8)) >> 16);
+                    step = step < 0 ? 0 : step >= FX_GEAR_STEPS ? FX_GEAR_STEPS - 1 : step;
+                    y_row = (uint16_t)step;
+                    param_thrust = (uint16_t)(((int32_t)(int16_t)(uint16_t)(param_thrust + param_thrust)
+                                               * (int16_t)(uint16_t)(gear->thrust[step] << 8)) >> 16);
                 }
             }
             fx_rec(car)->part3c = param_thrust;
@@ -2630,7 +2551,7 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             fx_rec(car)->sides = sides;
             fx_rec(car)->contact_flags = 0x0040;
             { FxCarMovePartsResult r_ = FxCarMoveParts(last_low, y_row, car); last_part_velocity_z = r_.last_part_velocity_z; world_z_partial_sum = r_.world_z_partial_sum; };
-            { FxPartsUpdateResult r_ = FxPartsUpdate(last_part_velocity_z, world_z_partial_sum, pose_aux_2, car, param_curve_a); last_low_2 = r_.last_low; y_row_2 = r_.y_row; model_record_out = r_.model_record_out; car_out_2 = r_.car_out; last_part = r_.last_part; rom_at_out_4 = r_.rom_at_out; };
+            { FxPartsUpdateResult r_ = FxPartsUpdate(last_part_velocity_z, world_z_partial_sum, pose_aux_2, car, 0); last_low_2 = r_.last_low; y_row_2 = r_.y_row; model_record_out = r_.model_record_out; car_out_2 = r_.car_out; last_part = r_.last_part; rom_at_out_4 = r_.rom_at_out; };
             FxRecordHoldY(car_out_2);
             sides_2 = fx_rec(car_out_2)->sides;
             if ((0x0400 & sides_2) == 0) {

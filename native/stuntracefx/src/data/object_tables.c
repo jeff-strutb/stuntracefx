@@ -68,18 +68,35 @@ const FxCarScript *fx_car_script(uint16_t car)
 static uint8_t car_byte(unsigned at) { return data_byte(&CAR_SCRIPT_DATA, at - CAR_DATA_ORIGIN); }
 static uint16_t car_word(unsigned at) { return data_word(&CAR_SCRIPT_DATA, at - CAR_DATA_ORIGIN); }
 
-/* a car's parameters at `at`: 25 words */
-static void car_tuning_load(FxCarTuning *t, unsigned at)
+/* a car's parameters at `at`: 25 words, two of them where its gears' top speeds and their thrust rows are */
+static void car_tuning_load(FxCarTuning *t, uint16_t *tops, uint16_t *rows, unsigned at)
 {
     uint16_t *const words[] = {
         &t->hit, &t->push, &t->bounce, &t->thrust_boost, &t->thrust, &t->reverse, &t->wheel_drag, &t->turn_grip,
         &t->steer_rate, &t->steer_rate2, &t->steer_max, &t->steer_max2, &t->steer_back, &t->grip_free,
-        &t->grip_slide, &t->spin_damp, &t->lift, &t->grip_side, &t->grip_ahead, &t->hit_scale, &t->curve_a,
-        &t->curve_b, &t->speed_cap, &t->slide_limit, &t->jump,
+        &t->grip_slide, &t->spin_damp, &t->lift, &t->grip_side, &t->grip_ahead, &t->hit_scale, tops,
+        rows, &t->speed_cap, &t->slide_limit, &t->jump,
     };
 
     for (unsigned i = 0; i < sizeof words / sizeof words[0]; i++)
         *words[i] = car_word(at + 2 * i);
+}
+
+/* a car's gears: the top speeds' words to a 0 at `tops`, and a row of 17 bytes
+   each, the first gear's at `rows` and the standing row before it */
+static void car_gears_load(FxCarGears *g, unsigned tops, unsigned rows)
+{
+    unsigned i, j;
+
+    for (g->count = 0; g->count < FX_CAR_GEARS && car_word(tops + 2 * g->count); g->count++)
+        g->top_speed[g->count] = car_word(tops + 2 * g->count);
+    for (i = 0; i <= g->count; i++) {
+        unsigned row = rows + (1 + FX_GEAR_STEPS) * i - (1 + FX_GEAR_STEPS);
+
+        g->gear[i].scale = car_byte(row);
+        for (j = 0; j < FX_GEAR_STEPS; j++)
+            g->gear[i].thrust[j] = car_byte(row + 1 + j);
+    }
 }
 
 static void car_scripts_load(void)
@@ -117,7 +134,12 @@ static void car_scripts_load(void)
         /* the attachment list after the parts, a count and five bytes each; the physics' parameters after it */
         entries = at + CAR_PARTS + 3 + CAR_PART_BYTES * car_byte(at + CAR_PARTS);
         s->attachments = (uint16_t)(entries - OBJECT_LISTS_ORIGIN);
-        car_tuning_load(&s->tuning, entries + 1 + 5 * car_byte(entries));
+        {
+            uint16_t tops, rows;
+
+            car_tuning_load(&s->tuning, &tops, &rows, entries + 1 + 5 * car_byte(entries));
+            car_gears_load(&s->gears, tops, rows);
+        }
     }
 }
 
