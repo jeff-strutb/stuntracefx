@@ -397,7 +397,6 @@ void FxDrawBitmap120x48(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, u
     uint16_t plot_x_429;
     uint16_t plot_x_433;
     uint16_t plot_x_437;
-    uint16_t plot_x_439;
     uint16_t rom_ptr_21;
     uint16_t rom_ptr_36;
     uint16_t rom_ptr_51;
@@ -1281,7 +1280,6 @@ void FxDrawBitmap120x48(uint16_t row_y, uint16_t left_x, uint16_t palette_ptr, u
         plot_x_437 = (uint16_t)(plot_x_433 + 1);
         pixel_color_438 = fx_ldb((uint16_t)(((uint16_t)((uint16_t)(rotated_byte_434 >> 1 | ((uint32_t)pixel_index_435 + palette_ptr > 0xFFFF) << 15) >> 1 | (rotated_byte_434 & 1) << 15) & 3) + palette_ptr));
         fx_color((uint8_t)pixel_color_438);
-        plot_x_439 = (uint16_t)(plot_x_437 + 1);
         bitmap_byte_440 = fx_rom_byte(rom_ptr_426);
         rom_ptr_441 = (uint16_t)(rom_ptr_426 + 1);
         fx_r14(rom_ptr_441);

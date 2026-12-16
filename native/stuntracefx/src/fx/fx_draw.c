@@ -23,6 +23,7 @@
 #include "video/video.h"
 
 _Alignas(16) uint8_t fx_ram[0x20000];
+uint16_t fx_stack_words[0x8000];
 #ifdef FX_CHECK_ROM
 #include <stdio.h>
 int fx_cursor_passed;

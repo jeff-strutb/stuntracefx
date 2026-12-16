@@ -78,8 +78,13 @@ static inline uint16_t fx_rom_word(uint16_t a)
 }
 static inline void fx_romb(uint16_t a) { fxs.rombr = (uint8_t)(a & 0x7F); }
 
-static inline void fx_push(uint16_t *sp, uint16_t v) { fx_stw(*sp, v); *sp = (uint16_t)(*sp + 2); }
-static inline uint16_t fx_pull(uint16_t *sp) { *sp = (uint16_t)(*sp - 2); return fx_ldw(*sp); }
+/* The R10 stack: the chip kept it in its RAM from $0240 up; here it is words of its own, reached by the same stack
+   pointer (still the RAM place the chip's R10 would hold, which the model and clip code keep and put back). Nothing
+   reads it but these. */
+extern uint16_t fx_stack_words[0x8000];
+static inline uint16_t *fx_stack_at(uint16_t sp) { return &fx_stack_words[(uint16_t)(sp - 0x0240) >> 1]; }
+static inline void fx_push(uint16_t *sp, uint16_t v) { *fx_stack_at(*sp) = v; *sp = (uint16_t)(*sp + 2); }
+static inline uint16_t fx_pull(uint16_t *sp) { *sp = (uint16_t)(*sp - 2); return *fx_stack_at(*sp); }
 static inline void fx_spill(uint16_t *sp) { fx_push(sp, 0); }
 static inline void fx_unspill(uint16_t *sp) { (void)fx_pull(sp); }
 

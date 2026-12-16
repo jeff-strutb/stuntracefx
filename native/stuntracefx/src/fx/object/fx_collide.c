@@ -109,11 +109,10 @@ FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record,
     fx_work.turned_point[0] = closing_speed_clamped;
     fx_push(stack, other_ptr);
     fx_push(stack, record_ptr);
-    fx_push(stack, closing_speed_clamped);
     mass = fx_rec(other_ptr)->mass;
     mass_2 = fx_rec(record_ptr)->mass;
     quotient = FxDivideHalvedIfLarge((uint32_t)mass << 16, (uint16_t)(mass_2 + mass));
-    closing_speed_pulled = fx_pull(stack);
+    closing_speed_pulled = closing_speed_clamped;
     fx_unspill(stack);
     fx_unspill(stack);
     push_amount = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(closing_speed_pulled + closing_speed_pulled) * (int16_t)(uint16_t)(quotient >> 1)) >> 16);

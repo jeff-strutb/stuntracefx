@@ -80,15 +80,13 @@ FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_
                     flags1c = fx_rec(record_out)->flags1c;
                     if ((flags1c & 8) == 0) {
                     } else {
-                        fx_stw((*stack), count);
-                        *stack = (uint16_t)((*stack) + 2);
+                        fx_push(stack, count);
                         fx_work.hit_on = 0;
                         { FxRecordHandlerResult r_ = FxRecordHandler(entry_scratch_a, pose_sin, entry_scratch_b, record_out, entry_scratch_c, stack, count, rom_at); up_ = r_.up; entry_scratch_a = r_.pose_cos_out; pose_sin = r_.pose_sin_out; entry_scratch_b = r_.pose_aux_out; record_out = r_.record_out; entry_scratch_c = r_.pose_matrix_ptr_out; rom_at = r_.rom_at_out; };
                         if (up_) {                       /* it returned past us */
                             return (FxPhysicsProgramResult){up_ == 1 ? 0 : up_ - 1};
                         }
-                        *stack = (uint16_t)((*stack) - 2);
-                        count = fx_ldw((*stack));
+                        count = fx_pull(stack);
                     }
                     fx_work.hit_on = 1;
                     { FxRecordHandlerResult r_ = FxRecordHandler(entry_scratch_a, pose_sin, entry_scratch_b, record_out, entry_scratch_c, stack, count, rom_at); up_ = r_.up; entry_scratch_a = r_.pose_cos_out; pose_sin = r_.pose_sin_out; entry_scratch_b = r_.pose_aux_out; record_out = r_.record_out; entry_scratch_c = r_.pose_matrix_ptr_out; rom_at = r_.rom_at_out; };
@@ -103,11 +101,9 @@ FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_
                     continue;
                 } else {
                     all_next = fx_rec(record_out)->all_next;
-                    fx_stw((*stack), all_next);
-                    *stack = (uint16_t)((*stack) + 2);
+                    fx_push(stack, all_next);
                     { FxObjectFreeResult r_ = FxObjectFree(record_out, entry_scratch_a, entry_scratch_b, entry_scratch_c, stack); entry_scratch_a = r_.children_result; entry_scratch_b = r_.sweep_result_7; entry_scratch_c = r_.sweep_result_9; };
-                    *stack = (uint16_t)((*stack) - 2);
-                    records = fx_ldw((*stack));
+                    records = fx_pull(stack);
                     continue;
                 }
             }

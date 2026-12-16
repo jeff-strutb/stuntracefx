@@ -57,9 +57,8 @@ uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
             if (rank_car == 0) {
                 break;
             } else {
-                fx_push(stack, rank_car);
                 candidate_car_in = FxRankNext(candidate_car_in, rank);
-                pulled_car = fx_pull(stack);
+                pulled_car = rank_car;
                 rank = (uint16_t)(rank + 1);
                 cars_2 = fx_rec(pulled_car)->next_car;
                 continue;
