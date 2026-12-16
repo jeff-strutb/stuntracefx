@@ -1,0 +1,82 @@
+/*
+ * fx_scripts.h: the cartridge's formats the Super FX logic reads, as structs, and their readers. The data stays in
+ * the cartridge's image; a reader takes a script's place in the bank the chip has chosen (ROMBR) and reads it through
+ * the cursor, as the chip did, so the cursor ends on the last byte read and what reads it next is as it was.
+ */
+#ifndef STUNTRACEFX_FX_SCRIPTS_H
+#define STUNTRACEFX_FX_SCRIPTS_H
+
+#include <stdint.h>
+
+#include "fx/fx_rt.h"
+
+/* A car's script in bank $09 (FxCarNew): the car's own words, its camera's points, then its parts' script
+   (FxCarFromScript) at FX_CAR_SCRIPT_PARTS. */
+typedef struct {
+    uint16_t amount;                    /* +$00: $2390 on the course menu */
+    uint16_t amount_racing;             /* +$02: $2390 in a race (the low byte of $108C not 0) */
+    uint8_t frame;                      /* +$04: $2394, the car's frame */
+                                        /* +$05: a word nothing reads */
+    uint16_t push_offset_y;             /* +$07: the record's +$5A */
+    uint16_t push_offset_z;             /* +$09: +$5C */
+    uint16_t flags16;                   /* +$0B: +$16 */
+    uint16_t flags40;                   /* +$0D: +$40 */
+    uint16_t mode;                      /* +$0F: +$1A */
+    uint16_t touch_x, touch_y, touch_z; /* +$11-+$15: +$0C-+$10, how near a touch is */
+                                        /* +$17: the camera's points, ten bytes ($2396 is their place less $8090) */
+    uint16_t mass;                      /* +$21: +$2A */
+    uint16_t script;                    /* +$23: +$14 */
+} FxCarScript;
+
+#define FX_CAR_SCRIPT_CAMERA 0x17
+#define FX_CAR_SCRIPT_PARTS 0x25
+
+static inline FxCarScript fx_car_script(uint16_t at)
+{
+    FxCarScript s;
+
+    s.amount = fx_rom_word(at);
+    s.amount_racing = fx_rom_word((uint16_t)(at + 0x02));
+    s.frame = fx_rom_byte((uint16_t)(at + 0x04));
+    s.push_offset_y = fx_rom_word((uint16_t)(at + 0x07));
+    s.push_offset_z = fx_rom_word((uint16_t)(at + 0x09));
+    s.flags16 = fx_rom_word((uint16_t)(at + 0x0B));
+    s.flags40 = fx_rom_word((uint16_t)(at + 0x0D));
+    s.mode = fx_rom_word((uint16_t)(at + 0x0F));
+    s.touch_x = fx_rom_word((uint16_t)(at + 0x11));
+    s.touch_y = fx_rom_word((uint16_t)(at + 0x13));
+    s.touch_z = fx_rom_word((uint16_t)(at + 0x15));
+    s.mass = fx_rom_word((uint16_t)(at + 0x21));
+    s.script = fx_rom_word((uint16_t)(at + 0x23));
+    return s;
+}
+
+/* A car's parts' script (FxCarFromScript): a count byte, the parts' mode word ($0068), the parts, then a count byte
+   and that many 5-byte entries, the car's +$6E the end of them. */
+typedef struct {
+    uint16_t model;                     /* +$00: the part's +$12, its model */
+    uint16_t offset_x;                  /* +$02: its +$3C negated: where it sits on the car, in the car's axes */
+    uint16_t offset_y;                  /* +$04: +$3E */
+    uint16_t offset_z;                  /* +$06: +$40 */
+    uint16_t flags44;                   /* +$08: +$44 */
+    uint16_t part50;                    /* +$0A: +$50 */
+    uint16_t part_flags;                /* +$0C: +$46 */
+} FxPartScript;
+
+#define FX_PART_SCRIPT_BYTES 14
+
+static inline FxPartScript fx_part_script(uint16_t at)
+{
+    FxPartScript p;
+
+    p.model = fx_rom_word(at);
+    p.offset_x = fx_rom_word((uint16_t)(at + 0x02));
+    p.offset_y = fx_rom_word((uint16_t)(at + 0x04));
+    p.offset_z = fx_rom_word((uint16_t)(at + 0x06));
+    p.flags44 = fx_rom_word((uint16_t)(at + 0x08));
+    p.part50 = fx_rom_word((uint16_t)(at + 0x0A));
+    p.part_flags = fx_rom_word((uint16_t)(at + 0x0C));
+    return p;
+}
+
+#endif

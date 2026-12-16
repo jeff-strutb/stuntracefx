@@ -14,6 +14,7 @@
 
 #include "data/fx_handlers.h"
 #include "fx/fx.h"
+#include "fx/fx_scripts.h"
 
 /*
  * @routine 04:8E84 FxCarAddPart
@@ -41,61 +42,24 @@ uint16_t FxCarAddPart(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     uint16_t flags16;
     uint16_t flags40;
     uint16_t parts_2;
-    uint16_t fxpart_12;
-    uint16_t fxpart_46;
-    uint16_t fxpart_50;
-    uint16_t parts_ptr;
-    uint16_t field12_low;
-    uint16_t field3c_ptr;
-    uint16_t field3c_raw;
-    uint16_t field44_ptr;
-    uint16_t field44_raw;
-    uint16_t field46_ptr;
-    uint16_t field50_ptr;
-    uint16_t flags40_ptr;
-    uint16_t parts_hi_ptr;
-    uint16_t field12_hi_ptr;
-    uint16_t field3c_hi_ptr;
-    uint16_t field44_hi_ptr;
-    uint16_t field46_hi_ptr;
-    uint16_t field50_hi_ptr;
-    uint16_t flags40_hi_ptr;
+
+    FxPartScript part;
 
     fx_spill(stack);
     fx_push(stack, car_record);
     record = FxPoolTake(FX_AT(pool_first), FX_PART_BYTES, stack);
     car_ptr = fx_pull(stack);
     if (record != 0) {
-        field12_low = fx_getb();
-        field12_hi_ptr = (uint16_t)(rom_at + 1);
-        fxpart_12 = (uint16_t)((field12_low & 0xFF) | fx_rom_byte(field12_hi_ptr) << 8);
-        field3c_ptr = (uint16_t)(field12_hi_ptr + 1);
-        fx_rec(record)->child = fxpart_12;
-        field3c_hi_ptr = (uint16_t)(field3c_ptr + 1);
-        field3c_raw = fx_rom_word(field3c_ptr);
-        parts_ptr = (uint16_t)(field3c_hi_ptr + 1);
-        fx_rec(record)->part3c = (uint16_t)((uint16_t)~field3c_raw + 1);
-        parts_hi_ptr = (uint16_t)(parts_ptr + 1);
-        parts = fx_rom_word(parts_ptr);
-        flags40_ptr = (uint16_t)(parts_hi_ptr + 1);
-        fx_rec(record)->parts = parts;
-        flags40_hi_ptr = (uint16_t)(flags40_ptr + 1);
-        flags40 = fx_rom_word(flags40_ptr);
-        field44_ptr = (uint16_t)(flags40_hi_ptr + 1);
-        fx_rec(record)->flags40 = flags40;
-        field44_hi_ptr = (uint16_t)(field44_ptr + 1);
-        field44_raw = fx_rom_word(field44_ptr);
-        field50_ptr = (uint16_t)(field44_hi_ptr + 1);
-        fx_rec(record)->flags44 = field44_raw;
-        field50_hi_ptr = (uint16_t)(field50_ptr + 1);
-        fxpart_50 = fx_rom_word(field50_ptr);
-        field46_ptr = (uint16_t)(field50_hi_ptr + 1);
-        fx_rec(record)->part50 = fxpart_50;
-        field46_hi_ptr = (uint16_t)(field46_ptr + 1);
-        fxpart_46 = fx_rom_word(field46_ptr);
-        rom_at = (uint16_t)(field46_hi_ptr + 1);
+        part = fx_part_script(rom_at);
+        rom_at = (uint16_t)(rom_at + FX_PART_SCRIPT_BYTES);
         fx_r14(rom_at);
-        fx_rec(record)->part_flags = fxpart_46;
+        fx_rec(record)->child = part.model;
+        fx_rec(record)->part3c = (uint16_t)((uint16_t)~part.offset_x + 1);
+        fx_rec(record)->parts = part.offset_y;
+        fx_rec(record)->flags40 = part.offset_z;
+        fx_rec(record)->flags44 = part.flags44;
+        fx_rec(record)->part50 = part.part50;
+        fx_rec(record)->part_flags = part.part_flags;
         parts_2 = fx_rec(car_ptr)->parts;
         fx_rec(record)->heading_rate = parts_2;
         fx_rec(car_ptr)->parts = record;
@@ -444,55 +408,17 @@ void FxCarNew(void)
     uint16_t cars;
     uint16_t mass;
     uint16_t mode;
-    uint16_t next;
     uint16_t pitch;
     uint16_t amount;
     uint16_t half_x;
     uint16_t record;
-    uint16_t flags10;
     uint16_t flags16;
     uint16_t flags40;
     uint16_t start_z;
-    uint16_t amount_2;
-    uint16_t amount_3;
-    uint16_t car_2394;
-    uint16_t field_0c;
-    uint16_t field_14;
-    uint16_t field_5a;
-    uint16_t field_5c;
     uint16_t car_number;
     uint16_t record_arg;
-    uint16_t script_ptr_1;
-    uint16_t script_ptr_2;
-    uint16_t script_ptr_3;
-    uint16_t script_ptr_4;
-    uint16_t script_ptr_5;
-    uint16_t script_ptr_6;
-    uint16_t script_ptr_7;
-    uint16_t script_ptr_8;
-    uint16_t script_ptr_9;
-    uint16_t script_ptr_10;
-    uint16_t script_ptr_11;
-    uint16_t script_ptr_12;
-    uint16_t script_ptr_13;
-    uint16_t script_ptr_14;
-    uint16_t script_ptr_15;
-    uint16_t script_ptr_16;
-    uint16_t script_ptr_17;
-    uint16_t script_ptr_18;
-    uint16_t script_ptr_19;
-    uint16_t script_ptr_20;
-    uint16_t script_ptr_21;
-    uint16_t script_ptr_22;
-    uint16_t script_ptr_23;
-    uint16_t script_ptr_24;
-    uint16_t script_ptr_25;
-    uint16_t script_ptr_26;
-    uint16_t script_ptr_27;
-    uint16_t script_ptr_28;
-    uint16_t amount_low_byte;
-    uint16_t mode_flags_108c;
-    uint16_t skipped_word_low;
+
+    FxCarScript script;
 
     *stack = FX_STACK;
     fx_romb(9);
@@ -545,71 +471,21 @@ void FxCarNew(void)
         fx_rec(record)->flags64 = amount;
         fx_rec(record)->car_script = record_arg;
         fx_rec(record)->handler = fx_handler_word(FX_HANDLER_CAR);
-        amount_low_byte = fx_getb();
-        script_ptr_1 = (uint16_t)(record_arg + 1);
-        amount_2 = (uint16_t)((amount_low_byte & 0xFF) | fx_rom_byte(script_ptr_1) << 8);
-        script_ptr_2 = (uint16_t)(script_ptr_1 + 1);
-        script_ptr_3 = (uint16_t)(script_ptr_2 + 1);
-        amount_3 = fx_rom_word(script_ptr_2);
-        script_ptr_4 = (uint16_t)(script_ptr_3 + 1);
-        fx_r14(script_ptr_4);
-        fx_work.amount = amount_2;
-        mode_flags_108c = fx_work.not_menu;
-        if ((uint16_t)(mode_flags_108c & 0xFF) == 0) {
-        } else {
-            fx_work.amount = amount_3;
-        }
-        car_2394 = fx_getb();
-        script_ptr_5 = (uint16_t)(script_ptr_4 + 1);
-        fx_work.car_frame = car_2394;
-        skipped_word_low = fx_rom_byte(script_ptr_5);
-        script_ptr_6 = (uint16_t)(script_ptr_5 + 1);
-        fx_rom_byte(script_ptr_6);
-        script_ptr_7 = (uint16_t)(script_ptr_6 + 1);
-        script_ptr_8 = (uint16_t)(script_ptr_7 + 1);
-        field_5a = fx_rom_word(script_ptr_7);
-        script_ptr_9 = (uint16_t)(script_ptr_8 + 1);
-        fx_rec(record)->push_offset_y = field_5a;
-        script_ptr_10 = (uint16_t)(script_ptr_9 + 1);
-        field_5c = fx_rom_word(script_ptr_9);
-        script_ptr_11 = (uint16_t)(script_ptr_10 + 1);
-        fx_rec(record)->push_offset_z = field_5c;
-        script_ptr_12 = (uint16_t)(script_ptr_11 + 1);
-        flags16 = fx_rom_word(script_ptr_11);
-        script_ptr_13 = (uint16_t)(script_ptr_12 + 1);
-        fx_rec(record)->flags16 = flags16;
-        script_ptr_14 = (uint16_t)(script_ptr_13 + 1);
-        flags40 = fx_rom_word(script_ptr_13);
-        script_ptr_15 = (uint16_t)(script_ptr_14 + 1);
-        fx_rec(record)->flags40 = flags40;
-        script_ptr_16 = (uint16_t)(script_ptr_15 + 1);
-        mode = fx_rom_word(script_ptr_15);
-        script_ptr_17 = (uint16_t)(script_ptr_16 + 1);
-        fx_rec(record)->mode = mode;
-        script_ptr_18 = (uint16_t)(script_ptr_17 + 1);
-        field_0c = fx_rom_word(script_ptr_17);
-        script_ptr_19 = (uint16_t)(script_ptr_18 + 1);
-        fx_rec(record)->touch_x = field_0c;
-        script_ptr_20 = (uint16_t)(script_ptr_19 + 1);
-        next = fx_rom_word(script_ptr_19);
-        script_ptr_21 = (uint16_t)(script_ptr_20 + 1);
-        fx_rec(record)->touch_y = next;
-        script_ptr_22 = (uint16_t)(script_ptr_21 + 1);
-        flags10 = fx_rom_word(script_ptr_21);
-        script_ptr_23 = (uint16_t)(script_ptr_22 + 1);
-        fx_r14(script_ptr_23);
-        fx_rec(record)->touch_z = flags10;
-        fx_work.car_camera_points = (uint16_t)(script_ptr_23 + 0x7F70);
-        script_ptr_24 = (uint16_t)(script_ptr_23 + 0x000A);
-        script_ptr_25 = (uint16_t)(script_ptr_24 + 1);
-        mass = fx_rom_word(script_ptr_24);
-        script_ptr_26 = (uint16_t)(script_ptr_25 + 1);
-        fx_rec(record)->mass = mass;
-        script_ptr_27 = (uint16_t)(script_ptr_26 + 1);
-        field_14 = fx_rom_word(script_ptr_26);
-        script_ptr_28 = (uint16_t)(script_ptr_27 + 1);
-        fx_r14(script_ptr_28);
-        fx_rec(record)->script = field_14;
+        script = fx_car_script(record_arg);
+        fx_r14((uint16_t)(record_arg + FX_CAR_SCRIPT_PARTS));
+        fx_work.amount = (uint8_t)fx_work.not_menu ? script.amount_racing : script.amount;
+        fx_work.car_frame = script.frame;
+        fx_rec(record)->push_offset_y = script.push_offset_y;
+        fx_rec(record)->push_offset_z = script.push_offset_z;
+        fx_rec(record)->flags16 = script.flags16;
+        fx_rec(record)->flags40 = script.flags40;
+        fx_rec(record)->mode = script.mode;
+        fx_rec(record)->touch_x = script.touch_x;
+        fx_rec(record)->touch_y = script.touch_y;
+        fx_rec(record)->touch_z = script.touch_z;
+        fx_work.car_camera_points = (uint16_t)(record_arg + FX_CAR_SCRIPT_CAMERA + 0x7F70);
+        fx_rec(record)->mass = script.mass;
+        fx_rec(record)->script = script.script;
         cars = fx_work.cars;
         if (cars != 0) {
             fx_rec(record)->next_car = cars;
@@ -617,7 +493,7 @@ void FxCarNew(void)
         } else {
             fx_work.cars = record;
         }
-        FxCarFromScript(record, stack, script_ptr_28);
+        FxCarFromScript(record, stack, (uint16_t)(record_arg + FX_CAR_SCRIPT_PARTS));
         fx_work.car_last = record;
         FxCarPose(record, stack);
     } else {

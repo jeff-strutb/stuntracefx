@@ -509,7 +509,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
     uint16_t sprite_visible;
     uint16_t sprite_material;
     uint16_t projection_scale;
-    uint16_t source_row_accum;
     uint16_t screen_position_x;
     uint16_t screen_position_y;
     uint16_t sprite_size_field;
@@ -646,7 +645,6 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                         scale_product = (uint32_t)((int32_t)(int16_t)(uint16_t)(c8 << 8 | c8 >> 8) * (int16_t)scale_word);
                         texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
                         bc_2 = fx_work.model_bc;
-                        source_row_accum = 0;
                         ce_4 = fx_work.model_ce;
                         tex_bank = fx_work.tex_bank;
                         fx_romb(tex_bank);

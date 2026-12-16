@@ -418,7 +418,6 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
     uint16_t tail_rel_x;
     uint16_t tail_rel_y;
     uint16_t tail_scale;
-    uint16_t dot_right_x;
     uint16_t dx_minus_dy;
     uint16_t line_abs_dx;
     uint16_t line_abs_dy;
@@ -634,7 +633,6 @@ uint16_t FxParticlesDraw(uint16_t key, uint16_t *stack)
                                 }
                             } else {
                                 fx_flat_row(screen_x, screen_y, 2); fx_flat_row(screen_x, (uint16_t)(screen_y + 1), 2);
-                                dot_right_x = (uint16_t)(screen_x + 1);
                             }
                         } else {
                         }
