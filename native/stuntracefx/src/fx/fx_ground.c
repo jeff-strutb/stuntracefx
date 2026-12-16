@@ -1850,7 +1850,8 @@ static void land_draw(int kind, const double eye[3], const double m[9], int p)
 
    Each face is shaded as the chip shades a lit face of a course's model
    (FxModelMaterial): its light level its normal against the light (fixed in
-   view space), floored and kept to 6-15; its colour the byte at that level
+   view space), floored and kept to 6-15 (a mountain's or mesa's spread over
+   all of 6-15: relief_level); its colour the byte at that level
    in the class's shade row, the nearest tier's (bank 3, SHADE_ROWS); and
    that byte's colour in the palette (two players' pictures, whose palette
    is in 16-colour rows: the course's own colour, course_day_colour, as one
@@ -1998,9 +1999,33 @@ static int level_by(double light_k, const double n[3])
     return level < 6 ? 6 : level > 15 ? 15 : (int)level;
 }
 
+/* The mountains' and mesas' faces (relief_on while they are drawn): the
+   light the chip's, fixed in view space, but its levels spread over every
+   way a face can turn to it, 6 edge on to the light (or past it) to 15
+   turned to it, so no two faces that face differently take one colour.
+   By the chip's own rule only a face turned well into the light is over
+   6 (its n . light past 6 / 15.75, about 0.38): a mountain's faces seen
+   side on or a little turned away were all 6, as the plane is from a low
+   eye, so the mountains on the bonus courses, seen from the close chase
+   view, were one green with the ground (Jeff, 2026-12-16). The plane keeps
+   the chip's rule, so it matches the course's own level faces. */
+static int relief_on;
+
+static int relief_level(const double n[3])
+{
+    double len = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), l[3], s, level;
+
+    fx_view_light_vector(l);
+    s = len > 0 ? (n[0] * l[0] + n[1] * l[1] + n[2] * l[2]) / len : 0;
+    if (grid.light_k < 0)               /* the chip's sign: an outward normal against the light is lit */
+        s = -s;
+    level = floor(6 + 10 * s);
+    return level < 6 ? 6 : level > 15 ? 15 : (int)level;
+}
+
 static int chip_level(const double n[3])
 {
-    return level_by(grid.light_k, n);
+    return relief_on ? relief_level(n) : level_by(grid.light_k, n);
 }
 
 static uint32_t land_colour(int cls, const double n[3])
@@ -3396,7 +3421,9 @@ static void land_polygons(unsigned course, int cls, const double eye[3], const d
     fx_draw_depth_class(FX_DEPTH_COURSE);
     fx_draw_piece(FX_PIECE_MOUNTAINS);             /* seen through about the player's car where they hide it (fx_draw.c) */
     /* the mountains' or mesas' faces that look toward the eye, their bases
-       on the plane (none on a flat course) */
+       on the plane (none on a flat course), their shades over the whole
+       range (relief_level) */
+    relief_on = 1;
     for (i = 0; i < (surface[course].flat ? 0 : MOUNTAINS); i++) {
         double mid[3] = { 0, plane_y, 0 };
 
@@ -3440,6 +3467,7 @@ static void land_polygons(unsigned course, int cls, const double eye[3], const d
         if (mesas)                              /* its flat top */
             land_face((const double (*)[3])range.top[i], SIDES, up_world, cls, eye, m, v, &nv, LAND_VERTICES);
     }
+    relief_on = 0;
     fx_draw_land(v, nv);
     fx_draw_piece(0);
     /* a city round the course */
