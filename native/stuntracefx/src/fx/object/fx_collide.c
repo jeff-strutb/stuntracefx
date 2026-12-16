@@ -277,7 +277,7 @@ FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint
                 }
             }
         }
-        new_contact_ptr = fx_pool_block(FX_AT(pool_first), FX_CONTACT_BYTES);
+        new_contact_ptr = FxContactTake();
         pool_size_addr = 0;
         contact_ptr_copy = new_contact_ptr;
         contact_ptr_in = contact_ptr_copy;

@@ -33,7 +33,7 @@
 typedef struct {
     ObjectTable objects;
     Camera cameras[2];
-    _Alignas(16) uint8_t fx[sizeof fx_ram];
+    FxSaved fx;
 } Ends;
 
 static Ends ends[2];                    /* the last two steps' ends */
@@ -44,7 +44,7 @@ static struct {
     Game g;
     ObjectTable objects;
     Camera cameras[2];
-    _Alignas(16) uint8_t fx[sizeof fx_ram];
+    FxSaved fx;
     FxState fxs;
 } kept;
 static int drawing;
@@ -71,7 +71,7 @@ static void keep_end(Ends *e)
     memcpy(&e->objects, &objects, sizeof objects);
     ObjectsKeptForPictures(&e->objects);    /* a car's tyres where this end drew them (object/draw_list.c) */
     memcpy(e->cameras, cameras, sizeof e->cameras);
-    memcpy(e->fx, fx_ram, sizeof fx_ram);
+    fx_save(&e->fx);
 }
 
 void fx_tween_step_end(void)
@@ -185,14 +185,14 @@ static void records_take_fractions(void)
 /* The Super FX records (the list at $2332, by +$04) and a car's parts (+$3E,
    by +$34): places +$1E-$22, a record's angles +$24-$28. A record is the
    same thing at both ends when it is in the list at the same address. */
-static const FxRecord *rec_in(const uint8_t *ram, uint16_t h) { return (const FxRecord *)(const void *)(ram + h); }
+static const FxRecord *rec_in(const FxSaved *s, uint16_t h) { return fx_saved_rec(s, h); }
 
-static void records_between(const uint8_t *was, const uint8_t *end, float t)
+static void records_between(const FxSaved *was, const FxSaved *end, float t)
 {
     uint16_t rec;
     int n;
 
-    for (rec = ((const FxWork *)(const void *)end)->records, n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rec_in(end, rec)->all_next, n++) {
+    for (rec = ((const FxWork *)(const void *)end->ram)->records, n = 0; rec >= 0x1000 && rec < 0x2400 && n < 96; rec = rec_in(end, rec)->all_next, n++) {
         const FxRecord *w = rec_in(was, rec), *e = rec_in(end, rec);
         FxRecord *r = fx_rec(rec);
         uint16_t part;
@@ -286,12 +286,12 @@ int fx_tween_begin(float t)
     memcpy(&kept.g, &g, sizeof g);
     memcpy(&kept.objects, &objects, sizeof objects);
     memcpy(kept.cameras, cameras, sizeof kept.cameras);
-    memcpy(kept.fx, fx_ram, sizeof fx_ram);
+    fx_save(&kept.fx);
     kept.fxs = fxs;
     drawing = 1;
     cameras_between(was->cameras, end->cameras, t);
     objects_between(&was->objects, &end->objects, t);
-    records_between(was->fx, end->fx, t);
+    records_between(&was->fx, &end->fx, t);
     fx_draw_tween_on(t);
     return 1;
 }
@@ -304,7 +304,7 @@ void fx_tween_end(void)
     memcpy(&g, &kept.g, sizeof g);
     memcpy(&objects, &kept.objects, sizeof objects);
     memcpy(cameras, kept.cameras, sizeof kept.cameras);
-    memcpy(fx_ram, kept.fx, sizeof fx_ram);
+    fx_restore(&kept.fx);
     fxs = kept.fxs;
     drawing = 0;
 }

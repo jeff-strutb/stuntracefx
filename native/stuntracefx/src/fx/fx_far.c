@@ -57,6 +57,7 @@ static uint16_t slot_object[SLOTS];     /* and its object (draw_record_object); 
 static int drawing, shift_now;
 static uint16_t depth_now;
 static uint8_t kept[0x10000];
+static FxPool kept_pool;                /* the record pools, kept with it */
 
 /* words of the chip's RAM (the second 64 KB, the first) and of ROM bank 0,
    read and written without moving the chip's last RAM address */
@@ -270,6 +271,7 @@ static void merged_pass(void)
     }
     qsort(e, n, sizeof e[0], merged_order);
     memcpy(kept, fx_ram, sizeof kept);
+    kept_pool = fx_pool;
     for (i = 0; i < SLOTS; i++)
         memcpy(by_slot[i], &kept[SLOT_FIRST + i * SLOT_SIZE], SLOT_SIZE);
     drawing = 1;
@@ -305,6 +307,7 @@ static void merged_pass(void)
     shift_now = 0;
     nparked = 0;
     memcpy(fx_ram, kept, sizeof kept);
+    fx_pool = kept_pool;
     fxs = state;
 }
 

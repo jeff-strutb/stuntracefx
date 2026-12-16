@@ -582,6 +582,7 @@ static void soft_reset_finish(void)
     memset(&g, 0, sizeof g);
     memset(&objects, 0, sizeof objects);
     memset(fx_ram, 0, 0x2800);
+    fx_pool_clear();                    /* the record pools are cleared with it */
     flow.wait = WAIT_NONE;
     flow.stopped = 1;
     flow.finished = 1;

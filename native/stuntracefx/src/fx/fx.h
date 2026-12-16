@@ -222,15 +222,77 @@ typedef struct {
 _Static_assert(sizeof(FxDrawRecord) == 30, "a draw record is 30 bytes");
 #define fx_draw_record(h) ((FxDrawRecord *)(void *)&fx_ram[(uint16_t)(h)])
 
+/*
+ * The record pools: the original's first-fit allocator over the chip's RAM from $1098 (the first pool, $CD8 bytes)
+ * and $1D70 (the second, $5BE), kept here in native storage. A record or contact is still named by its handle, the
+ * place its block has in the pools, so the allocator gives out and fails exactly as the original did and the lists
+ * link the same numbers; each block's header (its chain link and size) is kept by its place, and each record or
+ * contact taken has an entry of the arrays, found from its place. A record's fields past the size its kind takes
+ * are its own (zero from its taking), where the original's were the next block's bytes. A handle outside the pools
+ * reaches the chip's RAM as before.
+ */
+#define FX_POOL_FIRST 0x1098                    /* the first pool: its first block, where its chain starts */
+#define FX_POOL_SECOND 0x1D70
+#define FX_POOL_END 0x2332
+#define FX_POOL_PLACES ((FX_POOL_END - FX_POOL_FIRST) / 2)
+#define FX_RECORDS 128                          /* entry 0 is for a place with none */
+#define FX_CONTACTS 192
+
+typedef struct {
+    uint16_t link[FX_POOL_PLACES];              /* a block's next on its pool's chain, by its place */
+    uint16_t size[FX_POOL_PLACES];              /* its size: negative while in use on the chain; a block cut from
+                                                   the end of another holds its size and is not on the chain */
+    uint8_t record_at[FX_POOL_PLACES];          /* each place's record entry, 0 for none */
+    uint8_t contact_at[FX_POOL_PLACES];         /* each place's contact entry */
+    uint8_t record_used[FX_RECORDS], contact_used[FX_CONTACTS];
+    FxRecord record[FX_RECORDS];
+    FxContact contact[FX_CONTACTS];
+} FxPool;
+extern FxPool fx_pool;
+
+/* a pool place's index, or -1 for a handle outside the pools */
+static inline int fx_pool_place(uint16_t h)
+{
+    uint16_t p = (uint16_t)(h - FX_POOL_FIRST);
+
+    return p < FX_POOL_END - FX_POOL_FIRST && !(h & 1) ? p >> 1 : -1;
+}
+
+static inline FxRecord *fx_pool_rec(FxPool *pool, uint16_t h, uint8_t *ram)
+{
+    int p = fx_pool_place(h);
+
+    return p >= 0 ? &pool->record[pool->record_at[p]] : (FxRecord *)(void *)&ram[h];
+}
+
+static inline FxContact *fx_pool_contact(FxPool *pool, uint16_t h, uint8_t *ram)
+{
+    int p = fx_pool_place(h);
+
+    return p >= 0 ? &pool->contact[pool->contact_at[p]] : (FxContact *)(void *)&ram[h];
+}
+
 #ifdef FX_CHECK_RECORDS
 void fx_check_record(uint16_t h, const char *file, int line);
-#define fx_rec(h) (fx_check_record((h), __FILE__, __LINE__), (FxRecord *)(void *)&fx_ram[(uint16_t)(h)])
-#define fx_contact(h) (fx_check_record((h), __FILE__, __LINE__), (FxContact *)(void *)&fx_ram[(uint16_t)(h)])
+#define fx_rec(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_rec(&fx_pool, (uint16_t)(h), fx_ram))
+#define fx_contact(h) (fx_check_record((h), __FILE__, __LINE__), fx_pool_contact(&fx_pool, (uint16_t)(h), fx_ram))
 #else
 /* the record or contact whose handle is h */
-static inline FxRecord *fx_rec(uint16_t h) { return (FxRecord *)(void *)&fx_ram[h]; }
-static inline FxContact *fx_contact(uint16_t h) { return (FxContact *)(void *)&fx_ram[h]; }
+static inline FxRecord *fx_rec(uint16_t h) { return fx_pool_rec(&fx_pool, h, fx_ram); }
+static inline FxContact *fx_contact(uint16_t h) { return fx_pool_contact(&fx_pool, h, fx_ram); }
 #endif
+
+/* The Super FX's state kept whole and put back (fx_tween.c's steps, the far and ground passes): its RAM and pools */
+typedef struct {
+    _Alignas(16) uint8_t ram[0x20000];
+    FxPool pool;
+} FxSaved;
+void fx_save(FxSaved *s);
+void fx_restore(const FxSaved *s);
+static inline const FxRecord *fx_saved_rec(const FxSaved *s, uint16_t h)
+{
+    return fx_pool_rec((FxPool *)(void *)&s->pool, h, (uint8_t *)(void *)s->ram);
+}
 
 /*
  * The chip's working words by name (PLAN.md, stage 5, "The Super FX state", step 3): the words the main CPU and the
@@ -380,10 +442,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t track_table;                   /* $1092, $1094: the course's track table, its address and bank */
     uint16_t track_table_bank;
     uint8_t pad_1096[0x0002];
-    uint16_t pool_first[2];                 /* $1098: the first record pool's free chain: its first block, the pool's size */
-    uint8_t pad_109C[0x0CD4];
-    uint16_t pool_second[2];                /* $1D70: the second pool's */
-    uint8_t pad_1D74[0x05BE];
+    uint8_t pools[0x129A];                  /* $1098-$2331: the record pools' place, their blocks kept in fx_pool */
     uint16_t records;                       /* $2332: the first of all records */
     uint16_t hit[3];                        /* $2334-$2338: the push a hit gives, x, y, z (FX_HIT) */
     uint16_t spin[3];                       /* $233A-$233E: the turn a hit gives (FX_SPIN) */
@@ -721,6 +780,9 @@ void FxPlotTestProgram(void);
 uint16_t FxPoolChecksum(void);
 void FxPoolChecksumProgram(void);
 uint16_t fx_pool_block(uint16_t pool, uint16_t bytes);
+uint16_t FxContactTake(void);
+void fx_pool_reset(void);
+void fx_pool_clear(void);
 uint16_t FxPoolTake(uint16_t pool, uint16_t bytes);
 void FxPoolsMerge(void);
 void FxPoolsMergeProgram(void);

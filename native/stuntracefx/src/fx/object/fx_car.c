@@ -45,7 +45,7 @@ uint16_t FxCarAddPart(uint16_t car_record, uint16_t rom_at)
 
     FxPartScript part;
 
-    record = FxPoolTake(FX_AT(pool_first), FX_PART_BYTES);
+    record = FxPoolTake(FX_POOL_FIRST, FX_PART_BYTES);
     car_ptr = car_record;
     if (record != 0) {
         part = fx_part_script(rom_at);
@@ -344,7 +344,7 @@ void FxCarNew(void)
         }
     } else {
     }
-    record = FxPoolTake(FX_AT(pool_first), 0x0098);
+    record = FxPoolTake(FX_POOL_FIRST, 0x0098);
     fx_work.record_arg = record;
     if (record != 0) {
         car_number = fx_work.car_attachments;

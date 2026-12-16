@@ -37,7 +37,7 @@ void FxInit(void)
     } else {
         fx_work.ram_fault = 0x000F;
     }
-    clear_ptr = FX_AT(pool_first);
+    clear_ptr = FX_POOL_FIRST;
     count = 0x0B2C;
     for (;;) {
         fx_stw(clear_ptr, 0);
@@ -53,10 +53,7 @@ void FxInit(void)
     fx_work.points_frame = 0xFFFF;
     fx_work.points_model = 0xFFFF;
     fx_work.smoothed_gap = 0xFFFF;
-    fx_work.pool_first[0] = 0;
-    fx_work.pool_first[1] = 0x0CD8;
-    fx_work.pool_second[0] = 0;
-    fx_work.pool_second[1] = 0x05BE;
+    fx_pool_reset();                    /* the pools each one free block ($1098, $CD8 bytes; $1D70, $5BE) */
     fx_work.weather = 0;
     fx_work.weather_2b92 = 0;
     fx_work.init_2684 = 0;

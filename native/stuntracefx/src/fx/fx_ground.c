@@ -1418,6 +1418,7 @@ static void wraps_find(unsigned course)
 static void ground_survey(unsigned course, const double eye[3], const double m[9])
 {
     static uint8_t kept[0x10000];
+    static FxPool kept_pool;
     static uint8_t known[GRID_MOST * GRID_MOST];
     static float next[GRID_MOST * GRID_MOST];
     static int queue[GRID_MOST * GRID_MOST];
@@ -1436,6 +1437,7 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     surveying = 1;
     memset(&rock_survey, 0, sizeof rock_survey);
     memcpy(kept, fx_ram, sizeof kept);
+    kept_pool = fx_pool;
     fx_draw_hold(1);
     for (i = 0; i < 9; i++) {           /* the identity, as the chip's fractions */
         uint16_t v = (i % 4 == 0) ? 0x7FFF : 0;
@@ -1466,6 +1468,7 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     fx_draw_hold(0);
     surveying = 0;
     memcpy(fx_ram, kept, sizeof kept);
+    fx_pool = kept_pool;
     fxs = state;
     rock_shades();
     tunnels_find(course);
