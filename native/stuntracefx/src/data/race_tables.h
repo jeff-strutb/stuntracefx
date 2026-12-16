@@ -1,20 +1,19 @@
 /*
- * race_tables.h: the race's and the HUD's tables from the cartridge, as
- * typed data (plan section 3, Data). Where each table is in the cartridge
- * is written once, in race_tables.c; race/, hud/ and math/ read them only
- * through these. Each table is a file of the game's data (data/tables.h),
- * loaded at start by race_tables_load.
+ * race_tables.h: the race's and the HUD's tables, converted data
+ * (data/formats/race.h) loaded at start by race_tables_load; race/, hud/ and
+ * math/ read them only through these.
  *
  * A table's index is what the game keeps for it: an element, or, where a
  * step keeps a byte offset into a word table (the HUD's animation steps,
  * the course screen's boxes), that offset. Each says which. Reads past a
- * table's end give the cartridge's next bytes, as the original's did.
+ * table's end give 0.
  */
 #ifndef STUNTRACEFX_RACE_TABLES_H
 #define STUNTRACEFX_RACE_TABLES_H
 
 #include <stdint.h>
 
+#include "data/formats/race.h"   /* SrfxDemo, SrfxDemoCommand */
 
 void race_tables_load(void);
 
@@ -22,9 +21,9 @@ void race_tables_load(void);
 uint8_t trig_sine(uint8_t angle);       /* the byte sine and cosine tables */
 uint8_t trig_cosine(uint8_t angle);
 
-/* ---- the attract demos' scripts, by the byte offset of a script's field ---- */
-uint8_t demo_script_byte(uint16_t at);
-uint16_t demo_script_word(uint16_t at);
+/* ---- the attract demos' scripts: the three attract demos, then the ending's three ---- */
+const SrfxDemo *race_demo(int which);
+const SrfxDemoCommand *race_demo_command(uint16_t at);      /* a demo's commands run on from its `first` */
 
 /* ---- the course screen ---- */
 typedef enum { COURSE_LIST_STUNT, COURSE_LIST_BATTLE } CourseList;

@@ -229,17 +229,17 @@ The build expects nativeshvc's checkout beside this one (`../nativeshvc`)
 and the cartridge's data, which is never committed:
 
 ```sh
-python3 native/stuntracefx/tools/extract_assets.py "reference/stuntracefx/Stunt Race FX (USA) (Rev 1).sfc" native/stuntracefx/assets
+make -C native/stuntracefx/tools
+build/srfx_convert "reference/stuntracefx/Stunt Race FX (USA) (Rev 1).sfc" native/stuntracefx/assets
 cmake -S native/stuntracefx -B native/stuntracefx/build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DNSHVC_ROOT=../nativeshvc -DNSHVC_HOST=macos -DNSHVC_RENDER=metal
 cmake --build native/stuntracefx/build/macos
 ```
 
-`extract_assets.py` checks the ROM's SHA-1 and writes `cart.dat`: an image
-of the cartridge with the data the game reads (`tools/assets.csv`) at its
-place and nothing where the code was; and `data/`, the game's tables,
-pictures and scripts each in a file of its own name (`tools/data_assets.csv`
-lists them and where each is in that image), which the game loads by name. Other hosts take `NSHVC_HOST` and
+`srfx_convert` checks the ROM's SHA-1 and writes `data/`: the game's tables,
+art, sound, models and scripts, converted into the forms the game uses
+(`src/data/formats/`), which it loads as they are. It is the builder's own
+converters (`builder/src/core/convert/`). Other hosts take `NSHVC_HOST` and
 `NSHVC_RENDER` as `builder/build.sh` sets them (iOS with Metal, Windows
 with Direct3D 12 through mingw-w64); plain cmake with no host builds the
 headless, null-rendered game.
@@ -469,7 +469,7 @@ passes the provenance check.
     tools/stuntracefx/           tracer, disassembler, build, gates, oracles, progress
     tools/stuntracefx/sfxbox/    the headless runner and both oracles
     native/stuntracefx/          the native game on nativeshvc: src/ by area,
-                                 shaders/, icon/, tools/ (assets.csv, extract_assets.py)
+                                 shaders/, icon/, tools/ (srfx_convert, assets.csv)
     native/checks/               the conversion's checks against recordings of the original
     builder/                     Stunt Race FX Builder (macOS, Windows, Linux)
     ports/                       the earlier front ends (October 2026), no longer built

@@ -407,27 +407,27 @@ void ObjectLinkedHandlerByState(Object *o, uint8_t state)
 /*
  * @routine 08:8525 ObjectAttachLinked
  * WHAT IT DOES: Links object o to the other object, whose camera block is
- * set up: kind 5, tied to o, its +$32 from the table at $09:8090, the rest
- * cleared. The table entry is the word at $70:2396 plus 2 for a kind-$8E2A
- * object, or 4, 8 or 6 for HUD mode 1, 2 or 3.
+ * set up: kind 5, tied to o, its +$32 the car's camera point list, the rest
+ * cleared. The list is the car's first view's, or its second for a
+ * kind-$8E2A object, or its third, fifth or fourth for HUD mode 1, 2 or 3.
  */
 void ObjectAttachLinked(Object *o, Object *other)
 {
     Camera *cam = camera_of(other->link);
-    uint16_t t = fx_work.car_camera_points;
+    int view = 0;
 
     o->link = obj_ref(other);
     other->parent = obj_ref(o);
     cam->object = obj_ref(o);
     if (other->handler == object_handler_word(H_DIRECTOR_PATH_START))
-        t = (uint16_t)(t + 2);
+        view = 1;
     else if (g.hud_mode == 1)
-        t = (uint16_t)(t + 4);
+        view = 2;
     else if (g.hud_mode == 2)
-        t = (uint16_t)(t + 8);
+        view = 4;
     else if (g.hud_mode == 3)
-        t = (uint16_t)(t + 6);
-    cam->word32 = object_list_word(t);
+        view = 3;
+    cam->word32 = car_camera_list(o->car.car_script, view);
     cam->word35 = cam->word37 = cam->word39 = 0;
     memset(cam->turn_words, 0, sizeof cam->turn_words);
     cam->mode = 0x0005;

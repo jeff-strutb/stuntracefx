@@ -218,11 +218,11 @@ void race_view_toggle(void)
     option_overhead_set(view_switch.overhead);
 }
 
-/* a camera point's entry in its list: its mode word, then its place from
-   the car (x, y, z), as CameraPointFromTable reads it */
-static uint16_t point_entry(const Camera *c, uint8_t point)
+/* a camera point in its list: its mode, then its place from the car, as
+   CameraPointFromTable reads it */
+static const SrfxCameraPoint *point_entry(const Camera *c, uint8_t point)
 {
-    return (uint16_t)(c->word32 + 2 + 8 * point);
+    return camera_point(camera_list(c->word32), point);
 }
 
 /* Select's cycle after the camera's point: VIEW_NEXT the list's next point,
@@ -232,8 +232,8 @@ static uint16_t point_entry(const Camera *c, uint8_t point)
 enum { VIEW_NEXT, VIEW_FURTHER, VIEW_ABOVE };
 static int view_after(const Camera *c, uint8_t *point)
 {
-    uint8_t count = object_list_byte(c->word32);
-    uint8_t back = object_list_byte((uint16_t)(c->word32 + 1));
+    uint8_t count = camera_list(c->word32)->count;
+    uint8_t back = camera_list(c->word32)->back;
 
     if ((uint8_t)(c->byte34 + 1) < count) {
         *point = (uint8_t)(c->byte34 + 1);
@@ -261,9 +261,9 @@ static void camera_point_set(Object *director, uint8_t point)
 
 /* how far a camera point lies from the car, squared (its place's y and z;
    x is 0 in every list) */
-static long point_reach(uint16_t entry)
+static long point_reach(const SrfxCameraPoint *entry)
 {
-    long y = (int16_t)object_list_word((uint16_t)(entry + 4)), z = (int16_t)object_list_word((uint16_t)(entry + 6));
+    long y = (int16_t)entry->y, z = (int16_t)entry->z;
 
     return y * y + z * z;
 }
@@ -331,7 +331,7 @@ RaceView race_view_now(void)
 {
     const Camera *c;
     uint8_t count, back, i;
-    uint16_t entry;
+    const SrfxCameraPoint *entry;
     long d;
 
     switch_load();
@@ -340,19 +340,19 @@ RaceView race_view_now(void)
     if (!race_view_selects())
         return RACE_VIEW_NEAR;
     c = camera_of(player_director()->link);
-    count = object_list_byte(c->word32);
-    back = object_list_byte((uint16_t)(c->word32 + 1));
+    count = camera_list(c->word32)->count;
+    back = camera_list(c->word32)->back;
     if (back && c->byte34 == (uint8_t)(back + count - 1))
         return RACE_VIEW_HIGH;
     entry = point_entry(c, c->byte34);
-    if (object_list_word(entry) & 0x0080)
+    if (entry->mode & 0x0080)
         return RACE_VIEW_IN_CAR;        /* the camera in the car, turned with it (mode bit 7) */
     /* near or far: the nearest of the list's points behind the car is near */
     d = point_reach(entry);
     for (i = 0; i < count && c->byte34 < count; i++) {
-        uint16_t e = point_entry(c, i);
+        const SrfxCameraPoint *e = point_entry(c, i);
 
-        if (i != c->byte34 && !(object_list_word(e) & 0x0080) && point_reach(e) < d)
+        if (i != c->byte34 && !(e->mode & 0x0080) && point_reach(e) < d)
             return RACE_VIEW_FAR;
     }
     return RACE_VIEW_NEAR;

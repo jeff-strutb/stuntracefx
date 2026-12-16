@@ -668,13 +668,13 @@ int race_session_update(void)
  * WHAT IT DOES: One attract demo: the setup, then the script's commands
  * between race steps until it ends.
  */
-static void demo_setup(uint16_t offset)
+static void demo_setup(int which)
 {
-    uint16_t at = offset;
+    const SrfxDemo *demo = race_demo(which);
 
-    g.course = (uint8_t)demo_script_word((uint16_t)(at + 2));
+    g.course = demo->course;
     flow.demo_flags = 0x0020;
-    g.selection_handler[0] = car_script_of(demo_script_word(at));
+    g.selection_handler[0] = demo->car;
     g.hud_mode = 0;
     PlaceEntriesInOrder();
     RaceVideoInit();
@@ -694,7 +694,7 @@ static void demo_setup(uint16_t offset)
         fx_rec(rec)->flags64 |= 0x0008;
     }
     fx_work.text_notice = 0;
-    flow.demo_at = (uint16_t)(at + 3);
+    flow.demo_at = demo->first;
 }
 
 static int demo_fade_done(void) { return (g.fade_level & 0x80) != 0; }
@@ -712,73 +712,62 @@ static void demo_camera(void)
 static int demo_commands(void)
 {
     for (;;) {
-        uint16_t at = flow.demo_at;
-        uint8_t c = demo_script_byte(at);
+        const SrfxDemoCommand *c = race_demo_command(flow.demo_at);
 
-        switch (c) {
-        case 0x01:
-            ObjectLinkedHandlerSet(obj_at(g.player_car), demo_script_word((uint16_t)(at + 1)));
-            flow.demo_at = (uint16_t)(at + 3);
-            continue;
-        case 0x02:
-            /* the text's address and its bank (the original's second word
-               store, at $2733, puts the bank at $2734) */
-            fx_work.text_notice = demo_script_word((uint16_t)(at + 1));
-            fx_work.text_bank = (uint16_t)((fx_work.text_bank & 0xFF00) | demo_script_byte((uint16_t)(at + 3)));
-            flow.demo_at = (uint16_t)(at + 4);
-            continue;
-        case 0x03:
-            if (demo_script_word((uint16_t)(at + 1)) != flow.demo_frame)
+        switch (c->code) {
+        case SRFX_DEMO_HANDLER:
+            ObjectLinkedHandlerSet(obj_at(g.player_car), c->a);
+            break;
+        case SRFX_DEMO_TEXT:
+            /* the text and its bank (the original's second word store, at
+               $2733, puts the bank at $2734) */
+            fx_work.text_notice = c->a;
+            fx_work.text_bank = (uint16_t)((fx_work.text_bank & 0xFF00) | (c->b & 0xFF));
+            break;
+        case SRFX_DEMO_AT_FRAME:
+            if (c->a != flow.demo_frame)
                 return 0;
-            flow.demo_at = (uint16_t)(at + 3);
-            continue;
-        case 0x05:
-            flow.demo_at = (uint16_t)(at + 1);
+            break;
+        case SRFX_DEMO_FADE_OUT:
             demo_fade_out();
-            continue;
-        case 0x06:
+            break;
+        case SRFX_DEMO_WAIT_FADE:
             if (!demo_fade_done())
                 return 0;
-            flow.demo_at = (uint16_t)(at + 1);
-            continue;
-        case 0x07:
-            flow.demo_at = (uint16_t)(at + 1);
+            break;
+        case SRFX_DEMO_BANDS:
             windows.bands_kind = 0;
             windows.bands_state = 0x01;
-            continue;
-        case 0x08:
+            break;
+        case SRFX_DEMO_WAIT_BANDS:
             if (windows.bands_state != 0x05)
                 return 0;
-            flow.demo_at = (uint16_t)(at + 1);
-            continue;
-        case 0x09:
-            cameras[0].x = demo_script_word((uint16_t)(at + 1));
-            cameras[0].z = demo_script_word((uint16_t)(at + 3));
+            break;
+        case SRFX_DEMO_CAMERA_AT:
+            cameras[0].x = c->a;
+            cameras[0].z = c->b;
             demo_camera();
-            flow.demo_at = (uint16_t)(at + 5);
-            continue;
-        case 0x0A:
-            cameras[0].y = (uint16_t)(cameras[0].y + demo_script_word((uint16_t)(at + 1)));
+            break;
+        case SRFX_DEMO_CAMERA_RISE:
+            cameras[0].y = (uint16_t)(cameras[0].y + c->a);
             demo_camera();
-            flow.demo_at = (uint16_t)(at + 3);
-            continue;
-        case 0x0B:
+            break;
+        case SRFX_DEMO_HOLD:
             if (!(frame_state.held[0] >> 8))
                 return 2;
             demo_fade_out();
             flow.demo_mode = DEMO_WAIT_FADE;
             return 0;
-        case 0x0C:
-            flow.demo_flags |= demo_script_word((uint16_t)(at + 1));
-            flow.demo_at = (uint16_t)(at + 3);
-            continue;
-        case 0x0D:
-            flow.demo_flags &= demo_script_word((uint16_t)(at + 1));
-            flow.demo_at = (uint16_t)(at + 3);
-            continue;
+        case SRFX_DEMO_FLAGS_SET:
+            flow.demo_flags |= c->a;
+            break;
+        case SRFX_DEMO_FLAGS_KEEP:
+            flow.demo_flags &= c->a;
+            break;
         default:
             return 1;
         }
+        flow.demo_at++;
     }
 }
 
@@ -817,7 +806,7 @@ static int demo_step(void)
     if (r == 1)
         return 1;
     if (r == 2) {
-        /* $0B: waiting for a button held, no race step taken */
+        /* a hold: waiting for a button held, no race step taken */
         flow.pace_count = (uint8_t)(RACE_STEP_UPDATES - 1);
         return 0;
     }
@@ -835,10 +824,10 @@ static int demo_step(void)
 
 /* One update of attract demo `which`; 0 while it runs, 1 when a button
    ended it, -1 when it ran out. */
-static void demo_start(uint16_t offset)
+static void demo_start(int which)
 {
     g.sixteen_colours = 1;
-    demo_setup(offset);
+    demo_setup(which);
     flow.pace_count = 0;
     flow.wait = WAIT_NONE;
     flow.demo_mode = DEMO_COMMANDS;
@@ -881,11 +870,10 @@ static int demo_frame(void)
 
 int DemoRun(int which)
 {
-    static const uint16_t offsets[3] = {0x0000, 0x006B, 0x00FC};
     int r;
 
     if (flow.state != FLOW_DEMO) {
-        demo_start(offsets[which & 3]);
+        demo_start(which & 3);
         flow.state = FLOW_DEMO;
         return 0;
     }
@@ -900,11 +888,10 @@ int DemoRun(int which)
    original sends first is followed at once by the sound's reset. */
 static void ending_step(void)
 {
-    static const uint16_t offsets[3] = {0x0159, 0x01FA, 0x0287};
     int r;
 
     if (!flow.ending_running) {
-        demo_start(offsets[flow.ending_at]);
+        demo_start(3 + flow.ending_at);
         flow.ending_running = 1;
         return;
     }

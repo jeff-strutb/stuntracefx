@@ -417,20 +417,21 @@ void ObjectChildrenSpawn(Object *o)
     if (!o->record)
         return;
     for (rec = fx_rec(o->record)->parts; rec; rec = fx_rec(rec)->part_next) {
-        uint16_t t, look;
+        const SrfxObjectEntry *e;
+        uint16_t look;
         Object *n;
 
         if (fx_rec(rec)->part_flags & 0x0200)
             continue;
-        t = fx_rec(rec)->child;
-        look = object_entry_word(t, DATA_LOOK);
-        n = ObjectSpawn(object_entry_word(t, DATA_MODEL));
+        e = object_entry(fx_rec(rec)->child);
+        look = e->look;
+        n = ObjectSpawn(e->model);
         if (!n)
             continue;
         if (look) {
             n->draw_flags |= 0x08;
             n->material = 0;
-            n->size = (uint8_t)object_entry_word(t, DATA_SIZE);
+            n->size = e->size;
             n->child.look = look;
             if (g.split_screen)
                 n->child.look = look_word_split(n->child.look);
@@ -782,38 +783,34 @@ static void offset_on_parent(Object *o, const Object *p, int sh, int with14)
 
 /*
  * @routine 08:DCB4 ObjectAttachSpawn
- * WHAT IT DOES: Gives the object the attachments listed for its entry
- * ($70:2392 indexes the list at $09:8090: a count, then five bytes each):
- * each a new object with the object as its +$06 and its model, look,
- * handler and velocity from the table.
+ * WHAT IT DOES: Gives the object its car's attachments: each a new object
+ * with the object as its +$06 and its model, look, handler and place on the
+ * car from the tables.
  */
 void ObjectAttachSpawn(Object *o)
 {
-    uint16_t i = fx_work.car_attachments;
-    unsigned n = object_list_byte(i);
+    const SrfxAttachments *list = car_attachment_list(o->car.car_script);
 
-    i = (uint16_t)(i + 1);
-    for (; n; n--, i = (uint16_t)(i + 5)) {
+    for (unsigned i = 0; i < list->count && i < SRFX_ATTACHMENTS; i++) {
+        const SrfxAttachment *at = &list->at[i];
+        const SrfxObjectEntry *e = object_entry(at->entry);
         Object *a = ObjectSpawn(model_word(MODEL_NONE));
-        uint16_t k, look;
 
         if (!a)
             continue;
         a->parent = obj_ref(o);
-        k = object_list_word(i);
-        a->model = object_entry_word(k, DATA_MODEL);
-        look = object_entry_word(k, DATA_LOOK);
-        a->handler = object_entry_word(k, DATA_HANDLER);
-        a->handler_bank = (uint8_t)object_entry_word(k, DATA_HANDLER_BANK);
-        if (look) {
+        a->model = e->model;
+        a->handler = e->handler;
+        a->handler_bank = e->handler_bank;
+        if (e->look) {
             a->draw_flags |= 0x08;
             a->material = 0;
-            a->size = (uint8_t)object_entry_word(k, DATA_SIZE);
-            a->anim = look;
+            a->size = e->size;
+            a->anim = e->look;
         }
-        a->attached.on_x = (uint16_t)sx8(object_list_byte((uint16_t)(i + 2)));
-        a->attached.on_y = (uint16_t)sx8(object_list_byte((uint16_t)(i + 3)));
-        a->attached.on_z = (uint16_t)sx8(object_list_byte((uint16_t)(i + 4)));
+        a->attached.on_x = at->on_x;
+        a->attached.on_y = at->on_y;
+        a->attached.on_z = at->on_z;
     }
 }
 
@@ -1420,12 +1417,14 @@ void ObjectLampDropBStart(Object *o)
 void CameraPointFromTable(Object *o)
 {
     Camera *c = camera_of(o->link);
-    uint16_t point, off[3];
+    const SrfxCameraList *list = camera_list(c->word32);
+    const SrfxCameraPoint *point;
+    uint16_t off[3];
     int moved;
 
     if (!(c->mode & 0x0020) && (o->director.state & DIRECTOR_CUE)) {
-        uint8_t count = object_list_byte(c->word32);
-        uint8_t back = object_list_byte((uint16_t)(c->word32 + 1));
+        uint8_t count = list->count;
+        uint8_t back = list->back;
         uint8_t v;
 
         o->director.state &= (uint8_t)~DIRECTOR_CUE;
@@ -1444,15 +1443,14 @@ void CameraPointFromTable(Object *o)
     }
     if (obj_at(o->parent)->car.state & CAR_LOOSE) {
         o->director.steps = 0x0007;
-        point = 0x0000;
+        point = camera_point(camera_list(0), 0);
     } else {
-        point = (uint16_t)((uint16_t)(c->byte34 << 3) + c->word32);
+        point = camera_point(list, c->byte34);
     }
-    point = (uint16_t)(point + 2);
-    c->mode = object_list_word(point);
-    off[0] = object_list_word((uint16_t)(point + 2));
-    off[1] = object_list_word((uint16_t)(point + 4));
-    off[2] = object_list_word((uint16_t)(point + 6));
+    c->mode = point->mode;
+    off[0] = point->x;
+    off[1] = point->y;
+    off[2] = point->z;
     if (c->mode & 0x0080) {
         if (o->director.steps) {
             o->director.steps--;

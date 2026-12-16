@@ -144,7 +144,7 @@ void CameraPathStep(Object *o)
     tail(o);
 }
 
-static void path_shot(Object *o, uint16_t path)
+static void path_shot(Object *o, CameraPath path)
 {
     ObjectPathStart(o, path);
     CameraFollowLink(o);
@@ -336,7 +336,7 @@ void CameraPathGo(Object *o)
 
 /* A path shot that goes: on path p, mode 1 unless `keep_mode`, then
    CameraPathGo. */
-static void path_go(Object *o, uint16_t path, int keep_mode)
+static void path_go(Object *o, CameraPath path, int keep_mode)
 {
     ObjectPathStart(o, path);
     if (!keep_mode)
@@ -394,7 +394,7 @@ void CameraPathLowStep(Object *o)
     tail(o);
 }
 
-static void path_low(Object *o, uint16_t path)
+static void path_low(Object *o, CameraPath path)
 {
     ObjectPathStart(o, path);
     set_mode(o, 0x0001);
