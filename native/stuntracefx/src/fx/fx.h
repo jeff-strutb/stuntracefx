@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "fx/fx_rt.h"
+#include "fx/fx_models.h"
 #include "fx/math/fx_math.h"
 #include "fx/render/fx_points.h"
 
@@ -778,7 +779,6 @@ typedef struct { uint16_t segment_number; uint16_t segment_count; uint16_t entry
 typedef struct { uint16_t record_y; uint16_t record_z_out; uint16_t last_contact_result; uint16_t last_contact_aux; } FxRecordTouchesResult;
 typedef struct { uint16_t records_apart; uint16_t normalize_aux_out; } FxRecordsApartResult;
 typedef struct { uint16_t spread_value_out; uint16_t car_y_out; uint16_t car_z_out; uint16_t other_car_out; } FxSpreadCarsResult;
-typedef struct { uint16_t rom_at; } FxSpriteMaterialResult;
 typedef struct { uint16_t new_value; uint16_t pose_aux; } FxSteerFromInputResult;
 typedef struct { uint16_t world_sum_x; uint16_t world_sum_y; } FxSumsApplyResult;
 typedef struct { uint16_t push_x_out; uint16_t push_y_out; } FxSumsPushWorldResult;
@@ -863,8 +863,8 @@ void FxMatrixFromAnglesProgram(void);
 void FxMatrixRotateProgram(void);
 void FxMatrixTranspose(uint16_t *m);
 void FxMatrixTranspose04(uint16_t *m);
-void FxModelDraw(void);
-uint16_t FxModelMaterial(uint16_t rom_at);
+void FxModelDraw(const FxModel *model);
+uint16_t FxModelMaterial(const FxFace *face);
 void FxModelMirrorProgram(uint16_t draw_list_end);
 void FxModelRecordProgram(uint16_t draw_list_end);
 void FxNearestCar(uint16_t prev_nearest_car);
@@ -950,7 +950,7 @@ void FxScaleFromTable14Pull(void);
 void FxSortObjectsProgram(void);
 FxSpreadCarsResult FxSpreadCars(uint16_t entry_distance, uint16_t car_record);
 void FxSprite32Program(void);
-FxSpriteMaterialResult FxSpriteMaterial(uint16_t material_index, uint16_t model_stream_ptr, uint16_t sprite_scale_word);
+void FxSpriteMaterial(uint16_t material_index, const int8_t normal[3]);
 void FxSqrt16(uint16_t value);
 void FxSqrt32Test(void);
 FxSteerFromInputResult FxSteerFromInput(uint16_t control_bits, uint16_t car_record);

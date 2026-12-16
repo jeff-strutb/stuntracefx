@@ -10,6 +10,7 @@
 
 #include "data/fx_data.h"        /* the perspective scales, sprays and particle frames */
 #include "fx/fx.h"
+#include "fx/fx_models.h"
 #include "fx/fx_rt.h"
 
 /* A car's script in bank $09 (FxCarNew): the car's own words, its camera's points, then its parts' script
@@ -159,48 +160,5 @@ static inline void fx_car_params(uint16_t at)
 /* $04:9BC6: the push variants, by fx_work.param_push (a byte offset) */
 static inline uint16_t fx_push_variant(uint16_t param_push) { return fx_rom_word((uint16_t)(0x9BC6 + param_push)); }
 
-/* A model's header in bank $00 (a draw record's +$08), its geometry in its own bank */
-typedef struct {
-    uint16_t geometry;                  /* +$00: the model's commands */
-    uint8_t bank;                       /* +$02: their bank */
-    uint16_t points;                    /* +$03: its points; for a model things collide with, its shape */
-    uint8_t detail;                     /* +$07: its detail level; for a collision shape, its scale's shift */
-    uint16_t collides;                  /* +$0C: not 0 for a model things collide with */
-    uint16_t sprite_size;               /* +$10: a sprite's size */
-    uint16_t material_table;            /* +$12: its default materials ($8F91 a mark for $108A's) */
-    uint16_t lod[3];                    /* +$16, +$18, +$1A: the simpler models from 1,000, 2,000 and 3,000 away */
-} FxModelHeader;
-
-static inline FxModelHeader fx_model_header(uint16_t at)
-{
-    FxModelHeader h;
-
-    h.geometry = fx_rom_word_in(0, at);
-    h.bank = fx_rom_read(0, (uint16_t)(at + 2));
-    h.points = fx_rom_word_in(0, (uint16_t)(at + 3));
-    h.detail = fx_rom_read(0, (uint16_t)(at + 7));
-    h.collides = fx_rom_word_in(0, (uint16_t)(at + 0x0C));
-    h.sprite_size = fx_rom_word_in(0, (uint16_t)(at + 0x10));
-    h.material_table = fx_rom_word_in(0, (uint16_t)(at + 0x12));
-    h.lod[0] = fx_rom_word_in(0, (uint16_t)(at + 0x16));
-    h.lod[1] = fx_rom_word_in(0, (uint16_t)(at + 0x18));
-    h.lod[2] = fx_rom_word_in(0, (uint16_t)(at + 0x1A));
-    return h;
-}
-
-/* Bank $03, the materials a model's faces name: each material's colour row at $9FB1, its texture (a base word and a
-   bank byte, three bytes each) at $9D59, and the texture sets' mask records (their mask word, then the u/v list) by
-   pointer at $A079 */
-static inline uint8_t fx_material_colour(uint8_t material) { return fx_rom_read(3, (uint16_t)(0x9FB1 + material)); }
-typedef struct { uint16_t base; uint8_t bank; } FxTexture;
-static inline FxTexture fx_texture(uint8_t material)
-{
-    uint16_t at = (uint16_t)(0x9D59 + 3 * material);
-    return (FxTexture){fx_rom_word_in(3, at), fx_rom_read(3, (uint16_t)(at + 2))};
-}
-static inline uint16_t fx_texture_set(uint16_t set) { return fx_rom_word_in(3, (uint16_t)(0xA079 + 2 * set)); }
-
-/* $03:AE45: the course models' detail limits, four bytes each (by model number less one) */
-#define FX_COURSE_MODEL_LIMITS 0xAE45
 
 #endif

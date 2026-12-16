@@ -1977,8 +1977,8 @@ static uint32_t row_colour(int cls, int level)
 
     if (cls == CLS_BAND || cls == CLS_BAND_WHOLE)       /* the band's own (Lake Side's lake, the battle courses') */
         return band_shade(level, cls == CLS_BAND_WHOLE);
-    row = (uint16_t)(fx_rom_read(3, (uint16_t)(SHADE_ROWS + 2 * k)) | fx_rom_read(3, (uint16_t)(SHADE_ROWS + 2 * k + 1)) << 8);
-    c = fx_rom_read(3, (uint16_t)(row + level - 6));
+    row = fx_material_word((uint16_t)(SHADE_ROWS + 2 * k));
+    c = fx_material_byte((uint16_t)(row + level - 6));
 
     if (fx_draw_full_colour())
         bgr = pic.palette[c];

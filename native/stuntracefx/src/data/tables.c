@@ -13,6 +13,7 @@
 #include "data/sound_tables.h"
 #include "data/tables.h"
 #include "data/video_tables.h"
+#include "fx/fx_models.h"
 
 static void missing(const char *what)
 {
@@ -80,6 +81,7 @@ void data_load(void)
     object_tables_load();
     menu_tables_load();
     sound_tables_load();
+    fx_models_load();
     fx_data_load();
 }
 

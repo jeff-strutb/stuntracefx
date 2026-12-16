@@ -61,12 +61,6 @@ static FxWork kept_work;
 
 FxFarList fx_far_list;
 
-/* a word of ROM bank 0 */
-static uint16_t rom_word(uint16_t a)
-{
-    return (uint16_t)(fx_rom_read(0, a) | fx_rom_read(0, (uint16_t)(a + 1)) << 8);
-}
-
 static int64_t magnitude(int64_t v) { return v < 0 ? -v : v; }
 
 void fx_far_pass(void)
@@ -90,7 +84,8 @@ void fx_far_pass(void)
     for (i = 0; i < count; i++) {
         const FxFarRecord *src = &fx_far_list.record[i];
         uint16_t shape = src->draw.model;
-        int32_t radius = (int16_t)rom_word((uint16_t)(shape + 0x10)), bias = (int16_t)rom_word((uint16_t)(shape + 0x05));
+        const FxModel *model = fx_model(shape);
+        int32_t radius = (int16_t)model->sprite_size, bias = (int16_t)model->depth_bias;
         int64_t d[3], v[3], big = 0, x, z;
         unsigned s = 0;
         int c;
@@ -204,7 +199,7 @@ static void merged_pass(void)
 
     for (slot = fx_work.draw_list; slot && near < SLOTS; slot = fx_draw_record(slot)->next, near++) {
         uint16_t shape = fx_draw_record(slot)->model;
-        int32_t bias = (int16_t)rom_word((uint16_t)(shape + 0x05));
+        int32_t bias = (int16_t)fx_model(shape)->depth_bias;
         const FxDrawRecord *r = fx_draw_record(slot);
         int32_t v[3] = { (int16_t)r->x, (int16_t)r->y, (int16_t)r->z };
         uint16_t own = (uint16_t)(r->key - (uint16_t)bias - (uint16_t)v[2]);

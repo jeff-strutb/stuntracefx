@@ -114,26 +114,26 @@ static uint16_t object_materials(const FxDrawRecord *dr)
     uint16_t table = dr->materials;
 
     if (table == 0) {
-        table = fx_model_header(dr->model).material_table;
+        table = fx_model(dr->model)->material_table;
         if (table == 0x8F91 && fx_work.material_override != 0)     /* the mark for $108A's */
             table = fx_work.material_override;
     }
     return table;
 }
 
-static void object_model(const FxDrawRecord *dr)
+static void object_model(const FxDrawRecord *dr, const FxModel *model)
 {
     fx_work.draw_look = dr->look;
     fx_work.tex_u_off = (uint16_t)(dr->tex_u << 8);
     fx_work.tex_v_off = (uint16_t)(dr->tex_v << 8);
-    if (fx_work.points != 0)
-        FxModelDraw();
+    if (model->faces)
+        FxModelDraw(model);
 }
 
 static uint16_t object_draw(const FxDrawRecord *dr, uint16_t draw_list_end)
 {
-    FxModelHeader header;
-    uint16_t model = dr->model, depth, count;
+    const FxModel *base, *model;
+    uint16_t depth, count;
 
     fx_work.turned[1] = dr->y;
     fx_work.turned[0] = dr->x;
@@ -149,30 +149,26 @@ static uint16_t object_draw(const FxDrawRecord *dr, uint16_t draw_list_end)
         fx_work.material_table = object_materials(dr);
     else
         fx_work.material_table = 0x8D30;
-    header = fx_model_header(model);
-    fx_work.detail_level = header.detail;
+    base = model = fx_model(dr->model);
+    fx_work.detail_level = base->detail;
     depth = fx_far_depth(dr->z);        /* a far object's by its true depth */
     if (depth >= 0x0BB8)
-        header = fx_model_header(header.lod[2]);
+        model = base->lod[2];
     else if (depth >= 0x07D0)
-        header = fx_model_header(header.lod[1]);
+        model = base->lod[1];
     else if (depth >= 0x03E8)
-        header = fx_model_header(header.lod[0]);
-    fx_work.geometry = header.geometry;
-    fx_work.model_bank = header.bank;
-    fx_work.points = header.points;
+        model = base->lod[0];
     fx_work.object_kind = dr->kind;
     fx_work.part_word = dr->part;
     fx_work.material_mask = dr->material_mask;
     if (!(dr->flags & 8) || (fx_work.draw_mode & 0xFF)) {
-        object_model(dr);
+        object_model(dr, model);
         return draw_list_end;
     }
-    fx_romb(0);                         /* a sprite */
-    fx_work.sprite_size = fx_model_header(model).sprite_size;
+    fx_work.sprite_size = base->sprite_size;            /* a sprite */
     fx_work.sprite_material = dr->look;
     fx_work.sprite_scale = (uint16_t)(int16_t)(int8_t)dr->tex_u;
-    if (fx_work.geometry != 0)
+    if (model->commands)
         draw_list_end = FxObjectSprite(8, draw_list_end).source_row_accum_out;
     return draw_list_end;
 }
@@ -185,7 +181,6 @@ void FxObjectsDraw(uint16_t draw_list_end)
 
     for (at = fx_work.draw_list; at != 0; at = fx_draw_record(at)->next) {
         dr = fx_draw_record(at);
-        fx_romb(0);
         fx_pen_options(0);
         fx_work.points_total = 0;
         for (c = 0; c < 3; c++)
@@ -365,8 +360,10 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
         fx_work.sprite_scale = ce_2;
         fx_sprite_place(place_x, place_y, depth_positive, place_size, fx_work.sprite_screen_x,
                         fx_work.sprite_screen_y, ce_2);
+        static const int8_t unlit[3];       /* a lit material shows no sprite: face_word 0 */
+
         sprite_material = fx_work.sprite_material;
-        FxSpriteMaterial(sprite_material, screen_position_y, scale);
+        FxSpriteMaterial(sprite_material, unlit);
         sprite_visible = fx_work.face_word;
         if (sprite_visible == 0) {
             return (FxObjectSpriteResult){draw_list_end};
@@ -394,14 +391,12 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
                     fx_work.sprite_screen_y = (uint16_t)(bc - (uint16_t)((uint16_t)(ce_3 >> 1) - 0xFFFF - !(ce_3 & 1)));
                     c8 = fx_work.sprite_texture_size;
                     if (ce_3 < c8) {
-                        fx_romb(0);
                         scale_word = fx_reciprocal(ce_3);
                         scale_product = (uint32_t)((int32_t)(int16_t)(uint16_t)(c8 << 8 | c8 >> 8) * (int16_t)scale_word);
                         texel_step = (uint16_t)((uint16_t)(scale_product >> 16) << 1 | (int)(scale_product >> 15 & 1));
                         bc_2 = fx_work.sprite_screen_y;
                         ce_4 = fx_work.sprite_scale;
                         tex_bank = fx_work.tex_bank;
-                        fx_romb(tex_bank);
                         tex_base = fx_work.tex_base;
                         ba_2 = fx_work.sprite_screen_x;
                         tex_mask_2 = fx_work.tex_mask;
@@ -464,7 +459,6 @@ FxObjectSpriteRowsResult FxObjectSpriteRows(uint16_t sprite_size, uint16_t scale
     bc = fx_work.sprite_screen_y;
     row_error = 0;
     tex_bank = fx_work.tex_bank;
-    fx_romb(tex_bank);
     tex_base = fx_work.tex_base;
     texel_step_even = (uint16_t)(texel_step & ~1);
     tex_mask = fx_work.tex_mask;
@@ -546,7 +540,6 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
     uint16_t particles_left_after;
 
     particles_left = count;
-    fx_romb(0x0014);
     slot_ptr = fx_work.particles;
     random_seed = fx_work.effects_seed;
     count_2 = 0x0014;
@@ -829,7 +822,6 @@ void FxWeatherDraw(uint16_t weather, uint16_t drops)
     fx_weather_begin(weather);          /* the drops drawn at the window's pixels and across the view (fx_weather.c) */
     seed = fx_work.effects_seed;
     if (drops != 0) {
-        fx_romb(0x0014);
         fx_pen_options(1);
         fall_mask = 0x001F;
         if (weather == 1) {

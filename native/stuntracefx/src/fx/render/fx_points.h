@@ -6,11 +6,12 @@
 
 #include <stdint.h>
 
-#include "data/ref.h"
+#include "fx/fx_models.h"
 
-/* Unpacks the point script `script` (its collision record's reference) into
-   the point table FxCollideModel reads; `frame`, the model's frame, picks
-   among its points where the script picks by frame. */
-void FxModelPoints(CartRef script, uint16_t frame);
+/* The points of a collision model in its frame `frame`, the first `max` of them; their number. */
+int fx_model_points(const FxModel *model, uint16_t frame, int16_t (*out)[3], int max);
+
+/* The same into the point table FxCollideModel reads. */
+void FxModelPoints(const FxModel *model, uint16_t frame);
 
 #endif
