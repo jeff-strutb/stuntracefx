@@ -1223,17 +1223,14 @@ static void blur_warm(void)
 static void blur_draw(void)
 {
     nshvc_screen s;
-    nshvc_layer l;
     nshvc_material m;
     nshvc_rect r;
 
     memset(&s, 0, sizeof s);
     s.width = p.shot_w;
     s.height = p.shot_h;
-    s.brightness = 15;
     s.aspect = NSHVC_ASPECT_FILL;
     nshvc_screen_set(&s);
-    nshvc_mode_set(1, 0, 0);
     nshvc_draw_list_clear(p.list, (uint32_t)p.shot_w, (uint32_t)p.shot_h);
     memset(&m, 0, sizeof m);
     r.x0 = 0;
@@ -1241,10 +1238,7 @@ static void blur_draw(void)
     r.x1 = (float)p.shot_w;
     r.y1 = (float)p.shot_h;
     nshvc_draw_image(p.list, p.full, &r, &m);
-    memset(&l, 0, sizeof l);
-    l.enabled_main = 1;
-    l.draw_list = p.list;
-    nshvc_layer_set(0, &l);
+    nshvc_picture_lists(&p.list, 1, 0);
 }
 
 /* No blur: the tint and the panel over the game's own picture. */
