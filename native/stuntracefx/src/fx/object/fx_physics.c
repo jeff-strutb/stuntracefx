@@ -530,10 +530,10 @@ static void collide_face_normal(const FxFace *f, uint16_t n[3])
     int c;
 
     for (c = 0; c < 3; c++) {
-        uint16_t b = collide_point(f->point[1], c);
+        uint16_t b = collide_point(fx_face_index(f, 1), c);
 
-        e1[c] = (int16_t)(uint16_t)(collide_point(f->point[0], c) - b);
-        e2[c] = (int16_t)(uint16_t)(b - collide_point(f->point[2], c));
+        e1[c] = (int16_t)(uint16_t)(collide_point(fx_face_index(f, 0), c) - b);
+        e2[c] = (int16_t)(uint16_t)(b - collide_point(fx_face_index(f, 2), c));
     }
     if (FxNormalize((FxVec3){e1[0], e1[1], e1[2]}, &r)) {
         u1[0] = (int16_t)r.unit.x; u1[1] = (int16_t)r.unit.y; u1[2] = (int16_t)r.unit.z;
@@ -612,8 +612,8 @@ FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t
     }
 
     /* its faces */
-    for (i = 0; i < model->shape.count; i++) {
-        const FxFace *f = &model->shape.faces[i];
+    for (i = 0; i < model->shape_count; i++) {
+        const FxFace *f = fx_shape_face(model, i);
 
         flags = (uint16_t)(int16_t)(int8_t)f->flags;    /* bits 0-4 its contact slot; bit 6 its normal from its
                                                            corners (with a model part); bit 7 only marks the slot */
@@ -630,7 +630,7 @@ FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t
                 n[c] = (uint16_t)-(uint16_t)((uint8_t)f->normal[c] << 8);
         last = fx_work.face_scale;
         for (c = 0; c < 3; c++)
-            fx_work.face_normal[c] = (uint16_t)((int8_t)collide_point(f->point[0], c) * (int8_t)fx_work.face_scale);
+            fx_work.face_normal[c] = (uint16_t)((int8_t)collide_point(fx_face_index(f, 0), c) * (int8_t)fx_work.face_scale);
         plane = (uint16_t)(collide_high(n[2], d[2]) + collide_high(n[0], d[0]) + collide_high(n[1], d[1]));
         fx_work.face_plane = plane;
         depth = (uint16_t)(collide_high(n[2], fx_work.face_normal[2]) + collide_high(n[0], fx_work.face_normal[0])

@@ -77,16 +77,16 @@ static void model_list_with_queue(const FxModelCmd *list)
    a list run here may sort again. */
 static void model_depth_sort(const FxModelCmd *cmd)
 {
-    static const FxModelCmd *const *lists;
+    static const FxModelCmd *sorting;
     uint16_t i, deepest, pick = 0;
 
     if (!cmd->count)
         return;
-    lists = cmd->targets;
+    sorting = cmd;
     fx_work.depth_left = cmd->count;
     fx_work.depth_count = cmd->count;
     for (i = 0; i < cmd->count; i++)
-        fx_work.depth_slots[i] = fx_model_vertex(cmd->indices[i])->z;
+        fx_work.depth_slots[i] = fx_model_vertex(fx_cmd_index(cmd, i))->z;
     do {
         deepest = 0x8000;
         for (i = 0; i < fx_work.depth_count && i < 11; i++) {
@@ -96,12 +96,12 @@ static void model_depth_sort(const FxModelCmd *cmd)
             }
         }
         fx_work.depth_slots[pick] = 0x8000;
-        model_run(lists[pick]);
+        model_run(fx_cmd_target(sorting, pick));
         fx_work.depth_left = (uint16_t)(fx_work.depth_left - 1);
     } while (fx_work.depth_left != 0);
 }
 
-/* A list of commands run until one returns from it (the commands: fx_models.c) */
+/* A list of commands run until one returns from it (the commands: data/formats/fx.h) */
 static void model_run(const FxModelCmd *cmd)
 {
     uint16_t phase;
@@ -118,7 +118,7 @@ static void model_run(const FxModelCmd *cmd)
             model_points(cmd);
             break;
         case FXM_PROJECT:
-            cmd = model_project() ? drawing->faces : NULL;
+            cmd = model_project() ? fx_cmd(drawing->faces) : NULL;
             continue;
         case FXM_FACES:
             model_faces(cmd);
@@ -144,44 +144,44 @@ static void model_run(const FxModelCmd *cmd)
             phase = fx_work.part_word & 0x3F;
             while (phase >= cmd->count)
                 phase = (uint16_t)(phase - cmd->count);
-            cmd = cmd->targets[phase];
+            cmd = fx_cmd_target(cmd, phase);
             continue;
         case FXM_JUMP:
             break;
         case FXM_IF:
             if (model_flag(cmd->flag)) {
-                model_run(cmd->sub);
-                model_queue(cmd->queued);
-                cmd = cmd->next_set;
+                model_run(fx_cmd(cmd->sub));
+                model_queue(fx_cmd(cmd->queued));
+                cmd = fx_cmd(cmd->next_set);
                 continue;
             }
-            model_run(cmd->other);
+            model_run(fx_cmd(cmd->other));
             break;
         case FXM_LIST_DRAW:
-            model_list_with_queue(cmd->sub);
+            model_list_with_queue(fx_cmd(cmd->sub));
             fx_face_model_done();
             FxDrawList(0, 0, 0);
             return;
         case FXM_QUEUE_RETURN:
-            model_queue(cmd->queued);
+            model_queue(fx_cmd(cmd->queued));
             return;
         case FXM_ORDER:
             if (model_flag(cmd->flag)) {
-                model_run(cmd->other);
-                model_run(cmd->sub);
+                model_run(fx_cmd(cmd->other));
+                model_run(fx_cmd(cmd->sub));
             } else {
-                model_run(cmd->sub);
-                model_run(cmd->other);
+                model_run(fx_cmd(cmd->sub));
+                model_run(fx_cmd(cmd->other));
             }
             break;
         case FXM_QUEUE_JUMP:
-            model_queue(cmd->queued);
+            model_queue(fx_cmd(cmd->queued));
             break;
         case FXM_BAD:
             fx_bad_dispatch(cmd->code);
             return;
         }
-        cmd = cmd->next;
+        cmd = fx_cmd(cmd->next);
     }
 }
 
@@ -510,7 +510,7 @@ static void model_draw(uint16_t model_flags)
     }
     fx_work.points_total = 0;
     fx_work.points_out = 0;
-    model_run(drawing->commands);
+    model_run(fx_cmd(drawing->commands));
     /* where the model's last return comes back to (01:9243): its faces drawn */
     fx_face_model_done();
     FxDrawList(0, 0, 0);
@@ -578,7 +578,7 @@ static void model_points(const FxModelCmd *cmd)
 
     fx_work.points_total = (uint16_t)(fx_work.points_total + (mirrored ? 2 * n : n));
     for (i = 0; i < n; i++) {
-        FxModelPoint p = cmd->points[i];
+        FxModelPoint p = fx_cmd_point(cmd, i);
 
         if (packed) {
             fx_face_source(out, p.x * scale, p.y * scale, p.z * scale);   /* the points exactly (fx_face.c) */
@@ -944,7 +944,7 @@ static void model_sprite(const FxModelCmd *cmd)
 static void model_faces(const FxModelCmd *cmd)
 {
     for (unsigned f = 0; f < cmd->count; f++) {
-        const FxFace *face = &cmd->faces[f];
+        const FxFace *face = fx_cmd_face(cmd, f);
         FxMaterial material;
         uint16_t material_result, uv_at;
         uint8_t point;
@@ -969,7 +969,7 @@ static void model_faces(const FxModelCmd *cmd)
         else
             fx_face_begin(material.textured);
         for (i = 0; i < face->count; i++) {
-            point = face->point[i];
+            point = fx_face_index(face, i);
             if (!material.textured) {
                 fx_face_vertex(point, 0, 0);
                 continue;
@@ -1004,7 +1004,7 @@ static void model_facing(const FxModelCmd *cmd)
         uint32_t across, down;
 
         for (k = 0; k < 3; k++) {
-            index = cmd->indices[3 * i + k];
+            index = fx_cmd_index(cmd, 3 * i + k);
             point[k] = bytes ? index : (int8_t)index;
             at = fx_model_vertex(FX_VIEW_POINTS + point[k]);
             x[k] = bytes ? (at->x & 0xFF) : at->x;
