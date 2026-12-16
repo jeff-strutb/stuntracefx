@@ -2110,7 +2110,7 @@ nshvc_map race_results_map(void)
     int r, c;
 
     if (!map.id)
-        map = nshvc_map_create(RESULTS_MAP_CELLS, RESULTS_MAP_CELLS);
+        map = art_map_create(RESULTS_MAP_CELLS, RESULTS_MAP_CELLS, 0);     /* the page's alone (screen_2d.c) */
     if (results_box_stale) {
         uint16_t blank = results_box[0][0];     /* the texture: the page's first entry, empty on every page */
 

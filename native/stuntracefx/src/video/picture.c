@@ -89,22 +89,6 @@ static void set_background(int n)
     layer_send(n, &pic.bg[n]);
 }
 
-/* The results' page (race_results_page) shows BG1 as the original did: the
-   frame and panel rows as 8-bit tiles at their own priority, the map's row 0
-   at line 16 as the frame's image has it, in the original's mode 3 (see
-   draw_picture). The 3D's list is not shown: its rows are off. */
-static void results_bg1_send(void)
-{
-    Background b = pic.bg[0];
-
-    b.tiles = race_video.frame_tiles_one;
-    b.map = race_video.frame_map_one;
-    b.draw_list.id = 0;
-    b.scroll_x = 0;
-    b.scroll_y = 256 - 17;              /* line r shows the layer's line r + 1 + scroll, as the SNES's did */
-    layer_send(0, &b);
-}
-
 /* ---- the race screen's lines ---- */
 
 /* The rows the screen is lit on, by screen: one player one band, two players two. */
@@ -638,67 +622,79 @@ static int bands_full(nshvc_windows *w)
 /* The one-player results' page in the whole window (Jeff, 2026-11-17,
    GitHub issue 8: "make the results screen properly resolution agnostic
    just like the rest of the game/menus", the blue texture full screen, the
-   frame's grey and dark grey gone): BG2 the blue texture over the window
-   with the box's entries at the original's place about the picture's
-   (race_results_map), BG1 the panel row's boxes (race_results_list). Window
-   1 (the page's opening and closing bands) moves with the picture, its
-   edges at the original's sides reaching the window's. The sprites go as
-   sprites_place_results puts them. */
+   frame's grey and dark grey gone), as the game's own 2D: one draw list
+   (screen_2d.c) in the original's mode 3 stacking (the page's car, its
+   pieces of depth 1, over the page and under the panel boxes): the blue
+   texture over the window with the box's entries at the original's place
+   about the picture's (race_results_map, the page's alone), the panel row's
+   boxes (race_results_list, drawn into an image), the pieces as
+   sprites_place_results puts them. The page's opening and closing bands are
+   laid over the window by overlays (bands_full); otherwise window 1's edges
+   by line, the original's sides reaching the window's. The fixed colour by
+   line from its table. */
 static void results_full_draw(const ScreenShape *sh)
 {
+    static Picture shown;
     static nshvc_sprite placed[128];
-    static int32_t l1w[1024], r1w[1024];
-    int32_t l1[224], r1[224], l2[224], r2[224];
-    nshvc_windows w = pic.windows;
-    Background list, page = pic.bg[1];
-    int ox = sh->origin_x, oy = sh->origin_y, h = sh->height > 1024 ? 1024 : sh->height, r;
-    int at = race_results_map_box_at(), bands;
+    static LineValues lines;
+    int32_t l1[224], r1[224], l2[224], r2[224], fixed[224];
+    Screen2D s;
+    int ox = sh->origin_x, oy = sh->origin_y, at = race_results_map_box_at(), r;
+    uint32_t i, n = pic.sprite_count > 128 ? 128 : pic.sprite_count;
 
-    memset(&list, 0, sizeof list);
-    list.draw_list = race_results_list();
-    layer_send(0, &list);
-    /* the box's first column where the original's scroll put it (x - scroll),
-       its first line where the original's line r + 1 + scroll did */
-    page.map = race_results_map();
-    page.scroll_x = at - (ox - pic.race.backdrop_x[0]);
-    page.scroll_y = at - (oy - pic.race.backdrop_y[0]);
-    layer_send(1, &page);
-    layer_send(2, &pic.bg[2]);
-    bands = bands_full(&w);
-    if (g.line_effects.window_bands && !bands)
+    shown = pic;
+    shown.mode = 3;
+    shown.bg3_priority = 0;
+    shown.bg[0].draw_list = race_results_list();
+    shown.bg[1].map = race_results_map();
+    /* the box's first column where the original's scroll put it (x - scroll), its first line where the
+       original's line r + 1 + scroll did */
+    shown.bg[1].scroll_x = at + pic.race.backdrop_x[0];
+    shown.bg[1].scroll_y = at + pic.race.backdrop_y[0];
+    shown.bg[1].draw_list.id = 0;
+    shown.bg[2].draw_list.id = 0;
+    memset(lines.sent, 0, sizeof lines.sent);
+    if (!bands_full(&shown.windows) && g.line_effects.window_bands) {
         window_band_values(l1, r1, l2, r2);
-    for (r = 0; r < h; r++) {
-        int line = r - oy, k = line < 0 ? 0 : line > 223 ? 223 : line;
-        int use = g.line_effects.window_bands && !bands;
-        int32_t a = use ? l1[k] : w.w[0].left, b = use ? r1[k] : w.w[0].right;
-
-        if (a > b) {                    /* covers nothing: still nothing */
-            l1w[r] = a + ox;
-            r1w[r] = b + ox;
-        } else {
-            l1w[r] = a == 0 ? 0 : a + ox;
-            r1w[r] = b >= 255 ? sh->width - 1 : b + ox;
+        for (r = 0; r < 224; r++) {
+            if (l1[r] > r1[r]) {            /* covers nothing: still nothing */
+                lines.v[NSHVC_LINE_WIN1_LEFT][r] = l1[r] + ox;
+                lines.v[NSHVC_LINE_WIN1_RIGHT][r] = r1[r] + ox;
+            } else {
+                lines.v[NSHVC_LINE_WIN1_LEFT][r] = l1[r] == 0 ? 0 : l1[r] + ox;
+                lines.v[NSHVC_LINE_WIN1_RIGHT][r] = r1[r] >= 255 ? sh->width - 1 : r1[r] + ox;
+            }
         }
+        lines.sent[NSHVC_LINE_WIN1_LEFT] = lines.sent[NSHVC_LINE_WIN1_RIGHT] = 1;
+    } else if (shown.windows.w[0].left <= shown.windows.w[0].right) {
+        shown.windows.w[0].left = shown.windows.w[0].left == 0 ? 0 : shown.windows.w[0].left + ox;
+        shown.windows.w[0].right = shown.windows.w[0].right >= 255 ? sh->width - 1 : shown.windows.w[0].right + ox;
     }
-    nshvc_windows_set(&w);
-    nshvc_lines(0, (uint32_t)h, NSHVC_LINE_WIN1_LEFT, l1w);
-    nshvc_lines(0, (uint32_t)h, NSHVC_LINE_WIN1_RIGHT, r1w);
-    nshvc_blend_set(&pic.blend);
-    nshvc_palette_write(0, 256, pic.palette);
     if (g.line_effects.fixed_bands) {
-        int32_t lines[224], rows[1024];
-
-        fixed_line_values(pic.blend.fixed_bgr15, lines);
-        for (r = 0; r < h; r++) {
-            int line = r - oy;
-
-            rows[r] = lines[line < 0 ? 0 : line > 223 ? 223 : line];
-        }
-        nshvc_lines(0, (uint32_t)h, NSHVC_LINE_FIXED, rows);
+        fixed_line_values(pic.blend.fixed_bgr15, fixed);
+        memcpy(lines.v[NSHVC_LINE_FIXED], fixed, sizeof fixed);
+        lines.sent[NSHVC_LINE_FIXED] = 1;
     }
-    nshvc_sprites_show((pic.main_screen >> 4) & 1, (pic.sub_screen >> 4) & 1);
-    sprites_place_results(placed, pic.sprites, pic.sprite_count);
-    nshvc_sprites_set(placed, pic.sprite_count, 0);
+    sprites_place_results(placed, pic.sprites, n);
+    for (i = 0; i < n; i++) {
+        shown.sprites[i] = placed[i];
+        shown.sprites[i].x -= ox;           /* placed on the screen: the list adds the origin */
+        shown.sprites[i].y -= oy;
+    }
+    memset(&s, 0, sizeof s);
+    s.sh = sh;
+    s.p = &shown;
+    s.lines = &lines;
+    s.top_windows = shown.windows;
+    s.top_blend = shown.blend;
+    if (lines.sent[NSHVC_LINE_WIN1_LEFT]) {     /* the rows above take line 0's */
+        s.top_windows.w[0].left = lines.v[NSHVC_LINE_WIN1_LEFT][0];
+        s.top_windows.w[0].right = lines.v[NSHVC_LINE_WIN1_RIGHT][0];
+    }
+    if (lines.sent[NSHVC_LINE_FIXED])
+        s.top_blend.fixed_bgr15 = (uint16_t)lines.v[NSHVC_LINE_FIXED][0];
+    s.brightness = pic.brightness;
+    list_only(screen_2d_draw(&s));
 }
 
 /* A menu screen over the whole window (logo, title, loader, the course
@@ -749,9 +745,9 @@ static void draw_picture(void)
     results = race_results_page();
     s.width = full || menu_full || course_full || results ? sh->width : 256;
     s.height = full || menu_full || course_full || results ? sh->height : 224;
-    s.origin_x = menu_full || course_full ? sh->origin_x : 0;   /* the race places its own (full_window_draw) */
-    s.origin_y = menu_full || course_full ? sh->origin_y : 0;
-    s.brightness = menu_full || course_full ? 15 : pic.brightness;     /* their fades are their own (screen_2d.c) */
+    s.origin_x = menu_full || course_full || results ? sh->origin_x : 0;   /* the race places its own (full_window_draw) */
+    s.origin_y = menu_full || course_full || results ? sh->origin_y : 0;
+    s.brightness = menu_full || course_full || results ? 15 : pic.brightness;     /* their fades are their own (screen_2d.c) */
     s.blank = pic.blank;
     nshvc_screen_set(&s);
     if (!(course_full && g.line_effects.course_wipe))
@@ -794,8 +790,6 @@ static void draw_picture(void)
         race_two_player_list();
     for (i = 0; i < 3; i++)
         set_background(i);
-    if (results)
-        results_bg1_send();
     nshvc_windows_set(&pic.windows);
     nshvc_blend_set(&pic.blend);
     nshvc_palette_write(0, 256, pic.palette);

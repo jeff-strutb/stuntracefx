@@ -500,6 +500,7 @@ typedef struct {
     int32_t wl[2], wr[2];
     uint8_t use[6], mask[5];
     uint8_t clip, prevent;
+    uint16_t fixed;                     /* the fixed colour */
 } Row;
 
 static void row_of(const Screen2D *s, int v, Row *r)
@@ -525,6 +526,7 @@ static void row_of(const Screen2D *s, int v, Row *r)
     memcpy(r->mask, w->mask_main, sizeof r->mask);
     r->clip = b->clip;
     r->prevent = b->prevent;
+    r->fixed = b->fixed_bgr15;
     if (!L)
         return;
     if (v > LINE_ROWS - 1)
@@ -548,6 +550,7 @@ static void row_of(const Screen2D *s, int v, Row *r)
         LV(NSHVC_LINE_MASK_MAIN + k, r->mask[k]);
     LV(NSHVC_LINE_CLIP, r->clip);
     LV(NSHVC_LINE_PREVENT, r->prevent);
+    LV(NSHVC_LINE_FIXED, r->fixed);
 #undef LV
 }
 
@@ -749,7 +752,7 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
 
                 if (el->kind == E_BACKDROP) {
                     uint16_t c = p->palette[0];
-                    int rr = c & 31, gg = (c >> 5) & 31, bb = (c >> 10) & 31, f = p->blend.fixed_bgr15;
+                    int rr = c & 31, gg = (c >> 5) & 31, bb = (c >> 10) & 31, f = r->fixed;
 
                     if (what & 8)
                         rr = gg = bb = 0;
@@ -787,7 +790,7 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
                     nshvc_image li = list_image[el->layer];
 
                     if (li.id && el->half == (p->mode == 3 && el->layer == 2))
-                        quad(li, what, p->blend.fixed_bgr15, bright, (float)x0, (float)y0, (float)x1, (float)y1, (float)x0,
+                        quad(li, what, r->fixed, bright, (float)x0, (float)y0, (float)x1, (float)y1, (float)x0,
                              (float)y0, (float)x1, (float)y1, 1);
                 } else if (el->kind == E_BG) {
                     Pic *pc = layer_pic[el->layer];
@@ -805,20 +808,20 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
                         int iy0 = y0 > oy ? y0 : oy, iy1 = y1 < oy + 224 ? y1 : oy + 224;
 
                         if (ix0 < ix1 && iy0 < iy1) {
-                            wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, 0, pc->h, ix0, iy0, ix1, iy1, mx, my);
+                            wrapped(img, what, r->fixed, bright, pc->w, 0, pc->h, ix0, iy0, ix1, iy1, mx, my);
                             if (y0 < iy0)
-                                wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, pc->h - 32, 32, x0, y0, x1, iy0, mx, my);
+                                wrapped(img, what, r->fixed, bright, pc->w, pc->h - 32, 32, x0, y0, x1, iy0, mx, my);
                             if (iy1 < y1)
-                                wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, pc->h - 32, 32, x0, iy1, x1, y1, mx, my);
+                                wrapped(img, what, r->fixed, bright, pc->w, pc->h - 32, 32, x0, iy1, x1, y1, mx, my);
                             if (x0 < ix0)
-                                wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, pc->h - 32, 32, x0, iy0, ix0, iy1, mx, my);
+                                wrapped(img, what, r->fixed, bright, pc->w, pc->h - 32, 32, x0, iy0, ix0, iy1, mx, my);
                             if (ix1 < x1)
-                                wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, pc->h - 32, 32, ix1, iy0, x1, iy1, mx, my);
+                                wrapped(img, what, r->fixed, bright, pc->w, pc->h - 32, 32, ix1, iy0, x1, iy1, mx, my);
                         } else {
-                            wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, pc->h - 32, 32, x0, y0, x1, y1, mx, my);
+                            wrapped(img, what, r->fixed, bright, pc->w, pc->h - 32, 32, x0, y0, x1, y1, mx, my);
                         }
                     } else {
-                        wrapped(img, what, p->blend.fixed_bgr15, bright, pc->w, 0, pc->h, x0, y0, x1, y1, mx, my);
+                        wrapped(img, what, r->fixed, bright, pc->w, 0, pc->h, x0, y0, x1, y1, mx, my);
                     }
                 } else if (atlas) {
                     int sp;
@@ -858,7 +861,7 @@ nshvc_draw_list screen_2d_draw(const Screen2D *s)
                                 u1 = pc->hflip ? cu + (float)(sx0 + 8 - qx1) : cu + (float)(qx1 - sx0);
                                 v0 = pc->vflip ? cv + (float)(sy0 + 8 - qy0) : cv + (float)(qy0 - sy0);
                                 v1 = pc->vflip ? cv + (float)(sy0 + 8 - qy1) : cv + (float)(qy1 - sy0);
-                                quad(img, pwhat, p->blend.fixed_bgr15, bright, (float)qx0, (float)qy0, (float)qx1, (float)qy1, u0,
+                                quad(img, pwhat, r->fixed, bright, (float)qx0, (float)qy0, (float)qx1, (float)qy1, u0,
                                      v0, u1, v1, 1);
                             }
                     }
