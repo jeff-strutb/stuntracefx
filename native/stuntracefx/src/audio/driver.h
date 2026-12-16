@@ -65,16 +65,15 @@ typedef struct {
 
     uint8_t current;            /* the voice being worked */
     uint8_t current_bit;
-    uint8_t sfx_voices;         /* voices a sound effect holds */
+    uint8_t sfx_voices;         /* music voices an effect's channel holds silent */
     uint8_t song_request, song, song_last;
     uint8_t flags, track_flags;
     uint16_t pattern;
     uint8_t pattern_loops, pattern_delay;
     uint8_t music_acc, sfx_acc; /* the tempo accumulators */
-    uint8_t key_on, key_off;
+    uint8_t key_on, key_off;    /* the music's voices */
     uint8_t noise_voices, pitch_mod_voices, echo_voices, echo_enable;
-    uint8_t flg;
-    uint8_t echo_delay_wait, echo_delay, echo_feedback;
+    uint8_t echo_delay, echo_feedback;
     uint8_t transpose;
     uint16_t tempo, tempo_delta;
     uint8_t tempo_fade, tempo_target;
@@ -91,16 +90,7 @@ typedef struct {
     uint16_t value;             /* a pitch or pan being moved */
     uint8_t negative;           /* bit 7: the delta's sign */
     uint8_t moved;              /* bit 7: the value moved between ticks */
-
-    /* what the DSP was last told, so that only changes reach the engine */
-    int8_t  sent_left[DRIVER_VOICES], sent_right[DRIVER_VOICES];
-    uint8_t sent_flags;         /* noise, echo and modulation masks, sent as options */
-    uint8_t sent_noise_voices, sent_echo_voices, sent_mod_voices, sent_flg;
-    int8_t  sent_echo_left, sent_echo_right, sent_feedback;
-    uint8_t sent_delay;
-    int8_t  fir[8];
-    uint8_t fir_dirty;
-    uint8_t dsp_delay;          /* the echo delay the DSP has */
+    int8_t  fir[8];             /* the echo's filter */
 } Driver;
 
 extern Driver d;

@@ -16,12 +16,15 @@ enum {
     BANK_POSITION_SIDES = 0xEE30
 };
 
+/* The music plays on synth voices 0-7, each effect channel on its own of 8-15. */
+#define FX_VOICE(x) (8 + ((x) & 7))
+
 typedef struct {
     uint8_t command, state, active, fresh;
     uint8_t stop_request, key_request, age;
     uint8_t read_pos, length, held, key_state, lifetime;
     uint8_t number;             /* the sample */
-    uint8_t adsr1, adsr2, sent_adsr1, sent_adsr2;
+    uint8_t adsr1, adsr2;
     uint8_t mode;
     uint16_t ptr;
     uint16_t pitch, dsp_pitch, slide_delta;
@@ -38,6 +41,7 @@ typedef struct {
 typedef struct {
     Channel ch[8];
     uint8_t port_in[4];         /* the tick's input: a request, a cue, the two speeds */
+    uint8_t key_on, key_off;    /* the effects' voices, a bit a channel */
     uint8_t port1_last, port3_last;
     uint8_t command, command_kept, hold_last, hold_index, hold_time;
     uint8_t queue[9];

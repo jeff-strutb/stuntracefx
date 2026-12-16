@@ -130,10 +130,11 @@ void synth_echo(uint32_t delay_frames, float feedback, float left, float right, 
         delay_frames = 1;
     if (delay_frames > ECHO_MAX)
         delay_frames = ECHO_MAX;
-    if (delay_frames != echo_length) {
+    if (delay_frames != echo_length) {     /* a new length starts empty */
         echo_length = delay_frames;
-        if (echo_at >= echo_length)
-            echo_at = 0;
+        echo_at = 0;
+        memset(echo_line, 0, sizeof echo_line);
+        memset(echo_seen, 0, sizeof echo_seen);
     }
     echo_feedback = feedback;
     echo_gain[0] = left;

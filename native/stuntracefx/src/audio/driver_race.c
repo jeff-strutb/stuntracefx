@@ -86,7 +86,7 @@ void driver_leave(void)
 {
     int i;
 
-    for (i = 0; i < DRIVER_VOICES; i++)
+    for (i = 0; i < SYNTH_VOICES; i++)
         synth_key_off(i);
     d.bank = NULL;
 }
@@ -148,7 +148,8 @@ void sfx_release(int x)
         driver_volume_write(v);
 }
 
-/* Takes a voice from the music and keys it off. */
+/* The channel's music voice is keyed off and plays no notes until the
+   channel gives it back: the effect is heard in place of that part. */
 void sfx_take_voice(int x)
 {
     d.sfx_voices |= voice_mask(x);
@@ -320,7 +321,7 @@ static void sfx_read(int x)
         }
         if (!(a & 0x80)) {
             if (c->key_state == 0)
-                d.key_off |= voice_mask(x);
+                s.key_off |= voice_mask(x);
             if (c->key_state == 0 || c->key_state == 1)
                 c->key_request = 1;
             c->key_state = 0;
@@ -452,7 +453,7 @@ static void sfx_read(int x)
             c->lifetime = bank_byte((uint16_t)(at + y));
             break;
         case 0xFB:
-            d.key_off |= voice_mask(x);
+            s.key_off |= voice_mask(x);
             c->key_state = 2;
             break;
         case 0xFC:
@@ -726,19 +727,12 @@ static void channel_output(int x)
     l = volume_adjust(c, l);
     r = (c->active && c->fade_count[1]) ? fade_volume(x, 1) : c->vol[1];
     r = volume_adjust(c, r);
-    if ((int8_t)l != d.sent_left[x] || (int8_t)r != d.sent_right[x]) {
-        synth_gain(x, (int8_t)l / 128.0f, (int8_t)r / 128.0f);
-        d.sent_left[x] = (int8_t)l;
-        d.sent_right[x] = (int8_t)r;
-    }
-    synth_rate(x, (float)(c->dsp_pitch & 0x3FFF) / 4096.0f);
-    d.voice[x].source = c->number;
-    if (c->adsr1 != c->sent_adsr1 || c->adsr2 != c->sent_adsr2) {
+    {
         SynthEnvelope e = envelope_from_rates(c->adsr1 & 15, (c->adsr1 >> 4) & 7, c->adsr2 >> 5, c->adsr2 & 31);
 
-        synth_envelope(x, &e);
-        c->sent_adsr1 = c->adsr1;
-        c->sent_adsr2 = c->adsr2;
+        synth_gain(FX_VOICE(x), (int8_t)l / 128.0f, (int8_t)r / 128.0f);
+        synth_rate(FX_VOICE(x), (float)(c->dsp_pitch & 0x3FFF) / 4096.0f);
+        synth_envelope(FX_VOICE(x), &e);
     }
 }
 
@@ -825,7 +819,7 @@ static void stop_accepted(int x, int keep_loop)
             sfx_queue_push(c->loop_sound & 0x7F);
     }
     c->state = 4;
-    d.key_off |= voice_mask(x);
+    s.key_off |= voice_mask(x);
     c->loop = 0;
     c->loop_sound = 0;
     c->age = 0;
@@ -845,7 +839,7 @@ static void channel_key_on(int x)
         return;
     }
     c->state = 2;
-    d.key_on |= voice_mask(x);
+    s.key_on |= voice_mask(x);
     c->key_request = 0;
     channel_read(x);
 }

@@ -133,11 +133,7 @@ static void volume_send(const Voice *v, uint16_t pan)
         return;
     l = side_volume(v, pan, v->pan_flags & 0x80);
     r = side_volume(v, (uint16_t)(0x1400 - pan), v->pan_flags & 0x40);
-    if (l != d.sent_left[i] || r != d.sent_right[i]) {
-        synth_gain(i, l / 128.0f, r / 128.0f);
-        d.sent_left[i] = l;
-        d.sent_right[i] = r;
-    }
+    synth_gain(i, l / 128.0f, r / 128.0f);
 }
 
 void driver_volume_write(Voice *v)
@@ -210,7 +206,7 @@ void driver_set_instrument(Voice *v, uint8_t instrument)
     gain = bank_byte((uint16_t)(at + 3));
     v->pitch_scale = (uint16_t)(bank_byte((uint16_t)(at + 4)) << 8 | bank_byte((uint16_t)(at + 5)));
     if (number & 0x80) {
-        d.flg = (uint8_t)((d.flg & 0x20) | (number & 0x1F));
+        synth_noise_hz(noise_hz_of(number & 0x1F));
         d.noise_voices |= d.current_bit;
         v->source = 0;
     } else {
@@ -269,24 +265,10 @@ static void echo_send(uint8_t delay, int8_t feedback, int8_t left, int8_t right)
     synth_echo((uint32_t)(delay & 15) * 512, feedback / 128.0f, left / 128.0f, right / 128.0f, taps);
 }
 
-/* Echo delay: when it changes, the echo is silenced until the buffer has
-   moved, so the settle count starts. */
+/* The echo's delay; a new length starts the echo empty (the synth clears it). */
 void driver_set_echo_delay(uint8_t delay)
 {
     d.echo_delay = delay;
-    if (d.dsp_delay != delay) {
-        uint8_t a = (uint8_t)~(d.dsp_delay & 0x0F);
-
-        if (d.echo_delay_wait & 0x80)
-            a = (uint8_t)(a + d.echo_delay_wait);
-        d.echo_delay_wait = a;
-        d.sent_echo_left = d.sent_echo_right = d.sent_feedback = 0;
-        d.sent_echo_voices = 0;
-        d.dsp_delay = delay;
-        echo_send(delay, 0, 0, 0);
-        synth_echo_writes(0);
-        d.sent_flg |= 0x20;
-    }
 }
 
 static void echo_setup_fir(uint8_t set)
@@ -296,7 +278,6 @@ static void echo_setup_fir(uint8_t set)
 
     for (i = 0; i < 8; i++)
         d.fir[i] = (int8_t)bank_byte((uint16_t)(at + i));
-    d.fir_dirty = 1;
 }
 
 /*
@@ -397,12 +378,12 @@ static void voice_command(Voice *v, uint8_t command, uint8_t a)
         d.echo_voices = (uint8_t)((a & d.sfx_voices) ^ a);
         d.echo_left = (uint16_t)(track_read(v) << 8);
         d.echo_right = (uint16_t)(track_read(v) << 8);
-        d.flg &= (uint8_t)~0x20;
+        synth_echo_writes(1);
         break;
     case 0xF6:
         d.echo_left = (uint16_t)(a << 8 | a);
         d.echo_right = (uint16_t)(a << 8 | a);
-        d.flg |= 0x20;
+        synth_echo_writes(0);
         break;
     case 0xF7:
         driver_set_echo_delay(a);
@@ -911,53 +892,40 @@ void driver_between_ticks(void)
     }
 }
 
+/* A voice's sample: the bank's, or for $23 the noise an effect's header chose. */
+static const SynthSample *sample_of(uint8_t number)
+{
+    return number == 0x23 && s.noise_header ? d.bank->noise[s.noise_header >> 1] : d.bank->samples[number];
+}
+
 /*
- * The DSP writes the main loop makes each pass: key-offs and key-ons, noise
- * and modulation masks, the flags, then the echo settings (those only when
- * the echo delay has settled).
+ * The pass's end: key-offs, each voice's noise and echo (an effect's voice
+ * takes its channel's bits while the channel holds the music's), key-ons,
+ * then the echo's settings.
  */
 void driver_output(void)
 {
-    int i, settled = d.echo_delay_wait == d.echo_delay && !(d.echo_delay_wait & 0x80);
-    int flg_ok = !(d.echo_delay_wait & 0x80);
+    int i;
 
-    for (i = 0; i < DRIVER_VOICES; i++)
-        if (d.key_off & (1u << i))
+    for (i = 0; i < DRIVER_VOICES; i++) {
+        uint8_t bit = (uint8_t)(1u << i);
+        int noise = (d.noise_voices >> i) & 1, echo = (d.echo_voices >> i) & 1;
+
+        if (d.key_off & bit)
             synth_key_off(i);
-    if (d.noise_voices != d.sent_noise_voices || d.pitch_mod_voices != d.sent_mod_voices ||
-        (settled && d.echo_voices != d.sent_echo_voices)) {
-        if (settled)
-            d.sent_echo_voices = d.echo_voices;
-        d.sent_noise_voices = d.noise_voices;
-        d.sent_mod_voices = d.pitch_mod_voices;
-        for (i = 0; i < DRIVER_VOICES; i++)
-            synth_route(i, (d.noise_voices >> i) & 1, (d.sent_echo_voices >> i) & 1);
+        if (s.key_off & bit)
+            synth_key_off(FX_VOICE(i));
+        synth_route((d.sfx_voices & bit) ? FX_VOICE(i) : i, noise, echo);
+        if (!d.bank)
+            continue;
+        if (d.key_on & bit)
+            synth_key_on(i, sample_of(d.voice[i].source));
+        if (s.key_on & bit)
+            synth_key_on(FX_VOICE(i), sample_of(s.ch[i].number));
     }
-    for (i = 0; i < DRIVER_VOICES; i++)
-        if ((d.key_on & (1u << i)) && d.bank)
-            synth_key_on(i, d.voice[i].source == 0x23 && s.noise_header ?
-                         d.bank->noise[s.noise_header >> 1] : d.bank->samples[d.voice[i].source]);
-    if (flg_ok && d.flg != d.sent_flg) {
-        if ((d.flg ^ d.sent_flg) & 0x1F)
-            synth_noise_hz(noise_hz_of(d.flg & 0x1F));
-        if ((d.flg ^ d.sent_flg) & 0x20)
-            synth_echo_writes(!(d.flg & 0x20));
-        d.sent_flg = d.flg;
-    }
-    if (settled) {
-        int8_t l = (int8_t)(d.echo_left >> 8), r = (int8_t)(d.echo_right >> 8), f = (int8_t)d.echo_feedback;
-
-        if (l != d.sent_echo_left || r != d.sent_echo_right || f != d.sent_feedback || d.sent_delay != d.echo_delay || d.fir_dirty) {
-            echo_send(d.echo_delay, f, l, r);
-            d.sent_echo_left = l;
-            d.sent_echo_right = r;
-            d.sent_feedback = f;
-            d.sent_delay = d.echo_delay;
-            d.fir_dirty = 0;
-        }
-    }
-    d.key_on = 0;
-    d.key_off = 0;
+    echo_send(d.echo_delay, (int8_t)d.echo_feedback, (int8_t)(d.echo_left >> 8), (int8_t)(d.echo_right >> 8));
+    d.key_on = d.key_off = 0;
+    s.key_on = s.key_off = 0;
     /* the noise generator's feedback, stepped every pass */
     {
         uint8_t lo = (uint8_t)d.random, hi = (uint8_t)(d.random >> 8);
@@ -986,12 +954,11 @@ void driver_reset(void)
         d.bank = b;
     }
     d.echo_delay = 1;
-    d.dsp_delay = 0;
-    driver_set_echo_delay(1);
     for (i = 0; i < DRIVER_VOICES; i++)
         d.voice[i].pitch = 0x0100;
     synth_volume(0x60 / 128.0f, 0x60 / 128.0f);
     d.tempo = 0x1000;
     d.key_off = 0xFF;
-    d.sent_flg = 0;
+    s.key_off = 0xFF;
+    synth_echo_writes(1);
 }

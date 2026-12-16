@@ -93,8 +93,6 @@ void music_pass(void)
             battle_sound_tick();
         else
             race_sound_tick();
-        if (d.echo_delay_wait != d.echo_delay)
-            d.echo_delay_wait++;
     }
     tempo = (uint8_t)(d.tempo >> 8);
     d.music_acc = (uint8_t)(d.music_acc + tempo);
