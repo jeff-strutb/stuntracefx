@@ -1,71 +1,124 @@
 /*
  * sound_tables.c: the sound data's files (sound_tables.h).
  */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 #include "data/sound_tables.h"
 
-#define SAMPLES(set, start) \
-    {DATA_TABLE("sound/" set "/directory"), DATA_TABLE("sound/" set "/samples"), start}
+#define FILE_OF(name) {DATA_TABLE("audio/" name), 0, 0}
+#define SAMPLES(name) {DATA_TABLE("audio/samples/" name), 0, 0}
 #define EFFECTS(set) \
-    {DATA_TABLE("sound/effects/" set "/instruments"), DATA_TABLE("sound/effects/" set "/notes"), \
-     SAMPLES("effects/" set, 0xA680)}
-#define SONG(name, packed) {DATA_TABLE("sound/songs/" name), packed}
+    {FILE_OF("instruments/effects_" set), FILE_OF("notes/effects_" set), SAMPLES("effects_" set)}
+#define SONG(name) FILE_OF("sequences/" name)
 
-DataTable sound_base_instruments = DATA_TABLE("sound/base/instruments");
-DataTable sound_effect_table = DATA_TABLE("sound/base/effect_table");
-DataTable sound_song_table = DATA_TABLE("sound/base/song_table");
-DataTable sound_echo_filters = DATA_TABLE("sound/base/echo_filters");
-DataTable sound_positions = DATA_TABLE("sound/base/positions");
-DataTable sound_effect_sequences = DATA_TABLE("sound/base/effect_sequences");
-DataTable sound_countdown_sequences = DATA_TABLE("sound/base/countdown_sequences");
-SoundSamples sound_base_samples = SAMPLES("base", 0x4000);
+SoundFile sound_program = FILE_OF("tables");
+SoundFile sound_base_instruments = FILE_OF("instruments/base");
+SoundFile sound_effect_sequences = SONG("effects");
+SoundFile sound_countdown_sequences = SONG("countdown");
+SoundSamples sound_base_samples = SAMPLES("base");
+SoundSamples sound_noise = SAMPLES("noise");
 
 SoundEffects sound_effects[SOUND_EFFECTS_SETS] = {EFFECTS("a"), EFFECTS("b"), EFFECTS("c"), EFFECTS("d")};
 
 SoundSamples sound_extra[SOUND_EXTRA_SETS] = {
-    [SOUND_EXTRA_A] = SAMPLES("extra/a", 0xCCD0), [SOUND_EXTRA_B] = SAMPLES("extra/b", 0xCCD0),
-    [SOUND_EXTRA_C] = SAMPLES("extra/c", 0xCCD0), [SOUND_EXTRA_D] = SAMPLES("extra/d", 0xCCD0),
+    [SOUND_EXTRA_A] = SAMPLES("extra_a"), [SOUND_EXTRA_B] = SAMPLES("extra_b"),
+    [SOUND_EXTRA_C] = SAMPLES("extra_c"), [SOUND_EXTRA_D] = SAMPLES("extra_d"),
 };
 
 SoundSamples sound_music[SOUND_CARS] = {
-    SAMPLES("music/car0", 0xD390), SAMPLES("music/car1", 0xD390), SAMPLES("music/car2", 0xD390),
-    SAMPLES("music/car3", 0xD390), SAMPLES("music/car4", 0xD390),
+    SAMPLES("car0"), SAMPLES("car1"), SAMPLES("car2"), SAMPLES("car3"), SAMPLES("car4"),
 };
 
-SoundSamples sound_music2[2] = {SAMPLES("music2/a", 0xE0C0), SAMPLES("music2/b", 0xE0C0)};
+SoundSamples sound_music2[2] = {SAMPLES("music2_a"), SAMPLES("music2_b")};
 
-SoundSong sound_songs[SOUND_SONGS] = {
-    [SOUND_SONG_COURSE_0] = SONG("course_0", 0),     [SOUND_SONG_COURSE_1] = SONG("course_1", 1),
-    [SOUND_SONG_COURSE_2] = SONG("course_2", 1),     [SOUND_SONG_COURSE_3] = SONG("course_3", 0),
-    [SOUND_SONG_COURSE_4] = SONG("course_4", 1),     [SOUND_SONG_COURSE_6] = SONG("course_6", 1),
-    [SOUND_SONG_COURSE_8] = SONG("course_8", 0),     [SOUND_SONG_COURSE_10] = SONG("course_10", 1),
-    [SOUND_SONG_COURSE_13] = SONG("course_13", 1),   [SOUND_SONG_COURSE_15] = SONG("course_15", 1),
-    [SOUND_SONG_COURSE_20] = SONG("course_20", 1),   [SOUND_SONG_COURSE_23] = SONG("course_23", 1),
-    [SOUND_SONG_RACE] = SONG("race", 1),             [SOUND_SONG_TITLE] = SONG("title", 1),
-    [SOUND_SONG_CHAMPION] = SONG("champion", 1),     [SOUND_SONG_STUNT_COUNTDOWN] = SONG("stunt_countdown", 1),
-    [SOUND_SONG_ALTERNATE] = SONG("alternate", 0),
+SoundFile sound_songs[SOUND_SONGS] = {
+    [SOUND_SONG_COURSE_0] = SONG("course_0"),     [SOUND_SONG_COURSE_1] = SONG("course_1"),
+    [SOUND_SONG_COURSE_2] = SONG("course_2"),     [SOUND_SONG_COURSE_3] = SONG("course_3"),
+    [SOUND_SONG_COURSE_4] = SONG("course_4"),     [SOUND_SONG_COURSE_6] = SONG("course_6"),
+    [SOUND_SONG_COURSE_8] = SONG("course_8"),     [SOUND_SONG_COURSE_10] = SONG("course_10"),
+    [SOUND_SONG_COURSE_13] = SONG("course_13"),   [SOUND_SONG_COURSE_15] = SONG("course_15"),
+    [SOUND_SONG_COURSE_20] = SONG("course_20"),   [SOUND_SONG_COURSE_23] = SONG("course_23"),
+    [SOUND_SONG_RACE] = SONG("race"),             [SOUND_SONG_TITLE] = SONG("title"),
+    [SOUND_SONG_CHAMPION] = SONG("champion"),     [SOUND_SONG_STUNT_COUNTDOWN] = SONG("stunt_countdown"),
+    [SOUND_SONG_ALTERNATE] = SONG("alternate"),
 };
 
-static void samples_load(SoundSamples *s)
+static void bad(const DataTable *t)
 {
-    DataTable *const files[] = {&s->directory, &s->samples};
+    fprintf(stderr, "Stunt Race FX: data/%s is not this version's. Build the game again.\n", t->name);
+    exit(1);
+}
+
+/* The table's file loaded, its header that of a `magic` file. */
+static SrfxFileHeader header_load(DataTable *t, const char *magic)
+{
+    DataTable *const files[] = {t};
+    SrfxFileHeader h;
 
     DATA_TABLES_LOAD(files);
+    if (t->size < sizeof h)
+        bad(t);
+    memcpy(&h, t->bytes, sizeof h);
+    if (memcmp(h.magic, magic, 4) || h.version != SRFX_AUDIO_VERSION || h.size != t->size)
+        bad(t);
+    return h;
+}
+
+/* A file of `fixed` bytes and `each` more a count. */
+static void file_load(SoundFile *f, const char *magic, uint32_t fixed, uint32_t each)
+{
+    SrfxFileHeader h = header_load(&f->file, magic);
+
+    if (h.size != sizeof h + fixed + (uint64_t)h.count * each)
+        bad(&f->file);
+    f->body = f->file.bytes + sizeof h;
+    f->count = h.count;
+}
+
+static void sequences_file_load(SoundFile *f)
+{
+    file_load(f, SRFX_AUDIO_SEQUENCES, sizeof(SrfxSequences), 1);
+}
+
+/* A set's slots, each pointing at its values in the file. */
+static void samples_load(SoundSamples *s)
+{
+    SrfxFileHeader h = header_load(&s->file, SRFX_AUDIO_SAMPLES);
+    const SrfxSample *e = (const SrfxSample *)(s->file.bytes + sizeof h);
+    uint32_t i;
+
+    if (sizeof h + (uint64_t)h.count * sizeof *e > h.size)
+        bad(&s->file);
+    s->sample = calloc(h.count ? h.count : 1, sizeof *s->sample);
+    if (!s->sample)
+        exit(70);
+    for (i = 0; i < h.count; i++) {
+        if (!e[i].length)
+            continue;
+        if (e[i].pcm + ((uint64_t)e[i].length + 3) * sizeof(int16_t) > s->file.size)
+            bad(&s->file);
+        s->sample[i].pcm = (const int16_t *)(s->file.bytes + e[i].pcm);
+        s->sample[i].length = e[i].length;
+        s->sample[i].loop = e[i].loop;
+    }
+    s->count = h.count;
 }
 
 void sound_tables_load(void)
 {
-    static DataTable *const base[] = {
-        &sound_base_instruments, &sound_effect_table, &sound_song_table, &sound_echo_filters, &sound_positions,
-        &sound_effect_sequences, &sound_countdown_sequences,
-    };
     int i;
 
-    DATA_TABLES_LOAD(base);
+    file_load(&sound_program, SRFX_AUDIO_TABLES, sizeof(SrfxSoundTables), 0);
+    file_load(&sound_base_instruments, SRFX_AUDIO_INSTRUMENTS, 0, sizeof(SrfxInstrument));
+    sequences_file_load(&sound_effect_sequences);
+    sequences_file_load(&sound_countdown_sequences);
     samples_load(&sound_base_samples);
+    samples_load(&sound_noise);
     for (i = 0; i < SOUND_EFFECTS_SETS; i++) {
-        DataTable *const files[] = {&sound_effects[i].instruments, &sound_effects[i].notes};
-
-        DATA_TABLES_LOAD(files);
+        file_load(&sound_effects[i].instruments, SRFX_AUDIO_INSTRUMENTS, 0, sizeof(SrfxInstrument));
+        file_load(&sound_effects[i].notes, SRFX_AUDIO_NOTES, sizeof(SrfxNotes), 0);
         samples_load(&sound_effects[i].samples);
     }
     for (i = SOUND_EXTRA_A; i < SOUND_EXTRA_SETS; i++)
@@ -74,9 +127,6 @@ void sound_tables_load(void)
         samples_load(&sound_music[i]);
     for (i = 0; i < 2; i++)
         samples_load(&sound_music2[i]);
-    for (i = 0; i < SOUND_SONGS; i++) {
-        DataTable *const files[] = {&sound_songs[i].data};
-
-        DATA_TABLES_LOAD(files);
-    }
+    for (i = 0; i < SOUND_SONGS; i++)
+        sequences_file_load(&sound_songs[i]);
 }

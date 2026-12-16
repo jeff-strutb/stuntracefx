@@ -4,7 +4,7 @@
  * driver_battle.c). All of it lives on the audio thread.
  *
  * A bank holds native tables (instruments, songs, effects, echo filters, the
- * positional sound's steps) and decoded samples; the songs' and effects'
+ * positional sound's steps) and PCM samples; the songs' and effects'
  * sequences keep their own format, a byte stream in which positions are
  * 16-bit offsets, as the data stores them.
  */
@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "audio/synth.h"
+#include "data/formats/audio.h"
 
 #define DRIVER_VOICES 8
 #define DRIVER_SAMPLES 256
@@ -21,11 +22,7 @@
 /* the position the race's finish music starts its pattern list at */
 enum { BANK_FINISH_PATTERN = 0xEE48 };
 
-typedef struct {
-    uint8_t sample;             /* bit 7: noise, at the clock in bits 0-4 */
-    uint8_t adsr1, adsr2, gain;
-    uint16_t pitch_scale;       /* 8.8 */
-} Instrument;
+typedef SrfxInstrument Instrument;
 
 /* A song and its samples, prepared on the game thread and handed over whole. */
 typedef struct {
