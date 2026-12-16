@@ -667,7 +667,7 @@ void AttractCourseSetup(void)
     attract_view_start();
     (void)SpriteSlotFirst();
     RaceHudLoad();
-    (void)FxTable2702Program();
+    FxTextPalettesProgram();
 }
 
 /*

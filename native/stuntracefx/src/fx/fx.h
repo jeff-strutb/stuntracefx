@@ -548,7 +548,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t me_velocity;
     uint16_t weather_colour;
     uint16_t me_vz;
-    uint8_t pad_2702[0x0030];
+    uint8_t text_palettes[12][4];           /* $2702-$2731: the text's palettes, a zero then three colours */
     uint16_t text_notice;                   /* $2732: 0 no notice, else the text to draw */
     uint16_t text_bank;
     uint16_t camera_flags;
@@ -664,7 +664,6 @@ typedef struct { uint16_t new_value; uint16_t pose_aux; } FxSteerFromInputResult
 typedef struct { uint16_t world_sum_x; uint16_t world_sum_y; } FxSumsApplyResult;
 typedef struct { uint16_t push_x_out; uint16_t push_y_out; } FxSumsPushWorldResult;
 typedef struct { uint16_t old_world; uint16_t y_row; } FxSumsRotateLocalResult;
-typedef struct { uint16_t last_byte; uint16_t out_r1; int out_rV; int out_rC; } FxTable2702ProgramResult;
 typedef struct { uint16_t entry_out; uint16_t address; } FxTableEntryWordsResult;
 typedef struct { uint16_t end_x; uint16_t end_y; } FxTextDrawResult;
 typedef struct { uint16_t text_draw_result; uint16_t notice_car; } FxTextNoticeResult;
@@ -846,7 +845,7 @@ void FxSumsClear(void);
 void FxSumsPushLocal(uint16_t push_x, uint16_t push_y, uint16_t push_z);
 FxSumsPushWorldResult FxSumsPushWorld(uint16_t push_x, uint16_t push_y, uint16_t push_z);
 FxSumsRotateLocalResult FxSumsRotateLocal(void);
-FxTable2702ProgramResult FxTable2702Program(void);
+void FxTextPalettesProgram(void);
 void FxTable7C6Byte(uint16_t rom_at);
 FxTableEntryWordsResult FxTableEntryWords(uint16_t entry);
 void FxText3D(uint16_t colour);
