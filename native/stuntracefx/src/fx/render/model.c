@@ -424,16 +424,16 @@ static void model_draw(uint16_t model_flags)
             angle_y_minus_quarter = (uint16_t)(object_angle_y - 0x0040);
             if (angle_y_minus_quarter != 0) {
                 if (angle_y_minus_quarter != 0x0040) {
-                    FxMatrixFromAngles01(0x0116);
-                    FxMatrixTranspose(0x0116);
+                    FxMatrixFromAngles01(fx_work.vectors);
+                    FxMatrixTranspose(fx_work.vectors);
                     flags = fx_work.model_flags;
                     if ((flags & 0x2000) == 0) {
-                        FxMatrixApplyVectors(0x0132);
+                        FxMatrixApplyVectors(fx_work.view_matrix);
                     } else {
                         fx_work.vectors[1] = 0;
                         fx_work.vectors[4] = 0;
                         fx_work.vectors[7] = 0;
-                        FxMatrixApplyVectors(0x0132);
+                        FxMatrixApplyVectors(fx_work.view_matrix);
                     }
                 } else {
                     object_matrix_0 = fx_work.object_matrix[0];
@@ -463,16 +463,16 @@ static void model_draw(uint16_t model_flags)
                     }
                 }
             } else {
-                FxMatrixFromAngles01(0x0116);
-                FxMatrixTranspose(0x0116);
+                FxMatrixFromAngles01(fx_work.vectors);
+                FxMatrixTranspose(fx_work.vectors);
                 flags = fx_work.model_flags;
                 if ((flags & 0x2000) == 0) {
-                    FxMatrixApplyVectors(0x0132);
+                    FxMatrixApplyVectors(fx_work.view_matrix);
                 } else {
                     fx_work.vectors[1] = 0;
                     fx_work.vectors[4] = 0;
                     fx_work.vectors[7] = 0;
-                    FxMatrixApplyVectors(0x0132);
+                    FxMatrixApplyVectors(fx_work.view_matrix);
                 }
             }
         } else {
@@ -503,16 +503,16 @@ static void model_draw(uint16_t model_flags)
             }
         }
     } else {
-        FxMatrixFromAngles01(0x0116);
-        FxMatrixTranspose(0x0116);
+        FxMatrixFromAngles01(fx_work.vectors);
+        FxMatrixTranspose(fx_work.vectors);
         flags = fx_work.model_flags;
         if ((flags & 0x2000) == 0) {
-            FxMatrixApplyVectors(0x0132);
+            FxMatrixApplyVectors(fx_work.view_matrix);
         } else {
             fx_work.vectors[1] = 0;
             fx_work.vectors[4] = 0;
             fx_work.vectors[7] = 0;
-            FxMatrixApplyVectors(0x0132);
+            FxMatrixApplyVectors(fx_work.view_matrix);
         }
     }
     /* the light in view space: the game's (0, $393E, $727C), or a view's

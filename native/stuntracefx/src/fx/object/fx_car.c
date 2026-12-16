@@ -259,8 +259,8 @@ FxCarPoseResult FxCarPose(uint16_t car_record)
     fx_work.angles[1] = (uint16_t)((uint16_t)~pitch + 1);
     roll = fx_rec(car_record)->roll;
     fx_work.angles[2] = (uint16_t)((uint16_t)~roll + 1);
-    { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(FX_AT(object_matrix)); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
-    FxMatrixTranspose04(FX_AT(object_matrix));
+    { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(fx_work.object_matrix); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
+    FxMatrixTranspose04(fx_work.object_matrix);
     car_record_2 = car_record;
     half_x = fx_rec(car_record_2)->pos_x;
     fx_work.car_pos[0] = half_x;

@@ -51,6 +51,12 @@ typedef struct {
 
 /* one step of the effects' random numbers: the seed's bytes swapped, rotated right through the carry and added to it
    twice with the carry (SWAP, ROR, ADD, ADC). The first sum is given back; *carry is the last add's. */
+/* FMULT then ROL: a 1.15 product, (a * b) >> 15 */
+static inline uint16_t fx_fmul(uint16_t a, uint16_t b)
+{
+    return (uint16_t)((uint32_t)((int32_t)(int16_t)a * (int16_t)b) >> 15);
+}
+
 static inline uint16_t fx_effects_random(uint16_t *seed, int *carry)
 {
     uint16_t s = *seed, turned = (uint16_t)((uint16_t)(s << 8 | s >> 8) >> 1 | *carry << 15);
@@ -662,9 +668,6 @@ typedef struct { uint16_t quotient; uint16_t place_y_out; uint16_t high_words_hi
 typedef struct { uint16_t segment_out; uint16_t rom_at_out; } FxLapSegmentResult;
 typedef struct { uint16_t last_next_rec; uint16_t last_size_addr; } FxListSweepResult;
 typedef struct { uint16_t s1; uint16_t c2; uint16_t s2; uint16_t rom_at; } FxMatrixFromAnglesResult;
-typedef struct { uint16_t where_store_out; } FxMatrixFromAngles01Result;
-typedef struct { uint16_t out_r9; uint16_t out_r11; } FxMatrixFromAnglesProgramResult;
-typedef struct { uint16_t last_result; uint16_t out_r1; uint16_t out_r2; uint16_t out_r3; uint16_t first_two; uint16_t matrix_last; } FxMatrixRotateProgramResult;
 typedef struct { uint16_t world_sum_x_out; uint16_t world_sum_y_out; uint16_t push_flags_high_out; uint16_t record_restored_out; uint16_t working_record_out; uint16_t rom_at_out; } FxObjectBounceResult;
 typedef struct { uint16_t last_collision_result; uint16_t last_contact_ptr; uint16_t last_other_ptr_out; uint16_t record_restored; uint16_t collided_record; uint16_t rom_at_out; } FxObjectCollideOnlyResult;
 typedef struct { uint16_t last_collision_result; uint16_t last_contact_ptr; uint16_t last_other_ptr_out; uint16_t record_restored; uint16_t collided_record; uint16_t rom_at_out; } FxObjectDropResult;
@@ -774,16 +777,14 @@ void FxInit(void);
 FxLapSegmentResult FxLapSegment(uint16_t car_record, uint16_t rom_at);
 void FxListClearBit0(uint16_t record_holding);
 FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, uint16_t prior_keep_bit);
-uint16_t FxMatrixApply(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t where_store);
-void FxMatrixApplyVectors(uint16_t where_store);
-FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix);
-FxMatrixFromAngles01Result FxMatrixFromAngles01(uint16_t where_store);
-void FxMatrixFromAnglesBytes(uint16_t second_third_y, uint16_t second_third_z, uint16_t where_store);
-FxMatrixFromAnglesProgramResult FxMatrixFromAnglesProgram(void);
-void FxMatrixFromAnglesProgram04(void);
-FxMatrixRotateProgramResult FxMatrixRotateProgram(void);
-void FxMatrixTranspose(uint16_t matrix);
-uint16_t FxMatrixTranspose04(uint16_t matrix);
+void FxMatrixApply(uint16_t x, uint16_t y, uint16_t z, uint16_t *out);
+void FxMatrixApplyVectors(uint16_t *out);
+FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t *m);
+void FxMatrixFromAngles01(uint16_t *m);
+void FxMatrixFromAnglesProgram(void);
+void FxMatrixRotateProgram(void);
+void FxMatrixTranspose(uint16_t *m);
+void FxMatrixTranspose04(uint16_t *m);
 void FxModelDraw(void);
 uint16_t FxModelMaterial(uint16_t rom_at);
 void FxModelMirrorProgram(uint16_t draw_list_end);

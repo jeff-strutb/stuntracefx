@@ -99,7 +99,7 @@ void ViewRotateVector(uint16_t x, uint16_t y, uint16_t z)
     fx_work.vector_x = x;
     fx_work.vector_y = y;
     fx_work.vector_z = z;
-    (void)FxMatrixRotateProgram();
+    FxMatrixRotateProgram();
     for (int i = 0; i < 3; i++)
         g.view_rotated[i] = fx_work.turned[i];
 }
@@ -113,7 +113,7 @@ void ViewMatrixMake(void)
 {
     for (int i = 0; i < 3; i++)
         fx_work.angles[i] = g.view_angles_kept[i];
-    (void)FxMatrixFromAnglesProgram();
+    FxMatrixFromAnglesProgram();
     for (int i = 0; i < 9; i++)
         g.view_matrix[i] = (int16_t)fx_work.object_matrix[i];
 }

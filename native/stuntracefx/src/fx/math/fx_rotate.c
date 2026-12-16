@@ -59,84 +59,31 @@ FxTurned FxTurn(int16_t x, uint8_t angle, int16_t z, uint8_t table_bank)
  * RAMBR = 0; S, CY, Z from the last ROL, OV from the add of the eighth
  * word; the last RAM address matrix + 16.
  */
-FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix)
+FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t *m)
 {
-    uint16_t c1c2;
-    uint16_t c1s2;
-    uint16_t cos0;
-    uint16_t cos1;
-    uint16_t cos2;
-    uint16_t s1c2;
-    uint16_t s1s2;
-    uint16_t sin0;
-    uint16_t sin1;
-    uint16_t sin2;
-    uint16_t angle0;
-    uint16_t angle1;
-    uint16_t angle2;
-    uint32_t prod_c1_c0;
-    uint32_t prod_c1_c2;
-    uint32_t prod_c1_s2;
-    uint32_t prod_c2_c0;
-    uint32_t prod_s1_c0;
-    uint32_t prod_s1_c2;
-    uint32_t prod_s1_s2;
-    uint32_t prod_s2_c0;
-    uint16_t matrix_ptr_1;
-    uint16_t matrix_ptr_2;
-    uint16_t matrix_ptr_3;
-    uint16_t matrix_ptr_4;
-    uint16_t matrix_ptr_5;
-    uint16_t matrix_ptr_6;
-    uint16_t matrix_ptr_7;
-    uint32_t prod_c1c2_s0;
-    uint32_t prod_c1s2_s0;
-    uint32_t prod_s1c2_s0;
-    uint32_t prod_s1s2_s0;
+    uint16_t s0, c0, s1, c1, s2, c2, s1c2, c1c2, s1s2, c1s2;
 
     fx_romb(0);
-    angle0 = fx_work.angles[0];
-    sin0 = fx_sine(angle0);
-    cos0 = fx_cosine(angle0);
-    angle1 = fx_work.angles[1];
-    sin1 = fx_sine(angle1);
-    cos1 = fx_cosine(angle1);
-    angle2 = fx_work.angles[2];
-    sin2 = fx_sine(angle2);
-    cos2 = fx_cosine(angle2);
-    prod_s1_c2 = (uint32_t)((int32_t)(int16_t)sin1 * (int16_t)cos2);
-    s1c2 = (uint16_t)((uint16_t)(prod_s1_c2 >> 16) << 1 | (int)(prod_s1_c2 >> 15 & 1));
-    prod_c1_c2 = (uint32_t)((int32_t)(int16_t)cos1 * (int16_t)cos2);
-    c1c2 = (uint16_t)((uint16_t)(prod_c1_c2 >> 16) << 1 | (int)(prod_c1_c2 >> 15 & 1));
-    prod_s1_s2 = (uint32_t)((int32_t)(int16_t)sin1 * (int16_t)sin2);
-    s1s2 = (uint16_t)((uint16_t)(prod_s1_s2 >> 16) << 1 | (int)(prod_s1_s2 >> 15 & 1));
-    prod_c1_s2 = (uint32_t)((int32_t)(int16_t)cos1 * (int16_t)sin2);
-    c1s2 = (uint16_t)((uint16_t)(prod_c1_s2 >> 16) << 1 | (int)(prod_c1_s2 >> 15 & 1));
-    prod_s1s2_s0 = (uint32_t)((int32_t)(int16_t)s1s2 * (int16_t)sin0);
-    fx_stw(where_matrix, (uint16_t)((uint16_t)((uint16_t)(prod_s1s2_s0 >> 16) << 1 | (int)(prod_s1s2_s0 >> 15 & 1)) + c1c2));
-    matrix_ptr_1 = (uint16_t)(where_matrix + 2);
-    prod_s1c2_s0 = (uint32_t)((int32_t)(int16_t)s1c2 * (int16_t)sin0);
-    fx_stw(matrix_ptr_1, (uint16_t)((uint16_t)((uint16_t)(prod_s1c2_s0 >> 16) << 1 | (int)(prod_s1c2_s0 >> 15 & 1)) - c1s2));
-    matrix_ptr_2 = (uint16_t)(matrix_ptr_1 + 2);
-    prod_s1_c0 = (uint32_t)((int32_t)(int16_t)sin1 * (int16_t)cos0);
-    fx_stw(matrix_ptr_2, (uint16_t)((uint16_t)(prod_s1_c0 >> 16) << 1 | (int)(prod_s1_c0 >> 15 & 1)));
-    matrix_ptr_3 = (uint16_t)(matrix_ptr_2 + 2);
-    prod_s2_c0 = (uint32_t)((int32_t)(int16_t)sin2 * (int16_t)cos0);
-    fx_stw(matrix_ptr_3, (uint16_t)((uint16_t)(prod_s2_c0 >> 16) << 1 | (int)(prod_s2_c0 >> 15 & 1)));
-    matrix_ptr_4 = (uint16_t)(matrix_ptr_3 + 2);
-    prod_c2_c0 = (uint32_t)((int32_t)(int16_t)cos2 * (int16_t)cos0);
-    fx_stw(matrix_ptr_4, (uint16_t)((uint16_t)(prod_c2_c0 >> 16) << 1 | (int)(prod_c2_c0 >> 15 & 1)));
-    matrix_ptr_5 = (uint16_t)(matrix_ptr_4 + 2);
-    fx_stw(matrix_ptr_5, (uint16_t)((uint16_t)~sin0 + 1));
-    matrix_ptr_6 = (uint16_t)(matrix_ptr_5 + 2);
-    prod_c1s2_s0 = (uint32_t)((int32_t)(int16_t)c1s2 * (int16_t)sin0);
-    fx_stw(matrix_ptr_6, (uint16_t)((uint16_t)((uint16_t)(prod_c1s2_s0 >> 16) << 1 | (int)(prod_c1s2_s0 >> 15 & 1)) - s1c2));
-    matrix_ptr_7 = (uint16_t)(matrix_ptr_6 + 2);
-    prod_c1c2_s0 = (uint32_t)((int32_t)(int16_t)c1c2 * (int16_t)sin0);
-    fx_stw(matrix_ptr_7, (uint16_t)((uint16_t)((uint16_t)(prod_c1c2_s0 >> 16) << 1 | (int)(prod_c1c2_s0 >> 15 & 1)) + s1s2));
-    prod_c1_c0 = (uint32_t)((int32_t)(int16_t)cos1 * (int16_t)cos0);
-    fx_stw((uint16_t)(matrix_ptr_7 + 2), (uint16_t)((uint16_t)(prod_c1_c0 >> 16) << 1 | (int)(prod_c1_c0 >> 15 & 1)));
-    return (FxMatrixFromAnglesResult){sin1, cos2, sin2, c1s2};
+    s0 = fx_sine(fx_work.angles[0]);
+    c0 = fx_cosine(fx_work.angles[0]);
+    s1 = fx_sine(fx_work.angles[1]);
+    c1 = fx_cosine(fx_work.angles[1]);
+    s2 = fx_sine(fx_work.angles[2]);
+    c2 = fx_cosine(fx_work.angles[2]);
+    s1c2 = fx_fmul(s1, c2);
+    c1c2 = fx_fmul(c1, c2);
+    s1s2 = fx_fmul(s1, s2);
+    c1s2 = fx_fmul(c1, s2);
+    m[0] = (uint16_t)(fx_fmul(s1s2, s0) + c1c2);
+    m[1] = (uint16_t)(fx_fmul(s1c2, s0) - c1s2);
+    m[2] = fx_fmul(s1, c0);
+    m[3] = fx_fmul(s2, c0);
+    m[4] = fx_fmul(c2, c0);
+    m[5] = (uint16_t)-s0;
+    m[6] = (uint16_t)(fx_fmul(c1s2, s0) - s1c2);
+    m[7] = (uint16_t)(fx_fmul(c1c2, s0) + s1s2);
+    m[8] = fx_fmul(c1, c0);
+    return (FxMatrixFromAnglesResult){s1, c2, s2, c1s2};
 }
 
 
@@ -151,46 +98,9 @@ FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix)
  * the old word 5, R2 = the old word 7, R3 = the old word 6; the last RAM
  * address matrix + 4; OV, S, CY, Z from the SUB that leaves R9.
  */
-uint16_t FxMatrixTranspose04(uint16_t matrix)
+void FxMatrixTranspose04(uint16_t *m)
 {
-    uint16_t elem1;
-    uint16_t elem2;
-    uint16_t elem3;
-    uint16_t elem5;
-    uint16_t elem6;
-    uint16_t elem7;
-    uint16_t elem1_ptr;
-    uint16_t elem2_ptr;
-    uint16_t elem3_ptr;
-    uint16_t elem5_ptr;
-    uint16_t elem6_ptr;
-    uint16_t elem7_ptr;
-    uint16_t elem1_store_ptr;
-    uint16_t elem2_store_ptr;
-    uint16_t elem5_store_ptr;
-
-    elem1_ptr = (uint16_t)(matrix + 2);
-    elem1 = fx_ldw(elem1_ptr);
-    elem2_ptr = (uint16_t)(elem1_ptr + 2);
-    elem2 = fx_ldw(elem2_ptr);
-    elem3_ptr = (uint16_t)(elem2_ptr + 2);
-    elem3 = fx_ldw(elem3_ptr);
-    fx_stw(elem3_ptr, elem1);
-    elem1_store_ptr = (uint16_t)(elem3_ptr - 4);
-    fx_stw(elem1_store_ptr, elem3);
-    elem5_ptr = (uint16_t)(elem1_store_ptr + 8);
-    elem5 = fx_ldw(elem5_ptr);
-    elem6_ptr = (uint16_t)(elem5_ptr + 2);
-    elem6 = fx_ldw(elem6_ptr);
-    fx_stw(elem6_ptr, elem2);
-    elem7_ptr = (uint16_t)(elem6_ptr + 2);
-    elem7 = fx_ldw(elem7_ptr);
-    fx_stw(elem7_ptr, elem5);
-    elem5_store_ptr = (uint16_t)(elem7_ptr - 4);
-    fx_stw(elem5_store_ptr, elem7);
-    elem2_store_ptr = (uint16_t)(elem5_store_ptr - 6);
-    fx_stw(elem2_store_ptr, elem6);
-    return elem2_store_ptr;
+    FxMatrixTranspose(m);
 }
 
 

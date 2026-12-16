@@ -2359,8 +2359,9 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             fx_work.angles[1] = (uint16_t)((uint16_t)~pitch + 1);
             roll = fx_rec(car)->roll;
             fx_work.angles[2] = (uint16_t)((uint16_t)~roll + 1);
-            { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(0x00E4); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
-            matrix_out = FxMatrixTranspose04(0x00E4);
+            { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(fx_work.object_matrix); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
+            FxMatrixTranspose04(fx_work.object_matrix);
+            matrix_out = (uint16_t)(FX_AT(object_matrix) + 4);     /* the chip's R9, left on element 2 */
             fxcar_64_2 = fx_rec(car)->flags64;
             if ((fxcar_64_2 & 8) == 0) {
                 { FxRecordSegmentResult r_ = FxRecordSegment(s1, c2, s2, car, matrix_out); segment_number = r_.segment_number; };
