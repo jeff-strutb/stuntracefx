@@ -5,6 +5,7 @@
  */
 #include <string.h>
 
+#include "audio/samples.h"
 #include "driver.h"
 #include "driver_sfx.h"
 
@@ -85,8 +86,8 @@ void driver_leave(void)
 {
     int i;
 
-    for (i = 0; i < DRIVER_VOICES; i++)
-        nshvc_voice_key_off((uint32_t)i);
+    for (i = 0; i < SYNTH_VOICES; i++)
+        synth_key_off(i);
     d.bank = NULL;
 }
 
@@ -116,7 +117,7 @@ static const uint8_t special_sounds[16] = {
 
 uint16_t sfx_pointer(uint8_t sound)
 {
-    return bank_word((uint16_t)(BANK_SFX_TABLE + (uint16_t)(uint8_t)((sound - 1) * 2)));
+    return bank()->effects[(uint8_t)(sound - 1) & 127];
 }
 
 /*
@@ -147,7 +148,8 @@ void sfx_release(int x)
         driver_volume_write(v);
 }
 
-/* Takes a voice from the music and keys it off. */
+/* The channel's music voice is keyed off and plays no notes until the
+   channel gives it back: the effect is heard in place of that part. */
 void sfx_take_voice(int x)
 {
     d.sfx_voices |= voice_mask(x);
@@ -319,7 +321,7 @@ static void sfx_read(int x)
         }
         if (!(a & 0x80)) {
             if (c->key_state == 0)
-                d.key_off |= voice_mask(x);
+                s.key_off |= voice_mask(x);
             if (c->key_state == 0 || c->key_state == 1)
                 c->key_request = 1;
             c->key_state = 0;
@@ -406,19 +408,23 @@ static void sfx_read(int x)
             break;
         case 0xEC: {
             uint8_t lo = bank_byte((uint16_t)(at + (uint8_t)(y + 1))), hi = bank_byte((uint16_t)(at + (uint8_t)(y + 2)));
-            uint8_t i = 0xBC;
+            int k;
 
+            /* the effect with this data, looked for from number $5F on round
+               the table; the look ends at the last entry if only its low
+               byte matches */
             y = (uint8_t)(y + 2);
-            for (;;) {
-                while (bank_byte((uint16_t)(BANK_SFX_TABLE + i)) != lo)
-                    i = (uint8_t)(i + 2);
-                i++;
-                if (bank_byte((uint16_t)(BANK_SFX_TABLE + i)) == hi) {
-                    sfx_start_data((uint8_t)((i >> 1) + 1), (uint16_t)(hi << 8 | lo));
+            for (k = 0; k < 128; k++) {
+                int e = (0x5E + k) & 127;
+                uint16_t at_e = bank()->effects[e];
+
+                if ((uint8_t)at_e != lo)
+                    continue;
+                if (at_e >> 8 == hi) {
+                    sfx_start_data((uint8_t)(e + 1), (uint16_t)(hi << 8 | lo));
                     break;
                 }
-                i++;
-                if (!i)
+                if (e == 127)
                     break;
             }
             break;
@@ -451,7 +457,7 @@ static void sfx_read(int x)
             c->lifetime = bank_byte((uint16_t)(at + y));
             break;
         case 0xFB:
-            d.key_off |= voice_mask(x);
+            s.key_off |= voice_mask(x);
             c->key_state = 2;
             break;
         case 0xFC:
@@ -608,16 +614,16 @@ static void position_sound(int x)
 
     if (!up)
         a = (uint8_t)(a ^ 7);
-    offset = bank_word((uint16_t)(BANK_POSITION_PITCH + a * 2));
+    offset = bank()->position_pitch[a & 7];
     c->dsp_pitch = up ? (uint16_t)(base + offset) : (uint16_t)(base - offset);
     a = (uint8_t)(p >> 4);
     if (p & 0x80) {
         a = (uint8_t)((a & 0x0F) ^ 0x0F);
-        c->vol[1] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2)));
-        c->vol[0] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2 + 1)));
+        c->vol[1] = pan_scale(bank()->position_sides[a & 15][0]);
+        c->vol[0] = pan_scale(bank()->position_sides[a & 15][1]);
     } else {
-        c->vol[0] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2)));
-        c->vol[1] = pan_scale(bank_byte((uint16_t)(BANK_POSITION_SIDES + a * 2 + 1)));
+        c->vol[0] = pan_scale(bank()->position_sides[a & 15][0]);
+        c->vol[1] = pan_scale(bank()->position_sides[a & 15][1]);
     }
 }
 
@@ -725,17 +731,12 @@ static void channel_output(int x)
     l = volume_adjust(c, l);
     r = (c->active && c->fade_count[1]) ? fade_volume(x, 1) : c->vol[1];
     r = volume_adjust(c, r);
-    if ((int8_t)l != d.sent_left[x] || (int8_t)r != d.sent_right[x]) {
-        nshvc_voice_volume((uint32_t)x, (int8_t)l, (int8_t)r);
-        d.sent_left[x] = (int8_t)l;
-        d.sent_right[x] = (int8_t)r;
-    }
-    nshvc_voice_pitch((uint32_t)x, (uint16_t)(c->dsp_pitch & 0x3FFF));
-    d.voice[x].source = c->number;
-    if (c->adsr1 != c->sent_adsr1 || c->adsr2 != c->sent_adsr2) {
-        nshvc_voice_adsr((uint32_t)x, c->adsr1 & 15, (c->adsr1 >> 4) & 7, c->adsr2 >> 5, c->adsr2 & 31);
-        c->sent_adsr1 = c->adsr1;
-        c->sent_adsr2 = c->adsr2;
+    {
+        SynthEnvelope e = envelope_from_rates(c->adsr1 & 15, (c->adsr1 >> 4) & 7, c->adsr2 >> 5, c->adsr2 & 31);
+
+        synth_gain(FX_VOICE(x), (int8_t)l / 128.0f, (int8_t)r / 128.0f);
+        synth_rate(FX_VOICE(x), (float)(c->dsp_pitch & 0x3FFF) / 4096.0f);
+        synth_envelope(FX_VOICE(x), &e);
     }
 }
 
@@ -822,7 +823,7 @@ static void stop_accepted(int x, int keep_loop)
             sfx_queue_push(c->loop_sound & 0x7F);
     }
     c->state = 4;
-    d.key_off |= voice_mask(x);
+    s.key_off |= voice_mask(x);
     c->loop = 0;
     c->loop_sound = 0;
     c->age = 0;
@@ -842,7 +843,7 @@ static void channel_key_on(int x)
         return;
     }
     c->state = 2;
-    d.key_on |= voice_mask(x);
+    s.key_on |= voice_mask(x);
     c->key_request = 0;
     channel_read(x);
 }
@@ -1018,9 +1019,9 @@ static void staggered_checks(void)
  */
 static void game_state_tick(void)
 {
-    if (bank_byte(BANK_COUNTDOWN_B) == 0x98 && (s.game_flags & 0x10))
+    if (bank()->countdown_b == 0x98 && (s.game_flags & 0x10))
         s.game_flags |= 0x80;
-    if (bank_byte(BANK_COUNTDOWN_A) == 0x14) {
+    if (bank()->countdown_a == 0x14) {
         s.hold_time = 0x1E;
         s.game_flags |= 0x10;
     } else {
@@ -1763,15 +1764,6 @@ void music_fade(void)
  */
 void race_sound_tick(void)
 {
-    if (s.port_latch[0] != s.port_seen) {
-        s.port_seen = s.port_latch[0];
-        s.port_in[0] = s.port_latch[0];
-    } else {
-        s.port_in[0] = 0;
-    }
-    s.port_in[1] = s.port_copy[1] = s.port_latch[1];
-    s.port_in[2] = s.port_copy[2] = s.port_latch[2];
-    s.port_in[3] = s.port_copy[3] = s.port_latch[3];
     if (d.flags & 2)
         d.flags &= (uint8_t)~3;
     if ((s.game_flags & 0x80) && s.port_in[1] == 9)

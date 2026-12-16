@@ -6,144 +6,172 @@
  */
 #include "data/cart.h"
 #include "data/race_tables.h"
+#include "data/tables.h"
 #include "data/unpack.h"
 
-typedef struct { uint8_t bank; uint16_t at; } Place;
+static DataTable
+    SINE = DATA_TABLE("race/sine"),             /* 320 bytes: the sine by angle, the cosine 64 on */
+    DEMO_SCRIPTS = DATA_TABLE("race/demo_scripts"),
+    COURSE_SCRIPTS = DATA_TABLE("race/course_scripts"),   /* three bytes a course: its script's address, then its bank */
+    STUNT_COURSES = DATA_TABLE("race/stunt_courses"), BATTLE_COURSES = DATA_TABLE("race/battle_courses"),
+    ZOOM_BOXES = DATA_TABLE("race/zoom_boxes"), ZOOM_TARGETS = DATA_TABLE("race/zoom_targets"),
+    FLASH_SPRITE_PLACES = DATA_TABLE("race/flash_sprite_places"),
+    COURSE_PALETTE = DATA_TABLE("race/course_palette"),
+    COURSE_TIMES = DATA_TABLE("race/course_times"), CLASS_TIMES = DATA_TABLE("race/class_times"),
+    STUNT_TIMES = DATA_TABLE("race/stunt_times"),
+    START_TIME_SIZES = DATA_TABLE("hud/start_time_sizes"), BANNER_SIZES = DATA_TABLE("hud/banner_sizes"),
+    TALLY_GLYPHS = DATA_TABLE("hud/tally_glyphs"), TALLY_X_ENDS = DATA_TABLE("hud/tally_x_ends"),
+    STUNT_COUNT_STEPS = DATA_TABLE("hud/stunt_count_steps"),
+    CAR_PICTURES = DATA_TABLE("results/car_pictures"), CAR_CHOICES = DATA_TABLE("results/car_choices"),
+    CHAMPION_PALETTE = DATA_TABLE("results/champion_palette"),
+    TOTALS_WORD_LETTERS = DATA_TABLE("results/totals_word_letters"),
+    SPRITE_LISTS = DATA_TABLE("hud/sprite_lists"),
+    SPLIT_PANEL_SPRITES = DATA_TABLE("hud/split_panel_sprites"), SPLIT_MAP_SPRITES = DATA_TABLE("hud/split_map_sprites"),
+    SPLIT_SPRITE_SIZES = DATA_TABLE("hud/split_sprite_sizes"),
+    CLASS_NAME_TILES = DATA_TABLE("hud/class_name_tiles"),
+    BIG_DIGIT_GLYPHS = DATA_TABLE("hud/big_digit_glyphs"), SMALL_DIGIT_GLYPHS = DATA_TABLE("hud/small_digit_glyphs"),
+    DIGIT_GROW_SIZES = DATA_TABLE("hud/digit_grow_sizes"), FRAME_X_OFFSETS = DATA_TABLE("hud/frame_x_offsets"),
+    FRAME_TAIL_A_WIDTHS = DATA_TABLE("hud/frame_tail_a_widths"), FRAME_TAIL_A_STEPS = DATA_TABLE("hud/frame_tail_a_steps"),
+    FRAME_TAIL_B_WIDTHS = DATA_TABLE("hud/frame_tail_b_widths"), FRAME_TAIL_B_STEPS = DATA_TABLE("hud/frame_tail_b_steps"),
+    FRAME_MIDDLE_WIDTHS = DATA_TABLE("hud/frame_middle_widths"), FRAME_MIDDLE_STEPS = DATA_TABLE("hud/frame_middle_steps"),
+    LAPS_TO_GO_HEIGHTS = DATA_TABLE("hud/laps_to_go_heights"),
+    COUNTDOWN_SHAPES = DATA_TABLE("hud/countdown_shapes"),      /* 8 bytes each: size, scale, x, y */
+    GLYPH_SPRITE_XS = DATA_TABLE("hud/glyph_sprite_xs"), GLYPH_SPRITE_GLYPHS = DATA_TABLE("hud/glyph_sprite_glyphs"),
+    GROW_SIZES = DATA_TABLE("hud/glyph_grow_sizes"), GROW_SCALES = DATA_TABLE("hud/glyph_grow_scales"),
+    GROW_X_OFFSETS = DATA_TABLE("hud/glyph_grow_x_offsets"), GROW_Y_OFFSETS = DATA_TABLE("hud/glyph_grow_y_offsets"),
+    MESSAGES = DATA_TABLE("hud/messages"),      /* a word a message, then the messages: a length byte, then a glyph word a letter */
+    SOUND_RACE_START = DATA_TABLE("sound/race_start_by_car"),
+    SOUND_COURSE_SCREEN = DATA_TABLE("sound/course_screen_by_car"),
+    SOUND_FLAG = DATA_TABLE("sound/flag_by_car"),
+    TRANSFERS = DATA_TABLE("video/transfers");  /* seven bytes a block's transfer: its length at +5 */
 
-static const Place
-    SINE = {0x00, 0x96FE}, COSINE = {0x00, 0x973E},
-    DEMO_SCRIPTS = {0x03, 0x8004},
-    COURSE_SCRIPTS = {0x03, 0xF4A5},            /* three bytes a course: its script's address, then its bank */
-    COURSE_MENU_SCRIPT = {0x05, 0x8000},
-    STUNT_COURSES = {0x03, 0xFB86}, BATTLE_COURSES = {0x03, 0xFB8A},
-    ZOOM_BOXES = {0x03, 0xFC11}, ZOOM_TARGETS = {0x03, 0xFB8E},
-    FLASH_SPRITE_PLACES = {0x02, 0xFC58},
-    COURSE_PALETTE = {0x1F, 0x8200},
-    COURSE_TIMES = {0x03, 0xD813}, CLASS_TIMES = {0x03, 0xD810}, STUNT_TIMES = {0x03, 0xD8A3},
-    START_TIME_SIZES = {0x07, 0xE33A}, BANNER_SIZES = {0x07, 0xE95A},
-    TALLY_GLYPHS = {0x07, 0xDFA0}, TALLY_X_ENDS = {0x07, 0xDF70}, STUNT_COUNT_STEPS = {0x07, 0xE115},
-    CAR_PICTURES = {0x07, 0xCCB7}, CAR_CHOICES = {0x07, 0xCE93},
-    CHAMPION_PALETTE = {0x1F, 0x8600}, TOTALS_WORD_LETTERS = {0x07, 0xD5AD},
-    SPRITE_LISTS = {0x03, 0xF883},
-    SPLIT_PANEL_SPRITES = {0x03, 0xE7EA}, SPLIT_MAP_SPRITES = {0x03, 0xE80F}, SPLIT_SPRITE_SIZES = {0x03, 0xE80A},
-    CLASS_NAME_TILES = {0x02, 0xEFD6},
-    BIG_DIGIT_GLYPHS = {0x07, 0x8E3E}, SMALL_DIGIT_GLYPHS = {0x07, 0x8E52},
-    DIGIT_GROW_SIZES = {0x07, 0x918F}, FRAME_X_OFFSETS = {0x07, 0x9806},
-    FRAME_TAIL_A_WIDTHS = {0x07, 0x97EE}, FRAME_TAIL_A_STEPS = {0x07, 0x97FA},
-    FRAME_TAIL_B_WIDTHS = {0x07, 0x97D6}, FRAME_TAIL_B_STEPS = {0x07, 0x97E2},
-    FRAME_MIDDLE_WIDTHS = {0x07, 0x97BE}, FRAME_MIDDLE_STEPS = {0x07, 0x97CA},
-    LAPS_TO_GO_HEIGHTS = {0x07, 0x85CC},
-    COUNTDOWN_SHAPES = {0x07, 0x8DDA},          /* 8 bytes each: size, scale, x, y */
-    GLYPH_SPRITE_XS = {0x04, 0xDA7A}, GLYPH_SPRITE_GLYPHS = {0x04, 0xDA8E},
-    GROW_SIZES = {0x04, 0xDAA2}, GROW_SCALES = {0x04, 0xDAB2}, GROW_X_OFFSETS = {0x04, 0xDAC2},
-    GROW_Y_OFFSETS = {0x04, 0xDAD2},
-    MESSAGES = {0x04, 0xDF6D};                  /* each the address in bank $04 of a length byte, then a glyph word a letter */
+/* the place the messages' words name their first: the list's own, in bank $04 */
+enum { MESSAGES_ORIGIN = 0xDF6D };
 
-static uint8_t byte_at(Place p, unsigned offset) { return cart8(p.bank, (uint16_t)(p.at + offset)); }
-static uint16_t word_at(Place p, unsigned offset) { return cart16(p.bank, (uint16_t)(p.at + offset)); }
+/* ---- the race load's and the results' packed pictures ---- */
+static DataTable k_blocks[] = {
+    [RACE_BLOCK_COURSE_ART] = DATA_TABLE("race/course_art"),
+    [RACE_BLOCK_SHARED_ART] = DATA_TABLE("race/shared_art"),
+    [RACE_BLOCK_SPLIT_ART] = DATA_TABLE("race/split_art"),
+    [RACE_BLOCK_VIEWS_SPEED] = DATA_TABLE("race/views_speed"),
+    [RACE_BLOCK_VIEWS_TEST_RUN] = DATA_TABLE("race/views_test_run"),
+    [RACE_BLOCK_VIEWS_BATTLE] = DATA_TABLE("race/views_battle"),
+    [RACE_BLOCK_VIEWS_STUNT] = DATA_TABLE("race/views_stunt"),
+    [RACE_BLOCK_MODE_ART_SPEED] = DATA_TABLE("race/mode_art_speed"),
+    [RACE_BLOCK_MODE_ART_BATTLE] = DATA_TABLE("race/mode_art_battle"),
+    [RACE_BLOCK_MODE_ART_STUNT] = DATA_TABLE("race/mode_art_stunt"),
+};
+/* each block's transfer record among video/transfers */
+static const uint8_t k_block_transfers[] = {
+    [RACE_BLOCK_COURSE_ART] = 6, [RACE_BLOCK_SHARED_ART] = 3, [RACE_BLOCK_SPLIT_ART] = 8,
+    [RACE_BLOCK_VIEWS_SPEED] = 13, [RACE_BLOCK_VIEWS_TEST_RUN] = 13, [RACE_BLOCK_VIEWS_BATTLE] = 13,
+    [RACE_BLOCK_VIEWS_STUNT] = 13, [RACE_BLOCK_MODE_ART_SPEED] = 7, [RACE_BLOCK_MODE_ART_BATTLE] = 7,
+    [RACE_BLOCK_MODE_ART_STUNT] = 7,
+};
+static DataTable k_results_pictures[] = {
+    [RESULTS_PANEL_RACE] = DATA_TABLE("results/panel_race"), [RESULTS_PANEL_STUNT] = DATA_TABLE("results/panel_stunt"),
+    [RESULTS_PANEL_TIMED] = DATA_TABLE("results/panel_timed"), [RESULTS_RECORDS_STUNT] = DATA_TABLE("results/records_stunt"),
+    [RESULTS_RECORDS_TIMED] = DATA_TABLE("results/records_timed"), [RESULTS_PANEL_MENU] = DATA_TABLE("results/panel_menu"),
+    [RESULTS_OVERLAY] = DATA_TABLE("results/overlay"),
+};
 
-uint8_t trig_sine(uint8_t angle) { return byte_at(SINE, angle); }
-uint8_t trig_cosine(uint8_t angle) { return byte_at(COSINE, angle); }
-uint8_t trig_sine_in_bank(uint8_t bank, uint8_t angle) { return cart8(bank, (uint16_t)(SINE.at + angle)); }
-uint8_t trig_cosine_in_bank(uint8_t bank, uint8_t angle) { return cart8(bank, (uint16_t)(COSINE.at + angle)); }
+void race_tables_load(void)
+{
+    static DataTable *const tables[] = {
+        &SINE, &DEMO_SCRIPTS, &COURSE_SCRIPTS, &STUNT_COURSES, &BATTLE_COURSES, &ZOOM_BOXES, &ZOOM_TARGETS,
+        &FLASH_SPRITE_PLACES, &COURSE_PALETTE, &COURSE_TIMES, &CLASS_TIMES, &STUNT_TIMES, &START_TIME_SIZES,
+        &BANNER_SIZES, &TALLY_GLYPHS, &TALLY_X_ENDS, &STUNT_COUNT_STEPS, &CAR_PICTURES, &CAR_CHOICES,
+        &CHAMPION_PALETTE, &TOTALS_WORD_LETTERS, &SPRITE_LISTS, &SPLIT_PANEL_SPRITES, &SPLIT_MAP_SPRITES,
+        &SPLIT_SPRITE_SIZES, &CLASS_NAME_TILES, &BIG_DIGIT_GLYPHS, &SMALL_DIGIT_GLYPHS, &DIGIT_GROW_SIZES,
+        &FRAME_X_OFFSETS, &FRAME_TAIL_A_WIDTHS, &FRAME_TAIL_A_STEPS, &FRAME_TAIL_B_WIDTHS, &FRAME_TAIL_B_STEPS,
+        &FRAME_MIDDLE_WIDTHS, &FRAME_MIDDLE_STEPS, &LAPS_TO_GO_HEIGHTS, &COUNTDOWN_SHAPES, &GLYPH_SPRITE_XS,
+        &GLYPH_SPRITE_GLYPHS, &GROW_SIZES, &GROW_SCALES, &GROW_X_OFFSETS, &GROW_Y_OFFSETS, &MESSAGES,
+        &SOUND_RACE_START, &SOUND_COURSE_SCREEN, &SOUND_FLAG, &TRANSFERS,
+        &k_blocks[0], &k_blocks[1], &k_blocks[2], &k_blocks[3], &k_blocks[4], &k_blocks[5], &k_blocks[6],
+        &k_blocks[7], &k_blocks[8], &k_blocks[9],
+        &k_results_pictures[0], &k_results_pictures[1], &k_results_pictures[2], &k_results_pictures[3],
+        &k_results_pictures[4], &k_results_pictures[5], &k_results_pictures[6],
+    };
+    _Static_assert(sizeof k_blocks / sizeof k_blocks[0] == 10 && sizeof k_results_pictures / sizeof k_results_pictures[0] == 7,
+                   "every picture loaded");
 
-uint8_t demo_script_byte(uint16_t at) { return byte_at(DEMO_SCRIPTS, at); }
-uint16_t demo_script_word(uint16_t at) { return word_at(DEMO_SCRIPTS, at); }
+    DATA_TABLES_LOAD(tables);
+}
+
+uint8_t trig_sine(uint8_t angle) { return data_byte(&SINE, angle); }
+uint8_t trig_cosine(uint8_t angle) { return data_byte(&SINE, 64u + angle); }
+/* the Super FX's: the tables' address in any bank, from the cartridge image */
+enum { SINE_ADDRESS = 0x96FE, COSINE_ADDRESS = 0x973E };
+uint8_t trig_sine_in_bank(uint8_t bank, uint8_t angle) { return cart8(bank, (uint16_t)(SINE_ADDRESS + angle)); }
+uint8_t trig_cosine_in_bank(uint8_t bank, uint8_t angle) { return cart8(bank, (uint16_t)(COSINE_ADDRESS + angle)); }
+
+uint8_t demo_script_byte(uint16_t at) { return data_byte(&DEMO_SCRIPTS, at); }
+uint16_t demo_script_word(uint16_t at) { return data_word(&DEMO_SCRIPTS, at); }
 
 CartRef course_script(uint8_t course)
 {
     unsigned i = (uint8_t)(course * 3);
-    CartRef r = {byte_at(COURSE_SCRIPTS, i + 2), word_at(COURSE_SCRIPTS, i)};
+    CartRef r = {data_byte(&COURSE_SCRIPTS, i + 2), data_word(&COURSE_SCRIPTS, i)};
 
     return r;
 }
 
-CartRef course_menu_script(void)
-{
-    CartRef r = {COURSE_MENU_SCRIPT.bank, COURSE_MENU_SCRIPT.at};
-
-    return r;
-}
+/* the course menu's race: the first script of the first scripts' bank ($05) */
+CartRef course_menu_script(void) { return cart_ref(0x05, 0x8000); }
 
 uint8_t course_in_list(CourseList list, uint16_t slot)
 {
-    return byte_at(list == COURSE_LIST_STUNT ? STUNT_COURSES : BATTLE_COURSES, slot);
+    return data_byte(list == COURSE_LIST_STUNT ? &STUNT_COURSES : &BATTLE_COURSES, slot);
 }
-uint16_t course_zoom_box_word(uint16_t box, int i) { return word_at(ZOOM_BOXES, (unsigned)(box + 2 * i)); }
-uint16_t course_zoom_target_word(uint16_t target, int i) { return word_at(ZOOM_TARGETS, (unsigned)(target + 2 * i)); }
-uint16_t course_flash_sprite_place(uint16_t stage) { return word_at(FLASH_SPRITE_PLACES, (unsigned)(stage * 2)); }
-uint16_t course_palette_colour(int i) { return word_at(COURSE_PALETTE, (unsigned)(2 * i)); }
+uint16_t course_zoom_box_word(uint16_t box, int i) { return data_word(&ZOOM_BOXES, (unsigned)(box + 2 * i)); }
+uint16_t course_zoom_target_word(uint16_t target, int i) { return data_word(&ZOOM_TARGETS, (unsigned)(target + 2 * i)); }
+uint16_t course_flash_sprite_place(uint16_t stage) { return data_word(&FLASH_SPRITE_PLACES, (unsigned)(stage * 2)); }
+uint16_t course_palette_colour(int i) { return data_word(&COURSE_PALETTE, (unsigned)(2 * i)); }
 
-/* Each block's two records in bank 3: where its packed data is (an address,
-   then its bank), and its transfer (its length at +5). */
-static const struct { uint16_t packed, transfer; } k_blocks[] = {
-    [RACE_BLOCK_COURSE_ART] = {0xF7E6, 0xF837},
-    [RACE_BLOCK_SHARED_ART] = {0xF801, 0xF822},
-    [RACE_BLOCK_SPLIT_ART] = {0xF804, 0xF845},
-    [RACE_BLOCK_VIEWS_SPEED] = {0xF7F2, 0xF868},
-    [RACE_BLOCK_VIEWS_TEST_RUN] = {0xF7FB, 0xF868},
-    [RACE_BLOCK_VIEWS_BATTLE] = {0xF7F5, 0xF868},
-    [RACE_BLOCK_VIEWS_STUNT] = {0xF7F8, 0xF868},
-    [RACE_BLOCK_MODE_ART_SPEED] = {0xF7E9, 0xF83E},
-    [RACE_BLOCK_MODE_ART_BATTLE] = {0xF7EF, 0xF83E},
-    [RACE_BLOCK_MODE_ART_STUNT] = {0xF7EC, 0xF83E},
-};
-enum { BLOCK_RECORDS_BANK = 0x03 };
+uint16_t block_transfer_length(int record) { return data_word(&TRANSFERS, (unsigned)(record * 7 + 5)); }
 
 uint32_t race_block_unpack(RaceBlock block, uint8_t *out, uint32_t room)
 {
-    Place packed = {BLOCK_RECORDS_BANK, k_blocks[block].packed}, transfer = {BLOCK_RECORDS_BANK, k_blocks[block].transfer};
-
-    unpack((uint32_t)byte_at(packed, 2) << 16 | word_at(packed, 0), out, room);
-    return word_at(transfer, 5);
+    unpack_table(&k_blocks[block], out, room);
+    return block_transfer_length(k_block_transfers[block]);
 }
-
-/* each results picture's place: its bank, and where its packed data ends */
-static const Place k_results_pictures[] = {
-    [RESULTS_PANEL_RACE] = {0x1F, 0xFA39}, [RESULTS_PANEL_STUNT] = {0x1F, 0xFAB5},
-    [RESULTS_PANEL_TIMED] = {0x1C, 0xF38E}, [RESULTS_RECORDS_STUNT] = {0x1F, 0xFB21},
-    [RESULTS_RECORDS_TIMED] = {0x1C, 0xF3F2}, [RESULTS_PANEL_MENU] = {0x1F, 0xFB99},
-    [RESULTS_OVERLAY] = {0x18, 0xC770},
-};
 
 uint32_t results_picture_unpack(ResultsPicture which, uint8_t *out, uint32_t room)
 {
-    Place p = k_results_pictures[which];
-
-    return unpack((uint32_t)p.bank << 16 | p.at, out, room);
+    return unpack_table(&k_results_pictures[which], out, room);
 }
 
-uint8_t course_lap_time(uint8_t entry, int lap) { return byte_at(COURSE_TIMES, (unsigned)(lap + entry)); }
-uint8_t class_time(uint8_t course_class) { return byte_at(CLASS_TIMES, course_class); }
-uint8_t stunt_time(uint8_t entry) { return byte_at(STUNT_TIMES, entry); }
+uint8_t course_lap_time(uint8_t entry, int lap) { return data_byte(&COURSE_TIMES, (unsigned)(lap + entry)); }
+uint8_t class_time(uint8_t course_class) { return data_byte(&CLASS_TIMES, course_class); }
+uint8_t stunt_time(uint8_t entry) { return data_byte(&STUNT_TIMES, entry); }
 
-uint16_t start_time_size(uint16_t step) { return word_at(START_TIME_SIZES, step); }
-uint8_t banner_size(uint16_t step) { return byte_at(BANNER_SIZES, step); }
-uint16_t tally_glyph(uint16_t i) { return word_at(TALLY_GLYPHS, (unsigned)(2 * i)); }
-uint16_t tally_x_end(uint16_t i) { return word_at(TALLY_X_ENDS, (unsigned)(2 * i)); }
-uint8_t stunt_count_step(uint16_t step) { return byte_at(STUNT_COUNT_STEPS, step); }
+uint16_t start_time_size(uint16_t step) { return data_word(&START_TIME_SIZES, step); }
+uint8_t banner_size(uint16_t step) { return data_byte(&BANNER_SIZES, step); }
+uint16_t tally_glyph(uint16_t i) { return data_word(&TALLY_GLYPHS, (unsigned)(2 * i)); }
+uint16_t tally_x_end(uint16_t i) { return data_word(&TALLY_X_ENDS, (unsigned)(2 * i)); }
+uint8_t stunt_count_step(uint16_t step) { return data_byte(&STUNT_COUNT_STEPS, step); }
 
-uint16_t results_car_picture(uint16_t car) { return word_at(CAR_PICTURES, (unsigned)(car * 2)); }
-uint8_t results_car_choice(uint16_t i) { return byte_at(CAR_CHOICES, i); }
-uint16_t champion_palette_colour(int i) { return word_at(CHAMPION_PALETTE, (unsigned)(2 * i)); }
-uint8_t results_totals_word_letter(int i) { return byte_at(TOTALS_WORD_LETTERS, (unsigned)i); }
+uint16_t results_car_picture(uint16_t car) { return data_word(&CAR_PICTURES, (unsigned)(car * 2)); }
+uint8_t results_car_choice(uint16_t i) { return data_byte(&CAR_CHOICES, i); }
+uint16_t champion_palette_colour(int i) { return data_word(&CHAMPION_PALETTE, (unsigned)(2 * i)); }
+uint8_t results_totals_word_letter(int i) { return data_byte(&TOTALS_WORD_LETTERS, (unsigned)i); }
 
-uint8_t hud_sprite_list_byte(uint16_t at) { return byte_at(SPRITE_LISTS, at); }
-uint16_t split_panel_sprite_word(uint16_t at) { return word_at(SPLIT_PANEL_SPRITES, at); }
-uint16_t split_map_sprite_word(uint16_t at) { return word_at(SPLIT_MAP_SPRITES, at); }
-uint8_t split_sprite_size(uint16_t i) { return byte_at(SPLIT_SPRITE_SIZES, i); }
-uint8_t class_name_tile(uint16_t at) { return byte_at(CLASS_NAME_TILES, at); }
-uint16_t hud_big_digit_glyph(uint16_t at) { return word_at(BIG_DIGIT_GLYPHS, at); }
-uint16_t hud_small_digit_glyph(uint16_t at) { return word_at(SMALL_DIGIT_GLYPHS, at); }
-uint16_t hud_digit_grow_size(uint16_t step) { return word_at(DIGIT_GROW_SIZES, step); }
-uint16_t hud_frame_x_offset(uint16_t step) { return word_at(FRAME_X_OFFSETS, step); }
-uint16_t hud_frame_tail_a_width(uint16_t step) { return word_at(FRAME_TAIL_A_WIDTHS, step); }
-uint16_t hud_frame_tail_a_step(uint16_t step) { return word_at(FRAME_TAIL_A_STEPS, step); }
-uint16_t hud_frame_tail_b_width(uint16_t step) { return word_at(FRAME_TAIL_B_WIDTHS, step); }
-uint16_t hud_frame_tail_b_step(uint16_t step) { return word_at(FRAME_TAIL_B_STEPS, step); }
-uint16_t hud_frame_middle_width(uint16_t at) { return word_at(FRAME_MIDDLE_WIDTHS, at); }
-uint16_t hud_frame_middle_step(uint16_t at) { return word_at(FRAME_MIDDLE_STEPS, at); }
-uint8_t hud_laps_to_go_height(uint16_t step) { return byte_at(LAPS_TO_GO_HEIGHTS, step); }
+uint8_t hud_sprite_list_byte(uint16_t at) { return data_byte(&SPRITE_LISTS, at); }
+uint16_t split_panel_sprite_word(uint16_t at) { return data_word(&SPLIT_PANEL_SPRITES, at); }
+uint16_t split_map_sprite_word(uint16_t at) { return data_word(&SPLIT_MAP_SPRITES, at); }
+uint8_t split_sprite_size(uint16_t i) { return data_byte(&SPLIT_SPRITE_SIZES, i); }
+uint8_t class_name_tile(uint16_t at) { return data_byte(&CLASS_NAME_TILES, at); }
+uint16_t hud_big_digit_glyph(uint16_t at) { return data_word(&BIG_DIGIT_GLYPHS, at); }
+uint16_t hud_small_digit_glyph(uint16_t at) { return data_word(&SMALL_DIGIT_GLYPHS, at); }
+uint16_t hud_digit_grow_size(uint16_t step) { return data_word(&DIGIT_GROW_SIZES, step); }
+uint16_t hud_frame_x_offset(uint16_t step) { return data_word(&FRAME_X_OFFSETS, step); }
+uint16_t hud_frame_tail_a_width(uint16_t step) { return data_word(&FRAME_TAIL_A_WIDTHS, step); }
+uint16_t hud_frame_tail_a_step(uint16_t step) { return data_word(&FRAME_TAIL_A_STEPS, step); }
+uint16_t hud_frame_tail_b_width(uint16_t step) { return data_word(&FRAME_TAIL_B_WIDTHS, step); }
+uint16_t hud_frame_tail_b_step(uint16_t step) { return data_word(&FRAME_TAIL_B_STEPS, step); }
+uint16_t hud_frame_middle_width(uint16_t at) { return data_word(&FRAME_MIDDLE_WIDTHS, at); }
+uint16_t hud_frame_middle_step(uint16_t at) { return data_word(&FRAME_MIDDLE_STEPS, at); }
+uint8_t hud_laps_to_go_height(uint16_t step) { return data_byte(&LAPS_TO_GO_HEIGHTS, step); }
 
 /* The glyphs' pictures in bank $15, each set a sheet of rows 32 bytes apart,
    2 bits a pixel: the 16 x 32 set from $8000 (eight to a row of $400), the
@@ -225,21 +253,29 @@ HudShape hud_countdown_shape(uint16_t n)
     uint16_t at = (uint16_t)(n * 8);
     HudShape s;
 
-    s.size = word_at(COUNTDOWN_SHAPES, at);
-    s.scale = word_at(COUNTDOWN_SHAPES, (unsigned)(at + 2));
-    s.x = word_at(COUNTDOWN_SHAPES, (unsigned)(at + 4));
-    s.y = word_at(COUNTDOWN_SHAPES, (unsigned)(at + 6));
+    s.size = data_word(&COUNTDOWN_SHAPES, at);
+    s.scale = data_word(&COUNTDOWN_SHAPES, (unsigned)(at + 2));
+    s.x = data_word(&COUNTDOWN_SHAPES, (unsigned)(at + 4));
+    s.y = data_word(&COUNTDOWN_SHAPES, (unsigned)(at + 6));
     return s;
 }
 
-uint16_t glyph_sprite_start_x(uint16_t i) { return word_at(GLYPH_SPRITE_XS, (unsigned)(2 * i)); }
-uint16_t glyph_sprite_start_glyph(uint16_t i) { return word_at(GLYPH_SPRITE_GLYPHS, (unsigned)(2 * i)); }
-uint16_t glyph_grow_size(uint16_t at) { return word_at(GROW_SIZES, at); }
-uint16_t glyph_grow_scale(uint16_t at) { return word_at(GROW_SCALES, at); }
-uint16_t glyph_grow_x_offset(uint16_t at) { return word_at(GROW_X_OFFSETS, at); }
-uint16_t glyph_grow_y_offset(uint16_t at) { return word_at(GROW_Y_OFFSETS, at); }
+uint16_t glyph_sprite_start_x(uint16_t i) { return data_word(&GLYPH_SPRITE_XS, (unsigned)(2 * i)); }
+uint16_t glyph_sprite_start_glyph(uint16_t i) { return data_word(&GLYPH_SPRITE_GLYPHS, (unsigned)(2 * i)); }
+uint16_t glyph_grow_size(uint16_t at) { return data_word(&GROW_SIZES, at); }
+uint16_t glyph_grow_scale(uint16_t at) { return data_word(&GROW_SCALES, at); }
+uint16_t glyph_grow_x_offset(uint16_t at) { return data_word(&GROW_X_OFFSETS, at); }
+uint16_t glyph_grow_y_offset(uint16_t at) { return data_word(&GROW_Y_OFFSETS, at); }
 
-/* a message's own place in bank $04, from the list */
-static Place message(uint16_t index) { Place p = {MESSAGES.bank, word_at(MESSAGES, index)}; return p; }
-uint16_t hud_message_letters(uint16_t index) { return (uint16_t)(word_at(message(index), 0) & 0x00FF); }
-uint16_t hud_message_glyph(uint16_t index, uint16_t k) { return word_at(message(index), (unsigned)(1 + 2 * k)); }
+/* a message's own place among the messages, from the list */
+static unsigned message(uint16_t index) { return (uint16_t)(data_word(&MESSAGES, index) - MESSAGES_ORIGIN); }
+uint16_t hud_message_letters(uint16_t index) { return (uint16_t)(data_word(&MESSAGES, message(index)) & 0x00FF); }
+uint16_t hud_message_glyph(uint16_t index, uint16_t k) { return data_word(&MESSAGES, message(index) + 1u + 2u * k); }
+
+/* the map markers' looks, in the objects' block */
+enum { MAP_MARKER_LOOKS = 0x0B46 };
+uint16_t map_marker_look(int kind) { return object_block_word((uint16_t)(MAP_MARKER_LOOKS + 2 * kind)); }
+
+uint8_t sound_race_start_command(uint8_t car) { return data_byte(&SOUND_RACE_START, car); }
+uint8_t sound_course_screen_command(uint8_t car) { return data_byte(&SOUND_COURSE_SCREEN, car); }
+uint8_t sound_flag_command(uint8_t car) { return data_byte(&SOUND_FLAG, car); }

@@ -6,7 +6,9 @@
  * from the player's ROM, checked by MD5: the No-Intro dump of Stunt Race FX
  * (USA) (Rev 1). The build carries the bytes the game reads
  * (native/stuntracefx/tools/assets.csv) as cart.dat: an image of the ROM
- * with each range at its offset and nothing where the ROM's code was. The
+ * with each range at its offset and nothing where the ROM's code was, and
+ * the game's tables and pictures, each a range of that image, as files of
+ * their own names in data/ (native/stuntracefx/tools/data_assets.csv). The
  * result needs no ROM once built. It is for the system the builder runs on
  * (Windows: Windows; Linux: Linux; macOS: the Mac, or the iPhone and iPad as an
  * .ipa).
@@ -77,6 +79,8 @@ int rb_ios_signing(char *desc, size_t n);
 /* cart.dat from the ROM (RB_ROM_SIZE bytes, No-Intro's), the same for every
  * system: malloc'd, its size in *n; NULL with the reason in err. */
 uint8_t *rb_cart(const uint8_t *rom, size_t *n, char *err, size_t errlen);
+/* the game's named data files from that image, into res/data/: 1, or 0 with the reason in err */
+int rb_data_files(const uint8_t *img, const char *res, char *err, size_t errlen);
 
 /* ---- supplied by each front end -------------------------------------------------- */
 /* where a piece shipped inside the builder is (a file, or a folder):

@@ -1,6 +1,6 @@
 /*
  * frame.c: what the original's vertical blank did for the game's code: the
- * joypads read, the sound commands sent, the brightness stepped.
+ * joypads read, the sound told the frame has ended, the brightness stepped.
  */
 #include "audio/sound.h"
 #include "system/game.h"

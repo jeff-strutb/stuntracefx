@@ -37,8 +37,8 @@ The game's logic (what the original computed) stays. What changes is how its res
 | race, one player, full window | sky and hills (BG2 tiles, the sky's colour per line) | **done** (`video/backdrop.c`) |
 | race, one player | HUD: start lamp, map and its dots, speed, rank, REST, stars, best time, damage, boost, time | **done**: drawn natively (`video/race_hud.c`) from the race's state (`hud/race_readouts.c`); the window reads no sprite table |
 | race, one player | panel boxes and frame (already images in the 3D's list) | indexed images: to RGBA |
-| race, one player | window bands, fixed-colour bands (fades), colour cycling | |
-| race, two players | backdrop and panels (already images in the list), frame (BG1 tiles), sprites | |
+| race, one player | window bands, fixed-colour bands (fades), colour cycling | **done**: the lighting, opening and closing drawn by the game (`video/race_light.c`, `shaders/light.shade`); no windows, colour maths or line tables in the full window |
+| race, two players | backdrop and panels, frame, sprites, boxes, lighting | **done**: two lists, the HUD (`race_two_boxes_list`: boxes and readouts from the race's state, `hud/race_two_readouts.c`) over the 3D lit by player (`race_light.c`); no sprite table, tile layers, windows, colour maths or line changes |
 | race | the view from above | nothing to do: a camera of the 3D, no 2D of its own (`race/overhead.c`) |
 | race | the ending | on the one-player full window (its three demos), so drawn as the race is; no 2D of its own |
 | race | results page after a race (and the championship's pages between races, the same page) | **drawn from its own state** (`picture.c results_page_draw`), its bands as black rectangles; pieces still from the race's slot table (`sprites_place_results`), its fades still from `pic.blend` |
@@ -266,5 +266,75 @@ Still left:
   colour bytes (`windows.colours`), not `pic.blend`. Its window 1 outside the bands is not drawn.
 - Colours stay in `pic.palette` and the fade in `pic.brightness` (the 3D's indexed images need the palette).
   `pic.fills_window` still tells `fx_draw.c` a menu fills the window.
-- The race's one-player window still lays its bands as engine overlays (`full_window_draw`, the race screens' work).
 - Nothing of this step has been run: every screen it touches is to be looked at.
+
+## The race's lighting in the whole window (one player)
+
+`video/race_light.c`. The original lit the view with the console's colour
+maths in a window (the fixed colour added to or taken off the 3D, and the
+sky and hills, inside window 1) and shut it by keeping the layers out of a
+window. With no bezel, a window the bands open on any line covers the whole
+screen, so by the window setup the picture's frame chose
+(`windows.setup_shown`, kept by `WindowsSetupSelect`) the lighting is none,
+lit or shut:
+
+- lit: the 3D's list (and the sky's where the setup lights both) drawn into
+  an image of the picture's own pixels (`nshvc_draw_list_to_image`) and laid
+  back a texel to a pixel through `light.shade`, which adds or takes off the
+  fixed colour exactly as the console's 5-bit maths did, by screen row (the
+  level table's bands, or one colour);
+- shut: no 3D or sky, colour 0 (less the fixed colour where the setup takes
+  it off) in their place;
+- the opening's and closing's bands (`WindowBandsAnimate`): black rows in
+  the HUD's list, the view's rectangle stretched over the window.
+
+The HUD takes none of it. Colour cycling needs nothing of its own: the
+palette is written whole each picture and the HUD's atlases are made again
+when their colours change.
+
+Compared headless at 960 x 540 against the commit before (courses 0, 3 and
+12, 1,800 pictures each, accelerate held): 0 and 3 identical; on 12 the
+opening's bands now follow the windows' rows exactly where the old overlays
+held three runs. On the lit courses (2, 9) the lit pictures differ only at
+polygon edges and see-through dust (the image is sampled at the picture's
+pixels rather than blended in the frame).
+
+## Two players in the whole window
+
+`picture.c` `full_two_draw`: two draw lists, nothing else (no sprite table,
+tile layers, windows, colour maths or line changes).
+
+- The HUD, `race_two_boxes_list` (`video/race_video.c`): each player's four
+  boxes at its scale; the readouts from the race's state
+  (`hud/race_two_readouts.c`), eased between updates as the one player's
+  are (`race_hud_two_readouts`); those in a box drawn with it at its scale
+  (one rectangle a glyph, from an atlas laid out as the sprites'
+  characters), the others (the boost row, the start lamp) placed by
+  `two_hud_place` as the sprites were (pieces to `screen_two_anchor`, the
+  lamp about the rectangle's middle, shown only over the view).
+- The 3D, each player's sky, hills and 3D (`race_two_player_list`), lit by
+  player (`race_light_two_scene`); a view shut, or the bands, covered in the
+  HUD's list before the HUD (`race_light_two_cover`).
+
+Each player's colours are its own: the second player's boost row (colours
+$E1-$E3 of set 6) takes the colours the original kept at the split
+(`pic.race.colours_kept[1]`), its fixed colour and colour 0 are
+`pic.race.fixed[1]` and `colour_0[1]`, in both layouts (the old full window
+changed them only above and below, at the rectangle's first row).
+
+| readout | from (state.h, recorded where the original drew it) |
+|---|---|
+| time | `hud_two_time[p]`: `HudDrawTime` in that half (it holds while the HUD does) |
+| speed | `hud_two_speed[p]`: `HudDrawValueB`, `C` |
+| damage, boost | `hud_two_damage/boost[p]` and their places: `HudGaugesPanelB`, `A` (each half every other frame); empty as set up until `hud_two_gauges_held` |
+| map dots | `hud_two_dot_x/y/look[p]`: `MapMarkersPanelB`, `A` |
+| start lamp | `hud_slide` (+$F8, +$4A), `hud_lamp_lights`, `hud_lamp_go`, from `hud_lamp_slid` |
+| put away | `hud_two_gauges_off[p]` (`Top/BottomGaugeSpritesOff`), `hud_two_panel_off[p]` (`Top/BottomHudSpritesOff`) |
+
+What changes on screen: the readouts show the state of the picture's own
+update, a frame sooner than the sprite table did (the split screen's raster
+wrote its sprites after the picture's upload); the start lamp appears in
+place when it first slides in rather than its pieces easing in from the
+parked column. Checked against the sprite table per picture during
+development; not compared again after the last change.
+

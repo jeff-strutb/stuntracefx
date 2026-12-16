@@ -8,6 +8,9 @@
 
 #include <stdint.h>
 
+/* the menus' tables, each a file of the game's data (data/tables.h), loaded at start */
+void menu_tables_load(void);
+
 /* --- the title and the selection ---------------------------------------- */
 
 int8_t menu_sine(uint8_t angle);                        /* the signed sine, a byte an angle */

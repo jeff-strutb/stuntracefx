@@ -27,7 +27,7 @@ static void crash(uint16_t colour, const char *name)
     pic.brightness = 15;
     pic.line_tables = 0;
     pic.race.on = 0;
-    sound_set_port0(0x03);
+    music_start(SONG_LOSE);
     stopped = 1;
 }
 

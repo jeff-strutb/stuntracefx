@@ -103,6 +103,7 @@ static void put(unsigned name, int size, int palette, int hflip, int vflip, int 
     o->palette = (uint8_t)palette;
     o->hflip = (uint8_t)hflip;
     o->vflip = (uint8_t)vflip;
+    o->player = o->behind = 0;
     o->x = x;
     o->y = y;
 }

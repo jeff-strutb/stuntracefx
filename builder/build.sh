@@ -10,8 +10,8 @@
 #   build/builder/dist/StuntRaceFXBuilder-VERSION-Linux-arm64.tar.gz   and game/ (the payload), per CPU
 #
 # Each carries the game (native/stuntracefx on nativeshvc) built with none of
-# the cartridge's data in it: the game reads cart.dat, which the builder
-# writes from the player's ROM; check_payload.py proves that before anything
+# the cartridge's data in it: the game reads cart.dat and its named data
+# files (data/), which the builder writes from the player's ROM; check_payload.py proves that before anything
 # is packaged. The payload is built from HEAD, or REV (a worktree of it at
 # build/builder/tree, so cart.dat, which is never committed, cannot be in
 # it), never from the working tree, so what is released is what is committed.
@@ -102,16 +102,23 @@ cp -R $B/game-windows/shaders $B/payload-windows/shaders
 python3 builder/check_payload.py "$ROM" "$G/tools/assets.csv" $B/payload-macos/stuntracefx "$IAPP/Stunt Race FX" \
     $B/payload-windows/stuntracefx.exe
 
-# ---- the builder's data table: the game's own list of what it reads ---------------------------
-python3 - "$G/tools/assets.csv" > $B/gen/cart_table.h <<'EOF'
+# ---- the builder's data tables: the game's own lists of what it reads --------------------------
+python3 - "$G/tools/assets.csv" "$G/tools/data_assets.csv" > $B/gen/cart_table.h <<'EOF'
 import csv, sys
 rows = [(int(r['start'], 16), int(r['end'], 16)) for r in csv.DictReader(open(sys.argv[1]))]
-print('/* cart_table.h, written by builder/build.sh from native/stuntracefx/tools/assets.csv:')
-print('   each range [start, end) of the ROM the game reads */')
+files = [(r['name'], int(r['start'], 16), int(r['end'], 16)) for r in csv.DictReader(open(sys.argv[2]))]
+print('/* cart_table.h, written by builder/build.sh from native/stuntracefx/tools/assets.csv')
+print('   and data_assets.csv: each range [start, end) of the ROM the game reads, and the')
+print('   game\'s named data files (data/<name>), each a range of that image */')
 print('#define SRFX_CART_RANGES %d' % len(rows))
 print('static const uint32_t k_srfx_cart[SRFX_CART_RANGES][2] = {')
 for s, e in rows:
     print('    { 0x%06X, 0x%06X },' % (s, e))
+print('};')
+print('#define SRFX_DATA_FILES %d' % len(files))
+print('static const struct { const char *name; uint32_t start, end; } k_srfx_data[SRFX_DATA_FILES] = {')
+for n, s, e in files:
+    print('    { "%s", 0x%06X, 0x%06X },' % (n, s, e))
 print('};')
 EOF
 

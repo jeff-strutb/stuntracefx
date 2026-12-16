@@ -128,7 +128,7 @@ static void logo_open(void)
     frame_state.brightness = 0;
     menu_common_mode();
     menu_look.screen = LOOK_LOGO;
-    sound_queue_reset();
+    SoundReset();
     menu_scroll_reset();
     palette_from(MENU_PALETTE_TITLE);
     pic.palette[0] = 0;
@@ -155,8 +155,8 @@ static void title_open(void)
     sound_upload_begin();
     menu_sounds_upload(MENU_SOUNDS_TITLE);
     sound_upload_end();
-    sound_queue_reset();
-    sound_set_port0(1);
+    SoundReset();
+    music_start(SONG_MAIN);
     menu_scroll_reset();
     palette_from(MENU_PALETTE_TITLE);
     memcpy(pic.palette_saved, pic.palette, sizeof pic.palette);
@@ -448,7 +448,7 @@ static void preview_open(void)
         memcpy(frames_sprites, picture, sizeof frames_sprites);
     }
     sound_hold_a = 0;
-    sound_queue_reset();
+    SoundReset();
 }
 
 /*
@@ -531,7 +531,7 @@ int MenuScreen0Run(void)
         state = S_LOGO_SOUND;
         break;
     case S_LOGO_SOUND:
-        sound_port0_push(0x39);
+        sound_play(SND_MENU_OPEN);
         state = S_LOGO_SHOW;
         break;
     case S_LOGO_SHOW:
@@ -706,7 +706,6 @@ int CourseMenuRun(void)
         if (menu.shown_3d)
             step_wait = MENU_STEP_FRAMES - 1;
         if (actors.exit_request) {
-            sound_port1_push(0x04);
             frame_state.brightness_target = 0;
             state = S_MENU_FADEOUT;
         }
@@ -798,7 +797,7 @@ static void car_step(uint8_t *car, uint16_t pressed)
     int four;
 
     if (pressed & PAD_RIGHT) {
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         *car = (uint8_t)(*car + 1);
         if (*car == 3) {
             four = g.hud_mode == 3 || (save.progress & 0x04);
@@ -808,7 +807,7 @@ static void car_step(uint8_t *car, uint16_t pressed)
             *car = 0;
         }
     } else if (pressed & PAD_LEFT) {
-        sound_port0_push(0x45);
+        sound_play(SND_CURSOR);
         *car = (uint8_t)(*car - 1);
         if (*car & 0x80) {
             four = g.hud_mode == 3 || (save.progress & 0x04);
@@ -843,27 +842,27 @@ void MenuCursorFourWay(void)
         if (pad & PAD_RIGHT) {
             g.champ_stage = 2;
             g.time_override = 0;
-            sound_port0_push(0x45);
+            sound_play(SND_CURSOR);
         } else if (pad & PAD_LEFT) {
             g.champ_stage = 1;
             g.time_override = 0;
-            sound_port0_push(0x45);
+            sound_play(SND_CURSOR);
         }
     } else {
         switch (g.champ_stage) {
         case 0:
-            if (pad & PAD_RIGHT) { g.champ_stage++; sound_port0_push(0x45); }
+            if (pad & PAD_RIGHT) { g.champ_stage++; sound_play(SND_CURSOR); }
             break;
         case 1:
-            if (pad & PAD_LEFT) { g.champ_stage--; sound_port0_push(0x45); }
-            else if (pad & PAD_RIGHT) { g.time_override = (uint8_t)(g.time_override - 1); sound_port0_push(0x45); }
+            if (pad & PAD_LEFT) { g.champ_stage--; sound_play(SND_CURSOR); }
+            else if (pad & PAD_RIGHT) { g.time_override = (uint8_t)(g.time_override - 1); sound_play(SND_CURSOR); }
             break;
         case 2:
-            if (pad & PAD_RIGHT) { g.champ_stage++; sound_port0_push(0x45); }
-            else if (pad & PAD_LEFT) { g.time_override = (uint8_t)(g.time_override - 1); sound_port0_push(0x45); }
+            if (pad & PAD_RIGHT) { g.champ_stage++; sound_play(SND_CURSOR); }
+            else if (pad & PAD_LEFT) { g.time_override = (uint8_t)(g.time_override - 1); sound_play(SND_CURSOR); }
             break;
         default:
-            if (pad & PAD_LEFT) { g.champ_stage--; sound_port0_push(0x45); }
+            if (pad & PAD_LEFT) { g.champ_stage--; sound_play(SND_CURSOR); }
             break;
         }
     }
@@ -938,8 +937,8 @@ static void champion_open(void)
     sound_upload_begin();
     menu_sounds_upload(MENU_SOUNDS_CHAMPION);
     sound_upload_end();
-    sound_queue_reset();
-    sound_set_port0(1);
+    SoundReset();
+    music_start(SONG_MAIN);
     menu_scroll_reset();
 
     if (g.player_phase[0] == 8 && g.course_class <= 2)

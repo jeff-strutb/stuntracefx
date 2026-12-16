@@ -1,42 +1,74 @@
 /*
- * object_tables.c: where the objects' tables are in the cartridge (bank and
- * address, the original's), each written once here, and their reads. Every
- * read is the original's: the address sum kept to 16 bits, a word
- * little-endian.
+ * object_tables.c: the objects' tables, each a file of the game's data
+ * (data/tables.h) named here once, and their reads. Every read is the
+ * original's: the address sum kept to 16 bits, a word little-endian.
  */
+#include <stdio.h>
+
 #include "data/cart.h"
 #include "data/object_tables.h"
+#include "data/tables.h"
 
 enum {
-    SCRIPT_BANK_START = 0x8000,         /* a script bank's first entry: where a restart goes */
-    MODEL_BANK = 0x00,                  /* the model records' bank */
     MODEL_DEPTH_BIAS = 0x05,            /* a model record's depth bias, a word */
     MODEL_TOUCH = 0x0A,                 /* its touch box x, y, z */
     MODEL_RADIUS = 0x10                 /* its radius */
 };
 
-typedef struct { uint8_t bank; uint16_t at; } Place;
+static DataTable
+    OBJECT_DATA = DATA_TABLE("objects/data"), OBJECT_LISTS = DATA_TABLE("objects/lists"),
+    FACING_FRAMES_32 = DATA_TABLE("objects/facing_frames_32"), FACING_FRAMES_64 = DATA_TABLE("objects/facing_frames_64"),
+    JUMP_RISE = DATA_TABLE("objects/jump_rise"),
+    EYE_BLINKS[] = {DATA_TABLE("objects/eye_blink_0"), DATA_TABLE("objects/eye_blink_1"),
+                    DATA_TABLE("objects/eye_blink_2"), DATA_TABLE("objects/eye_blink_3")},   /* by EyeBlink */
+    PATHS = DATA_TABLE("objects/paths"),
+    MODELS = DATA_TABLE("objects/models");      /* bank $00's data from $8000: the model records, 28 bytes each */
 
-static const Place
-    OBJECT_DATA = {0x09, 0x8000}, OBJECT_LISTS = {0x09, 0x8090},
-    FACING_FRAMES_32 = {0x08, 0xE8AF}, FACING_FRAMES_64 = {0x08, 0xC056},
-    JUMP_RISE = {0x08, 0xB32B},
-    EYE_BLINKS[] = {{0x08, 0xE57F}, {0x08, 0xE5AD}, {0x08, 0xE5DB}, {0x08, 0xE609}}, /* by EyeBlink */
-    PATHS = {0x08, 0x85B9},
-    CODE_BLOCK = {0x02, 0x8000};        /* the block of code and data the original runs from work RAM */
-
-/* where the block runs, the places its data names being from there; the
-   trigger areas' tables in it */
-enum {
-    CODE_BLOCK_RUN = 0xA2D9,
-    TRIGGER_AREAS_BY_HEIGHT = 0xC61D,   /* a word for each step of the view's height: its area */
-    TRIGGER_AREA_SPLIT = 0xC661,
-    TRIGGER_AREA_SINGLE = 0xC696
+/* The course scripts' three banks, each a file: a script, and a course's
+   track table, is named by the data as its bank and its address there.
+   That and a model's word are addresses in a bank's half from $8000, which
+   the bank's lower half repeats, as the original's reads had it. */
+static struct { uint8_t bank; DataTable scripts; } k_script_banks[] = {
+    {0x05, DATA_TABLE("course/scripts_05")},    /* courses 0-7, 20-22 and 27's, and the course menu's */
+    {0x0D, DATA_TABLE("course/scripts_0D")},    /* courses 8-13 and 15's */
+    {0x15, DATA_TABLE("course/scripts_15")},    /* courses 14, 16-19 and 23-26's */
 };
+/* where a bank's file starts in it, the first entry of its scripts: where a restart goes */
+enum { SCRIPT_BANK_START = 0x8000 };
 
-static uint8_t byte_at(Place p, unsigned offset) { return cart8(p.bank, (uint16_t)(p.at + offset)); }
-static uint16_t word_at(Place p, unsigned offset) { return cart16(p.bank, (uint16_t)(p.at + offset)); }
-static const uint8_t *code_block(uint16_t at) { return cart_at(CODE_BLOCK.bank, (uint16_t)(CODE_BLOCK.at + (uint16_t)(at - CODE_BLOCK_RUN))); }
+void object_tables_load(void)
+{
+    static DataTable *const tables[] = {
+        &OBJECT_DATA, &OBJECT_LISTS, &FACING_FRAMES_32, &FACING_FRAMES_64, &JUMP_RISE, &EYE_BLINKS[0], &EYE_BLINKS[1],
+        &EYE_BLINKS[2], &EYE_BLINKS[3], &PATHS, &MODELS,
+        &k_script_banks[0].scripts, &k_script_banks[1].scripts, &k_script_banks[2].scripts,
+    };
+
+    DATA_TABLES_LOAD(tables);
+}
+
+static unsigned in_bank(uint16_t address, unsigned offset) { return (uint16_t)(address + offset) & 0x7FFFu; }
+
+/* the byte a script reference names, with `offset` added as the original's 16-bit sum */
+static uint8_t script_byte(CartRef r, unsigned offset)
+{
+    static int reported;
+    unsigned i;
+
+    for (i = 0; i < sizeof k_script_banks / sizeof k_script_banks[0]; i++)
+        if (k_script_banks[i].bank == r.bank)
+            return data_byte(&k_script_banks[i].scripts, in_bank(r.addr, offset));
+    if (!reported) {
+        reported = 1;
+        fprintf(stderr, "Stunt Race FX: a script named in bank $%02X, not one of the scripts' banks\n", r.bank);
+    }
+    return 0;
+}
+
+static uint16_t script_word(CartRef r, unsigned offset)
+{
+    return (uint16_t)(script_byte(r, offset) | script_byte(r, offset + 1) << 8);
+}
 
 CartRef course_script_next(CartRef entry, unsigned bytes)
 {
@@ -50,48 +82,52 @@ CartRef course_script_restart(CartRef entry)
     return entry;
 }
 
-uint8_t course_script_byte(CartRef entry, unsigned field) { return cart8(entry.bank, (uint16_t)(entry.addr + field)); }
-uint16_t course_script_word(CartRef entry, unsigned field) { return cart16(entry.bank, (uint16_t)(entry.addr + field)); }
+uint8_t course_script_byte(CartRef entry, unsigned field) { return script_byte(entry, field); }
+uint16_t course_script_word(CartRef entry, unsigned field) { return script_word(entry, field); }
 
-uint16_t model_record_touch(uint16_t record, int axis)
+static uint16_t model_field(uint16_t record, unsigned field)
 {
-    return cart16(MODEL_BANK, (uint16_t)(record + MODEL_TOUCH + 2 * axis));
+    return (uint16_t)(data_byte(&MODELS, in_bank(record, field)) | data_byte(&MODELS, in_bank(record, field + 1)) << 8);
 }
 
-uint16_t model_record_radius(uint16_t record) { return cart16(MODEL_BANK, (uint16_t)(record + MODEL_RADIUS)); }
-uint16_t model_record_depth_bias(uint16_t record) { return cart16(MODEL_BANK, (uint16_t)(record + MODEL_DEPTH_BIAS)); }
+uint16_t model_record_touch(uint16_t record, int axis) { return model_field(record, (unsigned)(MODEL_TOUCH + 2 * axis)); }
+uint16_t model_record_radius(uint16_t record) { return model_field(record, MODEL_RADIUS); }
+uint16_t model_record_depth_bias(uint16_t record) { return model_field(record, MODEL_DEPTH_BIAS); }
 
+/* the Super FX's: a model's point script anywhere its collision record names, from the cartridge image */
 uint8_t model_points_byte(CartRef script, uint16_t at) { return cart8(script.bank, (uint16_t)(script.addr + at)); }
 uint16_t model_points_word(CartRef script, uint16_t at) { return cart16(script.bank, (uint16_t)(script.addr + at)); }
 
-uint16_t object_entry_word(uint16_t entry, unsigned field) { return word_at(OBJECT_DATA, (unsigned)(uint16_t)(entry + field)); }
-uint8_t object_list_byte(uint16_t at) { return byte_at(OBJECT_LISTS, at); }
-uint16_t object_list_word(uint16_t at) { return word_at(OBJECT_LISTS, at); }
+uint16_t object_entry_word(uint16_t entry, unsigned field) { return data_word(&OBJECT_DATA, (uint16_t)(entry + field)); }
+uint8_t object_list_byte(uint16_t at) { return data_byte(&OBJECT_LISTS, at); }
+uint16_t object_list_word(uint16_t at) { return data_word(&OBJECT_LISTS, at); }
 
-uint8_t facing_frame_32(uint8_t step) { return byte_at(FACING_FRAMES_32, step); }
-uint8_t facing_frame_64(uint8_t step) { return byte_at(FACING_FRAMES_64, step); }
-uint8_t jump_rise(uint16_t timer) { return byte_at(JUMP_RISE, timer); }
-uint16_t eye_blink_look(EyeBlink blink, uint8_t step) { return word_at(EYE_BLINKS[blink], (uint8_t)(step << 1)); }
+uint8_t facing_frame_32(uint8_t step) { return data_byte(&FACING_FRAMES_32, step); }
+uint8_t facing_frame_64(uint8_t step) { return data_byte(&FACING_FRAMES_64, step); }
+uint8_t jump_rise(uint16_t timer) { return data_byte(&JUMP_RISE, timer); }
+uint16_t eye_blink_look(EyeBlink blink, uint8_t step) { return data_word(&EYE_BLINKS[blink], (uint8_t)(step << 1)); }
 
-uint8_t path_byte(uint16_t at) { return byte_at(PATHS, at); }
-uint16_t path_word(uint16_t at) { return word_at(PATHS, at); }
+uint8_t path_byte(uint16_t at) { return data_byte(&PATHS, at); }
+uint16_t path_word(uint16_t at) { return data_word(&PATHS, at); }
 
-uint16_t track_table_last(CartRef table) { return cart16(table.bank, table.addr); }
+uint16_t track_table_last(CartRef table) { return script_word(table, 0); }
 
 void track_table_place(CartRef table, uint16_t entry, uint16_t out[3])
 {
-    uint16_t at = (uint16_t)((uint16_t)((uint16_t)(entry - 1) << 3) + table.addr + 2);
+    unsigned at = (uint16_t)((uint16_t)(entry - 1) << 3) + 2u;
 
     for (int i = 0; i < 3; i++)
-        out[i] = cart16(table.bank, (uint16_t)(at + 2 * i));
+        out[i] = script_word(table, at + 2u * (unsigned)i);
 }
 
-TriggerAreaRef trigger_area_for_height(uint16_t at)
-{
-    const uint8_t *e = code_block((uint16_t)(TRIGGER_AREAS_BY_HEIGHT + at));
+/* the trigger areas' tables in the block of code and data the original runs from work RAM */
+enum {
+    TRIGGER_AREAS_BY_HEIGHT = 0xC61D,   /* a word for each step of the view's height: its area */
+    TRIGGER_AREA_SPLIT = 0xC661,
+    TRIGGER_AREA_SINGLE = 0xC696
+};
 
-    return (TriggerAreaRef)(e[0] | e[1] << 8);
-}
+TriggerAreaRef trigger_area_for_height(uint16_t at) { return ram_table_word((uint16_t)(TRIGGER_AREAS_BY_HEIGHT + at)); }
 
 TriggerAreaRef trigger_area_fixed(TriggerFixed which)
 {
@@ -100,13 +136,17 @@ TriggerAreaRef trigger_area_fixed(TriggerFixed which)
 
 TriggerArea trigger_area(TriggerAreaRef area)
 {
-    const uint8_t *p = code_block(area);
-    TriggerArea a = {p[0], p[1], p[2], p[3], p + 4};
+    static const uint8_t no_cells[255 * 255];
+    TriggerArea a = {ram_table_byte(area), ram_table_byte((uint16_t)(area + 1)), ram_table_byte((uint16_t)(area + 2)),
+                     ram_table_byte((uint16_t)(area + 3)), NULL};
 
+    a.cells = ram_table_bytes((uint16_t)(area + 4), (uint32_t)a.cols * a.rows);
+    if (!a.cells)
+        a.cells = no_cells;
     return a;
 }
 
-/* the model table (bank $00, MODEL_BANK) and each model's number in it */
+/* the model table ($A040 in bank $00) and each model's number in it */
 enum { MODEL_TABLE = 0xA040, MODEL_SIZE = 28 };
 static const uint8_t MODEL_NUMBERS[] = {
     [MODEL_NONE] = 0,

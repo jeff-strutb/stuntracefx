@@ -1,13 +1,9 @@
 /*
- * sound_effects.c: sound commands the game sends for each player's car.
- *
- * Most effects have one command for player 1 and another for player 2; the
- * routines here pick by the player whose car is being processed. A car can
- * also hold one looping sound, remembered per player so it is only re-sent
- * when it changes.
+ * sound_effects.c: the sounds the game plays for each player's car, and for
+ * the car nearest the player.
  */
 #include "audio/sound.h"
-#include "data/cart.h"
+#include "data/race_tables.h"
 #include "fx/fx.h"
 #include "fx/fx_rt.h"
 #include "system/state.h"
@@ -24,162 +20,56 @@ static uint16_t fx_word(uint16_t at)
     return (uint16_t)(fx_ram[at] | fx_ram[at + 1] << 8);
 }
 
-static uint8_t held_sound[2];           /* $0E4F, $0E50: each player's held sound */
 static uint8_t near_car_mark;           /* $0E1A: the near car's sound is playing */
 static uint8_t sound_hold[2];           /* $0DD8: each player's held-by-buttons sound is on */
-static uint16_t near_band_sent;         /* $115E: $31 less the band last sent on port 1 */
-
-/* Start a held sound: announce it first if nothing was held, then send it. */
-static void held_sound_set(uint8_t *held, uint8_t announce, uint8_t sound)
-{
-    if (*held == 0)
-        SoundPort1QueuePush(announce);
-    *held = sound;
-    SoundPort1QueuePush(sound);
-}
-
-/* Hold sound p1 (player 1) or p2 (player 2) unless it is already held. */
-static void player_hold_sound(uint8_t p1, uint8_t p2)
-{
-    if (g.current_player == 0) {
-        if (held_sound[0] != p1)
-            held_sound_set(&held_sound[0], 0x09, p1);
-        return;
-    }
-    if (held_sound[1] != p2)
-        held_sound_set(&held_sound[1], 0x14, p2);
-}
-
-/*
- * @routine 04:D463 PlayerHoldSound32
- * WHAT IT DOES: Makes the current player's car hold sound $32 (player 1) or
- * $36 (player 2): when the player held nothing it first sends $09 or $14 on
- * port 1, then records the sound and sends it.
- */
-void PlayerHoldSound32(void)
-{
-    player_hold_sound(0x32, 0x36);
-}
-
-/* @routine 04:D47F PlayerHoldSound33: as PlayerHoldSound32, with $33 or $37. */
-void PlayerHoldSound33(void)
-{
-    player_hold_sound(0x33, 0x37);
-}
-
-/*
- * @routine 04:D49B PlayerStopHeldSound
- * WHAT IT DOES: Stops the current player's held sound, if any: clears it and
- * sends $0A (player 1) or $1A (player 2) on port 1.
- */
-void PlayerStopHeldSound(void)
-{
-    uint8_t *held = &held_sound[g.current_player != 0];
-
-    if (*held == 0)
-        return;
-    *held = 0;
-    SoundPort1QueuePush(g.current_player ? 0x1A : 0x0A);
-}
-
-/* @routine 04:D4FB PlayerHoldSound34: as PlayerHoldSound32, with $34 or $38. */
-void PlayerHoldSound34(void)
-{
-    player_hold_sound(0x34, 0x38);
-}
-
-/* @routine 04:D517 PlayerHoldSound35: as PlayerHoldSound32, with $35 or $39. */
-void PlayerHoldSound35(void)
-{
-    player_hold_sound(0x35, 0x39);
-}
+static uint16_t near_band_sent;         /* $115E: the band last sent */
 
 /*
  * @routine 04:D5A2 Sound0E1AStop
- * WHAT IT DOES: Ends the near car's sound: clears its mark and sends $08 on
- * port 1, if the mark was set.
+ * WHAT IT DOES: Ends the near car's sound and clears its mark, if the mark
+ * was set.
  */
 void Sound0E1AStop(void)
 {
     if (near_car_mark == 0)
         return;
     near_car_mark = 0;
-    SoundPort1QueuePush(0x08);
-}
-
-static void player_sound(uint8_t p1, uint8_t p2)
-{
-    SoundPort1QueuePush(g.current_player ? p2 : p1);
-}
-
-/* @routine 04:D5B3 PlayerSound23: sound $23 (player 1) or $25 (player 2) on port 1. */
-void PlayerSound23(void)
-{
-    player_sound(0x23, 0x25);
-}
-
-/* @routine 04:D5CC PlayerSound24: sound $24 or $26 on port 1. */
-void PlayerSound24(void)
-{
-    player_sound(0x24, 0x26);
-}
-
-/* @routine 04:D5E5 PlayerSound0D: sound $0D or $18 on port 1. */
-void PlayerSound0D(void)
-{
-    player_sound(0x0D, 0x18);
-}
-
-/* @routine 04:D5FE PlayerSound0B: sound $0B or $1B on port 1. */
-void PlayerSound0B(void)
-{
-    player_sound(0x0B, 0x1B);
-}
-
-/* @routine 04:D617 PlayerSound12: sound $12 or $19 on port 1. */
-void PlayerSound12(void)
-{
-    player_sound(0x12, 0x19);
-}
-
-/* @routine 04:D630 PlayerSound0C: sound $0C or $1C on port 1. */
-void PlayerSound0C(void)
-{
-    player_sound(0x0C, 0x1C);
+    sound_near_car_off();
 }
 
 /*
  * @routine 03:EDDF SoundFromTableD89
- * WHAT IT DOES: Queues, exactly as given, the port 0 command the table at
- * $03:EDEF holds for player 1's car; returns the command.
+ * WHAT IT DOES: Plays the sound the table at $03:EDEF holds for player 1's
+ * car; returns its number.
  */
 uint8_t SoundFromTableD89(void)
 {
-    uint8_t command = cart8(0x03, (uint16_t)(0xEDEF + g.car[0]));
+    uint8_t command = sound_race_start_command(g.car[0]);
 
-    SoundPort0QueuePushRaw(command);
+    sound_value(0, command);
     return command;
 }
 
 /*
  * @routine 0B:FAF9 SoundPairFromTable
- * WHAT IT DOES: Queues two port 0 commands from the table at $0B:FB18:
- * player 2's car's with bit 7 set, then player 1's; returns the second.
+ * WHAT IT DOES: Plays the sounds the table at $0B:FB18 holds for player 2's
+ * car, then player 1's; returns the second's number.
  */
 uint8_t SoundPairFromTable(void)
 {
     uint8_t command;
 
-    SoundPort0QueuePushRaw((uint8_t)(cart8(0x0B, (uint16_t)(0xFB18 + g.car[1])) | 0x80));
-    command = cart8(0x0B, (uint16_t)(0xFB18 + g.car[0]));
-    SoundPort0QueuePushRaw(command);
+    sound_value(1, sound_course_screen_command(g.car[1]));
+    command = sound_course_screen_command(g.car[0]);
+    sound_value(0, command);
     return command;
 }
 
 /*
  * @routine 08:D580 SoundAtRateForLevel
- * WHAT IT DOES: Queues port 0 command $23 at a rate set by the level: none
- * below $28, every fourth object frame up to $9F, every other from $A0.
+ * WHAT IT DOES: The scrape of a part on the course at a rate set by the
+ * level: none below $28, every fourth object frame up to $9F, every other
+ * from $A0.
  */
 void SoundAtRateForLevel(uint16_t level)
 {
@@ -187,26 +77,26 @@ void SoundAtRateForLevel(uint16_t level)
         return;
     if (g.object_frames & ((uint16_t)(level - 0xA0) & 0x8000 ? 3 : 1))
         return;
-    SoundPort0QueuePushRaw(0x23);
+    sound_play_for(0, SND_PART_SCRAPE);
 }
 
 /*
  * @routine 04:D0BE SoundIfFlag40
- * WHAT IT DOES: When bit 6 of the flags is set, queues for the current
- * player the port 0 command the table at $04:D0D6 holds for the player's car.
+ * WHAT IT DOES: When bit 6 of the flags is set, plays for the current
+ * player the sound the table at $04:D0D6 holds for the player's car.
  */
 void SoundIfFlag40(uint16_t flags, uint8_t player)
 {
     if (flags & 0x0040)
-        SoundPort0QueuePush(cart8(0x04, (uint16_t)(0xD0D6 + g.car[player])));
+        sound_value(g.current_player, sound_flag_command(g.car[player]));
 }
 
 /*
  * @routine 04:D082 SoundHoldByFlags
- * WHAT IT DOES: Starts or stops a held sound for a player: when bit 15 or 14
- * of the flags is set and the player's mark is clear, marks it and sends $3A
- * (player 1) or $3C (player 2) on port 1; when both are clear and the mark is
- * set, clears it and sends $3B or $3D.
+ * WHAT IT DOES: The player's engine raised by the buttons held: when bit 15
+ * or 14 of the flags is set and the player's mark is clear, marks it and
+ * raises it; when both are clear and the mark is set, clears it and lets it
+ * down.
  */
 void SoundHoldByFlags(uint16_t flags, uint8_t player)
 {
@@ -216,23 +106,13 @@ void SoundHoldByFlags(uint16_t flags, uint8_t player)
         if (*mark)
             return;
         *mark = 0xFF;
-        SoundPort1QueuePush(player ? 0x3C : 0x3A);
+        sound_throttle(player, 1);
     } else {
         if (!*mark)
             return;
         *mark = 0;
-        SoundPort1QueuePush(player ? 0x3D : 0x3B);
+        sound_throttle(player, 0);
     }
-}
-
-/*
- * @routine 07:D6D1 PlayerSound35
- * WHAT IT DOES: Queues sound command $35 on port 0 for the current player.
- * (The original's test of the player's mode does not change the call.)
- */
-void PlayerSound35(void)
-{
-    SoundPort0QueuePush(0x35);
 }
 
 static void engine_sounds(int which, uint8_t player, uint16_t pressed, uint16_t held)
@@ -293,10 +173,10 @@ void SoundIndicesFromHandlers(void)
 
 /*
  * @routine 04:D533 SoundNearCarOnce
- * WHAT IT DOES: The first time it runs (mark $0E1A clear), marks it, sends
- * $1D on port 1 and, unless the race is frozen, a sound for the car nearest
- * the player when that car's record word $88 is not below the player's: $1D,
- * $1F or $1E on port 0 for its script $876E, $8AA8 or $8990.
+ * WHAT IT DOES: The first time it runs (mark $0E1A clear), marks it, starts
+ * the near car's sound and, unless the race is frozen, plays the sound of
+ * the car nearest the player when that car's record word $88 is not below
+ * the player's, by its script ($876E, $8AA8 or $8990).
  */
 void SoundNearCarOnce(void)
 {
@@ -305,7 +185,7 @@ void SoundNearCarOnce(void)
     if (near_car_mark)
         return;
     near_car_mark = 0xFF;
-    SoundPort1QueuePush(0x1D);
+    sound_near_car_start();
     if (g.freeze)
         return;
     player_record = fx_word(FX_PLAYER_RECORD);
@@ -314,19 +194,19 @@ void SoundNearCarOnce(void)
         return;
     script = fx_word((uint16_t)(FX_RECORD_SCRIPT + near_record));
     if (script == 0x876E)
-        SoundPort0QueuePush(0x1D);
+        sound_play(SND_NEAR_CAR_A);
     else if (script == 0x8AA8)
-        SoundPort0QueuePush(0x1F);
+        sound_play(SND_NEAR_CAR_B);
     else if (script == 0x8990)
-        SoundPort0QueuePush(0x1E);
+        sound_play(SND_NEAR_CAR_C);
 }
 
 /*
  * @routine 07:EDC1 NearCarSoundUpdate
  * WHAT IT DOES: Unless the engines are muted, follows the car nearest the
- * player with sound: packs its level and side into port 2's byte; when its
- * distance band changes, sends $31 less the band on port 1, clears the
- * no-nearest-car mark and runs SoundNearCarOnce. With no nearest car (level
+ * player with sound: packs its level and side into the first speed's byte;
+ * when its distance band changes, gives the band, clears the no-nearest-car
+ * mark and runs SoundNearCarOnce. With no nearest car (level
  * negative) it sets that mark and stops the near car's sound.
  */
 void NearCarSoundUpdate(void)
@@ -341,25 +221,25 @@ void NearCarSoundUpdate(void)
         Sound0E1AStop();
         return;
     }
-    g.speed_gauge[1] = (uint8_t)(level >> 4 | fx_word(FX_NEAR_SIDE) << 4);     /* $0E47, port 2's byte */
-    band = (uint16_t)(0x0031 - fx_word(FX_NEAR_BAND));
+    g.speed_gauge[1] = (uint8_t)(level >> 4 | fx_word(FX_NEAR_SIDE) << 4);     /* $0E47, the first speed's byte */
+    band = fx_word(FX_NEAR_BAND);
     if (band == near_band_sent)
         return;
     near_band_sent = band;
-    SoundPort1QueuePush((uint8_t)band);
+    sound_near_car(band);
     g.near_car_none = 0;
     SoundNearCarOnce();
 }
 
 /*
  * @routine 04:DA20 WindowSlideUpSound
- * WHAT IT DOES: Sends sound $10 on port 1 while the window slide is going up
- * (bit 2 of $0DA5), then sets $19D8 (window lines off) if it is clear.
+ * WHAT IT DOES: The echo off while the window slide is going up (bit 2 of
+ * $0DA5), then sets $19D8 (window lines off) if it is clear.
  */
 void WindowSlideUpSound(void)
 {
     if (g.picture_effects & 0x04)
-        SoundPort1QueuePush(0x10);
+        sound_echo(SOUND_ECHO_NONE);
     if (!windows.bands_state)
         windows.bands_state = 1;
 }

@@ -21,8 +21,10 @@ The result needs no ROM nor this tree: it carries the cartridge's data as
 `cart.dat`, an image of the ROM with each range the game reads
 (`native/stuntracefx/tools/assets.csv`) at its offset and nothing where the
 ROM's code was, as `native/stuntracefx/tools/extract_assets.py` makes it
-(`src/core/srfx.c`). The game loads it at start-up (`src/data/cart.c`), with
-its shaders beside it. The game, and the builder itself, have the game's own
+(`src/core/srfx.c`), and its tables, pictures and scripts as files of their
+own names in `data/` (`native/stuntracefx/tools/data_assets.csv`: each a
+range of that image). The game loads them at start-up (`src/data/cart.c`,
+`src/data/tables.c`), with its shaders beside them. The game, and the builder itself, have the game's own
 icon (`native/stuntracefx/icon/icon.png`).
 
 **Records and settings** live in the game's own folder, so a built game copied

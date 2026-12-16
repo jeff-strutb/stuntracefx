@@ -181,7 +181,7 @@ static void results_wait_button(Actor *a)
         actors.exit_request = 1;
         actor_free(a);
     }
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
 }
 
 /*
@@ -203,7 +203,7 @@ static void results_wait_end(Actor *a)
         return;
     actors.exit_request = 1;
     actor_free(a);
-    sound_port0_push(0x46);
+    sound_play(SND_SELECT);
 }
 
 /* A place's object: when $0FAC names place 1-3, animation anim0 + 6(place -

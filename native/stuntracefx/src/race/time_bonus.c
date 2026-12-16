@@ -175,11 +175,11 @@ static void take_from_time(void)
         v = BcdSub(v, 0x0001);
         g.time_left = v;
         if (v == 0)
-            SoundPort0QueuePushRaw(0x44);
+            sound_play_for(0, SND_TIME_TAKEN);
         v = BcdAdd(g.digit_pair, 0x0001);
     }
     if (v >= 0x0099) {
-        SoundPort0QueuePushRaw(0x44);
+        sound_play_for(0, SND_TIME_TAKEN);
         v = 0x0099;
     }
     g.digit_pair = v;
@@ -213,7 +213,7 @@ void TimeBonusTally(void)
             g.tally_state += 2;
             a = g.digit_pair;
             if (a) {
-                SoundPort0QueuePushRaw(0x0B);
+                sound_play_for(0, SND_BONUS_TICK);
                 a = a < 0x0032 ? 1 : (a < 0x0048 ? 2 : a < 0x0064 ? 3 : 4);
             }
             g.bonus_step = a;
@@ -227,7 +227,7 @@ void TimeBonusTally(void)
             g.finish_lines--;
             g.tally_state += 2;
             if (g.time_shown)
-                SoundPort0QueuePushRaw(0x27);
+                sound_play_for(0, SND_BONUS_COUNT);
         } else {
             count_bonus();
         }
@@ -258,7 +258,7 @@ void TimeBonusTally(void)
         a = g.hud_point_index;
         if (a == 0x0008) {
             g.tally_state += 2;
-            SoundPort0QueuePushRaw(0x40);
+            sound_play_for(0, SND_BONUS_END);
         } else {
             g.hud_point_index = (uint16_t)(a + 2);
             bonus_x_from_table();
@@ -291,7 +291,7 @@ void TimeBonusTally(void)
         }
         g.hud_point_y = 0x0030;
         g.tally_state += 2;
-        SoundPort0QueuePushRaw(0x0B);
+        sound_play_for(0, SND_BONUS_TICK);
         g.hud_point_index = 0;
         g.digit_pair = 0x0028;
         return;
@@ -312,7 +312,7 @@ void TimeBonusTally(void)
             return;
         }
         g.hud_point_index = (uint16_t)(a - 2);
-        SoundPort0QueuePushRaw(0x27);
+        sound_play_for(0, SND_BONUS_COUNT);
         draw_pieces();
         return;
     default:
@@ -437,7 +437,7 @@ static void time_left_digits(void)
     }
     if (v != g.time_left_shown) {
         g.time_left_shown = v;
-        SoundPort0QueuePush(0x42);
+        sound_play(SND_TIME_LOW);
     }
     DigitGlyphSelect(v);
     {

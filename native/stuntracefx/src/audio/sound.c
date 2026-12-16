@@ -36,61 +36,87 @@ void sound_init(void)
 
 /*
  * @routine 04:D6E1 SoundReset
- * WHAT IT DOES: Empties both sound queues, unmutes, and puts 0 on ports 3
- * and 2. (The original also cleared $0DD0, $0DD2, $0E1B and $0E1C, which
- * nothing reads.)
+ * WHAT IT DOES: Nothing left waiting, unmuted, and the speeds 0. (The
+ * original also cleared $0DD0, $0DD2, $0E1B and $0E1C, which nothing reads.)
  */
 void SoundReset(void)
 {
     sound_muted = 0;
-    music_queues_reset();
+    music_requests_reset();
 }
 
-/*
- * @routine 04:D649 SoundPort0QueuePushRaw
- * WHAT IT DOES: Queues a sound command for port 0 exactly as given, unless
- * sound is muted (a full queue drops it too).
- */
-void SoundPort0QueuePushRaw(uint8_t command)
+/* @routine 04:D649 SoundPort0QueuePushRaw, 04:D69F SoundPort1QueuePush: a request
+   onto its queue unless sound is muted (a full queue drops it too) */
+static void request(int queue, uint8_t value)
 {
     if (!sound_muted)
-        music_push(0, command);
+        music_request(queue, value);
 }
+
+static uint8_t whose(int player, uint8_t value)
+{
+    return player ? (uint8_t)(value | 0x80) : value;
+}
+
+void sound_play(Sound sound) { request(0, whose(g.current_player, (uint8_t)sound)); }
+void sound_play_for(int player, Sound sound) { request(0, whose(player, (uint8_t)sound)); }
+void sound_value(int player, uint8_t value) { request(0, whose(player, value)); }
+void music_play(Song song) { request(0, (uint8_t)song); }
+void music_start(Song song) { music_song_start((uint8_t)song); }
+
+/* ---- the lasting sounds' cues: the number each player's has on the queue ---- */
+
+static uint8_t slide_level[2];          /* $0E4F, $0E50: each player's slide sound, 0 none */
 
 /*
- * WHAT IT DOES: Queues a sound command for port 0 for the player whose car
- * is being processed: player 2's commands have bit 7 set.
+ * @routine 04:D463 PlayerHoldSound32 (and $33-$35, 04:D49B PlayerStopHeldSound)
+ * WHAT IT DOES: The player's slide sound at a level, once: from none it is
+ * started first ($09, player 2's $14), then its level given ($32-$35, player
+ * 2's $36-$39); to none it is stopped ($0A, $1A).
  */
-void SoundPort0QueuePush(uint8_t command)
+void sound_slide(int player, int level)
 {
-    if (!sound_muted)
-        music_push(0, g.current_player ? (uint8_t)(command | 0x80) : command);
+    uint8_t *was = &slide_level[player != 0];
+
+    if (level <= 0) {
+        if (*was) {
+            *was = 0;
+            request(1, player ? 0x1A : 0x0A);
+        }
+        return;
+    }
+    if (level > 4)
+        level = 4;
+    if (*was == level)
+        return;
+    if (!*was)
+        request(1, player ? 0x14 : 0x09);
+    *was = (uint8_t)level;
+    request(1, (uint8_t)((player ? 0x35 : 0x31) + level));
 }
 
-/*
- * @routine 04:D69F SoundPort1QueuePush
- * WHAT IT DOES: Queues a sound command for port 1.
- */
-void SoundPort1QueuePush(uint8_t command)
-{
-    if (!sound_muted)
-        music_push(1, command);
-}
-
-void sound_set_port0(uint8_t value)
-{
-    music_port0(value);
-}
+/* @routine 04:D5E5 PlayerSound0D, 04:D5FE PlayerSound0B */
+void sound_skid(int player, int on) { request(1, on ? (player ? 0x18 : 0x0D) : (player ? 0x1B : 0x0B)); }
+/* @routine 04:D617 PlayerSound12, 04:D630 PlayerSound0C */
+void sound_scrape(int player, int on) { request(1, on ? (player ? 0x19 : 0x12) : (player ? 0x1C : 0x0C)); }
+/* @routine 04:D5B3 PlayerSound23, 04:D5CC PlayerSound24 */
+void sound_engine_rise(int player, int on) { request(1, on ? (player ? 0x25 : 0x23) : (player ? 0x26 : 0x24)); }
+void sound_throttle(int player, int on) { request(1, on ? (player ? 0x3C : 0x3A) : (player ? 0x3D : 0x3B)); }
+void sound_near_car(int band) { request(1, (uint8_t)(0x31 - band)); }
+void sound_near_car_start(void) { request(1, 0x1D); }
+void sound_near_car_off(void) { request(1, 0x08); }
+void sound_chime(int on) { request(1, on ? 0x13 : 0x0E); }
+void sound_echo(SoundEcho e) { request(1, (uint8_t)e); }
+void sound_pause(void) { request(1, 0x15); }
+void sound_resume(void) { request(1, 0x16); }
+void sound_quit(void) { request(1, 0x22); }
 
 /*
  * @routine 7E:B112 SoundPortsSend (the game's half)
- * WHAT IT DOES: The frame's end for the sound: whether a hold stops the
- * sends, and ports 2 and 3's values: the bytes at
- * $0E47 and $0E49 (player 2's gauge, or the nearest car in one-player, and
- * player 1's gauge, the engine's speed), 0 while $0E4B is set at a race's
- * end. The sends themselves are in music.c. The
- * original's direct bytes $10E2 and $10E3 are never written anywhere, so that
- * path does not exist here.
+ * WHAT IT DOES: The frame's end for the sound: whether a hold keeps the
+ * requests waiting, and the two speeds: the bytes at $0E47 and $0E49
+ * (player 2's gauge, or the nearest car in one-player, and player 1's gauge,
+ * the engine's speed), 0 while $0E4B is set at a race's end.
  */
 void sound_frame(void)
 {
@@ -273,7 +299,7 @@ void CourseSoundLoad(void)
         sound_upload_cart(0x1B, 0xB8A0);
         sound_upload_end();
         SoundReset();
-        sound_set_port0(4);
+        music_start(SONG_ALT);
         return;
     }
     x = (uint16_t)(g.course * 3 & 0xFF);
@@ -301,7 +327,7 @@ void RaceLoadSound(void)
     sound_upload_cart(0x1B, 0xD5FC);
     sound_upload_end();
     SoundReset();
-    sound_set_port0(1);
+    music_start(SONG_MAIN);
 }
 
 /*
@@ -351,5 +377,5 @@ void SoftResetToBootWarmSound(void)
     sound_upload_cart(0x19, 0x9A98);
     sound_upload_end();
     SoundReset();
-    sound_set_port0(1);
+    music_start(SONG_MAIN);
 }

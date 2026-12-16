@@ -20,8 +20,8 @@
  * In the whole window the view is the whole window, so the bands' rows are
  * the view's rectangle (columns 24 to 232, lines 32 to 160) stretched over
  * the screen: closed, they cover all of it. The results' page draws them as
- * black rectangles over everything; the one-player race's window still lays
- * them as the engine's overlays (bands_overlay).
+ * black rectangles over everything (bands_boxes); the race draws its own
+ * (race_light.c).
  */
 #include <math.h>
 
@@ -159,56 +159,4 @@ int bands_boxes(const int32_t left[224], const int32_t right[224], Box *out, int
     const ScreenShape *sh = screen_shape();
 
     return bands_in(left, right, out, max, (float)sh->width, (float)sh->height);
-}
-
-/* the one-player race's window: the bands as the engine's overlays */
-enum { BANDS_FIRST = 9, BANDS_IDS = 3 };     /* the overlays after the touch controls' (0-3) and the FPS counter's (4-8) */
-
-static nshvc_image black;
-static int bands_shown;
-
-void bands_overlay_off(void)
-{
-    nshvc_image none = { 0 };
-    uint32_t id;
-
-    if (!bands_shown)
-        return;
-    for (id = BANDS_FIRST; id < BANDS_FIRST + BANDS_IDS; id++)
-        nshvc_overlay_set(id, none, NULL, 0);
-    bands_shown = 0;
-}
-
-void bands_overlay(const int32_t left[224], const int32_t right[224])
-{
-    float window_w, window_h;
-    Box boxes[BANDS_IDS];
-    int n, k;
-
-    screen_window(&window_w, &window_h);
-    if (window_w <= 0.0f || window_h <= 0.0f) {
-        bands_overlay_off();
-        return;
-    }
-    if (!black.id) {
-        uint32_t texels[4] = { 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u };
-
-        black = nshvc_image_create(2, 2, NSHVC_IMAGE_RGBA);
-        if (black.id)
-            nshvc_image_write(black, texels);
-    }
-    n = bands_in(left, right, boxes, BANDS_IDS, window_w, window_h);
-    for (k = 0; k < BANDS_IDS; k++) {
-        nshvc_image none = { 0 };
-        float c[6];
-
-        if (k >= n) {
-            nshvc_overlay_set((uint32_t)(BANDS_FIRST + k), none, NULL, 0);
-            continue;
-        }
-        c[0] = (float)boxes[k].x0, c[1] = (float)boxes[k].y0, c[2] = (float)boxes[k].x1, c[3] = (float)boxes[k].y0;
-        c[4] = (float)boxes[k].x0, c[5] = (float)boxes[k].y1;
-        nshvc_overlay_set((uint32_t)(BANDS_FIRST + k), black, c, 1.0f);
-    }
-    bands_shown = 1;
 }

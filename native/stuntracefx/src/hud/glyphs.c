@@ -769,7 +769,6 @@ void GlyphTimesSequence(void)
         if (times_wait(0x0014)) {
             windows.bands_state = 0x01;
             windows.bands_kind = 0x00;
-            sound_port1_push(0x04);
         }
         glyph_row(0);
         break;
@@ -1083,8 +1082,8 @@ void GlyphSpritesSlideIn(void)
     if (g.glyph_sprite_block[GS_X + 0] == 0x0034 && g.glyph_sprite_block[GS_X + 1] == 0x0024) {
         if (g.race_timer == 0x10) {
             g.finish_mark = 0x10;
-            sound_port0_push_raw(0x01);
-            sound_port0_push(0x3A);
+            music_play(SONG_MAIN);
+            sound_play(SND_GLYPHS_IN);
         }
         if (!--g.race_timer)
             g.player_phase[0] = 4;
