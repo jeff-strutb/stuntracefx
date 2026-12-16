@@ -270,7 +270,6 @@ FxPolygonDrawResult FxPolygonDraw(uint16_t outcodes, uint16_t *stack, uint16_t r
     point_count = fx_work.point_count;
     fx_work.vertex_count = point_count;
     index_bytes_ptr = (uint16_t)(rom_at - point_count);
-    fx_r14(index_bytes_ptr);
     { FxPointsGatherResult r_ = FxPointsGather(point_count, index_bytes_ptr); vector_3 = r_.vector_3; rom_at_out = r_.rom_at_out; };
     fx_work.clip_in = 0x082A;
     fx_work.clip_out = 0x0688;
@@ -600,7 +599,6 @@ FxPolygonProjectResult FxPolygonProject(uint16_t *stack, uint16_t rom_at)
     saved_rom_bank = fx_work.model_bank;
     fx_romb(saved_rom_bank);
     rom_at_2 = fx_work.model_at;
-    fx_r14(rom_at_2);
     fx_work.outcodes = 0;
     point_count = fx_work.vertex_count;
     fx_work.point_count = point_count;

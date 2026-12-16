@@ -31,6 +31,7 @@
  */
 FxPointsGatherResult FxPointsGather(uint16_t count, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t entry;
     uint16_t point;
     uint16_t record;
@@ -79,9 +80,9 @@ FxPointsGatherResult FxPointsGather(uint16_t count, uint16_t rom_at)
     point_dst_ptr = 0x082A;
     count_3 = count;
     for (;;) {
-        point_index = fx_getb();
+        point_index = fx_rom_read(fxs.rombr, at);
         rom_at = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at);
+        at = rom_at;
         point = (uint16_t)((uint16_t)((uint8_t)point_index * (uint8_t)6) + 0x0340);
         point_x = fx_ldw(point);
         point_y_ptr = (uint16_t)(point + 2);

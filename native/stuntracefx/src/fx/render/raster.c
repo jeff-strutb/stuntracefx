@@ -42,6 +42,7 @@
  */
 FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t x;
     uint16_t y;
     uint16_t cut_x;
@@ -133,9 +134,9 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
     gather_dest_ptr = fx_work.poly_list;
     count_2 = count;
     for (;;) {
-        vertex_index = fx_getb();
+        vertex_index = fx_rom_read(fxs.rombr, at);
         rom_at = (uint16_t)(rom_at + 1);
-        fx_r14(rom_at);
+        at = rom_at;
         vertex_addr = (uint16_t)((uint16_t)((uint8_t)vertex_index * (uint8_t)6) + 0x0340);
         vertex_x = fx_ldw(vertex_addr);
         vertex_y_addr = (uint16_t)(vertex_addr + 2);
@@ -255,7 +256,7 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
             saved_rom_bank = fx_work.model_bank;
             fx_romb(saved_rom_bank);
             rom_at_2 = fx_work.model_at;
-            fx_r14(rom_at_2);
+            at = rom_at_2;
             fx_work.poly_list;
             outcodes = fx_work.outcodes;
             if ((outcodes & 0x0F00) == 0x0F00) {
@@ -327,7 +328,7 @@ FxPolygonGatherResult FxPolygonGather(uint16_t count, uint16_t *stack, uint16_t 
         saved_rom_bank = fx_work.model_bank;
         fx_romb(saved_rom_bank);
         rom_at_2 = fx_work.model_at;
-        fx_r14(rom_at_2);
+        at = rom_at_2;
         fx_work.poly_list;
         outcodes = fx_work.outcodes;
         if ((outcodes & 0x0F00) == 0x0F00) {

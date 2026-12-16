@@ -112,7 +112,6 @@ FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t where_matrix)
     s1s2 = (uint16_t)((uint16_t)(prod_s1_s2 >> 16) << 1 | (int)(prod_s1_s2 >> 15 & 1));
     prod_c1_s2 = (uint32_t)((int32_t)(int16_t)cos1 * (int16_t)sin2);
     c1s2 = (uint16_t)((uint16_t)(prod_c1_s2 >> 16) << 1 | (int)(prod_c1_s2 >> 15 & 1));
-    fx_r14(c1s2);
     prod_s1s2_s0 = (uint32_t)((int32_t)(int16_t)s1s2 * (int16_t)sin0);
     fx_stw(where_matrix, (uint16_t)((uint16_t)((uint16_t)(prod_s1s2_s0 >> 16) << 1 | (int)(prod_s1s2_s0 >> 15 & 1)) + c1c2));
     matrix_ptr_1 = (uint16_t)(where_matrix + 2);
@@ -286,7 +285,6 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
         angle_2 = (uint16_t)(angle_2 + xor_negative_2);
     }
     rom_at_2 = fx_pull(stack);
-    fx_r14(rom_at_2);
     fx_unspill(stack);
     return (FxAngleOfResult){angle_2, xor_negative_2, prior_swap_marker};
 }

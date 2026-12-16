@@ -339,7 +339,6 @@ void FxTimersProgram(void)
             } else {
                 if (!((uint16_t)(slot_life_after - 0x0020) & 0x8000)) {
                 } else {
-                    fx_r14(0xD0BC);
                     frame_byte = fx_rom_byte((uint16_t)(slot_life_after - 0x2F44));
                     fx_stb((uint16_t)(slot_ptr + 2), (uint8_t)frame_byte);
                 }

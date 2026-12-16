@@ -139,11 +139,9 @@ FxCourseNearestResult FxCourseNearest(uint16_t point_x, uint16_t point_y, uint16
     fx_romb(table_bank);
     table_addr = fx_work.track_table;
     rom_at_2 = table_addr;
-    fx_r14(rom_at_2);
     if (table_addr != 0) {
         table_entry_total = fx_rom_word(rom_at_2);
         rom_at_2 = (uint16_t)(rom_at_2 + 2);
-        fx_r14(rom_at_2);
         count_2 = table_entry_total;
         if (table_entry_total != 0) {
             best_after_z_ptr = 0;
@@ -184,7 +182,6 @@ FxCourseNearestResult FxCourseNearest(uint16_t point_x, uint16_t point_y, uint16
                 }
                 count_2 = (uint16_t)(count_2 - 1);
                 rom_at_2 = (uint16_t)(rom_at_2 + FX_COURSE_ENTRY_BYTES);
-                fx_r14(rom_at_2);
                 if (count_2 != 0) {
                     continue;
                 } else {
@@ -195,7 +192,6 @@ FxCourseNearestResult FxCourseNearest(uint16_t point_x, uint16_t point_y, uint16
             e = fx_course_entry(best_entry_ptr);
             entry_words_z_2 = e.z;
             after_entry_ptr = (uint16_t)(best_entry_ptr + 6);
-            fx_r14(after_entry_ptr);
             return (FxCourseNearestResult){best_number, entry_words_z_2, count_3, best_entry_ptr, best_number, prev_dist_sum, after_entry_ptr};
         } else {
             return (FxCourseNearestResult){0, point_z, prev_entry_count, prev_entry_ptr, prev_best_number, prev_dist_sum, rom_at_2};
@@ -241,15 +237,12 @@ FxCourseNextEntryResult FxCourseNextEntry(uint16_t number, uint16_t prior_word3,
         segment_count = fx_rom_word(rom_at_2);
         if (number != segment_count) {
             rom_at_3 = (uint16_t)(entry + 8);
-            fx_r14(rom_at_3);
         } else {
             table_head = fx_work.track_table;
             rom_at_3 = (uint16_t)(table_head + 2);
-            fx_r14(rom_at_3);
             next_number = 1;
         }
         e = fx_course_entry(rom_at_3);
-        fx_r14((uint16_t)(rom_at_3 + FX_COURSE_ENTRY_BYTES));
         return (FxCourseNextEntryResult){next_number, e.x, e.z, e.word4, rom_at_3, (uint16_t)(rom_at_3 + FX_COURSE_ENTRY_BYTES)};
     } else {
         { FxCoursePrevEntryResult tr_ = FxCoursePrevEntry(number, entry); return (FxCourseNextEntryResult){tr_.number_1, tr_.words_1, tr_.words_3, tr_.words_4, tr_.entry_out, tr_.rom_at}; }
@@ -288,17 +281,14 @@ FxCoursePrevEntryResult FxCoursePrevEntry(uint16_t number, uint16_t entry)
     prev_number = number_minus_1;
     if (number_minus_1 != 0) {
         rom_at_2 = (uint16_t)(entry - 8);
-        fx_r14(rom_at_2);
     } else {
         rom_at_3 = fx_work.track_table;
         segment_count = fx_rom_word(rom_at_3);
         table_addr = fx_work.track_table;
         rom_at_2 = (uint16_t)((uint16_t)((uint16_t)(uint32_t)((int32_t)(int16_t)(uint16_t)(segment_count - 1) * (int16_t)8) + table_addr) + 2);
-        fx_r14(rom_at_2);
         prev_number = segment_count;
     }
     e = fx_course_entry(rom_at_2);
-    fx_r14((uint16_t)(rom_at_2 + FX_COURSE_ENTRY_BYTES));
     return (FxCoursePrevEntryResult){prev_number, e.x, e.z, e.word4, rom_at_2, (uint16_t)(rom_at_2 + FX_COURSE_ENTRY_BYTES)};
 }
 
@@ -322,7 +312,6 @@ FxCourseEntryReadResult FxCourseEntryRead(uint16_t entry_address, uint16_t *stac
     course_rom_bank = fx_work.track_table_bank;
     fx_romb(course_rom_bank);
     e = fx_course_entry(entry_address);
-    fx_r14((uint16_t)(entry_address + FX_COURSE_ENTRY_BYTES));
     fx_unspill(stack);
     return (FxCourseEntryReadResult){e.x, e.y, e.z, e.word4, (uint16_t)(entry_address + FX_COURSE_ENTRY_BYTES)};
 }
@@ -345,6 +334,7 @@ FxCourseEntryReadResult FxCourseEntryRead(uint16_t entry_address, uint16_t *stac
  */
 FxLapSegmentResult FxLapSegment(uint16_t car_record, uint16_t rom_at)
 {
+    uint16_t at = rom_at;                 /* the place in the cartridge being read */
     uint16_t laps;
     uint16_t counted;
     uint16_t segment;
@@ -362,10 +352,10 @@ FxLapSegmentResult FxLapSegment(uint16_t car_record, uint16_t rom_at)
         fx_romb(course_rom_bank);
         course_table_ptr = fx_work.track_table;
         rom_at = course_table_ptr;
-        fx_r14(rom_at);
+        at = rom_at;
         if (course_table_ptr == 0) {
         } else {
-            last_segment_lo = fx_getb();
+            last_segment_lo = fx_rom_read(fxs.rombr, at);
             rom_at = (uint16_t)(rom_at + 1);
             last_segment = (uint16_t)((last_segment_lo & 0xFF) | fx_rom_byte(rom_at) << 8);
             segment_advance = (uint16_t)(segment - counted);
@@ -504,7 +494,6 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
     restart_limit = catch_up.restart_limit;
     position_scale = catch_up.position_scale;
     rom_at_out = catch_up.after;
-    fx_r14(rom_at_out);
     fx_push(stack, position_scale);
     catchup_count = fx_rec(car_record)->catch_up;
     next_catchup_count = (uint16_t)(catchup_count + 1);

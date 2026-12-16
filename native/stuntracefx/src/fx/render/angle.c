@@ -129,7 +129,6 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y, uint16_t *stack, uint16_t
         angle_2 = (uint16_t)(angle_2 - 0x8000);
     }
     rom_at_2 = fx_pull(stack);
-    fx_r14(rom_at_2);
     fx_unspill(stack);
     return angle_2;
 }

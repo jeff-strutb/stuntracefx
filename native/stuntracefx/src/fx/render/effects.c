@@ -200,6 +200,7 @@ uint16_t FxEffectsRun(uint16_t entry_plot_result, uint16_t *stack)
  */
 uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
 {
+    uint16_t at = 0;                 /* the place in the cartridge being read */
     uint16_t count;
     uint16_t rom_at;
     uint16_t haze_x8;
@@ -230,31 +231,31 @@ uint16_t FxHazeSample(uint16_t time, uint16_t x, uint16_t y, uint16_t *stack)
     sample_row_y = (uint16_t)(y - 8);
     time_doubled = (uint16_t)(time + time);
     fx_romb(8);
-    fx_r14(0xF92E);
+    at = 0xF92E;
     pattern_entry_addr = (uint16_t)((uint16_t)(time_doubled + time_doubled) - 0x06D2);
     pattern_entry_hi_addr = (uint16_t)(pattern_entry_addr + 1);
     cols_ptr = fx_rom_word(pattern_entry_addr);
     rows_entry_addr = (uint16_t)(pattern_entry_hi_addr + 1);
     rows_entry_hi_addr = (uint16_t)(rows_entry_addr + 1);
     rows_ptr = fx_rom_word(rows_entry_addr);
-    fx_r14((uint16_t)(rows_entry_hi_addr + 1));
+    at = (uint16_t)(rows_entry_hi_addr + 1);
     rom_at = cols_ptr;
-    fx_r14(rom_at);
+    at = rom_at;
     rows_left = 0x0010;
     sample_out_ptr = 0x0342;
     for (;;) {
         row_offset = (uint16_t)(int16_t)(int8_t)fx_rom_byte(rows_ptr);
         rows_ptr = (uint16_t)(rows_ptr + 1);
         row_screen_y = (uint16_t)(row_offset + y);
-        fx_r14(rom_at);
+        at = rom_at;
         sample_x = fx_work.turned_point[0];
         haze_x8 = fx_work.turned_point[1];
         count = 0x0010;
         for (;;) {
-            col_byte = fx_getb();
+            col_byte = fx_rom_read(fxs.rombr, at);
             col_offset = (uint16_t)(int16_t)(int8_t)col_byte;
             rom_at = (uint16_t)(rom_at + 1);
-            fx_r14(rom_at);
+            at = rom_at;
             if (col_offset == 0) {
             } else {
                 pixel_colour = fx_rpix((uint8_t)(uint16_t)(col_offset + sample_x), (uint8_t)row_screen_y);

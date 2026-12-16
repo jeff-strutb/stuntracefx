@@ -52,7 +52,6 @@ uint16_t FxCarAddPart(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     if (record != 0) {
         part = fx_part_script(rom_at);
         rom_at = (uint16_t)(rom_at + FX_PART_SCRIPT_BYTES);
-        fx_r14(rom_at);
         fx_rec(record)->child = part.model;
         fx_rec(record)->part3c = (uint16_t)((uint16_t)~part.offset_x + 1);
         fx_rec(record)->parts = part.offset_y;
@@ -101,22 +100,13 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     uint16_t part_count;
     uint16_t rom_at_out;
     uint16_t entry_count;
-    uint16_t script_word;
     uint16_t start_value;
     uint16_t part_loop_addr;
-    uint16_t entries_end_ptr;
-    uint16_t rom_ptr_entries;
-    uint16_t rom_ptr_word_hi;
-    uint16_t rom_ptr_after_count;
 
     fx_spill(stack);
-    part_count = fx_getb();
-    rom_ptr_after_count = (uint16_t)(rom_at + 1);
-    rom_ptr_word_hi = (uint16_t)(rom_ptr_after_count + 1);
-    script_word = fx_rom_word(rom_ptr_after_count);
-    rom_at_out = (uint16_t)(rom_ptr_word_hi + 1);
-    fx_r14(rom_at_out);
-    fx_work.vector_x = script_word;
+    part_count = fx_rom_read(fxs.rombr, rom_at);
+    fx_work.vector_x = fx_rom_word_in(fxs.rombr, (uint16_t)(rom_at + 1));
+    rom_at_out = (uint16_t)(rom_at + 3);
     count = part_count;
     if (part_count == 0) {
     } else {
@@ -136,12 +126,9 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
         }
     }
     fx_work.car_attachments = (uint16_t)(rom_at_out + 0x7F70);
-    entry_count = fx_getb();
-    rom_ptr_entries = (uint16_t)(rom_at_out + 1);
-    fx_r14(rom_ptr_entries);
-    entries_end_ptr = (uint16_t)(rom_ptr_entries + (uint16_t)(uint32_t)((int32_t)(int16_t)entry_count * (int16_t)5));
-    fx_r14(entries_end_ptr);
-    fx_rec(car_record)->entry = entries_end_ptr;
+    /* the course entries: a count, then five bytes each; the record keeps the place after them */
+    entry_count = fx_rom_read(fxs.rombr, rom_at_out);
+    fx_rec(car_record)->entry = (uint16_t)(rom_at_out + 1 + 5 * entry_count);
     fx_rec(car_record)->boost = 0x0180;
     fx_rec(car_record)->distance = 0x1000;
     start_value = fx_work.course_flags;
@@ -423,7 +410,6 @@ void FxCarNew(void)
     *stack = FX_STACK;
     fx_romb(9);
     record_arg = fx_work.record_arg;
-    fx_r14(record_arg);
     if ((uint16_t)(0 - record_arg) != 0x7E47) {
         if ((uint16_t)(0 - record_arg) != 0x7AC3) {
             if ((uint16_t)(0 - record_arg) != 0x7D1B) {
@@ -435,7 +421,6 @@ void FxCarNew(void)
                                     if ((uint16_t)(0 - record_arg) != 0x7670) {
                                         fx_work.car_made = record_arg;
                                         record_arg = 0x81B9;
-                                        fx_r14(record_arg);
                                     } else {
                                     }
                                 } else {
@@ -472,7 +457,6 @@ void FxCarNew(void)
         fx_rec(record)->car_script = record_arg;
         fx_rec(record)->handler = fx_handler_word(FX_HANDLER_CAR);
         script = fx_car_script(record_arg);
-        fx_r14((uint16_t)(record_arg + FX_CAR_SCRIPT_PARTS));
         fx_work.amount = (uint8_t)fx_work.not_menu ? script.amount_racing : script.amount;
         fx_work.car_frame = script.frame;
         fx_rec(record)->push_offset_y = script.push_offset_y;

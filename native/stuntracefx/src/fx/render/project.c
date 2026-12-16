@@ -337,7 +337,6 @@ FxProjectVertexResult FxProjectVertex(uint16_t x, uint16_t y, uint16_t entry_aux
         }
     }
     if (!((uint16_t)((uint16_t)(0 - depth) + 0x0100) & 0x8000)) {
-        fx_r14(count);
         fx_spill(stack);
         { FxProjectPointResult r_ = FxProjectPoint(x, y, depth, stack); xor = r_.xor; screen_position_x = r_.screen_position_x; screen_position_y = r_.screen_position_y; };
         reloaded_aux_a = fx_work.turned[0];
