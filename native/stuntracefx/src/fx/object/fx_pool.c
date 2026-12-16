@@ -66,7 +66,6 @@ uint16_t FxPoolTake(uint16_t pool_chain, uint16_t bytes, uint16_t *stack)
     uint16_t leftover_size_used;
     uint16_t record_size_ptr_taken;
 
-    fx_push(stack, bytes);
     fx_push(stack, pool_chain);
     bytes_wanted = bytes;
     fx_push(stack, pool_chain);
@@ -121,7 +120,7 @@ uint16_t FxPoolTake(uint16_t pool_chain, uint16_t bytes, uint16_t *stack)
             }
         }
     }
-    pool = fx_pull(stack);
+    pool = bytes;
     fx_unspill(stack);
     record_ptr = no_record;
     if (record_ptr == 0) {

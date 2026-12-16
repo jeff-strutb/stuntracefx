@@ -125,9 +125,6 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
                             if (push_turn != 0x00C0) {
                                 if (push_turn != 0x0080) {
                                     fx_spill(stack);
-                                    fx_push(stack, push_out_2);
-                                    fx_push(stack, normal_y);
-                                    fx_push(stack, push_amount);
                                     fx_spill(stack);
                                     fx_spill(stack);
                                     fx_spill(stack);
@@ -146,9 +143,6 @@ FxPushApplyResult FxPushApply(uint16_t push, uint16_t push_x, uint16_t push_y, u
                                     normal_z = x;
                                     fx_unspill(stack);
                                     fx_unspill(stack);
-                                    push_amount = fx_pull(stack);
-                                    normal_y = fx_pull(stack);
-                                    push_out_2 = fx_pull(stack);
                                     fx_unspill(stack);
                                 } else {
                                     sizes = (uint16_t)((uint16_t)~sizes + 1);

@@ -615,7 +615,6 @@ FxCarPlaceOnSegmentResult FxCarPlaceOnSegment(uint16_t prior_word4, uint16_t swa
         { FxCourseNextEntryResult r_ = FxCourseNextEntry(number, words_3, car_vel_z, address, car_record, rom_at_2); words_1_2 = r_.words_1; words_3_2 = r_.words_3; entry_out = r_.entry_out; rom_at = r_.rom_at_out; };
         { FxBearingToResult r_ = FxBearingTo(words_1_2, words_3_2, entry_out, car_record, stack, rom_at); angle = r_.angle; prior_word4 = r_.angle_sign_xor; swap_mark = r_.swap_mark_out; };
         fx_rec(car_record)->heading = angle;
-        fx_push(stack, car_record);
         parts = fx_rec(car_record)->parts;
         for (;;) {
             part_record = parts;
@@ -632,7 +631,7 @@ FxCarPlaceOnSegmentResult FxCarPlaceOnSegment(uint16_t prior_word4, uint16_t swa
                 continue;
             }
         }
-        record_holding = fx_pull(stack);
+        record_holding = car_record;
         fx_push(stack, record_holding);
         list_2 = fx_rec(record_holding)->contacts;
         if (list_2 == 0) {

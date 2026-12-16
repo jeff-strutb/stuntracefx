@@ -209,7 +209,6 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
             fx_romb(0);
             fx_cmode(0);
             fx_work.points_total = 0;
-            fx_push(stack, object_ptr);
             angle_z_ptr = (uint16_t)(object_ptr + 4);
             angle_z_byte = fx_ldb(angle_z_ptr);
             fx_work.angles[0] = angle_z_byte;
@@ -380,7 +379,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                 }
             }
             fx_face_object(0);                  /* no object's: what follows draws from the chip's numbers */
-            popped_object_ptr = fx_pull(stack);
+            popped_object_ptr = object_ptr;
             next_object_ptr = fx_ldw(popped_object_ptr);
             object_ptr = next_object_ptr;
             if (next_object_ptr == 0) {
@@ -1016,7 +1015,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
     uint16_t drop_life;
     uint16_t haze_x8_2;
     uint16_t init_2b94;
-    uint16_t loop_addr;
     uint16_t seed_mask;
     uint16_t clip_right;
     uint16_t drift_bias;
@@ -1148,7 +1146,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
             seed_carry = (approach_speed & 1);
             fx_work.turned_point[2] = fx_div2(approach_speed);
             drop_ptr = 0x2864;
-            loop_addr = 0xBD52;
             for (;;) {
                 drop_life_raw = fx_ldb(drop_ptr);
                 drop_life = (uint16_t)(int16_t)(int8_t)drop_life_raw;
@@ -1290,10 +1287,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                                             drop_ptr = (uint16_t)(prev_y_ptr + 1);
                                                             if (prev_screen_pos == 0) {
                                                             } else {
-                                                                fx_push(stack, count);
-                                                                fx_push(stack, loop_addr);
-                                                                fx_push(stack, drop_ptr);
-                                                                fx_push(stack, effect_seed);
                                                                 x_step = 1;
                                                                 dx = (uint16_t)((uint16_t)(prev_screen_pos & 0xFF) - screen_x);
                                                                 dx_abs = dx;
@@ -1359,10 +1352,6 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
                                                                         }
                                                                     }
                                                                 }
-                                                                effect_seed = fx_pull(stack);
-                                                                drop_ptr = fx_pull(stack);
-                                                                loop_addr = fx_pull(stack);
-                                                                count = fx_pull(stack);
                                                             }
                                                         } else {
                                                             drop_ptr = (uint16_t)(drop_extra_ptr + 2);
