@@ -6,7 +6,7 @@
 
 #include "audio/music.h"
 #include "audio/sound.h"
-#include "data/cart.h"
+#include "data/tables.h"
 #include "fx/fx_draw.h"
 #include "fx/fx_ground.h"
 #include "input/controls.h"
@@ -30,7 +30,7 @@
 
 static void init(void)
 {
-    cart_load();
+    data_load();
     sound_init();
     video_init();
     fx_draw_init();

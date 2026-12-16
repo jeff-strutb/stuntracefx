@@ -7,7 +7,7 @@
  * when it changes.
  */
 #include "audio/sound.h"
-#include "data/cart.h"
+#include "data/race_tables.h"
 #include "fx/fx.h"
 #include "fx/fx_rt.h"
 #include "system/state.h"
@@ -155,7 +155,7 @@ void PlayerSound0C(void)
  */
 uint8_t SoundFromTableD89(void)
 {
-    uint8_t command = cart8(0x03, (uint16_t)(0xEDEF + g.car[0]));
+    uint8_t command = sound_race_start_command(g.car[0]);
 
     SoundPort0QueuePushRaw(command);
     return command;
@@ -170,8 +170,8 @@ uint8_t SoundPairFromTable(void)
 {
     uint8_t command;
 
-    SoundPort0QueuePushRaw((uint8_t)(cart8(0x0B, (uint16_t)(0xFB18 + g.car[1])) | 0x80));
-    command = cart8(0x0B, (uint16_t)(0xFB18 + g.car[0]));
+    SoundPort0QueuePushRaw((uint8_t)(sound_course_screen_command(g.car[1]) | 0x80));
+    command = sound_course_screen_command(g.car[0]);
     SoundPort0QueuePushRaw(command);
     return command;
 }
@@ -198,7 +198,7 @@ void SoundAtRateForLevel(uint16_t level)
 void SoundIfFlag40(uint16_t flags, uint8_t player)
 {
     if (flags & 0x0040)
-        SoundPort0QueuePush(cart8(0x04, (uint16_t)(0xD0D6 + g.car[player])));
+        SoundPort0QueuePush(sound_flag_command(g.car[player]));
 }
 
 /*
