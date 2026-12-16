@@ -61,7 +61,7 @@ static SrfxFileHeader header_load(DataTable *t, const char *magic)
     if (t->size < sizeof h)
         bad(t);
     memcpy(&h, t->bytes, sizeof h);
-    if (memcmp(h.magic, magic, 4) || h.version != SRFX_AUDIO_VERSION || h.size != t->size - sizeof h)
+    if (memcmp(h.magic, magic, 4) || h.version != SRFX_AUDIO_VERSION || h.size != t->size)
         bad(t);
     return h;
 }
@@ -71,7 +71,7 @@ static void file_load(SoundFile *f, const char *magic, uint32_t fixed, uint32_t 
 {
     SrfxFileHeader h = header_load(&f->file, magic);
 
-    if (h.size != fixed + (uint64_t)h.count * each)
+    if (h.size != sizeof h + fixed + (uint64_t)h.count * each)
         bad(&f->file);
     f->body = f->file.bytes + sizeof h;
     f->count = h.count;
@@ -89,7 +89,7 @@ static void samples_load(SoundSamples *s)
     const SrfxSample *e = (const SrfxSample *)(s->file.bytes + sizeof h);
     uint32_t i;
 
-    if ((uint64_t)h.count * sizeof *e > h.size)
+    if (sizeof h + (uint64_t)h.count * sizeof *e > h.size)
         bad(&s->file);
     s->sample = calloc(h.count ? h.count : 1, sizeof *s->sample);
     if (!s->sample)

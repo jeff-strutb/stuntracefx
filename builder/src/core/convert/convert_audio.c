@@ -45,7 +45,7 @@ static int file_write(SrfxConvert *c, const char *name, const char *magic, uint3
     memcpy(h.magic, magic, 4);
     h.version = SRFX_AUDIO_VERSION;
     h.count = count;
-    h.size = (uint32_t)n;
+    h.size = (uint32_t)(sizeof h + n);
     memcpy(bytes, &h, sizeof h);
     memcpy(bytes + sizeof h, body, n);
     ok = srfx_write(c, name, bytes, sizeof h + n);

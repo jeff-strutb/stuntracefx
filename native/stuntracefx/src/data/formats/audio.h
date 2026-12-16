@@ -2,7 +2,7 @@
  * audio.h: the sound's files under data/audio/, as the builder writes them
  * (builder/src/core/convert/convert_audio.c) and the game loads them
  * (data/sound_tables.c). Each starts with a SrfxFileHeader, whose `size` is
- * the bytes after it; little-endian.
+ * the whole file's; little-endian.
  */
 #ifndef SRFX_FORMAT_AUDIO_H
 #define SRFX_FORMAT_AUDIO_H
