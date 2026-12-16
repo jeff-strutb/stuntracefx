@@ -302,7 +302,7 @@ void FxRecordLower82(void)
 void FxTimersProgram(void)
 {
     uint16_t count;
-    uint16_t slot_ptr;
+    FxParticle *slot_ptr;
     uint16_t slot_life;
     uint16_t frame_byte;
     uint16_t slot_flags;
@@ -312,15 +312,15 @@ void FxTimersProgram(void)
     uint16_t slot_flags_again;
 
     fx_romb(0x0014);
-    slot_ptr = 0x273E;
+    slot_ptr = fx_work.particles;
     count = 0x0014;
     for (;;) {
-        slot_life_byte = fx_ldb(slot_ptr);
+        slot_life_byte = slot_ptr->life;
         slot_life = (uint16_t)(slot_life_byte & 0xFF);
         slot_zero_word = slot_life;
         if (slot_life == 0) {
-            fx_stw((uint16_t)(slot_ptr + 0x000C), slot_zero_word);
-            slot_ptr = (uint16_t)(slot_ptr + 0x000E);
+            slot_ptr->key = slot_zero_word;
+            slot_ptr++;
             count = (uint16_t)(count - 1);
             if (count != 0) {
                 continue;
@@ -329,21 +329,21 @@ void FxTimersProgram(void)
             }
         } else {
             slot_life_after = (uint16_t)(slot_zero_word - 1);
-            fx_stb(slot_ptr, (uint8_t)slot_life_after);
-            slot_flags = fx_ldb((uint16_t)(slot_ptr + 1));
+            slot_ptr->life = (uint8_t)slot_life_after;
+            slot_flags = slot_ptr->flags;
             if ((slot_flags & 0x0010) == 0) {
             } else {
                 if (!((uint16_t)(slot_life_after - 0x0020) & 0x8000)) {
                 } else {
                     frame_byte = fx_particle_frame(slot_life_after);
-                    fx_stb((uint16_t)(slot_ptr + 2), (uint8_t)frame_byte);
+                    slot_ptr->frame = (uint8_t)frame_byte;
                 }
             }
-            slot_flags_again = fx_ldb((uint16_t)(slot_ptr + 1));
+            slot_flags_again = slot_ptr->flags;
             slot_zero_word = 0;
             if ((slot_flags_again & 1) != 0) {
-                fx_stb((uint16_t)(slot_ptr + 1), (uint8_t)(uint16_t)(slot_flags_again & ~1));
-                slot_ptr = (uint16_t)(slot_ptr + 0x000E);
+                slot_ptr->flags = (uint8_t)(uint16_t)(slot_flags_again & ~1);
+                slot_ptr++;
                 count = (uint16_t)(count - 1);
                 if (count != 0) {
                     continue;
@@ -351,9 +351,9 @@ void FxTimersProgram(void)
                     break;
                 }
             } else {
-                fx_stb(slot_ptr, (uint8_t)slot_zero_word);
-                fx_stw((uint16_t)(slot_ptr + 0x000C), slot_zero_word);
-                slot_ptr = (uint16_t)(slot_ptr + 0x000E);
+                slot_ptr->life = (uint8_t)slot_zero_word;
+                slot_ptr->key = slot_zero_word;
+                slot_ptr++;
                 count = (uint16_t)(count - 1);
                 if (count != 0) {
                     continue;
@@ -420,7 +420,7 @@ uint16_t FxParticlesDraw(uint16_t key)
     uint16_t delta_x_byte;
     uint16_t delta_z_byte;
     uint16_t particle_key;
-    uint16_t particle_ptr;
+    FxParticle *particle_ptr;
     uint16_t tail_x_limit;
     uint16_t tail_y_limit;
     uint16_t tail_center_x;
@@ -441,7 +441,7 @@ uint16_t FxParticlesDraw(uint16_t key)
     uint16_t depth_below_min;
     uint16_t screen_center_x;
     uint16_t screen_center_y;
-    uint16_t particle_key_ptr;
+    FxParticle *particle_key_ptr;
     uint16_t x_major_half_gap;
     uint16_t y_major_half_gap;
     uint16_t perspective_scale;
@@ -454,36 +454,36 @@ uint16_t FxParticlesDraw(uint16_t key)
     int y_major_error_settled;
 
     fx_romb(0x0014);
-    particle_key_ptr = 0x274A;
+    particle_key_ptr = fx_work.particles;
     count = 0x0014;
     for (;;) {
-        particle_key = fx_ldw(particle_key_ptr);
+        particle_key = particle_key_ptr->key;
         if (particle_key == key) {
-            particle_ptr = (uint16_t)(particle_key_ptr - 0x000C);
-            delta_x_byte = fx_ldb((uint16_t)(particle_ptr + 3));
-            all_prev = fx_ldw((uint16_t)(particle_ptr + FX_PARTICLE_X));
+            particle_ptr = particle_key_ptr;
+            delta_x_byte = particle_ptr->dx;
+            all_prev = particle_ptr->x;
             particle_x = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_x_byte + all_prev);
-            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), particle_x);
+            particle_ptr->x = particle_x;
             view_offset_x = fx_work.turned[0];
             rel_x = (uint16_t)(particle_x + view_offset_x);
-            all_next = fx_ldb((uint16_t)(particle_ptr + FX_PARTICLE_DY));
-            pool = fx_ldw((uint16_t)(particle_ptr + FX_PARTICLE_Y));
+            all_next = particle_ptr->dy;
+            pool = particle_ptr->y;
             particle_y = (uint16_t)((uint16_t)(int16_t)(int8_t)all_next + pool);
-            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), particle_y);
+            particle_ptr->y = particle_y;
             view_offset_y = fx_work.turned[1];
             rel_y = (uint16_t)(particle_y + view_offset_y);
-            delta_z_byte = fx_ldb((uint16_t)(particle_ptr + 5));
-            fxcar_0a = fx_ldw((uint16_t)(particle_ptr + FX_PARTICLE_Z));
+            delta_z_byte = particle_ptr->dz;
+            fxcar_0a = particle_ptr->z;
             particle_z = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_z_byte + fxcar_0a);
-            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), particle_z);
+            particle_ptr->z = particle_z;
             view_offset_z = fx_work.turned[2];
             rel_z = (uint16_t)(particle_z + view_offset_z);
-            particle_flags = fx_ldb((uint16_t)(particle_ptr + 1));
-            fx_stb((uint16_t)(particle_ptr + 1), (uint8_t)(particle_flags | 1));
+            particle_flags = particle_ptr->flags;
+            particle_ptr->flags = (uint8_t)(particle_flags | 1);
             if ((particle_flags & 2) == 0) {
             } else {
-                all_next_2 = fx_ldb((uint16_t)(particle_ptr + FX_PARTICLE_DY));
-                fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)(all_next_2 + 1));
+                all_next_2 = particle_ptr->dy;
+                particle_ptr->dy = (uint8_t)(uint16_t)(all_next_2 + 1);
             }
             depth = rel_z;
             if (rel_z & 0x8000) {
@@ -513,10 +513,10 @@ uint16_t FxParticlesDraw(uint16_t key)
                         screen_y_limit = fx_work.view_bottom;
                         if (screen_y < screen_y_limit) {
                             fx_cmode(0);
-                            particle_color = fx_ldb((uint16_t)(particle_ptr + 2));
+                            particle_color = particle_ptr->frame;
                             fx_color((uint8_t)particle_color);
                             fx_cmode(8);
-                            particle_draw_flags = fx_ldb((uint16_t)(particle_ptr + 1));
+                            particle_draw_flags = particle_ptr->flags;
                             if ((particle_draw_flags & 4) != 0) {
                                 tail_view_offset_x = fx_work.turned[0];
                                 tail_rel_x = (uint16_t)(tail_view_offset_x + all_prev);
@@ -630,10 +630,10 @@ uint16_t FxParticlesDraw(uint16_t key)
                     }
                 }
             }
-            particle_key_ptr = (uint16_t)(particle_ptr + 0x000C);
+            particle_key_ptr = particle_ptr;
         } else {
         }
-        particle_key_ptr = (uint16_t)(particle_key_ptr + 0x000E);
+        particle_key_ptr++;
         slots_left = (uint16_t)(count - 1);
         count = slots_left;
         if (slots_left != 0) {

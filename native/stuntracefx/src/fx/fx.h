@@ -21,12 +21,16 @@ _Noreturn void fx_bad_dispatch(uint16_t at);
 
 /* the port's renderer calls (render/fx_ops.c, fxhooks.txt) */
 
-/* An effect particle's slot: twenty 14-byte slots at $273E (FxEffectsAdd), byte 0 its life (0 a free slot), byte 1
-   its flags, byte 2 its frame; bytes 3-5 the signed steps it moves by each update, words +6-$A its place, +$C its key. */
-#define FX_PARTICLE_DY 0x0004
-#define FX_PARTICLE_X 0x0006
-#define FX_PARTICLE_Y 0x0008
-#define FX_PARTICLE_Z 0x000A
+/* An effect particle: twenty 14-byte slots at $273E (FxEffectsAdd, FxTimersProgram, FxParticlesDraw) */
+typedef struct {
+    uint8_t life;                               /* +0: counted down; 0 a free slot */
+    uint8_t flags;                              /* +1: bit 0 drawn this frame, bit 1 falls, bit 4 its frame by life */
+    uint8_t frame;                              /* +2 */
+    uint8_t dx, dy, dz;                         /* +3-+5: the signed steps it moves by each update */
+    uint16_t x, y, z;                           /* +6-+$A: its place from its effect's */
+    uint16_t key;                               /* +$C: its effect's key (the draw record's particles word) */
+} FxParticle;
+#define FX_PARTICLES 20
 /* A car's analogue steer value (Modern controls; input/controls.c), written each step by the game
    (object/gsu_record.c CarControlsToRecord), read by FxSteerFromInput. 0: none, the car steers by
    the bits of +$42 as ever (the Original, the rivals, a demo, the bonus truck). Else FX_ANALOG_ON
@@ -555,7 +559,8 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint16_t text_x;
     uint16_t text_y;
     uint16_t replay_flags;
-    uint8_t pad_273E[0x0450];
+    FxParticle particles[FX_PARTICLES];     /* $273E-$2855 */
+    uint8_t pad_2856[0x0338];
     uint16_t weather_turn;
     uint16_t weather_drift;
     uint16_t weather_2b92;                  /* $2B92: cleared by FxInit */
