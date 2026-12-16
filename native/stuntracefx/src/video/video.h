@@ -86,6 +86,10 @@ nshvc_image fx_noise_image(void);              /* fx_draw.c: the static's noise 
 uint16_t fx_static_seed(int line);             /* fx_draw.c: the seed line 0-127 of the static's block was drawn with */
 void race_two_full_window_ready(int on);       /* interim: the 3D's side turns it on with its two-player rectangles */
 void race_hills_full(void);                    /* its hills and sky for the picture shown, or one between steps */
+const uint8_t *race_art(void);                 /* the race art as loaded, 4bpp, 32 bytes a character (backdrop.c) */
+const uint16_t *race_panorama(int which);      /* the course's panorama map `which`: 32 rows of 160 entries */
+int race_panorama_shown(void);                 /* the panorama the picture shown takes */
+int race_panorama_top(void);                   /* its top on the wide map, in pixels (pic.race.wide_y scrolls it) */
 uint16_t sky_colour_at(int at);                /* colour 1 at place `at` of the day and night lists */
 void video_newest_lines_take(void);                 /* picture.c, from video_between_begin */
 uint16_t race_ground_colour(int panel, float row);   /* colour 1 shown on a screen row of a player's view (picture.c) */
@@ -101,7 +105,6 @@ unsigned sprite_name_of(const nshvc_sprite *s);  /* a sprite's 9-bit character n
 typedef struct {
     nshvc_tiles tiles;                  /* the 4bpp art the backdrop and sprites share */
     nshvc_map backdrop_one;             /* 32 x 64 */
-    nshvc_map backdrop_wide;            /* the full window's hills: 128 x 192, the panorama's whole round */
     nshvc_tiles frame_tiles_two;        /* the two-player frame and panels, 4bpp */
     nshvc_map frame_map_two;            /* and its map */
     nshvc_image backdrop_image, panel_image; /* the two-player backdrop and panel, drawn into the list */
@@ -129,7 +132,9 @@ void race_course_screen_map_write(const uint16_t *words, unsigned rows);        
 void race_course_maps_keep(void);              /* the unpacked course picture to both maps */
 void race_course_preview_reset(void);          /* $7F:C3D7 to $7F:9BD7, $800 bytes */
 void race_frame_art_draw(nshvc_draw_list list);    /* the frame and panels, at screen positions, after the list is cleared */
-void race_frame_art_draw_over(nshvc_draw_list list); /* the full window's panel boxes, after the 3D */
+void race_frame_art_draw_over(nshvc_draw_list list); /* after the 3D: the course screen's static */
+void race_panel_boxes_draw(nshvc_draw_list list);    /* the one-player panel row's boxes, in a screen-sized list */
+nshvc_draw_list race_two_boxes_list(void);           /* two players' boxes and the pieces in them, screen-sized (BG1) */
 typedef struct { int count, x0[16], x1[16], y0[16], y1[16]; } PanelBoxes;
 const PanelBoxes *race_panel_boxes(void);          /* the one-player panel row's boxes, on the original's screen */
 void race_backdrop_two_pages_write(int first, const uint16_t *words, uint32_t n);

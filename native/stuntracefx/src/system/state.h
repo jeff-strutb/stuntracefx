@@ -264,6 +264,14 @@ typedef struct {
     uint8_t gauge_place[8];             /* $0E0E-$0E15: the gauges' X and Y bytes */
     uint8_t gauge_one[2];               /* $0DF9, $0DFA: each panel's four-sprite gauge value */
     uint8_t hud_marker_x;               /* $0E16: the map marker's X as it slides in to $AC */
+    /* the one-player race's readouts (hud/race_readouts.c): */
+    uint8_t hud_time_hidden;            /* the time put out of sight (the original moved its sprites off the screen) */
+    uint8_t hud_boost_hidden;           /* the boost row the same */
+    uint8_t hud_gauges_held;            /* the gauges have been drawn since the HUD was set up: they keep their last values
+                                           while panel B is out (end_panel_in 0), as the original's sprites kept them */
+    uint8_t hud_damage_held, hud_boost_held;    /* those values */
+    uint8_t hud_rest;                   /* the tries left as the HUD was set up: its REST, as the original drew it once */
+    uint8_t hud_rank;                   /* the rank the HUD last took (set up, then each frame of the race: HudDigitSprites62) */
     uint16_t slide_value, slide_step, slide_target, slide_direction; /* $19F6, $19F8, $19FA, $19FC */
     uint16_t hud_point_index;           /* $0D6B */
     uint16_t hud_point_x, hud_point_y;  /* $0D6D, $0D6F */

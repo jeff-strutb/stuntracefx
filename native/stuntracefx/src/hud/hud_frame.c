@@ -89,6 +89,8 @@ void HudDigitSprites62(void)
 {
     uint8_t d = g.time_override ? 0x01 : g.player_rank[0];
 
+    g.hud_rank = d;
+
     sprite_tile_set(62, (uint8_t)(d << 1));
     sprite_tile_set(63, (uint8_t)((d << 1) + 1));
 }
@@ -143,6 +145,12 @@ void HudGaugesPanelB(void)
 {
     if (!g.end_panel_in && !g.split_screen)
         return;
+    if (!g.split_screen) {
+        /* the one-player race's readouts' gauges (hud/race_readouts.c): these values, kept once panel B is out */
+        g.hud_gauges_held = 1;
+        g.hud_damage_held = g.gauge_one[0];
+        g.hud_boost_held = g.kept_enable[0];
+    }
     SpriteBar4WithMarker(g.gauge_one[0], (uint16_t)(g.gauge_place[2] << 8 | g.gauge_place[0]),
                          g.split_screen ? 0x10 : 0x40);
     SpriteBar6WithMarker(g.kept_enable[0], (uint16_t)(g.gauge_place[6] << 8 | g.gauge_place[4]),

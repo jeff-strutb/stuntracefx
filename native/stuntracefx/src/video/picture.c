@@ -9,7 +9,9 @@
 #include "race/race.h"
 #include "system/state.h"
 #include "video/between.h"
+#include "video/backdrop.h"
 #include "video/picture.h"
+#include "video/race_hud.h"
 #include "video/video.h"
 
 void menu_lines_send(void);
@@ -426,13 +428,6 @@ static void race_lines_send(void)
    224 is placed here, in the layers' scrolls and the lines' numbers, so
    that every row of the screen can take its own sky. */
 
-/* The sky (colour 1) on a screen row: race_full_sky_colour, by the row's
-   height from the 3D's horizon. */
-static int32_t full_sky_at(int row)
-{
-    return (int32_t)race_full_sky_colour(row);
-}
-
 /*
  * Colour 1 as the race screen shows it on screen row `row` (the screen's
  * pixels, as screen_shape gives them) in player `panel`'s view, for the
@@ -486,38 +481,57 @@ static void full_windows(nshvc_windows *w, int width)
 
 static int bands_full(nshvc_windows *w);
 
+/* A draw list as layer n, on the main screen. */
+static void list_layer(int n, nshvc_draw_list d)
+{
+    nshvc_layer l;
+
+    memset(&l, 0, sizeof l);
+    l.enabled_main = d.id != 0;
+    l.draw_list = d;
+    l.tile_size = 8;
+    l.mosaic = 1;
+    l.wrap = 1;
+    nshvc_layer_set((uint8_t)n, &l);
+}
+
+/* One player in the whole window: the game's own 2D and the 3D, three
+   draw lists in order (mode 1 puts BG1's list over BG2's over BG3's): the
+   HUD's boxes and pieces (race_hud.c), the 3D, the sky and hills
+   (backdrop.c). The windows and colour maths the game set for BG1 and BG2
+   go to the layers that now hold them. The HUD takes none: it sits over
+   the picture whatever the race's lighting does to the 3D (Jeff,
+   2026-12-16: "the HUD should always sit as the last layer on the screen,
+   not effected by 3d scene rendering"). */
 static void full_window_draw(const ScreenShape *sh)
 {
-    static uint16_t palette[256];
     static int32_t rows[1024];
-    nshvc_windows w = pic.windows;
-    Background hills = pic.bg[1];
     static nshvc_sprite placed[128];
-    int sky = g.line_effects.sky, r;
+    nshvc_windows w = pic.windows, lw;
+    nshvc_blend b = pic.blend;
+    int r, k;
+    static const int from[5] = { -1, 0, 1, -1, -1 };    /* each layer's settings: the HUD none, the 3D BG1's, the backdrop BG2's */
 
-    race_hills_full();
-    layer_send(0, &pic.bg[0]);
-    hills.map = race_video.backdrop_wide;
-    hills.scroll_x = pic.race.wide_x - sh->origin_x;
-    hills.scroll_y = pic.race.wide_y - sh->origin_y;
-    layer_send(1, &hills);
-    layer_send(2, &pic.bg[2]);
+    nshvc_mode_set(1, 0, 0);            /* the order above, whatever the race's own mode and BG3 setting */
+    sprites_place_full(placed, pic.sprites, pic.sprite_count);
+    list_layer(0, race_hud_draw(placed, pic.sprite_count));
+    list_layer(1, pic.bg[0].draw_list);
+    list_layer(2, backdrop_draw());
+    list_layer(3, (nshvc_draw_list){ 0 });
     if (!bands_full(&w) && g.line_effects.window_bands)
         full_windows(&w, sh->width);
-    nshvc_windows_set(&w);
-    nshvc_blend_set(&pic.blend);
-    memcpy(palette, pic.palette, sizeof palette);
-    if (sky)
-        palette[1] = (uint16_t)full_sky_at(0);
-    nshvc_palette_write(0, 256, palette);
-    nshvc_sprites_show((pic.main_screen >> 4) & 1, (pic.sub_screen >> 4) & 1);
-    sprites_place_full(placed, pic.sprites, pic.sprite_count);
-    nshvc_sprites_set(placed, pic.sprite_count, 0);
-    if (sky) {
-        for (r = 0; r < sh->height; r++)
-            rows[r] = full_sky_at(r);
-        nshvc_lines(0, (uint32_t)sh->height, (nshvc_line_field)(NSHVC_LINE_PALETTE + 1), rows);
+    lw = w;
+    for (k = 0; k < 5; k++) {
+        lw.layer_use[k] = from[k] < 0 ? 0 : w.layer_use[from[k]];
+        lw.mask_main[k] = from[k] < 0 ? 0 : w.mask_main[from[k]];
+        lw.mask_sub[k] = from[k] < 0 ? 0 : w.mask_sub[from[k]];
     }
+    nshvc_windows_set(&lw);
+    b.layers = (uint8_t)((pic.blend.layers & 1) << 1 | (pic.blend.layers >> 1 & 1) << 2 | (pic.blend.layers & 0x20));
+    nshvc_blend_set(&b);
+    nshvc_palette_write(0, 256, pic.palette);
+    nshvc_sprites_show(0, 0);
+    nshvc_sprites_set(placed, 0, 0);
     if (g.line_effects.fixed_bands) {
         int32_t lines[224];
 
@@ -531,26 +545,36 @@ static void full_window_draw(const ScreenShape *sh)
     }
 }
 
-/* Two players in the whole window: the frame's layer off (the boxes are in
-   the list), each player's sky, hills and 3D in the list on BG2, the
-   sprites placed by player. Above and below, the second player's colours
-   $E1-$E3, colour 0 and fixed colour from its rectangle's first row, as
-   the original changed them at line 112. */
+/* Two players in the whole window: each player's sky, hills and 3D in the
+   list on BG2; the boxes and the pieces in them in a list of their own on
+   BG1, over the 3D and under the sprites (race_two_boxes_list), with the
+   sprites' windows and colour maths, not BG1's: the race's lighting on the
+   3D never reaches them, the openings and closings that take the sprites
+   take them too (Jeff, 2026-12-16: "the HUD should always sit as the last
+   layer on the screen, not effected by 3d scene rendering"); the sprites
+   placed by player. Above and below, the second player's colours $E1-$E3,
+   colour 0 and fixed colour from its rectangle's first row, as the
+   original changed them at line 112. */
 static void full_two_draw(const ScreenShape *sh)
 {
     static nshvc_sprite placed[128];
     nshvc_windows w = pic.windows;
+    nshvc_blend b = pic.blend;
     Background none;
     int r;
 
     memset(&none, 0, sizeof none);
     race_two_player_list();
-    layer_send(0, &none);
+    list_layer(0, race_two_boxes_list());
     layer_send(1, &pic.bg[1]);
     layer_send(2, &none);
     full_windows(&w, sh->width);
+    w.layer_use[0] = w.layer_use[4];
+    w.mask_main[0] = w.mask_main[4];
+    w.mask_sub[0] = w.mask_sub[4];
     nshvc_windows_set(&w);
-    nshvc_blend_set(&pic.blend);
+    b.layers = (uint8_t)((pic.blend.layers & ~1) | (pic.blend.layers >> 4 & 1));
+    nshvc_blend_set(&b);
     nshvc_palette_write(0, 256, pic.palette);
     nshvc_sprites_show(1, 0);
     sprites_place_two(placed, pic.sprites, pic.sprite_count);

@@ -35,14 +35,13 @@ static uint16_t bank7f_words[2 * 0x1400 + 2 * 0x220];
 #define backdrop_map(n) (bank7f_words + (n) * 0x1400)
 #define backdrop_rows(n) (bank7f_words + 2 * 0x1400 + (n) * 0x220)
 
-/* The full window's hills. A course's backdrop map is 160 tiles a row, 32
-   rows: four screens of 32 tiles and the first again (course_map_rows), so
-   its round is 128 tiles, 1024 pixels, and the heading turns it once. The
-   wide map holds that round whole, so it wraps where the heading does; the
-   17 rows the view looks at go 64 rows lower than on the original's map,
-   with the sky tile above and below them, so a tall screen shows sky and
-   ground (colour 1 by line) and the band once. */
-enum { WIDE_COLUMNS = 128, WIDE_ROWS = 192, WIDE_DROP = 64, SKY_TILE = 0x20C0 };
+/* The full window's hills (backdrop.c). A course's backdrop map is 160
+   tiles a row, 32 rows: four screens of 32 tiles and the first again
+   (course_map_rows), so its round is 128 tiles, 1024 pixels, and the
+   heading turns it once. Its place is given on a wide map of that round,
+   the 17 rows the view looks at 64 rows lower than on the original's map,
+   so a tall screen shows sky above and below the band. */
+enum { WIDE_COLUMNS = 128, WIDE_DROP = 64 };
 typedef struct { int map; uint16_t heading, pitch, row_adjust; } WideBand;
 static WideBand wide_band[2];           /* what BackdropRowsUpdate took, by buffer (written with the update's art) */
 static int shown_buffer;
@@ -82,7 +81,6 @@ void race_video_init(void)
 {
     race_video.tiles = nshvc_tiles_create(4, 1024, 1);
     race_video.backdrop_one = nshvc_map_create(32, 64);
-    race_video.backdrop_wide = nshvc_map_create(WIDE_COLUMNS, WIDE_ROWS);
     race_video.frame_tiles_two = nshvc_tiles_create(4, 512, 1);
     race_video.frame_map_two = nshvc_map_create(32, 32);
     race_video.backdrop_image = nshvc_image_create(512, 512, NSHVC_IMAGE_INDEXED);
@@ -710,34 +708,6 @@ static int full_horizon_row(int *row)
     return 1;
 }
 
-/* The whole panorama (32 rows, its round of 128 entries of each 160) as
-   the full window's map, panorama row n at map row WIDE_DROP + n, sky
-   elsewhere; written when the panorama shown differs from the one in it. */
-static void hills_map_write(int which)
-{
-    static uint16_t map[WIDE_COLUMNS * WIDE_ROWS], in_map[32 * WIDE_COLUMNS], now[32 * WIDE_COLUMNS];
-    static int written;
-    const uint16_t *panorama = backdrop_map(which);
-    int r, c;
-
-    for (r = 0; r < 32; r++)
-        memcpy(now + r * WIDE_COLUMNS, panorama + r * 160, WIDE_COLUMNS * sizeof now[0]);
-    if (written && !memcmp(now, in_map, sizeof now))
-        return;
-    for (r = 0; r < WIDE_ROWS; r++) {
-        int from = r - WIDE_DROP;
-
-        for (c = 0; c < WIDE_COLUMNS; c++) {
-            uint16_t w = from >= 0 && from < 32 ? now[from * WIDE_COLUMNS + c] : SKY_TILE;
-
-            map[r * WIDE_COLUMNS + c] = (uint16_t)((w & 0xDC00) | (((w & 0x3FF) + 0x200) & 0x3FF));
-        }
-    }
-    nshvc_map_write_snes(race_video.backdrop_wide, 0, 0, WIDE_COLUMNS, WIDE_ROWS, map);
-    memcpy(in_map, now, sizeof in_map);
-    written = 1;
-}
-
 /* Across: the heading's column and fine scroll, as BackdropRowsUpdate
    works them out (Jeff: the hills keep the original's turn rate). Down:
    the original's place for the pitch (its scroll over its band's rows,
@@ -748,13 +718,21 @@ static void hills_from_angles(int buffer, uint16_t heading, uint16_t pitch)
     int row = (int)(((uint16_t)(pitch + wide_band[buffer].row_adjust) >> 3) & 0x3F);
     int band = buffer ? 47 : 30, horizon;
 
-    hills_map_write(wide_band[buffer].map);
     pic.race.wide_x = (((heading >> 3) & 0xFE) * 4 + ((heading >> 1) & 7) - 0x18) & (WIDE_COLUMNS * 8 - 1);
     pic.race.wide_y = (int16_t)(uint16_t)((pitch & 7) - 0x20 + backdrop_one_scroll_base(buffer))
                       + (WIDE_DROP + row - band) * 8;
     if (full_horizon_row(&horizon))
         pic.race.wide_y -= horizon - (screen_shape()->origin_y + SKY_AT_HORIZON - 1 - (int)pitch);
 }
+
+/* For the backdrop drawn as the game's own 2D (backdrop.c): the race art as
+   loaded (4bpp, 32 bytes a character), the course's panorama map `which`
+   (32 rows of 160 entries), the one the picture shown takes, and its place
+   on the wide map (WIDE_DROP rows down, its scroll in pic.race.wide_x/y). */
+const uint8_t *race_art(void) { return race_art_bytes; }
+const uint16_t *race_panorama(int which) { return backdrop_map(which ? 1 : 0); }
+int race_panorama_shown(void) { return wide_band[shown_buffer].map; }
+int race_panorama_top(void) { return WIDE_DROP * 8; }
 
 /* The hills of the picture shown: its step's angles, or those of a picture
    drawn between steps. */
@@ -1759,6 +1737,10 @@ static void two_full_backdrop(nshvc_draw_list list)
     }
 }
 
+/* 1 while the two players' boxes are drawn into their own list
+   (race_two_boxes_list), whose pixels are the screen's */
+static int boxes_list_drawing;
+
 /* A rectangle of texels (u0, v0, uw x vh) over a rectangle of the screen
    at any scale, in the list's pixels; flipped across or down. */
 static void image_quad_scaled(nshvc_draw_list list, nshvc_image image, float x, float y, float w, float h,
@@ -1766,9 +1748,10 @@ static void image_quad_scaled(nshvc_draw_list list, nshvc_image image, float x, 
 {
     nshvc_vertex v[6];
     nshvc_material m;
-    float sx, sy, l, t, r, b, ul = (float)u0, ur = (float)(u0 + uw), vt = (float)v0, vb = (float)(v0 + vh), k;
+    float sx = 1.0f, sy = 1.0f, l, t, r, b, ul = (float)u0, ur = (float)(u0 + uw), vt = (float)v0, vb = (float)(v0 + vh), k;
 
-    fx_draw_list_scale(&sx, &sy);
+    if (!boxes_list_drawing)
+        fx_draw_list_scale(&sx, &sy);
     if (hflip) {
         k = ul;
         ul = ur;
@@ -1901,7 +1884,10 @@ static nshvc_image sprite_atlas_for(int pal)
  * Each player's four boxes over its 3D at their places and scale, and the
  * HUD's sprites inside them (digits, gauges, the map's dots) drawn with
  * them at the same scale, in the box their middle is in (the sprite layer
- * leaves these out: sprites_place_two).
+ * leaves these out: sprites_place_two). In a list of their own on BG1
+ * (race_two_boxes_list), not the 3D's, so that the race's lighting windows
+ * on the 3D never reach them (Jeff, 2026-12-16: "the HUD should always sit
+ * as the last layer on the screen, not effected by 3d scene rendering").
  */
 static void two_full_boxes(nshvc_draw_list list)
 {
@@ -1974,31 +1960,29 @@ void race_frame_art_draw(nshvc_draw_list list)
     }
 }
 
-/* What goes over the 3D in its list: in the full window, the panel row's
-   boxes, each at the bottom by its own anchor. */
+/* What goes over the 3D in its list: the course screen's static. The
+   boxes of the full window are not here but in lists of their own, one
+   player's in the HUD's (race_panel_boxes_draw), two players' on BG1
+   (race_two_boxes_list), so that the 3D's colour maths (the race's
+   lighting windows) never reach them. */
 static void art_over_draw(nshvc_draw_list list)
 {
-    int k, down;
-
-    if (pic.race.on && pic.race.course_screen) {
+    if (pic.race.on && pic.race.course_screen)
         course_static_draw(list);       /* over the static's own block, which it lays out */
-        return;
-    }
-    if (race_two_full_window()) {
-        two_full_boxes(list);
-        return;
-    }
-    if (!race_full_window())
-        return;
-    if (frame_image_stale)
-        frame_image_build();
-    down = screen_bottom_shift();
-    for (k = 0; k < panel_boxes.count; k++) {
-        int x0 = panel_boxes.x0[k], y0 = panel_boxes.y0[k];
+}
 
-        image_quad(list, boxes_image, x0 + screen_anchor_x(x0, panel_boxes.x1[k]), y0 + down,
-                   panel_boxes.x1[k] - x0 + 1, panel_boxes.y1[k] - y0 + 1, x0, y0 - PANEL_TOP);
-    }
+nshvc_draw_list race_two_boxes_list(void)
+{
+    static nshvc_draw_list list;
+    const ScreenShape *sh = screen_shape();
+
+    if (!list.id)
+        list = nshvc_draw_list_create();
+    nshvc_draw_list_clear(list, (uint32_t)sh->width, (uint32_t)sh->height);
+    boxes_list_drawing = 1;
+    two_full_boxes(list);
+    boxes_list_drawing = 0;
+    return list;
 }
 
 void race_frame_art_draw_over(nshvc_draw_list list)
@@ -2160,22 +2144,28 @@ static void results_quad(nshvc_draw_list list, nshvc_image image, int x, int y, 
     nshvc_draw_tris(list, q, 6, &m);
 }
 
-nshvc_draw_list race_results_list(void)
+void race_panel_boxes_draw(nshvc_draw_list list)
 {
-    static nshvc_draw_list list;
-    const ScreenShape *sh = screen_shape();
     int down = screen_bottom_shift(), k;
 
-    if (!list.id)
-        list = nshvc_draw_list_create();
     if (frame_image_stale)
         frame_image_build();
-    nshvc_draw_list_clear(list, (uint32_t)sh->width, (uint32_t)sh->height);
     for (k = 0; k < panel_boxes.count; k++) {
         int x0 = panel_boxes.x0[k], y0 = panel_boxes.y0[k];
 
         results_quad(list, boxes_image, x0 + screen_anchor_x(x0, panel_boxes.x1[k]), y0 + down,
                      panel_boxes.x1[k] - x0 + 1, panel_boxes.y1[k] - y0 + 1, x0, y0 - PANEL_TOP);
     }
+}
+
+nshvc_draw_list race_results_list(void)
+{
+    static nshvc_draw_list list;
+    const ScreenShape *sh = screen_shape();
+
+    if (!list.id)
+        list = nshvc_draw_list_create();
+    nshvc_draw_list_clear(list, (uint32_t)sh->width, (uint32_t)sh->height);
+    race_panel_boxes_draw(list);
     return list;
 }

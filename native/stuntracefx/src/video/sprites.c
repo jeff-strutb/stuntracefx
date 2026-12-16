@@ -454,6 +454,7 @@ void HudSpritesHide(void)
 {
     g.hud_map_y_b = 0xF8;
     g.gauge_place[6] = 0xF8;
+    g.hud_time_hidden = g.hud_boost_hidden = 1;
     if (g.hud_mode) {
         OamHideRange(75, 0x0C);
         OamHideRange(96, 0x20);
@@ -483,7 +484,9 @@ void HudSpritesPlace(void)
     static const uint8_t at94[5] = {119, 121, 123, 125, 127};
     int i;
 
+    g.hud_boost_hidden = 0;
     if (!g.race_skipped) {
+        g.hud_time_hidden = 0;
         for (i = 0; i < 7; i++)
             set_y(at8c[i], 0x8C);
         for (i = 0; i < 5; i++)
@@ -509,6 +512,8 @@ void OamHideForHudMode(void)
 
     g.hud_map_y_b = 0xE0;
     g.gauge_place[6] = 0xE0;
+    if (g.hud_mode != 2)
+        g.hud_time_hidden = g.hud_boost_hidden = 1;
     for (i = 36; i < 36 + 0x15; i++)
         set_y(i, 0xE0);
     if (!g.hud_mode) {

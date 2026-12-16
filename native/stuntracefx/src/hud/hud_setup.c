@@ -144,7 +144,11 @@ static void time_tiles(uint8_t min, uint8_t sec, uint8_t hund)
 }
 
 /* @routine 03:DE39 RaceHudSpritesHide: sprites 116 to 127. */
-static void race_hud_sprites_hide(void) { HUD_BYTES(hide_sprites); }
+static void race_hud_sprites_hide(void)
+{
+    g.hud_time_hidden = 1;
+    HUD_BYTES(hide_sprites);
+}
 
 /* @routine 03:DF61 HudBestTimeSprites */
 static void hud_best_time_sprites(void) { HUD_BYTES(best_time_sprites); }
@@ -239,8 +243,10 @@ static void mode_speed_battle(int speed)
         race_hud_sprites_hide();
     } else {
         player_tiles(g.player_rank[0], 0x3E);
+        g.hud_rank = g.player_rank[0];
         HUD_BYTES(battle_p1_sprites);
         player_tiles(g.tries_left, 0x3C);
+        g.hud_rest = g.tries_left;
         HUD_BYTES(battle_p2_sprites);
         if (g.time_override) {
             palettes.target = 0x3947;
@@ -267,6 +273,8 @@ void RaceHudSetup(void)
     OamBufferClear();
     OamFromList(&slot, &list);
     oam_high_table_from_list(0x01AA);
+    g.hud_time_hidden = g.hud_boost_hidden = 0;
+    g.hud_gauges_held = 0;
     switch (g.hud_mode) {
     case 3:
         if (mode_all())
