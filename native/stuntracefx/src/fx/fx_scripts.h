@@ -99,4 +99,26 @@ static inline FxCourseEntry fx_course_entry(uint16_t at)
     return e;
 }
 
+/* The driving tables in bank $04 (ROMBR = 4 chosen before). $04:C4D1: for each drive level, the place of its
+   catch-up pairs, one pair for each rank between a car and player 1: how many steps before a car behind is put
+   ahead (restart_limit), and the scale of its place (position_scale). */
+typedef struct {
+    uint16_t restart_limit, position_scale;
+    uint16_t after;                     /* the pair's end, where the chip left R14 */
+} FxCatchUp;
+
+static inline FxCatchUp fx_catch_up(uint8_t level, uint16_t rank_gap)
+{
+    uint16_t pair = (uint16_t)(fx_rom_word((uint16_t)(0xC4D1 + 2 * level)) + 4 * rank_gap);
+    FxCatchUp c;
+
+    c.restart_limit = fx_rom_word(pair);
+    c.position_scale = fx_rom_word((uint16_t)(pair + 2));
+    c.after = (uint16_t)(pair + 4);
+    return c;
+}
+
+/* $04:C781: for each drive level, the factor a car's speed on a segment is scaled by */
+static inline uint16_t fx_drive_factor(uint8_t level) { return fx_rom_word((uint16_t)(0xC781 + 2 * level)); }
+
 #endif
