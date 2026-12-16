@@ -45,8 +45,8 @@ uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
             if (clear_car == 0) {
                 break;
             } else {
-                fx_stw((uint16_t)(FXREC_RANK + clear_car), 0);
-                next_car = fx_ldw((uint16_t)(FXREC_NEXT_CAR + clear_car));
+                fx_rec(clear_car)->rank = 0;
+                next_car = fx_rec(clear_car)->next_car;
                 continue;
             }
         }
@@ -61,7 +61,7 @@ uint16_t FxRankCars(uint16_t candidate_car_in, uint16_t *stack)
                 candidate_car_in = FxRankNext(candidate_car_in, rank);
                 pulled_car = fx_pull(stack);
                 rank = (uint16_t)(rank + 1);
-                cars_2 = fx_ldw((uint16_t)(FXREC_NEXT_CAR + pulled_car));
+                cars_2 = fx_rec(pulled_car)->next_car;
                 continue;
             }
         }
@@ -110,16 +110,16 @@ uint16_t FxRankNext(uint16_t in_scratch_7, uint16_t rank)
         if (car_ptr == 0) {
             break;
         } else {
-            rank_2 = fx_ldw((uint16_t)(FXREC_RANK + car_ptr));
+            rank_2 = fx_rec(car_ptr)->rank;
             if (rank_2 != 0) {
             } else {
-                laps = fx_ldw((uint16_t)(FXREC_LAPS + car_ptr));
-                counted = fx_ldw((uint16_t)(FXREC_COUNTED + car_ptr));
-                in_scratch_7 = fx_ldw((uint16_t)(FXREC_TO_GO + car_ptr));
+                laps = fx_rec(car_ptr)->laps;
+                counted = fx_rec(car_ptr)->counted;
+                in_scratch_7 = fx_rec(car_ptr)->to_go;
                 car_laps_adjusted = laps;
                 if (laps != 0) {
                 } else {
-                    counted_2 = fx_ldw((uint16_t)(FXREC_COUNTED + car_ptr));
+                    counted_2 = fx_rec(car_ptr)->counted;
                     if (!((uint16_t)((uint16_t)(counted_2 - counted) + 5) & 0x8000)) {
                     } else {
                         car_laps_adjusted = (uint16_t)(car_laps_adjusted - 1);
@@ -155,11 +155,11 @@ uint16_t FxRankNext(uint16_t in_scratch_7, uint16_t rank)
                     }
                 }
             }
-            cars = fx_ldw((uint16_t)(FXREC_NEXT_CAR + car_ptr));
+            cars = fx_rec(car_ptr)->next_car;
             continue;
         }
     }
-    fx_stw((uint16_t)(FXREC_RANK + best_car), rank);
+    fx_rec(best_car)->rank = rank;
     return in_scratch_7;
 }
 
@@ -219,13 +219,13 @@ void FxRankNextLapZero(uint16_t best_keys_x, uint16_t best_keys_y, uint16_t best
                 }
             }
             for (;;) {
-                next_car = fx_ldw((uint16_t)(FXREC_NEXT_CAR + rival_record));
+                next_car = fx_rec(rival_record)->next_car;
                 rival_record = next_car;
                 if (next_car == 0) {
                     escape = 1;          /* break lCEA6 */
                     break;
                 } else {
-                    rank_2 = fx_ldw((uint16_t)(FXREC_RANK + rival_record));
+                    rank_2 = fx_rec(rival_record)->rank;
                     if (rank_2 != 0) {
                         continue;
                     } else {
@@ -237,14 +237,14 @@ void FxRankNextLapZero(uint16_t best_keys_x, uint16_t best_keys_y, uint16_t best
                 escape = 0;
                 break;
             }
-            laps = fx_ldw((uint16_t)(FXREC_LAPS + rival_record));
-            car_keys_2 = fx_ldw((uint16_t)(FXREC_COUNTED + rival_record));
-            car_keys_3 = fx_ldw((uint16_t)(FXREC_TO_GO + rival_record));
+            laps = fx_rec(rival_record)->laps;
+            car_keys_2 = fx_rec(rival_record)->counted;
+            car_keys_3 = fx_rec(rival_record)->to_go;
             car_keys_1 = laps;
             if (laps != 0) {
                 continue;
             } else {
-                counted = fx_ldw((uint16_t)(FXREC_COUNTED + rival_record));
+                counted = fx_rec(rival_record)->counted;
                 if (!((uint16_t)((uint16_t)(counted - car_keys_2) + 5) & 0x8000)) {
                     continue;
                 } else {
@@ -259,7 +259,7 @@ void FxRankNextLapZero(uint16_t best_keys_x, uint16_t best_keys_y, uint16_t best
         }
         break;
     }
-    fx_stw((uint16_t)(FXREC_RANK + car), rank);
+    fx_rec(car)->rank = rank;
     return;
 }
 

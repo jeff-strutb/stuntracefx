@@ -47,9 +47,9 @@ FxRecordHeadingAheadResult FxRecordHeadingAhead(uint16_t stale_entry_number, uin
     uint16_t angle_sign_xor_2;
 
     fx_spill(stack);
-    half_x = fx_ldw((uint16_t)(record + FXREC_HALF_X));
-    y = fx_ldw((uint16_t)(record + FXREC_Y));
-    point_z = fx_ldw((uint16_t)(record + 0x0022));
+    half_x = fx_rec(record)->pos_x;
+    y = fx_rec(record)->pos_y;
+    point_z = fx_rec(record)->pos_z;
     { FxCourseNearestResult r_ = FxCourseNearest(half_x, y, point_z, stale_entry_number, stale_entry_ptr, nearest_number, nearest_dist_x); number_1 = r_.number_1; entry_words_z = r_.entry_words_z; count = r_.count; entry = r_.entry; number_2 = r_.number_2; last_dist_sum = r_.last_dist_sum; rom_at_2 = r_.rom_at; };
     { FxCourseNextEntryResult r_ = FxCourseNextEntry(number_1, entry_words_z, count, entry, record, rom_at_2); words_1 = r_.words_1; words_3 = r_.words_3; entry_out = r_.entry_out; rom_at_out = r_.rom_at_out; };
     { FxBearingToResult r_ = FxBearingTo(words_1, words_3, entry_out, record, stack, rom_at_out); angle = r_.angle; angle_sign_xor_2 = r_.angle_sign_xor; swap_mark_out = r_.swap_mark_out; };
@@ -79,9 +79,9 @@ FxRecordSegmentResult FxRecordSegment(uint16_t entry_scratch_a, uint16_t entry_s
     uint16_t last_dist_sum_2;
 
     fx_spill(stack);
-    half_x = fx_ldw((uint16_t)(record + FXREC_HALF_X));
-    y = fx_ldw((uint16_t)(record + FXREC_Y));
-    point_z = fx_ldw((uint16_t)(record + 0x0022));
+    half_x = fx_rec(record)->pos_x;
+    y = fx_rec(record)->pos_y;
+    point_z = fx_rec(record)->pos_z;
     { FxCourseNearestResult r_ = FxCourseNearest(half_x, y, point_z, entry_scratch_a, entry_scratch_b, prev_best_number, prev_dist_sum); number_1 = r_.number_1; entry_words_z = r_.entry_words_z; count = r_.count; entry = r_.entry; last_dist_sum_2 = r_.last_dist_sum; rom_at_2 = r_.rom_at; };
     fx_unspill(stack);
     return (FxRecordSegmentResult){number_1, entry_words_z, count, entry, last_dist_sum_2, rom_at_2};
@@ -326,7 +326,7 @@ FxCourseNextEntryResult FxCourseNextEntry(uint16_t number, uint16_t prior_word3,
 
     table_bank = fx_ldw(0x1094);
     fx_romb(table_bank);
-    direction = fx_ldw((uint16_t)(FXREC_DIRECTION + car_record));
+    direction = fx_rec(car_record)->direction;
     if ((2 & direction) == 0) {
         next_number = (uint16_t)(number + 1);
         rom_at_2 = fx_ldw(0x1092);
@@ -549,8 +549,8 @@ FxLapSegmentResult FxLapSegment(uint16_t car_record, uint16_t rom_at)
     uint16_t segment_advance;
     uint16_t course_table_ptr;
 
-    segment = fx_ldw((uint16_t)(FXREC_SEGMENT + car_record));
-    counted = fx_ldw((uint16_t)(FXREC_COUNTED + car_record));
+    segment = fx_rec(car_record)->segment;
+    counted = fx_rec(car_record)->counted;
     if (segment == counted) {
     } else {
         course_rom_bank = fx_ldw(0x1094);
@@ -568,20 +568,20 @@ FxLapSegmentResult FxLapSegment(uint16_t car_record, uint16_t rom_at)
             if (!(segment_advance & 0x8000)) {
                 if (!((uint16_t)(segment_advance - 5) & 0x8000)) {
                 } else {
-                    fx_stw((uint16_t)(FXREC_COUNTED + car_record), segment);
+                    fx_rec(car_record)->counted = segment;
                     if (segment != 1) {
                     } else {
-                        laps = fx_ldw((uint16_t)(FXREC_LAPS + car_record));
-                        fx_stw((uint16_t)(FXREC_LAPS + car_record), (uint16_t)(laps + 1));
+                        laps = fx_rec(car_record)->laps;
+                        fx_rec(car_record)->laps = (uint16_t)(laps + 1);
                     }
                 }
             } else {
                 if (counted == last_segment) {
-                    fx_stw((uint16_t)(FXREC_COUNTED + car_record), segment);
+                    fx_rec(car_record)->counted = segment;
                     if (segment != 1) {
                     } else {
-                        laps = fx_ldw((uint16_t)(FXREC_LAPS + car_record));
-                        fx_stw((uint16_t)(FXREC_LAPS + car_record), (uint16_t)(laps + 1));
+                        laps = fx_rec(car_record)->laps;
+                        fx_rec(car_record)->laps = (uint16_t)(laps + 1);
                     }
                 } else {
                 }
@@ -623,7 +623,7 @@ FxCourseNextDistanceResult FxCourseNextDistance(uint16_t entry, uint16_t entry_w
     fx_spill(stack);
     { FxTableEntryWordsResult r_ = FxTableEntryWords(entry); entry_out = r_.entry_out; address = r_.address; };
     { FxCourseNextEntryResult r_ = FxCourseNextEntry(entry, entry_words_z, entry_out, address, car_record, rom_at); words_1 = r_.words_1; words_3 = r_.words_3; entry_out_2 = r_.entry_out; rom_at_out_2 = r_.rom_at_out; };
-    half_x = fx_ldw((uint16_t)(car_record + FXREC_HALF_X));
+    half_x = fx_rec(car_record)->pos_x;
     dx_signed = (uint16_t)(half_x - words_1);
     dx_abs = dx_signed;
     if (!(dx_signed & 0x8000)) {
@@ -631,7 +631,7 @@ FxCourseNextDistanceResult FxCourseNextDistance(uint16_t entry, uint16_t entry_w
         dx_abs = (uint16_t)((uint16_t)~dx_abs + 1);
     }
     dx_abs_quarter = fx_div2(fx_div2(dx_abs));
-    car_z = fx_ldw((uint16_t)(car_record + 0x0022));
+    car_z = fx_rec(car_record)->pos_z;
     dz_signed = (uint16_t)(car_z - words_3);
     dz_abs = dz_signed;
     if (!(dz_signed & 0x8000)) {
@@ -714,8 +714,8 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
     band_pair_table_ptr = (uint16_t)((band_ptr_low & 0xFF) | fx_getb() << 8);
     fx_r14(band_pair_table_ptr);
     player_record = fx_ldw(0x2476);
-    rank = fx_ldw((uint16_t)(player_record + FXREC_RANK));
-    rank_2 = fx_ldw((uint16_t)(car_record + FXREC_RANK));
+    rank = fx_rec(player_record)->rank;
+    rank_2 = fx_rec(car_record)->rank;
     rank_gap = (uint16_t)(rank_2 - rank);
     rank_gap_doubled = (uint16_t)(rank_gap + rank_gap);
     band_pair_addr = (uint16_t)((uint16_t)(band_pair_table_ptr + rank_gap_doubled) + rank_gap_doubled);
@@ -733,26 +733,26 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
     rom_at_out = (uint16_t)(band_rom_ptr_3 + 1);
     fx_r14(rom_at_out);
     fx_push(stack, position_scale);
-    catchup_count = fx_ldw((uint16_t)(car_record + 0x0072));
+    catchup_count = fx_rec(car_record)->catch_up;
     next_catchup_count = (uint16_t)(catchup_count + 1);
-    fx_stw((uint16_t)(car_record + 0x0072), next_catchup_count);
+    fx_rec(car_record)->catch_up = next_catchup_count;
     if (next_catchup_count == 0) {
-        segment = fx_ldw((uint16_t)(car_record + FXREC_SEGMENT));
+        segment = fx_rec(car_record)->segment;
         if (segment != 0) {
             { FxTableEntryWordsResult r_ = FxTableEntryWords(segment); entry_out_2 = r_.entry_out; address = r_.address; };
             { FxCourseNextEntryResult r_ = FxCourseNextEntry(segment, restart_limit, entry_out_2, address, car_record, rom_at_out); number_1 = r_.number_1; words_4_2 = r_.words_4; entry_out_3 = r_.entry_out; rom_at_out_2 = r_.rom_at_out; };
-            fx_stw((uint16_t)(car_record + FXREC_SEGMENT), number_1);
+            fx_rec(car_record)->segment = number_1;
             { FxCarPlaceOnSegmentResult r_ = FxCarPlaceOnSegment(words_4_2, entry_out_3, segment_scratch_a, car_record, segment_scratch_b, stack, rom_at_out_2); prior_word4 = r_.angle_sign_xor; entry = r_.swap_mark_out; segment_scratch_a = r_.last_next_rec; segment_scratch_b = r_.last_size_addr; rom_at_out = r_.rom_at_out; };
         } else {
         }
     } else {
         if (!((uint16_t)(next_catchup_count - restart_limit) & 0x8000)) {
-            fx_stw((uint16_t)(car_record + 0x0072), 0);
-            segment = fx_ldw((uint16_t)(car_record + FXREC_SEGMENT));
+            fx_rec(car_record)->catch_up = 0;
+            segment = fx_rec(car_record)->segment;
             if (segment != 0) {
                 { FxTableEntryWordsResult r_ = FxTableEntryWords(segment); entry_out_2 = r_.entry_out; address = r_.address; };
                 { FxCourseNextEntryResult r_ = FxCourseNextEntry(segment, restart_limit, entry_out_2, address, car_record, rom_at_out); number_1 = r_.number_1; words_4_2 = r_.words_4; entry_out_3 = r_.entry_out; rom_at_out_2 = r_.rom_at_out; };
-                fx_stw((uint16_t)(car_record + FXREC_SEGMENT), number_1);
+                fx_rec(car_record)->segment = number_1;
                 { FxCarPlaceOnSegmentResult r_ = FxCarPlaceOnSegment(words_4_2, entry_out_3, segment_scratch_a, car_record, segment_scratch_b, stack, rom_at_out_2); prior_word4 = r_.angle_sign_xor; entry = r_.swap_mark_out; segment_scratch_a = r_.last_next_rec; segment_scratch_b = r_.last_size_addr; rom_at_out = r_.rom_at_out; };
             } else {
             }
@@ -760,25 +760,25 @@ FxCarCatchUpResult FxCarCatchUp(uint16_t prior_word4, uint16_t entry, uint16_t s
         }
     }
     restored_position_scale = fx_pull(stack);
-    velocity_x = fx_ldw((uint16_t)(car_record + 0x002E));
-    half_x = fx_ldw((uint16_t)(car_record + FXREC_HALF_X));
-    fx_stw((uint16_t)(car_record + FXREC_HALF_X), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_x * (int16_t)restored_position_scale) >> 16) + half_x));
-    velocity_y = fx_ldw((uint16_t)(car_record + 0x0030));
-    y = fx_ldw((uint16_t)(car_record + FXREC_Y));
-    fx_stw((uint16_t)(car_record + FXREC_Y), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_y * (int16_t)restored_position_scale) >> 16) + y));
-    velocity_z = fx_ldw((uint16_t)(car_record + 0x0032));
-    car_z = fx_ldw((uint16_t)(car_record + 0x0022));
-    fx_stw((uint16_t)(car_record + 0x0022), (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_z * (int16_t)restored_position_scale) >> 16) + car_z));
-    parts = fx_ldw((uint16_t)(car_record + FXCAR_PARTS));
+    velocity_x = fx_rec(car_record)->vel_x;
+    half_x = fx_rec(car_record)->pos_x;
+    fx_rec(car_record)->pos_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_x * (int16_t)restored_position_scale) >> 16) + half_x);
+    velocity_y = fx_rec(car_record)->vel_y;
+    y = fx_rec(car_record)->pos_y;
+    fx_rec(car_record)->pos_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_y * (int16_t)restored_position_scale) >> 16) + y);
+    velocity_z = fx_rec(car_record)->vel_z;
+    car_z = fx_rec(car_record)->pos_z;
+    fx_rec(car_record)->pos_z = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)velocity_z * (int16_t)restored_position_scale) >> 16) + car_z);
+    parts = fx_rec(car_record)->parts;
     for (;;) {
         linked_part_ptr = parts;
         if (linked_part_ptr == 0) {
             break;
         } else {
-            fx_stw((uint16_t)(linked_part_ptr + FXREC_HALF_X), half_x);
-            fx_stw((uint16_t)(linked_part_ptr + FXREC_Y), y);
-            fx_stw((uint16_t)(linked_part_ptr + 0x0022), car_z);
-            parts = fx_ldw((uint16_t)(linked_part_ptr + 0x0034));
+            fx_rec(linked_part_ptr)->pos_x = half_x;
+            fx_rec(linked_part_ptr)->pos_y = y;
+            fx_rec(linked_part_ptr)->pos_z = car_z;
+            parts = fx_rec(linked_part_ptr)->part_next;
             continue;
         }
     }
@@ -830,7 +830,7 @@ FxCarPlaceOnSegmentResult FxCarPlaceOnSegment(uint16_t prior_word4, uint16_t swa
     uint16_t entry_point_y_lowered;
 
     fx_spill(stack);
-    segment = fx_ldw((uint16_t)(car_record + FXREC_SEGMENT));
+    segment = fx_rec(car_record)->segment;
     if (segment != 0) {
         { FxTableEntryWordsResult r_ = FxTableEntryWords(segment); address = r_.address; };
         { FxCourseEntryReadResult r_ = FxCourseEntryRead(address, stack); words_1 = r_.words_1; words_2 = r_.words_2; words_3 = r_.words_3; rom_at_2 = r_.rom_at; };
@@ -839,42 +839,42 @@ FxCarPlaceOnSegmentResult FxCarPlaceOnSegment(uint16_t prior_word4, uint16_t swa
         fx_stw(0x26F6, words_1);
         fx_stw(FX_HAZE_X8, entry_point_y_lowered);
         fx_stw(FX_ME_Z, words_3);
-        half_x = fx_ldw((uint16_t)(car_record + FXREC_HALF_X));
-        fx_stw((uint16_t)(car_record + 0x002E), (uint16_t)((uint16_t)~(uint16_t)(half_x - words_1) + 1));
-        y = fx_ldw((uint16_t)(car_record + FXREC_Y));
-        fx_stw((uint16_t)(car_record + 0x0030), (uint16_t)((uint16_t)~(uint16_t)(y - entry_point_y_lowered) + 1));
-        car_z = fx_ldw((uint16_t)(car_record + 0x0022));
+        half_x = fx_rec(car_record)->pos_x;
+        fx_rec(car_record)->vel_x = (uint16_t)((uint16_t)~(uint16_t)(half_x - words_1) + 1);
+        y = fx_rec(car_record)->pos_y;
+        fx_rec(car_record)->vel_y = (uint16_t)((uint16_t)~(uint16_t)(y - entry_point_y_lowered) + 1);
+        car_z = fx_rec(car_record)->pos_z;
         car_vel_z = (uint16_t)((uint16_t)~(uint16_t)(car_z - words_3) + 1);
-        fx_stw((uint16_t)(car_record + 0x0032), car_vel_z);
-        fx_stw((uint16_t)(car_record + 0x0026), 0);
-        fx_stw((uint16_t)(car_record + FXREC_ROLL), 0);
-        fx_stw((uint16_t)(car_record + FXPART_WORLD), 0);
-        fx_stw((uint16_t)(car_record + 0x0034), 0);
-        fx_stw((uint16_t)(car_record + 0x0038), 0);
+        fx_rec(car_record)->vel_z = car_vel_z;
+        fx_rec(car_record)->pitch = 0;
+        fx_rec(car_record)->roll = 0;
+        fx_rec(car_record)->part_world_x = 0;
+        fx_rec(car_record)->heading_rate = 0;
+        fx_rec(car_record)->roll_rate = 0;
         number = fx_pull(stack);
         { FxCourseNextEntryResult r_ = FxCourseNextEntry(number, words_3, car_vel_z, address, car_record, rom_at_2); words_1_2 = r_.words_1; words_3_2 = r_.words_3; entry_out = r_.entry_out; rom_at = r_.rom_at_out; };
         { FxBearingToResult r_ = FxBearingTo(words_1_2, words_3_2, entry_out, car_record, stack, rom_at); angle = r_.angle; prior_word4 = r_.angle_sign_xor; swap_mark = r_.swap_mark_out; };
-        fx_stw((uint16_t)(car_record + FXREC_HEADING), angle);
+        fx_rec(car_record)->heading = angle;
         fx_push(stack, car_record);
-        parts = fx_ldw((uint16_t)(car_record + FXCAR_PARTS));
+        parts = fx_rec(car_record)->parts;
         for (;;) {
             part_record = parts;
             if (part_record == 0) {
                 break;
             } else {
-                list = fx_ldw((uint16_t)(part_record + FXREC_LIST));
+                list = fx_rec(part_record)->contacts;
                 if (list == 0) {
                 } else {
                     FxListClearBit0(part_record);
                     { FxListSweepResult r_ = FxListSweep(part_record, in_scratch_7, in_scratch_9, stack); in_scratch_7 = r_.last_next_rec; in_scratch_9 = r_.last_size_addr; };
                 }
-                parts = fx_ldw((uint16_t)(part_record + 0x0034));
+                parts = fx_rec(part_record)->part_next;
                 continue;
             }
         }
         record_holding = fx_pull(stack);
         fx_push(stack, record_holding);
-        list_2 = fx_ldw((uint16_t)(record_holding + FXREC_LIST));
+        list_2 = fx_rec(record_holding)->contacts;
         if (list_2 == 0) {
         } else {
             FxListClearBit0(record_holding);
@@ -924,7 +924,7 @@ FxCarVelocityFromSegmentResult FxCarVelocityFromSegment(uint16_t in_scratch_4, u
     uint16_t drive_level_index;
 
     fx_unspill(stack);
-    segment = fx_ldw((uint16_t)(car_record + FXREC_SEGMENT));
+    segment = fx_rec(car_record)->segment;
     course_followed_2 = segment;
     if (segment != 0) {
         { FxTableEntryWordsResult r_ = FxTableEntryWords(course_followed_2); in_scratch_5 = r_.address; };
@@ -939,10 +939,10 @@ FxCarVelocityFromSegmentResult FxCarVelocityFromSegment(uint16_t in_scratch_4, u
         fx_r14((uint16_t)(drive_factor_ptr + 1));
         drive_factor = (uint16_t)((drive_factor_lo & 0xFF) | fx_getb() << 8);
         in_scratch_4 = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(words_4 + words_4) * (int16_t)drive_factor) >> 16);
-        pitch = fx_ldw((uint16_t)(car_record + FXREC_HEADING));
+        pitch = fx_rec(car_record)->heading;
         { FxVec3 v = FxAngleVector(pitch, (int16_t)in_scratch_4); vector_x = (uint16_t)v.x; vector_y = (uint16_t)v.y; vector_z = (uint16_t)v.z; };
-        fx_stw((uint16_t)(car_record + 0x002E), vector_x);
-        fx_stw((uint16_t)(car_record + 0x0030), vector_y);
+        fx_rec(car_record)->vel_x = vector_x;
+        fx_rec(car_record)->vel_y = vector_y;
         course_followed_2 = (uint16_t)(car_record + 0x0032);
         fx_stw(course_followed_2, vector_z);
     } else {

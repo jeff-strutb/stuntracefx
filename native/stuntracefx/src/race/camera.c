@@ -59,7 +59,7 @@ void CameraFollowStep(Camera *cam)
         return;
     target = obj_at(cam->object);
     if (flags & 0x0004) {
-        a = rec_get(target->record, FXREC_SPEED);
+        a = fx_rec(target->record)->speed;
         if (a & 0x8000)
             a = (uint16_t)-a;
         a = asr_round(a, 1);
@@ -88,12 +88,12 @@ void CameraFollowStep(Camera *cam)
         uint16_t view = fx16(FXIN_VIEW_RECORD);
         uint16_t lag = (uint16_t)((uint16_t)-heading_hi - cam->word16);
 
-        if ((rec_get(view, FXREC_SIDES) & 0x000C) && !(flags & 0x0200)) {
+        if ((fx_rec(view)->sides & 0x000C) && !(flags & 0x0200)) {
             a = asr_n(lag, 1);
         } else {
             switch (flags & 0x1C00) {
             case 0x0400: {
-                uint16_t w = rec_get(view, FXREC_ALIGN);
+                uint16_t w = fx_rec(view)->align;
 
                 if (w & 0x8000)
                     w = (uint16_t)-w;

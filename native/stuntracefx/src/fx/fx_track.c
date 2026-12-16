@@ -220,10 +220,10 @@ void fx_track_piece(uint16_t object, const double place[3], const double turn[3]
     record = o->record;
     if (!record)
         return;                         /* no record: the game collides nothing with it */
-    model = rec_get(record, FXREC_OBJECT_SCRIPT);
+    model = fx_rec(record)->script;
     if (!model || !cart16(0, (uint16_t)(model + 0x0C)))
         return;                         /* FxCollideModel: no list */
-    frame = rec_get(record, FXREC_FRAME);
+    frame = fx_rec(record)->frame;
     bank = cart8(0, (uint16_t)(model + 2)) & 0x7F;
     shift = sbyte(0, (uint16_t)(model + 7));
     if (shift <= 0 || shift > 15)
@@ -286,17 +286,18 @@ void fx_track_piece(uint16_t object, const double place[3], const double turn[3]
 /* FxRecordTouches: whether wheel record a touches piece record b */
 static int touches(uint16_t a, uint16_t b)
 {
-    static const uint16_t place[3] = { FXREC_POS_X, FXREC_POS_Y, FXREC_POS_Z };
-    static const uint16_t size[3] = { FXREC_TOUCH_X, FXREC_TOUCH_Y, FXREC_TOUCH_Z };
+    const FxRecord *ra = fx_rec(a), *rb = fx_rec(b);
+    const uint16_t place_a[3] = { ra->pos_x, ra->pos_y, ra->pos_z }, place_b[3] = { rb->pos_x, rb->pos_y, rb->pos_z };
+    const uint16_t size_a[3] = { ra->touch_x, ra->touch_y, ra->touch_z }, size_b[3] = { rb->touch_x, rb->touch_y, rb->touch_z };
     int k;
 
     for (k = 0; k < 3; k++) {
-        int apart = abs((int16_t)(uint16_t)(rec_get(b, place[k]) - rec_get(a, place[k])));
+        int apart = abs((int16_t)(uint16_t)(place_b[k] - place_a[k]));
 
-        if (!((uint16_t)(apart - (uint16_t)(rec_get(b, size[k]) + rec_get(a, size[k]))) & 0x8000))
+        if (!((uint16_t)(apart - (uint16_t)(size_b[k] + size_a[k])) & 0x8000))
             return 0;
     }
-    return !(rec_get(a, FXREC_MODE) & rec_get(b, FXREC_FLAGS16));
+    return !(ra->mode & rb->flags16);
 }
 
 /* whether the wheel (its record; 0: any of the car's parts) touches piece record b */
@@ -307,7 +308,7 @@ static int wheel_touches(uint16_t car_record, uint16_t wheel_record, uint16_t b)
 
     if (wheel_record)
         return touches(wheel_record, b);
-    for (part = rec_get(car_record, FXCAR_PARTS), n = 0; part && n < 32; part = rec_get(part, FXPART_NEXT), n++)
+    for (part = fx_rec(car_record)->parts, n = 0; part && n < 32; part = fx_rec(part)->part_next, n++)
         if (touches(part, b))
             return 1;
     return 0;

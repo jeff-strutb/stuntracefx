@@ -88,7 +88,7 @@ static FxFrameProgramResult frame_program(uint16_t draw_list_end)
     if (weather_record == 0) {
         fx_stw(FX_INIT_2B94, 0);
     } else {
-        weather_flags = fx_ldw((uint16_t)(weather_record_ptr + 0x008A));
+        weather_flags = fx_rec(weather_record_ptr)->flags8a;
         if ((1 & weather_flags) == 0) {
             if ((2 & weather_flags) == 0) {
                 fx_stw(FX_INIT_2B94, 0);
@@ -1279,9 +1279,9 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                 break;
             }
         } else {
-            fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), 0);
-            fx_stw((uint16_t)(slot_ptr + FXREC_POOL), 0);
-            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), 0);
+            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), 0);
+            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), 0);
+            fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), 0);
             fx_stw((uint16_t)(slot_ptr + 0x000C), place);
             fx_stb(slot_ptr, (uint8_t)place_x);
             if ((uint16_t)((uint16_t)(0 - kind) + 1) != 0) {
@@ -1303,15 +1303,15 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                         all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
                                         fx_r14((uint16_t)(kind7_table_addr + 1));
                                         fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev);
-                                        fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), all_prev);
+                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev);
                                         all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                        fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-                                        fx_stw((uint16_t)(slot_ptr + FXREC_POOL), all_next);
+                                        fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), all_next);
                                         kind7_seed_rot = (uint16_t)((uint16_t)(random_seed << 8 | random_seed >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                         random_seed = (uint16_t)((uint16_t)(kind7_seed_rot + random_seed) + random_seed + ((uint32_t)kind7_seed_rot + random_seed > 0xFFFF));
                                         kind7_life_offset = (uint16_t)((0x003F & random_seed) - 0x001F);
                                         fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind7_life_offset);
-                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                         kind7_frame_byte = 4;
                                         if ((1 & count_2) == 0) {
                                         } else {
@@ -1329,16 +1329,16 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                                     fx_r14((uint16_t)(kind6_table_addr + 1));
                                     kind6_speed_x_half = fx_div2(kind6_speed_x);
                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                    fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
+                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), kind6_speed_x_half);
                                     kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
                                     kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                    fx_stw((uint16_t)(slot_ptr + FXREC_POOL), kind6_speed_y_half);
+                                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                     kind6_seed_rot = (uint16_t)((uint16_t)(random_seed << 8 | random_seed >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                     random_seed = (uint16_t)((uint16_t)(kind6_seed_rot + random_seed) + random_seed + ((uint32_t)kind6_seed_rot + random_seed > 0xFFFF));
                                     kind6_life_offset = (uint16_t)((0x001F & random_seed) - 0x000F);
                                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind6_life_offset);
-                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                     kind6_frame_byte = 4;
                                     if ((1 & count_2) == 0) {
                                     } else {
@@ -1359,7 +1359,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                             fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                             kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                             kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                            fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                            fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                             kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                             kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                             fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -1378,7 +1378,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                         fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_2) - 7));
                         kind3_seed_rot_3 = (uint16_t)((uint16_t)(kind3_seed_next_2 << 8 | kind3_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                         kind3_seed_next_3 = (uint16_t)((uint16_t)(kind3_seed_rot_3 + kind3_seed_next_2) + kind3_seed_next_2 + ((uint32_t)kind3_seed_rot_3 + kind3_seed_next_2 > 0xFFFF));
-                        fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
+                        fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
                         kind3_seed_rot_4 = (uint16_t)((uint16_t)(kind3_seed_next_3 << 8 | kind3_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                         kind3_seed_next_4 = (uint16_t)((uint16_t)(kind3_seed_rot_4 + kind3_seed_next_3) + kind3_seed_next_3 + ((uint32_t)kind3_seed_rot_4 + kind3_seed_next_3 > 0xFFFF));
                         fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & kind3_seed_next_4) + 1));
@@ -1397,7 +1397,7 @@ void FxEffectsAdd(uint16_t kind, uint16_t place_x, uint16_t place, uint16_t coun
                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                     kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                     kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                     kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                     kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -1507,9 +1507,9 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                     if ((uint16_t)(slot_in_use_byte & 0xFF) != 0) {
                         continue;
                     } else {
-                        fx_stw((uint16_t)(particle_slot_ptr + FXREC_ALL_PREV), 0);
-                        fx_stw((uint16_t)(particle_slot_ptr + FXREC_POOL), 0);
-                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_LIFE), 0);
+                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_X), 0);
+                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Y), 0);
+                        fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Z), 0);
                         fx_stw((uint16_t)(particle_slot_ptr + 0x000C), place_y);
                         fx_stb(particle_slot_ptr, (uint8_t)place_x);
                         if ((uint16_t)((uint16_t)(0 - effect_kind) + 1) != 0) {
@@ -1533,15 +1533,15 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                                     all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
                                                     fx_r14((uint16_t)(kind7_table_addr + 1));
                                                     fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)all_prev);
-                                                    fx_stw((uint16_t)(particle_slot_ptr + FXREC_ALL_PREV), all_prev);
+                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_X), all_prev);
                                                     all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                    fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-                                                    fx_stw((uint16_t)(particle_slot_ptr + FXREC_POOL), all_next);
+                                                    fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Y), all_next);
                                                     kind7_seed_rot = (uint16_t)((uint16_t)(effect_seed << 8 | effect_seed >> 8) >> 1 | ((uint32_t)8 + particle_slot_ptr > 0xFFFF) << 15);
                                                     effect_seed = (uint16_t)((uint16_t)(kind7_seed_rot + effect_seed) + effect_seed + ((uint32_t)kind7_seed_rot + effect_seed > 0xFFFF));
                                                     kind7_life_offset = (uint16_t)((0x003F & effect_seed) - 0x001F);
                                                     fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)kind7_life_offset);
-                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                                    fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                                     kind7_frame_byte = 4;
                                                     if ((1 & count) == 0) {
                                                     } else {
@@ -1561,16 +1561,16 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                                 fx_r14((uint16_t)(kind6_table_addr + 1));
                                                 kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                 fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                                fx_stw((uint16_t)(particle_slot_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
+                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_X), kind6_speed_x_half);
                                                 kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
                                                 kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                                fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                                fx_stw((uint16_t)(particle_slot_ptr + FXREC_POOL), kind6_speed_y_half);
+                                                fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                                 kind6_seed_rot = (uint16_t)((uint16_t)(effect_seed << 8 | effect_seed >> 8) >> 1 | ((uint32_t)8 + particle_slot_ptr > 0xFFFF) << 15);
                                                 effect_seed = (uint16_t)((uint16_t)(kind6_seed_rot + effect_seed) + effect_seed + ((uint32_t)kind6_seed_rot + effect_seed > 0xFFFF));
                                                 kind6_life_offset = (uint16_t)((0x001F & effect_seed) - 0x000F);
                                                 fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)kind6_life_offset);
-                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                                fx_stw((uint16_t)(particle_slot_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                                 kind6_frame_byte = 4;
                                                 if ((1 & count) == 0) {
                                                 } else {
@@ -1595,7 +1595,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                         fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                                         kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                                        fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                                        fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                                         kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                                         fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -1616,7 +1616,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                     fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & seed_next_2) - 7));
                                     seed_rot_3 = (uint16_t)((uint16_t)(seed_next_2 << 8 | seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_slot_ptr > 0xFFFF) << 15);
                                     seed_next_3 = (uint16_t)((uint16_t)(seed_rot_3 + seed_next_2) + seed_next_2 + ((uint32_t)seed_rot_3 + seed_next_2 > 0xFFFF));
-                                    fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & seed_next_3) - 7));
+                                    fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & seed_next_3) - 7));
                                     seed_rot_4 = (uint16_t)((uint16_t)(seed_next_3 << 8 | seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_slot_ptr > 0xFFFF) << 15);
                                     seed_next_4 = (uint16_t)((uint16_t)(seed_rot_4 + seed_next_3) + seed_next_3 + ((uint32_t)seed_rot_4 + seed_next_3 > 0xFFFF));
                                     fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & seed_next_4) + 1));
@@ -1637,7 +1637,7 @@ FxEffectsAddNextResult FxEffectsAddNext(uint16_t effect_seed, uint16_t particle_
                                 fx_stb((uint16_t)(particle_slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                                 kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                                fx_stb((uint16_t)(particle_slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                                fx_stb((uint16_t)(particle_slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                                 kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                                 fx_stb((uint16_t)(particle_slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -1752,15 +1752,15 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
     all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
     fx_r14((uint16_t)(table_addr + 1));
     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev);
-    fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), all_prev);
+    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev);
     all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-    fx_stw((uint16_t)(slot_ptr + FXREC_POOL), all_next);
+    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), all_next);
     seed_rot = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
     seed_next = (uint16_t)((uint16_t)(seed_rot + seed) + seed + ((uint32_t)seed_rot + seed > 0xFFFF));
     life_offset = (uint16_t)((0x003F & seed_next) - 0x001F);
     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)life_offset);
-    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), life_offset);
+    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), life_offset);
     frame_byte = 4;
     if ((1 & count) == 0) {
     } else {
@@ -1781,9 +1781,9 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                     if ((uint16_t)(slot_in_use_byte & 0xFF) != 0) {
                         continue;
                     } else {
-                        fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), 0);
-                        fx_stw((uint16_t)(slot_ptr + FXREC_POOL), 0);
-                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), 0);
+                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), 0);
+                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), 0);
+                        fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), 0);
                         fx_stw((uint16_t)(slot_ptr + 0x000C), place_y);
                         fx_stb(slot_ptr, (uint8_t)place_x);
                         if ((uint16_t)((uint16_t)(0 - effect_kind) + 1) != 0) {
@@ -1807,15 +1807,15 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                                     all_prev_2 = (uint16_t)(int16_t)(int8_t)fx_getb();
                                                     fx_r14((uint16_t)(kind7_table_addr + 1));
                                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)all_prev_2);
-                                                    fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), all_prev_2);
+                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), all_prev_2);
                                                     all_next_2 = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)all_next_2);
-                                                    fx_stw((uint16_t)(slot_ptr + FXREC_POOL), all_next_2);
+                                                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)all_next_2);
+                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), all_next_2);
                                                     kind7_seed_rot = (uint16_t)((uint16_t)(seed_next << 8 | seed_next >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                                     seed_next = (uint16_t)((uint16_t)(kind7_seed_rot + seed_next) + seed_next + ((uint32_t)kind7_seed_rot + seed_next > 0xFFFF));
                                                     kind7_life_offset = (uint16_t)((0x003F & seed_next) - 0x001F);
                                                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind7_life_offset);
-                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                                    fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                                     kind7_frame_byte = 4;
                                                     if ((1 & count) == 0) {
                                                     } else {
@@ -1835,16 +1835,16 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                                 fx_r14((uint16_t)(kind6_table_addr + 1));
                                                 kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                 fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                                fx_stw((uint16_t)(slot_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
+                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_X), kind6_speed_x_half);
                                                 kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
                                                 kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                                fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                                fx_stw((uint16_t)(slot_ptr + FXREC_POOL), kind6_speed_y_half);
+                                                fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                                 kind6_seed_rot = (uint16_t)((uint16_t)(seed_next << 8 | seed_next >> 8) >> 1 | ((uint32_t)8 + slot_ptr > 0xFFFF) << 15);
                                                 seed_next = (uint16_t)((uint16_t)(kind6_seed_rot + seed_next) + seed_next + ((uint32_t)kind6_seed_rot + seed_next > 0xFFFF));
                                                 kind6_life_offset = (uint16_t)((0x001F & seed_next) - 0x000F);
                                                 fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)kind6_life_offset);
-                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                                fx_stw((uint16_t)(slot_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                                 kind6_frame_byte = 4;
                                                 if ((1 & count) == 0) {
                                                 } else {
@@ -1869,7 +1869,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                         fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                                         kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                                        fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                                        fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                                         kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                                         kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                                         fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -1890,7 +1890,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                     fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_2) - 7));
                                     kind3_seed_rot_3 = (uint16_t)((uint16_t)(kind3_seed_next_2 << 8 | kind3_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                                     kind3_seed_next_3 = (uint16_t)((uint16_t)(kind3_seed_rot_3 + kind3_seed_next_2) + kind3_seed_next_2 + ((uint32_t)kind3_seed_rot_3 + kind3_seed_next_2 > 0xFFFF));
-                                    fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
+                                    fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & kind3_seed_next_3) - 7));
                                     kind3_seed_rot_4 = (uint16_t)((uint16_t)(kind3_seed_next_3 << 8 | kind3_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                                     kind3_seed_next_4 = (uint16_t)((uint16_t)(kind3_seed_rot_4 + kind3_seed_next_3) + kind3_seed_next_3 + ((uint32_t)kind3_seed_rot_4 + kind3_seed_next_3 > 0xFFFF));
                                     fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & kind3_seed_next_4) + 1));
@@ -1911,7 +1911,7 @@ FxEffectsAddUnusedResult FxEffectsAddUnused(uint16_t seed, uint16_t slot_ptr, ui
                                 fx_stb((uint16_t)(slot_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                                 kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                                fx_stb((uint16_t)(slot_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                                fx_stb((uint16_t)(slot_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                                 kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + slot_ptr > 0xFFFF) << 15);
                                 kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                                 fx_stb((uint16_t)(slot_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -2019,7 +2019,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
         fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)(uint16_t)((0x000F & seed_2) - 7));
         seed_swapped_3 = (uint16_t)((uint16_t)(seed_2 << 8 | seed_2 >> 8) >> 1 | ((uint32_t)3 + particle_ptr > 0xFFFF) << 15);
         seed_3 = (uint16_t)((uint16_t)(seed_swapped_3 + seed_2) + seed_2 + ((uint32_t)seed_swapped_3 + seed_2 > 0xFFFF));
-        fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((0x000F & seed_3) - 7));
+        fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((0x000F & seed_3) - 7));
         seed_swapped_4 = (uint16_t)((uint16_t)(seed_3 << 8 | seed_3 >> 8) >> 1 | ((uint32_t)4 + particle_ptr > 0xFFFF) << 15);
         seed_4 = (uint16_t)((uint16_t)(seed_swapped_4 + seed_3) + seed_3 + ((uint32_t)seed_swapped_4 + seed_3 > 0xFFFF));
         fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x007F & seed_4) + 1));
@@ -2040,9 +2040,9 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                         if ((uint16_t)(slot_in_use_byte & 0xFF) != 0) {
                             continue;
                         } else {
-                            fx_stw((uint16_t)(particle_ptr + FXREC_ALL_PREV), 0);
-                            fx_stw((uint16_t)(particle_ptr + FXREC_POOL), 0);
-                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_LIFE), 0);
+                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), 0);
+                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), 0);
+                            fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), 0);
                             fx_stw((uint16_t)(particle_ptr + 0x000C), place_y);
                             fx_stb(particle_ptr, (uint8_t)base_color);
                             if ((uint16_t)((uint16_t)(0 - effect_kind) + 1) != 0) {
@@ -2066,15 +2066,15 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                                         all_prev = (uint16_t)(int16_t)(int8_t)fx_getb();
                                                         fx_r14((uint16_t)(kind7_table_addr + 1));
                                                         fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)all_prev);
-                                                        fx_stw((uint16_t)(particle_ptr + FXREC_ALL_PREV), all_prev);
+                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), all_prev);
                                                         all_next = (uint16_t)(int16_t)(int8_t)fx_getb();
-                                                        fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)all_next);
-                                                        fx_stw((uint16_t)(particle_ptr + FXREC_POOL), all_next);
+                                                        fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)all_next);
+                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), all_next);
                                                         kind7_seed_rot = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | ((uint32_t)8 + particle_ptr > 0xFFFF) << 15);
                                                         seed = (uint16_t)((uint16_t)(kind7_seed_rot + seed) + seed + ((uint32_t)kind7_seed_rot + seed > 0xFFFF));
                                                         kind7_life_offset = (uint16_t)((0x003F & seed) - 0x001F);
                                                         fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)kind7_life_offset);
-                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_LIFE), kind7_life_offset);
+                                                        fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), kind7_life_offset);
                                                         kind7_frame_byte = 4;
                                                         if ((1 & count) == 0) {
                                                         } else {
@@ -2094,16 +2094,16 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                                     fx_r14((uint16_t)(kind6_table_addr + 1));
                                                     kind6_speed_x_half = fx_div2(kind6_speed_x);
                                                     fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)kind6_speed_x_half);
-                                                    fx_stw((uint16_t)(particle_ptr + FXREC_ALL_PREV), kind6_speed_x_half);
+                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_X), kind6_speed_x_half);
                                                     kind6_speed_y = (uint16_t)(int16_t)(int8_t)fx_getb();
                                                     kind6_speed_y_half = fx_div2(kind6_speed_y);
-                                                    fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)kind6_speed_y_half);
-                                                    fx_stw((uint16_t)(particle_ptr + FXREC_POOL), kind6_speed_y_half);
+                                                    fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)kind6_speed_y_half);
+                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Y), kind6_speed_y_half);
                                                     kind6_seed_rot = (uint16_t)((uint16_t)(seed << 8 | seed >> 8) >> 1 | ((uint32_t)8 + particle_ptr > 0xFFFF) << 15);
                                                     seed = (uint16_t)((uint16_t)(kind6_seed_rot + seed) + seed + ((uint32_t)kind6_seed_rot + seed > 0xFFFF));
                                                     kind6_life_offset = (uint16_t)((0x001F & seed) - 0x000F);
                                                     fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)kind6_life_offset);
-                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_LIFE), kind6_life_offset);
+                                                    fx_stw((uint16_t)(particle_ptr + FX_PARTICLE_Z), kind6_life_offset);
                                                     kind6_frame_byte = 4;
                                                     if ((1 & count) == 0) {
                                                     } else {
@@ -2128,7 +2128,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                             fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind4_seed_next_2) - 7));
                                             kind4_seed_rot_3 = (uint16_t)((uint16_t)(kind4_seed_next_2 << 8 | kind4_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_ptr > 0xFFFF) << 15);
                                             kind4_seed_next_3 = (uint16_t)((uint16_t)(kind4_seed_rot_3 + kind4_seed_next_2) + kind4_seed_next_2 + ((uint32_t)kind4_seed_rot_3 + kind4_seed_next_2 > 0xFFFF));
-                                            fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
+                                            fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind4_seed_next_3) - 3));
                                             kind4_seed_rot_4 = (uint16_t)((uint16_t)(kind4_seed_next_3 << 8 | kind4_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_ptr > 0xFFFF) << 15);
                                             kind4_seed_next_4 = (uint16_t)((uint16_t)(kind4_seed_rot_4 + kind4_seed_next_3) + kind4_seed_next_3 + ((uint32_t)kind4_seed_rot_4 + kind4_seed_next_3 > 0xFFFF));
                                             fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind4_seed_next_4) + 1));
@@ -2153,7 +2153,7 @@ FxEffectsAddKindsResult FxEffectsAddKinds(uint16_t seed, uint16_t particle_ptr, 
                                     fx_stb((uint16_t)(particle_ptr + 3), (uint8_t)(uint16_t)((0x000F & kind2_seed_next_2) - 7));
                                     kind2_seed_rot_3 = (uint16_t)((uint16_t)(kind2_seed_next_2 << 8 | kind2_seed_next_2 >> 8) >> 1 | ((uint32_t)3 + particle_ptr > 0xFFFF) << 15);
                                     kind2_seed_next_3 = (uint16_t)((uint16_t)(kind2_seed_rot_3 + kind2_seed_next_2) + kind2_seed_next_2 + ((uint32_t)kind2_seed_rot_3 + kind2_seed_next_2 > 0xFFFF));
-                                    fx_stb((uint16_t)(particle_ptr + FXREC_ALL_NEXT), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
+                                    fx_stb((uint16_t)(particle_ptr + FX_PARTICLE_DY), (uint8_t)(uint16_t)((7 & kind2_seed_next_3) - 3));
                                     kind2_seed_rot_4 = (uint16_t)((uint16_t)(kind2_seed_next_3 << 8 | kind2_seed_next_3 >> 8) >> 1 | ((uint32_t)4 + particle_ptr > 0xFFFF) << 15);
                                     kind2_seed_next_4 = (uint16_t)((uint16_t)(kind2_seed_rot_4 + kind2_seed_next_3) + kind2_seed_next_3 + ((uint32_t)kind2_seed_rot_4 + kind2_seed_next_3 > 0xFFFF));
                                     fx_stb((uint16_t)(particle_ptr + 5), (uint8_t)(uint16_t)((uint16_t)~(0x001F & kind2_seed_next_4) + 1));
@@ -2434,7 +2434,7 @@ uint16_t FxWeatherDraw(uint16_t weather, uint16_t drops, uint16_t plot_y, uint16
         fx_stw(0x26F6, (uint16_t)((uint16_t)((uint16_t)~fx_div2(fx_div2(fx_div2(fx_div2(fx_div2((uint16_t)(param_00e0 - weather_turn)))))) + weather_drift_2) + 1));
         fx_stw(FX_HAZE_X8, haze_x8);
         me_record_ptr = fx_ldw(0x247A);
-        speed = fx_ldw((uint16_t)(me_record_ptr + FXREC_SPEED));
+        speed = fx_rec(me_record_ptr)->speed;
         if (!(speed & 0x8000)) {
             approach_speed = fx_div2(fx_div2((uint16_t)((uint16_t)~speed + 1)));
             seed_carry = (approach_speed & 1);
@@ -3628,7 +3628,7 @@ FxWeatherUnusedClearResult FxWeatherUnusedClear(uint16_t seed, uint16_t drop, ui
 
     drop_minus_10 = (uint16_t)(drop - 0x000A);
     past_drop_end = ((uint32_t)drop_minus_10 + 6 > 0xFFFF);
-    fx_stw((uint16_t)(drop_minus_10 + FXREC_ALL_PREV), 0);
+    fx_stw((uint16_t)(drop_minus_10 + 0x0006), 0);
     drop_at = drop;
     for (;;) {
         count = (uint16_t)(count - 1);
@@ -4029,7 +4029,7 @@ FxWeatherUnusedFullResult FxWeatherUnusedFull(uint16_t seed, uint16_t drop, uint
 
     drop_minus_10 = (uint16_t)(drop - 0x000A);
     past_drop_end = ((uint32_t)drop_minus_10 + 6 > 0xFFFF);
-    fx_stw((uint16_t)(drop_minus_10 + FXREC_ALL_PREV), 0x01FF);
+    fx_stw((uint16_t)(drop_minus_10 + 0x0006), 0x01FF);
     drop_at = drop;
     for (;;) {
         count = (uint16_t)(count - 1);

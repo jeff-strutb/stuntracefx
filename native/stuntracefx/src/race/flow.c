@@ -694,7 +694,7 @@ static void demo_setup(uint16_t offset)
     {
         uint16_t rec = fx16(FXIN_PLAYER1_RECORD);
 
-        rec_or(rec, FXREC_FLAGS64, 0x0008);
+        fx_rec(rec)->flags64 |= 0x0008;
     }
     fx16_set(FXIN_TEXT_NOTICE, 0);
     flow.demo_at = (uint16_t)(at + 3);

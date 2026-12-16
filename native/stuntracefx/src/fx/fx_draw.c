@@ -22,7 +22,7 @@
 #include "video/picture.h"
 #include "video/video.h"
 
-uint8_t fx_ram[0x20000];
+_Alignas(16) uint8_t fx_ram[0x20000];
 FxState fxs;
 
 /*

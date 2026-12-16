@@ -36,7 +36,7 @@ static uint16_t put(uint16_t at, int16_t value)
  * @routine 04:A154 FxModelPoints
  * WHAT IT DOES: Unpacks a collision model's point script into the point
  * table, as described above; `frame` is the model's frame (its record's
- * FXREC_FRAME), which picks the jump of a $1C command.
+ * frame), which picks the jump of a $1C command.
  * HOW: A cursor through the script, each command byte signed. The chip
  * read the frame from $0044, where FxCollideModel had just put it, and
  * kept three registers on its stack; it left its cursor and ROM buffer

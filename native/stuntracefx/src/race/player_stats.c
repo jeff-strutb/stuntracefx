@@ -111,12 +111,12 @@ double PlayerRaceProgress(int player)
         }
         lap = n ? start[n + 1] : 0;
     }
-    laps = rec_get(rec, FXREC_LAPS);
-    k = rec_get(rec, FXREC_COUNTED);
+    laps = fx_rec(rec)->laps;
+    k = fx_rec(rec)->counted;
     if (n < 2 || lap <= 0 || k < 1 || k > n)
         return laps;
-    x = (int16_t)rec_get(rec, FXREC_POS_X);
-    z = (int16_t)rec_get(rec, FXREC_POS_Z);
+    x = (int16_t)fx_rec(rec)->pos_x;
+    z = (int16_t)fx_rec(rec)->pos_z;
     t = along(sx, sz, k, k == n ? 1 : k + 1, x, z);
     if (t >= 0) {
         d = start[k] + (t > 1 ? 1 : t) * length[k];
@@ -156,8 +156,8 @@ static void launch_lap(uint16_t rec, int player)
     }
     if (!lap || player != 0)
         return;
-    if (rec_get(rec, FXREC_LAPS) == 0)
-        rec_put(rec, FXREC_LAPS, (uint16_t)(lap - 1));
+    if (fx_rec(rec)->laps == 0)
+        fx_rec(rec)->laps = (uint16_t)(lap - 1);
     lap = 0;
 }
 
@@ -165,22 +165,22 @@ void PlayerStatsFromRecord(uint16_t rec, int player)
 {
     launch_lap(rec, player);
     if (!g.lap_shown) {
-        uint16_t f = rec_get(rec, FXREC_FLAGS40), w;
+        uint16_t f = fx_rec(rec)->flags40, w;
         uint8_t v;
 
         g.car_flags_low[player] = (uint8_t)f;
         g.car_flags_high[player] = (uint8_t)(f >> 8);
-        g.status_flags[player] = rec_get(rec, FXREC_SIDES);
-        w = rec_get(rec, FXREC_DAMAGE) >> 3;
+        g.status_flags[player] = fx_rec(rec)->sides;
+        w = fx_rec(rec)->damage >> 3;
         v = (uint8_t)w;
         g.gauge_one[player] = v;
         if (v >= 0x3F)
             v = 0x3F;
         g.kept_rate[player] = (uint8_t)((v << 1) + 0x30);
-        SpeedSampleAdd(rec_get(rec, FXREC_SPEED), player);
-        g.kept_enable[player] = (uint8_t)(rec_get(rec, FXREC_BOOST) >> 3);
-        g.laps_done[player] = (uint8_t)rec_get(rec, FXREC_LAPS);
-        g.player_rank[player] = (uint8_t)(rec_get(rec, FXREC_RANK) & 0x0F);
+        SpeedSampleAdd(fx_rec(rec)->speed, player);
+        g.kept_enable[player] = (uint8_t)(fx_rec(rec)->boost >> 3);
+        g.laps_done[player] = (uint8_t)fx_rec(rec)->laps;
+        g.player_rank[player] = (uint8_t)(fx_rec(rec)->rank & 0x0F);
     }
     GsuRecordBobTriggers();
 }

@@ -188,14 +188,9 @@ enum { DATA_MODEL = 0, DATA_LOOK = 2, DATA_SIZE = 4, DATA_HANDLER = 6, DATA_HAND
 /* sign-extended byte */
 static inline int16_t sx8(uint8_t v) { return (int16_t)(int8_t)v; }
 
-static inline uint16_t rec_get(uint16_t rec, uint16_t off) { return (uint16_t)(fx_ram[(uint16_t)(rec + off)] | fx_ram[(uint16_t)(rec + off + 1)] << 8); }
-static inline void rec_put(uint16_t rec, uint16_t off, uint16_t v) { fx_ram[(uint16_t)(rec + off)] = (uint8_t)v; fx_ram[(uint16_t)(rec + off + 1)] = (uint8_t)(v >> 8); }
-static inline void rec_or(uint16_t rec, uint16_t off, uint16_t v) { rec_put(rec, off, (uint16_t)(rec_get(rec, off) | v)); }
-static inline void rec_and(uint16_t rec, uint16_t off, uint16_t v) { rec_put(rec, off, (uint16_t)(rec_get(rec, off) & v)); }
-
 /* the Super FX's RAM by address, from the fx.h names */
-static inline uint16_t fxram_get(uint16_t at) { return rec_get(at, 0); }
-static inline void fxram_put(uint16_t at, uint16_t v) { rec_put(at, 0, v); }
+static inline uint16_t fxram_get(uint16_t at) { return (uint16_t)(fx_ram[at] | fx_ram[(uint16_t)(at + 1)] << 8); }
+static inline void fxram_put(uint16_t at, uint16_t v) { fx_ram[at] = (uint8_t)v; fx_ram[(uint16_t)(at + 1)] = (uint8_t)(v >> 8); }
 
 /* object.c */
 uint16_t ObjectLinkedHandlerSet(Object *o, uint16_t handler);

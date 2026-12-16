@@ -60,7 +60,7 @@ uint16_t FxEffectsAge(uint16_t entry_y)
     screen_bottom = fx_ldw(0x003E);
     bottom_limit = (uint16_t)(screen_bottom - 8);
     player_car = fx_ldw(0x247A);
-    speed = fx_ldw((uint16_t)(player_car + FXREC_SPEED));
+    speed = fx_rec(player_car)->speed;
     if (speed & 0x8000) {
     } else {
     }
@@ -154,7 +154,7 @@ uint16_t FxEffectsRun(uint16_t entry_plot_result, uint16_t *stack)
         spawn_count = 0;
         player_car_record = fx_ldw(0x247A);
         rC = ((uint32_t)0x004A + player_car_record > 0xFFFF);
-        speed = fx_ldw((uint16_t)(player_car_record + FXREC_SPEED));
+        speed = fx_rec(player_car_record)->speed;
         if (speed & 0x8000) {
         } else {
             spawn_count = fx_div2(fx_div2(fx_div2(speed)));

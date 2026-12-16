@@ -105,7 +105,7 @@ void ObjectBurstPieceStart(Object *o)
 /* the player 1 record's +$42, then the object synced with +$36 = 3 */
 static void player1_record_42(uint16_t v, Object *o)
 {
-    rec_put(fxram_get(FXIN_PLAYER1_RECORD), FXREC_SIDES, v);
+    fx_rec(fxram_get(FXIN_PLAYER1_RECORD))->sides = v;
     ObjectSyncFromRecord(o);
     o->timer = 3;
 }
@@ -123,7 +123,7 @@ void ObjectBlinkerFade(Object *o)
     if (count_down(o)) {
         uint16_t rec = fxram_get(FXIN_PLAYER1_RECORD);
 
-        rec_and(rec, FXREC_SIDES, 0xEFFF);
+        fx_rec(rec)->sides &= 0xEFFF;
         ObjectRelease(obj_at(o->parent));
         ObjectRelease(o);
         return;
@@ -205,15 +205,15 @@ void ObjectPaceCarStep(Object *o)
     ObjectPoseFromRecord(o);
     rec = o->record;
     if (g.pace_signal != 0x02) {
-        if (!below((uint16_t)(rec_get(rec, FXREC_POS_Z) + 0x0258), g.pace_z))
+        if (!below((uint16_t)(fx_rec(rec)->pos_z + 0x0258), g.pace_z))
             g.pace_signal = 0x01;
-        rec_and(rec, FXREC_SIDES, 0xF7FF);
-        if (below(rec_get(rec, FXREC_SPEED), 0x001E))
-            rec_or(rec, FXREC_SIDES, 0x0800);
+        fx_rec(rec)->sides &= 0xF7FF;
+        if (below(fx_rec(rec)->speed, 0x001E))
+            fx_rec(rec)->sides |= 0x0800;
         GsuRecordKeep(o);
         return;
     }
-    rec_or(rec, FXREC_FLAGS1C, 0x0010);
+    fx_rec(rec)->flags1c |= 0x0010;
     o->draw_flags |= 0x20;
     o->draw_flags |= 0x08;
     o->y = (uint16_t)(o->y + 0xB1E0);
@@ -307,7 +307,7 @@ void ObjectPaceCarSetup(Object *o)
 /* whether the record's |X speed| + |Z speed| is at least $64 */
 static int record_fast(uint16_t rec)
 {
-    return !below((uint16_t)(abs16(rec_get(rec, FXREC_VEL_X)) + abs16(rec_get(rec, FXREC_VEL_Z))), 0x0064);
+    return !below((uint16_t)(abs16(fx_rec(rec)->vel_x) + abs16(fx_rec(rec)->vel_z)), 0x0064);
 }
 
 /*
@@ -338,13 +338,13 @@ static void child_break_off(Object *o, const Object *p, uint16_t own)
 
     if (p->draw_flags & 0x40)
         return;
-    car_flags = rec_get(p->record, FXREC_FLAGS40);
-    if (!(rec_get(p->record, FXREC_FLAGS64) & 0x0003))
+    car_flags = fx_rec(p->record)->flags40;
+    if (!(fx_rec(p->record)->flags64 & 0x0003))
         return;
-    w = rec_get(own, FXPART_FLAGS);
+    w = fx_rec(own)->part_flags;
     if (!(w & 0x0001) || !(w & 0x0010))
         return;
-    d = rec_get(own, FXREC_CONTACT_FLAGS);
+    d = fx_rec(own)->contact_flags;
     if (d & 0x0080) {
         if ((n = ObjectBreakOffChance(o)) != NULL)
             ObjectSetHandler(n, record_fast(own) ? H_BREAK_OFF_F : H_BREAK_OFF_E);
@@ -370,7 +370,7 @@ static void child_break_off(Object *o, const Object *p, uint16_t own)
             ObjectSetHandler(n, H_BREAK_OFF_G);
         return;
     }
-    if (!(car_flags & 0x0800) && !(rec_get(own, FXPART_FLAGS) & 0x0020))
+    if (!(car_flags & 0x0800) && !(fx_rec(own)->part_flags & 0x0020))
         return;
     if ((n = ObjectBreakOffChance(o)) != NULL)
         ObjectSetHandler(n, H_BREAK_OFF_H);
@@ -389,18 +389,18 @@ void ObjectChildFollow(Object *o)
 
     ObjectRebucket(o);
     p = obj_at(o->parent);
-    if (rec_get(p->record, FXREC_FLAGS16) & 0x0400) {
-        rec_or(o->record, FXREC_FLAGS16, 0x0480);
+    if (fx_rec(p->record)->flags16 & 0x0400) {
+        fx_rec(o->record)->flags16 |= 0x0480;
         o->draw_flags |= 0x20;
         return;
     }
     o->draw_flags &= 0xDF;
-    rec_and(o->record, FXREC_FLAGS16, 0xFB7F);
+    fx_rec(o->record)->flags16 &= 0xFB7F;
     own = o->record;
     child_break_off(o, p, own);
-    o->x = (uint16_t)(rec_get(own, FXREC_POS_X) + rec_get(own, FXPART_OFFSET_X));
-    o->y = (uint16_t)(0xFFEC - o->size + rec_get(own, FXREC_POS_Y) + rec_get(own, FXPART_OFFSET_Y));
-    o->z = (uint16_t)(rec_get(own, FXREC_POS_Z) + rec_get(own, FXPART_OFFSET_Z));
+    o->x = (uint16_t)(fx_rec(own)->pos_x + fx_rec(own)->part_offset_x);
+    o->y = (uint16_t)(0xFFEC - o->size + fx_rec(own)->pos_y + fx_rec(own)->part_offset_y);
+    o->z = (uint16_t)(fx_rec(own)->pos_z + fx_rec(own)->part_offset_z);
     ObjectTurnFromRecord(own, o);
 }
 
@@ -416,13 +416,13 @@ void ObjectChildrenSpawn(Object *o)
 
     if (!o->record)
         return;
-    for (rec = rec_get(o->record, FXCAR_PARTS); rec; rec = rec_get(rec, FXPART_NEXT)) {
+    for (rec = fx_rec(o->record)->parts; rec; rec = fx_rec(rec)->part_next) {
         uint16_t t, look;
         Object *n;
 
-        if (rec_get(rec, FXPART_FLAGS) & 0x0200)
+        if (fx_rec(rec)->part_flags & 0x0200)
             continue;
-        t = rec_get(rec, FXPART_CHILD);
+        t = fx_rec(rec)->child;
         look = object_entry_word(t, DATA_LOOK);
         n = ObjectSpawn(object_entry_word(t, DATA_MODEL));
         if (!n)
@@ -505,9 +505,9 @@ void ObjectChildReturn(Object *o)
     int moved;
 
     ObjectVelocityFromRecordOf(o, p);
-    tx = (uint16_t)(rec_get(rec, FXREC_POS_X) + rec_get(rec, FXPART_OFFSET_X));
-    ty = (uint16_t)(child_y(o->size, rec_get(rec, FXREC_POS_Y)) + rec_get(rec, FXPART_OFFSET_Y));
-    tz = (uint16_t)(rec_get(rec, FXREC_POS_Z) + rec_get(rec, FXPART_OFFSET_Z));
+    tx = (uint16_t)(fx_rec(rec)->pos_x + fx_rec(rec)->part_offset_x);
+    ty = (uint16_t)(child_y(o->size, fx_rec(rec)->pos_y) + fx_rec(rec)->part_offset_y);
+    tz = (uint16_t)(fx_rec(rec)->pos_z + fx_rec(rec)->part_offset_z);
     ObjectTurnFromRecord(rec, o);
     o->x = ApproachQuarterMin4(o->x, tx, &moved);
     o->y = ApproachQuarterMin4(o->y, ty, &moved);
@@ -540,7 +540,7 @@ void ObjectChildFlying(Object *o)
     }
     p = obj_at(o->parent);
     if ((p->car.state & CAR_WRECKED) && !o->child.flight) {
-        if (rec_get(p->record, FXREC_FLAGS64) & 0x0010) {
+        if (fx_rec(p->record)->flags64 & 0x0010) {
             ObjectRelease(o);
             return;
         }
@@ -574,9 +574,9 @@ void ObjectChildLoose(Object *o)
     GsuRecordNewFallingPart(o);
     p = obj_at(o->parent);
     ObjectVelocityFromRecordOf(o, p);
-    o->vx = asr1(rec_get(o->child.own_record, FXPART_WORLD));
+    o->vx = asr1(fx_rec(o->child.own_record)->part_world_x);
     o->vy = 0xFFCE;
-    o->vz = asr1(rec_get(o->child.own_record, FXPART_WORLD + 4));
+    o->vz = asr1(fx_rec(o->child.own_record)->part_world_z);
     GsuRecordVelocity(o);
     o->child.flight = (uint8_t)((RandomStep() & 0x0F) + 0x0A);
     ObjectChildFlying(o);
@@ -692,7 +692,7 @@ void ObjectBreakOffContact(Object *o)
 /* @routine 08:D33F ObjectBreakOffF: +$5F = half the parent's record speed + $14, at most $78 */
 void ObjectBreakOffF(Object *o)
 {
-    uint16_t size = (uint16_t)(asr1(abs16(rec_get(obj_at(o->break_off.car)->record, FXREC_SPEED))) + 0x0014);
+    uint16_t size = (uint16_t)(asr1(abs16(fx_rec(obj_at(o->break_off.car)->record)->speed)) + 0x0014);
 
     if (!below(size, 0x0078))
         size = 0x0078;
@@ -832,15 +832,15 @@ void ObjectAttachFollow(Object *o)
         return;
     p = obj_at(o->parent);
     rec = p->record;
-    if (rec_get(rec, FXREC_FLAGS1C) & 0x0010) {
+    if (fx_rec(rec)->flags1c & 0x0010) {
         attach_hide(o);
         return;
     }
-    o->x = rec_get(rec, FXREC_POS_X);
-    o->z = rec_get(rec, FXREC_POS_Z);
-    o->y = rec_get(rec, FXREC_Y_HELD);
-    o->pitch = fx_ram[(uint16_t)(rec + FXREC_PITCH + 1)];
-    o->heading = fx_ram[(uint16_t)(rec + FXREC_HEADING + 1)];
+    o->x = fx_rec(rec)->pos_x;
+    o->z = fx_rec(rec)->pos_z;
+    o->y = fx_rec(rec)->y_held;
+    o->pitch = (uint8_t)(fx_rec(rec)->pitch >> 8);
+    o->heading = (uint8_t)(fx_rec(rec)->heading >> 8);
     ObjectApplyVelocity(o);
     ObjectRebucket(o);
     o->draw_flags &= 0xDF;
@@ -876,7 +876,7 @@ void ObjectAttachTurned(Object *o)
     if (attach_parent_gone(o))
         return;
     p = obj_at(o->parent);
-    o->heading = (uint8_t)(fx_ram[(uint16_t)(p->record + FXCAR_STEER_BIAS + 1)] + p->heading);
+    o->heading = (uint8_t)((uint8_t)(fx_rec(p->record)->steer_bias >> 8) + p->heading);
     o->pitch = p->pitch;
     o->roll = p->roll;
     offset_on_parent(o, p, 3, 1);
@@ -966,9 +966,9 @@ void ObjectCarAttachedStart(Object *o)
     o->z = (uint16_t)(o->z - 0x0640);
     o->y = (uint16_t)(o->y + 0xFE20);
     ObjectCarRecordNew(o, 0);
-    rec_put(o->record, FXCAR_PARTNER, p->record);
-    rec_or(o->record, FXREC_FLAGS1C, 0x0008);
-    rec_put(p->record, FXCAR_PARTNER, o->record);
+    fx_rec(o->record)->partner = p->record;
+    fx_rec(o->record)->flags1c |= 0x0008;
+    fx_rec(p->record)->partner = o->record;
     ObjectSetHandler(o, H_CAR_ATTACHED_STEP);
     ObjectCarAttachedStep(o);
 }
@@ -976,7 +976,7 @@ void ObjectCarAttachedStart(Object *o)
 /* @routine 08:E426 ObjectParentRecordBit8 */
 static int ObjectParentRecordBit8(const Object *o)
 {
-    return (rec_get(obj_at(o->parent)->record, FXREC_FLAGS40) & 0x0100) != 0;
+    return (fx_rec(obj_at(o->parent)->record)->flags40 & 0x0100) != 0;
 }
 
 /*
@@ -1080,7 +1080,7 @@ void ObjectExhaustStep(Object *o)
  */
 void ObjectExhaustStart(Object *o)
 {
-    if (!(rec_get(obj_at(o->parent)->record, FXREC_DIRECTION) & 0x0008)
+    if (!(fx_rec(obj_at(o->parent)->record)->direction & 0x0008)
         && (fxram_get(FX_COURSE_FLAGS) & 0x0100) && g.hud_mode != 1 && g.hud_mode != 2 && g.hud_mode != 3) {
         int clear;
 
@@ -1124,36 +1124,36 @@ void PlayerCarEvents(Object *o)
     int found;
 
     if (!(o->car.state & CAR_WRECKED)) {
-        if (!(rec_get(rec, FXREC_FLAGS40) & 0x0100)) {
+        if (!(fx_rec(rec)->flags40 & 0x0100)) {
             if (g.course_flags & 0x0020) {
-                uint16_t r = rec_get(rec, FXCAR_PARTS);
+                uint16_t r = fx_rec(rec)->parts;
 
                 found = 0;
                 do {
-                    if ((rec_get(r, FXREC_CONTACT_FLAGS) & 0x0080) && (rec_get(r, FXPART_FLAGS) & 0x0001) && (rec_get(r, FXPART_FLAGS) & 0x0010))
+                    if ((fx_rec(r)->contact_flags & 0x0080) && (fx_rec(r)->part_flags & 0x0001) && (fx_rec(r)->part_flags & 0x0010))
                         found = 1;
-                    r = rec_get(r, FXPART_NEXT);
+                    r = fx_rec(r)->part_next;
                 } while (r);
                 if (found) {
                     if (!g.split_screen)
                         fxram_put(FX_EFFECT_MAX, 0x0010);
-                    SoundAtRateForLevel(abs16(rec_get(rec, FXREC_SPEED)));
+                    SoundAtRateForLevel(abs16(fx_rec(rec)->speed));
                 }
             } else {
-                if (rec_get(rec, FXCAR_PART_CONTACTS) & 0x0020)
+                if (fx_rec(rec)->part_contacts & 0x0020)
                     latch(0x0004, 1, PlayerSound12);
                 else
                     latch(0x0004, 0, PlayerSound0C);
             }
         }
-        if (rec_get(rec, FXREC_SIDES) & 0x0400)
+        if (fx_rec(rec)->sides & 0x0400)
             latch(0x0001, 1, PlayerSound23);
         else
             latch(0x0001, 0, PlayerSound24);
-        found = (rec_get(rec, FXREC_SIDES) & 0x2000) && (rec_get(rec, FXREC_FLAGS40) & 0x0800)
-                && !(rec_get(rec, FXREC_FLAGS40) & 0x0100);
+        found = (fx_rec(rec)->sides & 0x2000) && (fx_rec(rec)->flags40 & 0x0800)
+                && !(fx_rec(rec)->flags40 & 0x0100);
         latch(0x0002, found, found ? PlayerSound0D : PlayerSound0B);
-        v = fx_ram[(uint16_t)(rec + FXCAR_SLIDE + 1)];
+        v = (uint8_t)(fx_rec(rec)->slide >> 8);
         if (!(v & 0x80)) {
             if (v < 0x01)
                 PlayerStopHeldSound();
@@ -1166,7 +1166,7 @@ void PlayerCarEvents(Object *o)
             else if (v < 0x64)
                 PlayerHoldSound35();
         }
-        w = rec_get(rec, FXCAR_PUSH_TOTAL);
+        w = fx_rec(rec)->push_total;
         if (w && !(w & 0x8000) && !below(w, 0x0032)) {
             if (below(w, 0x01F4))
                 SoundPort0QueuePush(0x54);
@@ -1178,12 +1178,12 @@ void PlayerCarEvents(Object *o)
                 SoundPort0QueuePush(0x57);
             ObjectSpawnSparklePair(o);
         }
-        w = rec_get(rec, FXREC_CONTACT_FLAGS);
+        w = fx_rec(rec)->contact_flags;
         if (w & 0x0100)
             SoundPort0QueuePush(0x0A);
         else if (w & 0x0200)
             SoundPort0QueuePush(0x0D);
-        w = rec_get(rec, FXCAR_IMPACT);
+        w = fx_rec(rec)->impact;
         if (w & 0x8000) {
             w = (uint16_t)-w;
             if (!below(w, 0x0041)) {
@@ -1201,7 +1201,7 @@ void PlayerCarEvents(Object *o)
                 ObjectSpawnAttached(o, 0x0A, 0x00);
             }
         }
-        w = rec_get(rec, FXREC_FLAGS40);
+        w = fx_rec(rec)->flags40;
         if (w & 0x0001) {
             if (!CarCrashParts(o, 0x01)) {
                 o->car.state |= CAR_WRECKED;
@@ -1218,13 +1218,13 @@ void PlayerCarEvents(Object *o)
                 ObjectBurstSpawn(o);
         }
         if (!(o->draw_flags & 0x40)) {
-            if (rec_get(rec, FXREC_FLAGS40) & 0x0002) {
+            if (fx_rec(rec)->flags40 & 0x0002) {
                 ObjectSpawnTrail(o);
                 ObjectPieceSprayUnlessSplit(o);
-            } else if ((rec_get(rec, FXREC_SIDES) & 0x0400) && RandomStep() >= 0xF2) {
+            } else if ((fx_rec(rec)->sides & 0x0400) && RandomStep() >= 0xF2) {
                 ObjectSpawnTrail(o);
             }
-            if (!below(rec_get(rec, FXREC_DAMAGE), 0x0199)) {
+            if (!below(fx_rec(rec)->damage, 0x0199)) {
                 uint16_t *f = &g.player_flags[g.current_player ? 1 : 0];
 
                 if (!(*f & 0x0020)) {
@@ -1482,8 +1482,8 @@ static int ring_parts(Object *o)
 
     if (!rec)                           /* the original then runs off an 8-bit store as 16 bits */
         return 0;
-    o->y = (uint16_t)(rec_get(rec, FXREC_POS_Y) + 0xE4A8);
-    o->ring.target_y = (uint16_t)(rec_get(rec, FXREC_POS_Y) + 0xFE0C);
+    o->y = (uint16_t)(fx_rec(rec)->pos_y + 0xE4A8);
+    o->ring.target_y = (uint16_t)(fx_rec(rec)->pos_y + 0xFE0C);
     for (int i = 0; i < 4; i++) {
         Object *n = ObjectSpawn(ring_part_model_word(i));
 
@@ -1597,7 +1597,7 @@ void ObjectDemoCarStep(Object *o)
     if (o->car.wait)
         o->car.wait--;
     else
-        rec_or(o->record, FXREC_FLAGS1C, 0x0010);
+        fx_rec(o->record)->flags1c |= 0x0010;
     ObjectRebucket(o);
     ObjectPoseFromRecord(o);
     o->timer = 3;
@@ -1615,8 +1615,8 @@ void ObjectDemoCarStart(Object *o)
 
     ObjectCarRecordNew(o, 4);
     if (o->record) {
-        rec_or(o->record, FXREC_DIRECTION, 0x0008);
-        rec_or(o->record, FXREC_FLAGS16, 0x0080);
+        fx_rec(o->record)->direction |= 0x0008;
+        fx_rec(o->record)->flags16 |= 0x0080;
     }
     c->object = obj_ref(o);
     c->place[0] = 0x0000;
@@ -1690,7 +1690,7 @@ static void director_mode(Object *o, uint16_t mode)
 /* the entry of the course's camera table the parent's record is on, n on */
 static uint16_t director_entry(const Object *o, unsigned n)
 {
-    uint16_t e = rec_get(obj_at(o->parent)->record, FXREC_SEGMENT);
+    uint16_t e = fx_rec(obj_at(o->parent)->record)->segment;
 
     while (n--)
         e = TrackTableEntryNext(e);

@@ -73,7 +73,7 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
                         fx_stw(FX_TEXT_Y, 0x0068);
                         fx_stw(FX_TEXT_BANK, 1);
                         fx_romb(1);
-                        car_message_index = fx_ldw((uint16_t)(prev_text_arg + 0x0096));
+                        car_message_index = fx_rec(prev_text_arg)->car_number;
                         fx_r14(0xD1CB);
                         message_table_addr = (uint16_t)((uint16_t)(car_message_index + car_message_index) - 0x2E35);
                         fx_r14(message_table_addr);

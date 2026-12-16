@@ -4,6 +4,7 @@
 #ifndef STUNTRACEFX_FX_H
 #define STUNTRACEFX_FX_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "fx/fx_rt.h"
 #include "fx/math/fx_math.h"
@@ -20,8 +21,12 @@ _Noreturn void fx_bad_dispatch(uint16_t at);
 
 /* the port's renderer calls (render/fx_ops.c, fxhooks.txt) */
 
-#define FX_PARTICLE_LIFE 0x000A         /* a particle slot's +$0A: its life's offset (render/frame.c) */
-#define FXCAR_44 0x0044
+/* An effect particle's slot: twenty 14-byte slots at $273E (FxEffectsAdd), byte 0 its life (0 a free slot), byte 1
+   its flags, byte 2 its frame; bytes 3-5 the signed steps it moves by each update, words +6-$A its place, +$C its key. */
+#define FX_PARTICLE_DY 0x0004
+#define FX_PARTICLE_X 0x0006
+#define FX_PARTICLE_Y 0x0008
+#define FX_PARTICLE_Z 0x000A
 /* A car's analogue steer value (Modern controls; input/controls.c), written each step by the game
    (object/gsu_record.c CarControlsToRecord), read by FxSteerFromInput. 0: none, the car steers by
    the bits of +$42 as ever (the Original, the rivals, a demo, the bonus truck). Else FX_ANALOG_ON
@@ -29,58 +34,12 @@ _Noreturn void fx_bad_dispatch(uint16_t at);
    side Left (+$42 bit 0) steers to. FX_ANALOG_KNEE is the half of ONE where the Original's Left
    and Right turn ends and its L and R's begins. Not read while the computer drives the car
    (+$64 bit 3: after its finish, left idle on the split screen, a demo), whose turns are the
-   bits FxDriveDecide sets. The word was free: no code of either side names
-   +$68 of a car's record, which FxPoolTake clears whole. */
-#define FXCAR_ANALOG_STEER 0x0068
+   bits FxDriveDecide sets. The word (FxRecord's analog_steer) was free: no code of either side
+   names +$68 of a car's record, which FxPoolTake clears whole. */
 #define FX_ANALOG_ON 0x8000
 #define FX_ANALOG_MIDDLE 0x4000
 #define FX_ANALOG_ONE 0x3FFF
 #define FX_ANALOG_KNEE 0x2000
-#define FXCAR_64 0x0064
-#define FXCAR_8C 0x008C
-#define FXCAR_ENTRY 0x006E
-#define FXCAR_IMPACT 0x0062
-#define FXCAR_PARTS 0x003E
-#define FXCAR_SCRIPT 0x0066
-#define FXCAR_STEER_BIAS 0x003A
-#define FXCAR_STUCK 0x007E
-#define FXCON_OTHER 0x000C
-#define FXHIT_VELOCITY 0x0004
-#define FXHIT_X 0x0008
-#define FXPART_3C 0x003C
-#define FXPART_50 0x0050
-#define FXPART_NEXT 0x0034
-#define FXPART_WORLD 0x0036
-#define FXREC_ALIGN 0x006C
-#define FXREC_ALL_NEXT 0x0004
-#define FXREC_ALL_PREV 0x0006
-#define FXREC_COUNTED 0x0086
-#define FXREC_DIRECTION 0x0070
-#define FXREC_FLAGS10 0x0010           /* a contact's flags (FxContact) */
-#define FXREC_FLAGS16 0x0016
-#define FXREC_FLAGS1C 0x001C
-#define FXREC_FLAGS40 0x0040
-#define FXREC_HALF_X 0x001E
-#define FXREC_LAPS 0x007A
-#define FXREC_LINK_422 0x0026
-#define FXREC_LIST 0x0018
-#define FXREC_MASS 0x002A
-#define FXREC_MODE 0x001A
-#define FXREC_NEXT 0x000E              /* a contact's next (FxContact) */
-#define FXREC_NEXT_CAR 0x0074
-#define FXREC_POOL 0x0008
-#define FXREC_RANK 0x0088
-#define FXREC_SCALED_X 0x002E
-#define FXREC_SEGMENT 0x0058
-#define FXREC_SIDES 0x0042
-#define FXREC_SPEED 0x004A
-#define FXREC_SPREAD 0x007C
-#define FXREC_TO_GO 0x0084
-#define FXREC_VELOCITY 0x002E
-#define FXREC_Y 0x0020
-#define FXREC_Y_HELD 0x0060
-/* The record fields both sides read, settled between the objects and the
-   chip's code (2026-11-09). An object's record: */
 /* What a record's handler (+$0A) runs: the record pool's FxHandler (stage 5's
    design). The words a record keeps for them are written once, in
    data/fx_handlers. */
@@ -95,42 +54,6 @@ typedef enum {
     FX_HANDLER_UNKNOWN                  /* a word none of these has */
 } FxHandler;
 
-#define FXREC_HANDLER 0x000A            /* the Super FX handler it runs each step (an FxHandler's word) */
-#define FXREC_TOUCH_X 0x000C            /* half its touch box along x, y, z: two records touch when each axis's distance is */
-#define FXREC_TOUCH_Y 0x000E            /* within the sum of theirs (a contact's +$0C-$10 are FXCON_OTHER, FXREC_NEXT, */
-#define FXREC_TOUCH_Z 0x0010            /* FXREC_FLAGS10) */
-#define FXREC_FRAME 0x0012              /* the frame shown */
-#define FXREC_OBJECT_SCRIPT 0x0014      /* the object's script word */
-#define FXREC_POS_X 0x001E              /* its place (+$1E is also FXREC_HALF_X, +$20 FXREC_Y in the chip code) */
-#define FXREC_POS_Y 0x0020
-#define FXREC_POS_Z 0x0022
-#define FXREC_HEADING 0x0024            /* its angles: the high byte the object's heading, pitch, roll */
-#define FXREC_PITCH 0x0026
-#define FXREC_ROLL 0x0028
-#define FXREC_CONTACT_FLAGS 0x002C
-#define FXREC_VEL_X 0x002E              /* its velocity (+$2E is also FXREC_VELOCITY, FXREC_SCALED_X) */
-#define FXREC_VEL_Y 0x0030
-#define FXREC_VEL_Z 0x0032
-#define FXREC_HEADING_RATE 0x0034       /* its turn rates */
-#define FXREC_PITCH_RATE 0x0036
-#define FXREC_ROLL_RATE 0x0038
-#define FXREC_FLAGS64 0x0064            /* also FXCAR_64 */
-#define FXREC_BOOST 0x006A              /* a car's boost: $180 full, raised by the raise balls and hits */
-#define FXREC_DAMAGE 0x0082             /* a car's damage: lowered by repairs, $200 wrecked */
-#define FXREC_FLAGS8A 0x008A            /* started from the course's flags ($26F2); bonus gates set bit 0 */
-/* a car's */
-#define FXCAR_SLIDE 0x0056              /* the slide total (a word) */
-#define FXCAR_JUMP_TIMER 0x005E         /* $20 when it jumps, counted down; no jump while set */
-#define FXCAR_PARTNER 0x008E            /* the car it tows or is towed by */
-#define FXCAR_FLAGS40_KEPT 0x0090       /* the copy of +$40 its pose keeps */
-#define FXCAR_PART_CONTACTS 0x0092      /* its parts' contact flags (+$2C) gathered */
-#define FXCAR_PUSH_TOTAL 0x0094         /* the push amounts its hits added */
-/* a part's */
-#define FXPART_CHILD 0x0012             /* its child's entry, an offset into bank $09's object data */
-#define FXPART_FLAGS 0x0046             /* bit 9 no child; bits 0 and 4 it can break off; bit 5 */
-#define FXPART_OFFSET_X 0x004A          /* its offset from its record's place (its child is drawn there) */
-#define FXPART_OFFSET_Y 0x004C
-#define FXPART_OFFSET_Z 0x004E
 
 #define FX_ATAN_TABLE 0x9E40
 #define FX_CARS 0x262E
@@ -336,130 +259,138 @@ typedef enum {
 #define ROT_SIN_TABLE 0x96FE
 
 /*
- * The Super FX's state as named fields (plan, stage 5, "The Super FX state"): the records, the record pool's
- * bookkeeping, and the words that outlive a job or that the S-CPU side reads, in one block. No field is at an SNES
- * address and none holds a register's byte. The +$xx and $xxxx in the comments name the original's place, for the
- * reader and for fx_check's writer, which lays the state back out as the original's RAM; the game never uses them.
- * One field per meaning: where the original reused a record offset for another kind's meaning (a part's +$34 next
- * part, a car's +$34 heading rate), each meaning has its own field. The files move onto these as they convert.
+ * The Super FX's records and contacts as typed structs (PLAN.md, stage 5, "The Super FX state", step 1). A record is a
+ * block the record pool (fx/object/fx_pool.c, the original's first-fit allocator over the pools at $1098 and $1D70)
+ * gives out; a contact is the $12-byte block of another record a record touches, on its contact list. Both are still
+ * laid over the pool's bytes, so a record is reached by its handle, the place of its block (fx_rec, fx_contact), and
+ * the links between records are handles; the fields are the original's words at their offsets (+$xx in the
+ * comments), little-endian as every target is. Where kinds use an offset for different things (a part's +$34 is its
+ * next part, a car's its heading rate), each meaning has its own name in a union. What is left (stage 5's step 1):
+ * the records out of the pool's bytes, into a fixed array, the links as pointers, once no code reaches a field by
+ * an address it computed (the field pointers the generated code keeps, the records pushed on the chip's stack).
+ *
+ * Kinds, from the record makers: a car ($98 bytes, the first pool), a car's part ($52), a falling part, a falling
+ * object, a trigger or a camera follower ($34, modes $0424, $0426, $042D, $042E), a still ($2A, the second pool, mode
+ * $0422, on the still list). A shorter record has only the fields up to its size.
  */
-typedef struct FxRecord FxRecord;
-typedef struct FxContact FxContact;
-
-/* the record maker's mode (+$1A): still, falling, falling part, trigger, camera follower */
-typedef enum { FX_MODE_NONE, FX_MODE_STILL, FX_MODE_FALLING, FX_MODE_FALLING_PART, FX_MODE_TRIGGER, FX_MODE_CAMERA } FxMode;
-/* what made it, which fixes its size: a car ($98 bytes in the original), a car's part ($52), an object ($34), a still
-   ($2A, in the second pool) */
-typedef enum { FX_KIND_CAR, FX_KIND_PART, FX_KIND_OBJECT, FX_KIND_STILL } FxKind;
-
-struct FxRecord {
-    /* the pool's: the allocator's bookkeeping and the check writer's, nothing else */
-    uint8_t in_use, pool;                       /* +$08: the pool it came from (0 first, 1 second) */
-    uint16_t block_place, block_size;           /* where its block is in its pool, and how big */
-    FxKind kind;
-    /* every record */
-    FxRecord *next, *prev;                      /* +$04, +$06: the list of all records */
-    FxHandler handler;                          /* +$0A */
+typedef struct __attribute__((may_alias)) FxRecord {
+    uint16_t pool_link;                         /* +$00: the next free block while the block is free */
+    uint16_t pool_size;                         /* +$02: the block's size, negative while in use */
+    uint16_t all_next, all_prev;                /* +$04, +$06: the list of all records (head $2332) */
+    uint16_t pool;                              /* +$08: the pool it came from ($1098 or $1D70) */
+    uint16_t handler;                           /* +$0A: the handler it runs each step (an FxHandler's word) */
     uint16_t touch_x, touch_y, touch_z;         /* +$0C-$10: half its touch box along x, y and z */
-    FxContact *contacts;                        /* +$18: the records it touches */
-    uint16_t frame, script;                     /* +$12, +$14 */
-    uint16_t flags16, flags1c;                  /* +$16, +$1C */
-    FxMode mode;                                /* +$1A */
-    int16_t pos_x, pos_y, pos_z;                /* +$1E-$22: the place (half units) */
-    uint16_t heading, pitch, roll;              /* +$24, +$26, +$28 */
+    union {
+        uint16_t frame;                         /* +$12: the frame shown */
+        uint16_t child;                         /* +$12 of a part: its child's entry in bank $09's object data */
+    };
+    uint16_t script;                            /* +$14: the object's script word */
+    uint16_t flags16;                           /* +$16 */
+    uint16_t contacts;                          /* +$18: its contact list (FxContact) */
+    uint16_t mode;                              /* +$1A: the record maker's mode ($0422-$042E) */
+    uint16_t flags1c;                           /* +$1C */
+    uint16_t pos_x, pos_y, pos_z;               /* +$1E-$22: its place */
+    uint16_t heading;                           /* +$24: its angles, the high byte the object's */
+    union {
+        uint16_t pitch;                         /* +$26 */
+        uint16_t still_next;                    /* +$26 of a still: the next on the still list (head $2398) */
+    };
+    uint16_t roll;                              /* +$28 */
     uint16_t mass;                              /* +$2A */
     uint16_t contact_flags;                     /* +$2C */
-    int16_t vel_x, vel_y, vel_z;                /* +$2E-$32 */
-    int16_t heading_rate, pitch_rate, roll_rate;/* +$34-$38 */
-    FxRecord *still_next;                       /* +$26 of a still: the next on the still list */
-    /* a car's */
-    int16_t steer_bias;                         /* +$3A */
-    FxRecord *parts;                            /* +$3E: its first part */
-    uint16_t flags40, sides, flags44;           /* +$40, +$42, +$44 */
-    uint16_t speed;                             /* +$4A */
-    uint16_t slide;                             /* +$56 */
-    uint16_t segment;                           /* +$58 */
-    uint16_t jump_timer;                        /* +$5E */
-    uint16_t y_held, impact, flags64;           /* +$60, +$62, +$64 */
+    uint16_t vel_x, vel_y, vel_z;               /* +$2E-$32: its velocity */
+    union {
+        uint16_t heading_rate;                  /* +$34: its turn rates */
+        uint16_t part_next;                     /* +$34 of a part: the car's next part */
+    };
+    union {
+        uint16_t pitch_rate;                    /* +$36 */
+        uint16_t part_world_x;                  /* +$36-$3A of a part: its velocity in the world's axes */
+    };
+    union {
+        uint16_t roll_rate;                     /* +$38 */
+        uint16_t part_world_y;
+    };
+    /* a car's, and a part's where said */
+    union {
+        uint16_t steer_bias;                    /* +$3A */
+        uint16_t part_world_z;
+    };
+    uint16_t part3c;                            /* +$3C */
+    uint16_t parts;                             /* +$3E: its first part */
+    uint16_t flags40;                           /* +$40 */
+    uint16_t sides;                             /* +$42 */
+    uint16_t flags44;                           /* +$44 */
+    uint16_t part_flags;                        /* +$46: bit 9 no child; bits 0 and 4 it can break off */
+    uint16_t drag;                              /* +$48: the class's wheel drag ($265E) */
+    union {
+        uint16_t speed;                         /* +$4A */
+        uint16_t part_offset_x;                 /* +$4A of a part: its offset from its record's place */
+    };
+    uint16_t part_offset_y, part_offset_z;      /* +$4C, +$4E */
+    uint16_t part50;                            /* +$50 */
+    uint16_t part50_mean;                       /* +$52: +$50 followed by halves */
+    uint16_t timer54;                           /* +$54 */
+    uint16_t slide;                             /* +$56: the slide total */
+    uint16_t segment;                           /* +$58: the course segment it is on */
+    uint16_t push_offset_y, push_offset_z;      /* +$5A, +$5C: where a push meets it */
+    uint16_t jump_timer;                        /* +$5E: $20 when it jumps, counted down; no jump while set */
+    uint16_t y_held;                            /* +$60 */
+    uint16_t impact;                            /* +$62 */
+    uint16_t flags64;                           /* +$64: bit 3 the computer drives it */
     uint16_t car_script;                        /* +$66 */
-    uint16_t boost, align, entry, direction;    /* +$6A, +$6C, +$6E, +$70 */
-    FxRecord *next_car;                         /* +$74 */
-    uint16_t laps, spread, stuck;               /* +$7A, +$7C, +$7E */
-    uint16_t damage, to_go, counted, rank;      /* +$82, +$84, +$86, +$88 */
-    uint16_t flags8a, flags8c;                  /* +$8A, +$8C */
-    FxRecord *partner;                          /* +$8E */
-    uint16_t flags40_kept, part_contacts;       /* +$90, +$92 */
-    uint16_t push_total;                        /* +$94 */
-    /* a part's */
-    FxRecord *child;                            /* +$12 of a part */
-    FxRecord *part_next;                        /* +$34 of a part */
-    uint16_t part_world;                        /* +$36 */
-    int16_t part3c, part_offset_x, part_offset_y, part_offset_z; /* +$3C, +$4A-$4E */
-    uint16_t part_flags, part50;                /* +$46, +$50 */
-};
+    uint16_t analog_steer;                      /* +$68: the Modern controls' steer (FX_ANALOG_ON) */
+    uint16_t boost;                             /* +$6A: $180 full */
+    uint16_t align;                             /* +$6C: how closely its velocity points along it */
+    uint16_t entry;                             /* +$6E */
+    uint16_t direction;                         /* +$70 */
+    uint16_t catch_up;                          /* +$72: counted up while it is put back on the course */
+    uint16_t next_car;                          /* +$74 */
+    uint16_t flip_timer;                        /* +$76: $28 when it turns over */
+    uint16_t thrust;                            /* +$78: the class's thrust ($265A) */
+    uint16_t laps;                              /* +$7A */
+    uint16_t spread;                            /* +$7C */
+    uint16_t stuck;                             /* +$7E */
+    uint16_t unused_80;                         /* +$80 */
+    uint16_t damage;                            /* +$82: lowered by repairs, $200 wrecked */
+    uint16_t to_go;                             /* +$84 */
+    uint16_t counted;                           /* +$86 */
+    uint16_t rank;                              /* +$88 */
+    uint16_t flags8a;                           /* +$8A: started from the course's flags ($26F2); bonus gates set bit 0 */
+    uint16_t distance;                          /* +$8C: its distance to the car it is measured against */
+    uint16_t partner;                           /* +$8E: the car it tows or is towed by */
+    uint16_t flags40_kept;                      /* +$90: the copy of +$40 its pose keeps */
+    uint16_t part_contacts;                     /* +$92: its parts' contact flags (+$2C) gathered */
+    uint16_t push_total;                        /* +$94: the push amounts its hits added */
+    uint16_t car_number;                        /* +$96 */
+} FxRecord;
 
-/* A contact: another record a record touches, on the record's contact list, with that record's velocity and place as
-   it was noted. A $12-byte block in the first pool, between the records (FxContactNote makes it, FxListSweep frees it
-   when the bit 0 of its flags has not been set again). */
-struct FxContact {
-    uint8_t in_use;
-    uint16_t block_place, block_size;           /* where its block is in the first pool, and how big */
-    FxRecord *other;                            /* +$0C */
-    FxContact *next;                            /* +$0E */
+/* A contact: another record a record touches, on the record's contact list (+$18), with that record's velocity and
+   place as they were noted. FxContactNote makes it in the first pool; FxListSweep frees it once bit 0 of its flags
+   is not set again. */
+typedef struct __attribute__((may_alias)) FxContact {
+    uint16_t pool_link, pool_size;              /* +$00, +$02: as a record's */
+    uint16_t other_vel_x, other_vel_z;          /* +$04, +$06: the other's velocity x and z */
+    uint16_t other_pos_x, other_pos_z;          /* +$08, +$0A: the other's place x and z */
+    uint16_t other;                             /* +$0C: the record touched */
+    uint16_t next;                              /* +$0E */
     uint16_t flags;                             /* +$10: bit 0 still touching (the sweep keeps it while set) */
-    int16_t other_vel_x, other_vel_z;           /* +$04, +$06: the other's velocity x and z */
-    int16_t other_pos_x, other_pos_z;           /* +$08, +$0A: the other's place x and z */
-};
-#define FX_CONTACTS_MAX 182                     /* the first pool's $CD8 bytes in $12-byte blocks */
+} FxContact;
 
-/* The original's memory manager: first fit over two pools of bytes, a larger block split, neighbours merged; a record
-   is not made when no block fits, which is game behaviour. Places and sizes are its own bookkeeping. */
-#define FX_RECORDS_MAX 98                       /* at most 63 of the smallest first-pool records ($34) and 35 stills ($2A) */
-#define FX_POOL_BLOCKS_MAX 822                  /* the first pool's $CD8 bytes in blocks of at least 4 (the second's $5BE fewer) */
-typedef struct { uint16_t place, size; uint8_t used; } FxBlock;
-typedef struct {
-    FxBlock blocks[2][FX_POOL_BLOCKS_MAX];      /* each pool's blocks in place order */
-    uint16_t nblocks[2];
-} FxPool;
+_Static_assert(offsetof(FxRecord, child) == 0x12 && offsetof(FxRecord, pos_x) == 0x1E && offsetof(FxRecord, still_next) == 0x26
+               && offsetof(FxRecord, part_world_z) == 0x3A && offsetof(FxRecord, part_offset_x) == 0x4A
+               && offsetof(FxRecord, analog_steer) == 0x68 && offsetof(FxRecord, car_number) == 0x96, "FxRecord's offsets");
+_Static_assert(offsetof(FxContact, other) == 0x0C && offsetof(FxContact, flags) == 0x10, "FxContact's offsets");
 
-/* The words the S-CPU side gives the renderer each frame (race's): the view and the frame's switches. A job's own
-   inputs and results (the vector, the angles, the length) are its arguments and its result, not fields. */
-typedef struct {
-    uint16_t view_centre_x, view_centre_y;      /* $0034, $0036 */
-    uint16_t view_left, view_right, view_top, view_bottom; /* $0038-$003E */
-    uint16_t view_scale_a, view_scale_b;        /* $0092, $0094 */
-    uint16_t view_pos[3];                       /* $00D8-$00DC */
-    uint16_t view_angles[3];                    /* $00DE-$00E2 */
-    uint16_t camera_flags;                      /* $2736 */
-    uint16_t effects_seed;                      /* $01D0: the renderer's effects random seed */
-    uint16_t not_menu;                          /* $108C: 0 for the course menu's view, else the players' */
-    uint16_t text_notice;                       /* $2732: 0 none, else draw the text */
-    uint16_t step_frames;                       /* $108E: the frames of the last step */
-    uint16_t shade_base;                        /* $004E: the faces' colour tables' base */
-    uint16_t course_models;                     /* $0050: the course's model table */
-} FxFrameInputs;
-
-/* The words that outlive a job or that the S-CPU side reads (the measured split, fx-ram-split-measured.tsv in the
-   notes folder); groups are added as the files convert. */
-typedef struct {
-    FxFrameInputs frame;
-    FxRecord *records;                          /* $2332: the first of all records */
-    FxRecord *stills;                           /* $2398 */
-    uint16_t still_count;                       /* $2482 */
-    FxRecord *player1, *player2, *view;         /* $2476, $2478, $247A */
-    uint16_t timer_up, timer_down;              /* $2470, $2472 */
-    uint16_t physics_busy;                      /* $246E */
-} FxShared;
-
-/* One block: fx_tween and fx_far copy it whole and put it back, so the records are a fixed array, never allocated,
-   and a record pointer stays valid across the copy. */
-typedef struct {
-    FxShared shared;
-    FxRecord record[FX_RECORDS_MAX];
-    FxContact contact[FX_CONTACTS_MAX];
-    FxPool pool;
-} FxStateBlock;
-extern FxStateBlock fx_state;
+#ifdef FX_CHECK_RECORDS
+void fx_check_record(uint16_t h, const char *file, int line);
+#define fx_rec(h) (fx_check_record((h), __FILE__, __LINE__), (FxRecord *)(void *)&fx_ram[(uint16_t)(h)])
+#define fx_contact(h) (fx_check_record((h), __FILE__, __LINE__), (FxContact *)(void *)&fx_ram[(uint16_t)(h)])
+#else
+/* the record or contact whose handle is h */
+static inline FxRecord *fx_rec(uint16_t h) { return (FxRecord *)(void *)&fx_ram[h]; }
+static inline FxContact *fx_contact(uint16_t h) { return (FxContact *)(void *)&fx_ram[h]; }
+#endif
 
 typedef struct { uint16_t touch_pos_result; uint16_t record_z_out; uint16_t last_contact_ptr_out; uint16_t last_contact_flags_out; } FxAllTouchesResult;
 typedef struct { uint16_t angle; uint16_t xor_negative; uint16_t swap_marker_out; } FxAngleOfResult;

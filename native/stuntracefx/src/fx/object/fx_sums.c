@@ -452,20 +452,20 @@ FxSumsApplyResult FxSumsApply(uint16_t record)
     world_sum_z = fx_ldw(0x2344);
     if (((world_sum | world_sum_y_2) | world_sum_z) == 0) {
     } else {
-        half_x = fx_ldw((uint16_t)(FXREC_HALF_X + record));
-        fx_stw((uint16_t)(FXREC_HALF_X + record), (uint16_t)(fx_div2(world_sum) + half_x));
-        y = fx_ldw((uint16_t)(record + FXREC_Y));
-        fx_stw((uint16_t)(record + FXREC_Y), (uint16_t)(fx_div2(world_sum_y_2) + y));
-        record_z = fx_ldw((uint16_t)(record + 0x0022));
-        fx_stw((uint16_t)(record + 0x0022), (uint16_t)(fx_div2(world_sum_z) + record_z));
-        scaled_x = fx_ldw((uint16_t)(FXREC_SCALED_X + record));
-        fx_stw((uint16_t)(FXREC_SCALED_X + record), (uint16_t)((uint16_t)(world_sum + world_sum) + scaled_x));
-        record_speed_y = fx_ldw((uint16_t)(record + 0x0030));
+        half_x = fx_rec(record)->pos_x;
+        fx_rec(record)->pos_x = (uint16_t)(fx_div2(world_sum) + half_x);
+        y = fx_rec(record)->pos_y;
+        fx_rec(record)->pos_y = (uint16_t)(fx_div2(world_sum_y_2) + y);
+        record_z = fx_rec(record)->pos_z;
+        fx_rec(record)->pos_z = (uint16_t)(fx_div2(world_sum_z) + record_z);
+        scaled_x = fx_rec(record)->vel_x;
+        fx_rec(record)->vel_x = (uint16_t)((uint16_t)(world_sum + world_sum) + scaled_x);
+        record_speed_y = fx_rec(record)->vel_y;
         sum_y_x2 = (uint16_t)(world_sum_y_2 + world_sum_y_2);
         sum_y_x4 = (uint16_t)(sum_y_x2 + sum_y_x2);
-        fx_stw((uint16_t)(record + 0x0030), (uint16_t)((uint16_t)(sum_y_x4 + sum_y_x4) + record_speed_y));
-        record_speed_z = fx_ldw((uint16_t)(record + 0x0032));
-        fx_stw((uint16_t)(record + 0x0032), (uint16_t)((uint16_t)(world_sum_z + world_sum_z) + record_speed_z));
+        fx_rec(record)->vel_y = (uint16_t)((uint16_t)(sum_y_x4 + sum_y_x4) + record_speed_y);
+        record_speed_z = fx_rec(record)->vel_z;
+        fx_rec(record)->vel_z = (uint16_t)((uint16_t)(world_sum_z + world_sum_z) + record_speed_z);
     }
     return (FxSumsApplyResult){world_sum, world_sum_y_2};
 }

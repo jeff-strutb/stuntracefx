@@ -15,7 +15,6 @@
 
 #include "fx/fx.h"
 
-FxStateBlock fx_state;
 
 /*
  * @routine 04:893A FxPoolTake
@@ -159,16 +158,16 @@ uint16_t FxPoolTake(uint16_t pool_chain, uint16_t bytes, uint16_t *stack)
                 }
             }
         }
-        fx_stw((uint16_t)(FXREC_POOL + record_ptr), pool);
+        fx_rec(record_ptr)->pool = pool;
         records = fx_ldw(FX_RECORDS);
-        fx_stw((uint16_t)(FXREC_ALL_NEXT + record_ptr), records);
+        fx_rec(record_ptr)->all_next = records;
         fx_stw(FX_RECORDS, record_ptr);
         if (records == 0) {
         } else {
-            fx_stw((uint16_t)(FXREC_ALL_PREV + records), record_ptr);
+            fx_rec(records)->all_prev = record_ptr;
         }
-        flags1c = fx_ldw((uint16_t)(FXREC_FLAGS1C + record_ptr));
-        fx_stw((uint16_t)(FXREC_FLAGS1C + record_ptr), (4 | flags1c));
+        flags1c = fx_rec(record_ptr)->flags1c;
+        fx_rec(record_ptr)->flags1c = (4 | flags1c);
     }
     return record_ptr;
 }
@@ -330,23 +329,23 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
     uint16_t block_size_addr;
     uint16_t block_size_word;
 
-    list = fx_ldw((uint16_t)(FXREC_LIST + record_holding));
+    list = fx_rec(record_holding)->contacts;
     rec_ptr = list;
     if (list == 0) {
     } else {
         kept_rec = 0;
         for (;;) {
-            flags10 = fx_ldw((uint16_t)(FXREC_FLAGS10 + rec_ptr));
+            flags10 = fx_contact(rec_ptr)->flags;
             keep_bit_copy = (flags10 & 1);
             prior_keep_bit = keep_bit_copy;
             if (keep_bit_copy == 0) {
-                next = fx_ldw((uint16_t)(FXREC_NEXT + rec_ptr));
+                next = fx_contact(rec_ptr)->next;
                 kept_rec_copy = kept_rec;
                 kept_rec = kept_rec_copy;
                 if (kept_rec_copy != 0) {
-                    fx_stw((uint16_t)(FXREC_NEXT + kept_rec), next);
+                    fx_contact(kept_rec)->next = next;
                 } else {
-                    fx_stw((uint16_t)(FXREC_LIST + record_holding), next);
+                    fx_rec(record_holding)->contacts = next;
                 }
                 fx_push(stack, next);
                 block_size_addr = (uint16_t)(rec_ptr + 2);
@@ -367,9 +366,9 @@ FxListSweepResult FxListSweep(uint16_t record_holding, uint16_t prior_next_rec, 
                 prior_next_rec = fx_pull(stack);
                 next_2 = prior_next_rec;
             } else {
-                fx_stw((uint16_t)(FXREC_FLAGS10 + rec_ptr), (uint16_t)(flags10 & ~1));
+                fx_contact(rec_ptr)->flags = (uint16_t)(flags10 & ~1);
                 kept_rec = rec_ptr;
-                next_2 = fx_ldw((uint16_t)(FXREC_NEXT + rec_ptr));
+                next_2 = fx_contact(rec_ptr)->next;
             }
             next_rec = next_2;
             rec_ptr = next_rec;
@@ -405,9 +404,9 @@ void FxRecordNew426(void)
     fx_stw(GSU_RECORD_ARG, record);
     if (record == 0) {
     } else {
-        fx_stw((uint16_t)(record + FXREC_MASS), 0x0040);
-        fx_stw((uint16_t)(record + FXREC_FLAGS16), 8);
-        fx_stw((uint16_t)(record + FXREC_MODE), 0x0426);
+        fx_rec(record)->mass = 0x0040;
+        fx_rec(record)->flags16 = 8;
+        fx_rec(record)->mode = 0x0426;
     }
     return;
 }
@@ -445,12 +444,12 @@ void FxRecordNew422(void)
         list_422 = fx_ldw(FX_LIST_422);
         if (list_422 == 0) {
         } else {
-            fx_stw((uint16_t)(FXREC_LINK_422 + list_422), record);
+            fx_rec(list_422)->still_next = record;
         }
         fx_stw(FX_LIST_422, record);
-        flags16 = fx_ldw((uint16_t)(FXREC_FLAGS16 + record));
-        fx_stw((uint16_t)(FXREC_FLAGS16 + record), (0x0181 | flags16));
-        fx_stw((uint16_t)(record + FXREC_MODE), 0x0422);
+        flags16 = fx_rec(record)->flags16;
+        fx_rec(record)->flags16 = (0x0181 | flags16);
+        fx_rec(record)->mode = 0x0422;
     }
     return;
 }
@@ -475,9 +474,9 @@ void FxRecordNew424(void)
     fx_stw(GSU_RECORD_ARG, record);
     if (record == 0) {
     } else {
-        fx_stw((uint16_t)(record + FXREC_MASS), 0x0040);
-        fx_stw((uint16_t)(record + FXREC_FLAGS16), 8);
-        fx_stw((uint16_t)(record + FXREC_MODE), 0x0424);
+        fx_rec(record)->mass = 0x0040;
+        fx_rec(record)->flags16 = 8;
+        fx_rec(record)->mode = 0x0424;
     }
     return;
 }
@@ -502,9 +501,9 @@ void FxRecordNew426B(void)
     fx_stw(GSU_RECORD_ARG, record);
     if (record == 0) {
     } else {
-        fx_stw((uint16_t)(record + FXREC_MASS), 0x0040);
-        fx_stw((uint16_t)(record + FXREC_FLAGS16), 0x0020);
-        fx_stw((uint16_t)(record + FXREC_MODE), 0x0426);
+        fx_rec(record)->mass = 0x0040;
+        fx_rec(record)->flags16 = 0x0020;
+        fx_rec(record)->mode = 0x0426;
     }
     return;
 }
@@ -532,8 +531,8 @@ void FxRecordNewCamera(void)
     fx_stw(GSU_RECORD_ARG, record);
     if (record == 0) {
     } else {
-        fx_stw((uint16_t)(record + FXREC_FLAGS16), 0x0020);
-        fx_stw((uint16_t)(record + FXREC_MODE), 0x042E);
+        fx_rec(record)->flags16 = 0x0020;
+        fx_rec(record)->mode = 0x042E;
     }
     return;
 }
@@ -558,9 +557,9 @@ void FxRecordNew42D(void)
     fx_stw(GSU_RECORD_ARG, record);
     if (record == 0) {
     } else {
-        fx_stw((uint16_t)(record + FXREC_MASS), 0);
-        fx_stw((uint16_t)(record + FXREC_FLAGS16), 0x0020);
-        fx_stw((uint16_t)(record + FXREC_MODE), 0x042D);
+        fx_rec(record)->mass = 0;
+        fx_rec(record)->flags16 = 0x0020;
+        fx_rec(record)->mode = 0x042D;
     }
     return;
 }
@@ -599,7 +598,7 @@ FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t
     uint16_t block_size_word;
 
     fx_spill(stack);
-    list = fx_ldw((uint16_t)(object + FXREC_LIST));
+    list = fx_rec(object)->contacts;
     if (list == 0) {
     } else {
         fx_spill(stack);
@@ -607,23 +606,23 @@ FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t
         { FxListSweepResult r_ = FxListSweep(object, in_scratch_7, in_scratch_9, stack); in_scratch_7 = r_.last_next_rec; in_scratch_9 = r_.last_size_addr; };
         fx_unspill(stack);
     }
-    flags16 = fx_ldw((uint16_t)(object + FXREC_FLAGS16));
+    flags16 = fx_rec(object)->flags16;
     if ((flags16 & 2) == 0) {
     } else {
         { FxObjectFreeChildrenResult r_ = FxObjectFreeChildren(object, in_scratch_7, in_scratch_9, stack); in_scratch_4 = r_.last_child_ptr; in_scratch_7 = r_.last_swept_record_out; in_scratch_9 = r_.last_swept_value_out; };
     }
-    all_prev = fx_ldw((uint16_t)(object + FXREC_ALL_PREV));
-    all_next = fx_ldw((uint16_t)(object + FXREC_ALL_NEXT));
+    all_prev = fx_rec(object)->all_prev;
+    all_next = fx_rec(object)->all_next;
     if (all_prev == 0) {
         fx_stw(FX_RECORDS, all_next);
     } else {
-        fx_stw((uint16_t)(all_prev + FXREC_ALL_NEXT), all_next);
+        fx_rec(all_prev)->all_next = all_next;
     }
     if (all_next == 0) {
     } else {
-        fx_stw((uint16_t)(all_next + FXREC_ALL_PREV), all_prev);
+        fx_rec(all_next)->all_prev = all_prev;
     }
-    pool = fx_ldw((uint16_t)(object + FXREC_POOL));
+    pool = fx_rec(object)->pool;
     size_word_ptr = (uint16_t)(object + 2);
     block_size = fx_ldw(size_word_ptr);
     if (!(block_size & 0x8000)) {
@@ -636,7 +635,7 @@ FxObjectFreeResult FxObjectFree(uint16_t object, uint16_t in_scratch_4, uint16_t
     } else {
     }
     block_ptr = (uint16_t)(size_word_ptr - 2);
-    pool_2 = fx_ldw((uint16_t)(block_ptr + FXREC_POOL));
+    pool_2 = fx_rec(block_ptr)->pool;
     block_size_ptr = (uint16_t)(block_ptr + 2);
     block_size_word = fx_ldw(block_size_ptr);
     if (!(block_size_word & 0x8000)) {
@@ -670,13 +669,13 @@ FxObjectFreeChildrenResult FxObjectFreeChildren(uint16_t object, uint16_t last_s
 
     fx_spill(stack);
     fx_push(stack, object);
-    children_result = fx_ldw((uint16_t)(object + FXCAR_PARTS));
+    children_result = fx_rec(object)->parts;
     for (;;) {
         child_ptr = children_result;
         if (child_ptr == 0) {
             break;
         } else {
-            next_child_ptr = fx_ldw((uint16_t)(child_ptr + 0x0034));
+            next_child_ptr = fx_rec(child_ptr)->part_next;
             { FxObjectFreeResult r_ = FxObjectFree(child_ptr, next_child_ptr, last_swept_record, last_swept_value, stack); children_result = r_.children_result; last_swept_record = r_.sweep_result_7; last_swept_value = r_.sweep_result_9; };
             continue;
         }
@@ -686,3 +685,15 @@ FxObjectFreeChildrenResult FxObjectFreeChildren(uint16_t object, uint16_t last_s
     return (FxObjectFreeChildrenResult){child_ptr, last_swept_record, last_swept_value};
 }
 
+
+#ifdef FX_CHECK_RECORDS
+#include <stdio.h>
+#include <stdlib.h>
+void fx_check_record(uint16_t h, const char *file, int line)
+{
+    if ((h & 1) || h < FX_POOL_FIRST || h >= 0x232E) {
+        fprintf(stderr, "record %04X at %s:%d\n", h, file, line);
+        abort();
+    }
+}
+#endif
