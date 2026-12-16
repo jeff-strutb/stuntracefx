@@ -65,6 +65,12 @@ static inline void fx_r14(uint16_t v) { FX_CURSOR_SET(); fxs.romdr = fx_rom_read
 static inline uint8_t fx_getb(void) { FX_CURSOR_READ(); return fxs.romdr; }
 static inline uint16_t fx_getbs(void) { FX_CURSOR_READ(); return (uint16_t)(int16_t)(int8_t)fxs.romdr; }
 static inline uint16_t fx_getbh(uint16_t a) { FX_CURSOR_READ(); return (uint16_t)(fxs.romdr << 8 | (a & 0xFF)); }
+/* A word of the chip's bus (a ROM bank, or RAM in banks $70/$71) read straight, the cursor not moved */
+static inline uint16_t fx_rom_word_in(uint8_t bank, uint16_t a)
+{
+    return (uint16_t)(fx_rom_read(bank, a) | fx_rom_read(bank, (uint16_t)(a + 1)) << 8);
+}
+
 /* A read through the cursor by its address: the cursor set there and its byte taken, as the chip's R14 write and
    GETB (GETBS signed, GETBH into a word's high byte) */
 static inline uint8_t fx_rom_byte(uint16_t a) { fx_r14(a); return fx_getb(); }

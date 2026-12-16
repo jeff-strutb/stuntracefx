@@ -35,11 +35,8 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
     uint16_t text_x_max;
     uint16_t text_x_raw;
     uint16_t view_right;
-    uint16_t message_ptr;
     uint16_t notice_flags;
     uint16_t view_center_x;
-    uint16_t car_message_index;
-    uint16_t message_table_addr;
 
     fx_spill(stack);
     notice_flags = fx_work.replay_flags;
@@ -72,11 +69,8 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
                         fx_work.text_y = 0x0068;
                         fx_work.text_bank = 1;
                         fx_romb(1);
-                        car_message_index = fx_rec(prev_text_arg)->car_number;
-                        fx_r14(0xD1CB);
-                        message_table_addr = (uint16_t)((uint16_t)(car_message_index + car_message_index) - 0x2E35);
-                        message_ptr = fx_rom_word(message_table_addr);
-                        fx_work.text_notice = message_ptr;
+                        /* $01:D1CB: each car's message, by its number */
+                        fx_work.text_notice = fx_rom_word_in(1, (uint16_t)(0xD1CB + 2 * fx_rec(prev_text_arg)->car_number));
                         { FxTextDrawResult r_ = FxTextDraw(text_x_max, stack); end_x = r_.end_x; prev_text_arg = r_.end_y; };
                         fx_work.text_notice = 0;
                     } else {
@@ -136,281 +130,116 @@ void FxTextProgram(uint16_t text_ptr)
  * drawing left them; S and Z from R10; the last RAM address R10. R14 and
  * the ROM buffer move as on the Super FX.
  */
+/* a glyph from '0' up: its bitmap's place from bank 1 ($F52E small, $F4D2 big), drawn from bank $15; the row
+   given back is the glyph's top again */
+static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint16_t *right, uint16_t line_height, uint16_t palette)
+{
+    uint16_t at = (uint16_t)(fx_rom_word_in(1, (uint16_t)((small ? 0xF52E : 0xF4D2) + 2 * glyph)) - 0x8000);
+
+    fx_romb(1);
+    fx_romb(0x15);
+    if (small) {
+        FxDrawBitmap8x16Result r = FxDrawBitmap8x16(*y, x, palette, at);
+        *right = r.right_x;
+        *y = (uint16_t)(r.next_row_y - line_height);
+    } else {
+        FxDrawBitmap16x32Result r = FxDrawBitmap16x32(*y, x, palette, at);
+        *right = r.end_x;
+        *y = (uint16_t)(r.end_row_y - line_height);
+    }
+}
+
 FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
 {
-    uint16_t rom_at;
-    uint16_t text_x;
-    uint16_t start_x;
-    uint16_t end_row_y;
-    uint16_t text_bank;
-    uint16_t big_offset;
-    uint16_t next_row_y;
-    uint16_t script_ptr;
-    uint16_t small_font;
-    uint16_t coord_x_ptr;
-    uint16_t coord_y_ptr;
-    uint16_t glyph_index;
-    uint16_t line_height;
-    uint16_t palette_ptr;
-    uint16_t script_byte;
-    uint16_t script_char;
-    uint16_t space_width;
-    uint16_t bottom_row_y;
-    uint16_t char_advance;
-    uint16_t small_offset;
-    uint16_t big_offset_lo;
-    uint16_t big_bitmap_ptr;
-    uint16_t big_table_addr;
-    uint16_t font_size_byte;
-    uint16_t glyph_index_x2;
-    uint16_t palette_number;
-    int is_command_code;
-    uint16_t small_offset_lo;
-    uint16_t text_script_ptr;
-    uint16_t after_coords_ptr;
-    uint16_t bitmap_ptr_16x24;
-    uint16_t bitmap_ptr_64x16;
-    uint16_t small_bitmap_ptr;
-    uint16_t small_table_addr;
-    uint16_t bitmap_ptr_120x16;
-    uint16_t bitmap_ptr_120x32;
-    uint16_t palette_number_x2;
-    uint16_t bitmap_ptr_120x24_a;
-    uint16_t bitmap_ptr_120x24_b;
-    uint16_t small_font_for_glyph;
-    uint16_t small_font_for_space;
-    uint16_t small_font_for_advance;
+    uint16_t text_x = fx_work.text_x, y = fx_work.text_y, x, at = fx_work.text_notice;
+    uint16_t line_height = 0x0020, palette = 0x2702;
+    int small = 0;
 
     fx_spill(stack);
-    text_x = fx_work.text_x;
-    bottom_row_y = fx_work.text_y;
-    small_font = 0;
-    line_height = 0x0020;
     fx_cmode(0);
-    palette_ptr = 0x2702;
-    text_script_ptr = fx_work.text_notice;
-    script_ptr = text_script_ptr;
-    if (text_script_ptr != 0) {
-        start_x = text_x;
+    if (at != 0) {
+        x = text_x;
         for (;;) {
-            text_bank = fx_work.text_bank;
-            fx_romb((uint16_t)(text_bank & 0xFF));
-            rom_at = script_ptr;
-            script_byte = fx_rom_byte(rom_at);
-            script_ptr = (uint16_t)(script_ptr + 1);
-            script_char = (uint16_t)(int16_t)(int8_t)script_byte;
-            is_command_code = ((script_char & 0x8000) != 0);
-            if (script_char != 0) {
-                if (is_command_code) {
-                    coord_x_ptr = (uint16_t)(rom_at + 1);
-                    fx_r14(coord_x_ptr);
-                    if ((uint16_t)(script_char + 1) != 0) {
-                        if ((uint16_t)(script_char + 2) != 0) {
-                            if ((uint16_t)(script_char + 3) != 0) {
-                                if ((uint16_t)(script_char + 4) != 0) {
-                                    if ((uint16_t)(script_char + 0x000B) != 0) {
-                                        if ((uint16_t)(script_char + 5) != 0) {
-                                            if ((uint16_t)(script_char + 6) != 0) {
-                                                if ((uint16_t)(script_char + 7) != 0) {
-                                                    if ((uint16_t)(script_char + 8) != 0) {
-                                                        if ((uint16_t)(script_char + 9) != 0) {
-                                                            if ((uint16_t)(script_char + 0x000A) != 0) {
-                                                                if (script_char != 0x000D) {
-                                                                    glyph_index = (uint16_t)(script_char - 0x0030);
-                                                                    if (!(glyph_index & 0x8000)) {
-                                                                        fx_romb(1);
-                                                                        glyph_index_x2 = (uint16_t)(glyph_index + glyph_index);
-                                                                        small_font_for_glyph = small_font;
-                                                                        small_font = small_font_for_glyph;
-                                                                        if (small_font_for_glyph != 0) {
-                                                                            fx_r14(0xF52E);
-                                                                            small_table_addr = (uint16_t)(glyph_index_x2 - 0x0AD2);
-                                                                            small_offset_lo = fx_rom_byte(small_table_addr);
-                                                                            small_offset = (uint16_t)((small_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(small_table_addr + 1)) << 8);
-                                                                            fx_romb(0x0015);
-                                                                            fx_r14(0x8000);
-                                                                            small_bitmap_ptr = (uint16_t)(small_offset - 0x8000);
-                                                                            fx_r14(small_bitmap_ptr);
-                                                                            { FxDrawBitmap8x16Result r_ = FxDrawBitmap8x16(bottom_row_y, start_x, palette_ptr, small_bitmap_ptr); entry_x = r_.right_x; next_row_y = r_.next_row_y; };
-                                                                            bottom_row_y = (uint16_t)(next_row_y - line_height);
-                                                                        } else {
-                                                                            fx_r14(0xF4D2);
-                                                                            big_table_addr = (uint16_t)(glyph_index_x2 - 0x0B2E);
-                                                                            big_offset_lo = fx_rom_byte(big_table_addr);
-                                                                            big_offset = (uint16_t)((big_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(big_table_addr + 1)) << 8);
-                                                                            fx_romb(0x0015);
-                                                                            fx_r14(0x8000);
-                                                                            big_bitmap_ptr = (uint16_t)(big_offset - 0x8000);
-                                                                            fx_r14(big_bitmap_ptr);
-                                                                            { FxDrawBitmap16x32Result r_ = FxDrawBitmap16x32(bottom_row_y, start_x, palette_ptr, big_bitmap_ptr); entry_x = r_.end_x; end_row_y = r_.end_row_y; };
-                                                                            bottom_row_y = (uint16_t)(end_row_y - line_height);
-                                                                        }
-                                                                    } else {
-                                                                    }
-                                                                    char_advance = 0x000A;
-                                                                    small_font_for_advance = small_font;
-                                                                    small_font = small_font_for_advance;
-                                                                    if (small_font_for_advance != 0) {
-                                                                    } else {
-                                                                        char_advance = 0x0014;
-                                                                    }
-                                                                    start_x = (uint16_t)(start_x + char_advance);
-                                                                    continue;
-                                                                } else {
-                                                                    start_x = text_x;
-                                                                    bottom_row_y = (uint16_t)(bottom_row_y + line_height);
-                                                                    continue;
-                                                                }
-                                                            } else {
-                                                                fx_romb(0x0015);
-                                                                fx_r14(0x8000);
-                                                                bitmap_ptr_16x24 = (uint16_t)(0 - 0x42E4);
-                                                                fx_r14(bitmap_ptr_16x24);
-                                                                { FxDrawBitmap16x24Result r_ = FxDrawBitmap16x24(bottom_row_y, start_x, palette_ptr, bitmap_ptr_16x24); entry_x = r_.end_x; bottom_row_y = r_.next_y; };
-                                                                continue;
-                                                            }
-                                                        } else {
-                                                            fx_romb(0x0015);
-                                                            fx_r14(0x8000);
-                                                            bitmap_ptr_120x24_a = (uint16_t)(0 - 0x4600);
-                                                            fx_r14(bitmap_ptr_120x24_a);
-                                                            { FxDrawBitmap120x24Result r_ = FxDrawBitmap120x24(bottom_row_y, start_x, palette_ptr, bitmap_ptr_120x24_a); entry_x = r_.end_x; bottom_row_y = r_.end_row_y; };
-                                                            continue;
-                                                        }
-                                                    } else {
-                                                        fx_romb(0x0015);
-                                                        fx_r14(0x8000);
-                                                        bitmap_ptr_120x24_b = (uint16_t)(0 - 0x4900);
-                                                        fx_r14(bitmap_ptr_120x24_b);
-                                                        { FxDrawBitmap120x24Result r_ = FxDrawBitmap120x24(bottom_row_y, start_x, palette_ptr, bitmap_ptr_120x24_b); entry_x = r_.end_x; bottom_row_y = r_.end_row_y; };
-                                                        continue;
-                                                    }
-                                                } else {
-                                                    fx_romb(0x0015);
-                                                    fx_r14(0x8000);
-                                                    bitmap_ptr_64x16 = (uint16_t)(0 - 0x67F0);
-                                                    fx_r14(bitmap_ptr_64x16);
-                                                    { FxDrawBitmap64x16Result r_ = FxDrawBitmap64x16(bottom_row_y, start_x, palette_ptr, bitmap_ptr_64x16); entry_x = r_.right_x; bottom_row_y = r_.final_row_y; };
-                                                    continue;
-                                                }
-                                            } else {
-                                                fx_romb(0x0015);
-                                                fx_r14(0x8000);
-                                                bitmap_ptr_120x16 = (uint16_t)(0 - 0x4500);
-                                                fx_r14(bitmap_ptr_120x16);
-                                                { FxDrawBitmap120x16Result r_ = FxDrawBitmap120x16(bottom_row_y, start_x, palette_ptr, bitmap_ptr_120x16); entry_x = r_.right_x; bottom_row_y = r_.next_row_y; };
-                                                continue;
-                                            }
-                                        } else {
-                                            fx_romb(0x0015);
-                                            fx_r14(0x8000);
-                                            bitmap_ptr_120x32 = (uint16_t)(0 - 0x4900);
-                                            fx_r14(bitmap_ptr_120x32);
-                                            { FxDrawBitmap120x32Result r_ = FxDrawBitmap120x32(bottom_row_y, start_x, palette_ptr, bitmap_ptr_120x32); entry_x = r_.right_x; bottom_row_y = r_.bottom_row_y; };
-                                            continue;
-                                        }
-                                    } else {
-                                        start_x = text_x;
-                                        bottom_row_y = (uint16_t)(bottom_row_y + fx_div2(line_height));
-                                        continue;
-                                    }
-                                } else {
-                                    space_width = 4;
-                                    small_font_for_space = small_font;
-                                    small_font = small_font_for_space;
-                                    if (small_font_for_space != 0) {
-                                    } else {
-                                        space_width = 8;
-                                    }
-                                    start_x = (uint16_t)(start_x + space_width);
-                                    continue;
-                                }
-                            } else {
-                                font_size_byte = fx_getb();
-                                script_ptr = (uint16_t)(script_ptr + 1);
-                                if (font_size_byte == 0) {
-                                    line_height = 0x0020;
-                                    small_font = 0;
-                                    continue;
-                                } else {
-                                    line_height = 0x0010;
-                                    small_font = 1;
-                                    continue;
-                                }
-                            }
-                        } else {
-                            palette_number = fx_getb();
-                            script_ptr = (uint16_t)(script_ptr + 1);
-                            palette_number_x2 = (uint16_t)(palette_number + palette_number);
-                            palette_ptr = (uint16_t)((uint16_t)(palette_number_x2 + palette_number_x2) + 0x2702);
-                            continue;
-                        }
-                    } else {
-                        text_x = fx_getb();
-                        coord_y_ptr = (uint16_t)(coord_x_ptr + 1);
-                        bottom_row_y = fx_rom_byte(coord_y_ptr);
-                        after_coords_ptr = (uint16_t)(coord_y_ptr + 1);
-                        fx_r14(after_coords_ptr);
-                        start_x = text_x;
-                        script_ptr = after_coords_ptr;
-                        continue;
-                    }
-                } else {
-                    if (script_char != 0x000D) {
-                        glyph_index = (uint16_t)(script_char - 0x0030);
-                        if (!(glyph_index & 0x8000)) {
-                            fx_romb(1);
-                            glyph_index_x2 = (uint16_t)(glyph_index + glyph_index);
-                            small_font_for_glyph = small_font;
-                            small_font = small_font_for_glyph;
-                            if (small_font_for_glyph != 0) {
-                                fx_r14(0xF52E);
-                                small_table_addr = (uint16_t)(glyph_index_x2 - 0x0AD2);
-                                small_offset_lo = fx_rom_byte(small_table_addr);
-                                small_offset = (uint16_t)((small_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(small_table_addr + 1)) << 8);
-                                fx_romb(0x0015);
-                                fx_r14(0x8000);
-                                small_bitmap_ptr = (uint16_t)(small_offset - 0x8000);
-                                fx_r14(small_bitmap_ptr);
-                                { FxDrawBitmap8x16Result r_ = FxDrawBitmap8x16(bottom_row_y, start_x, palette_ptr, small_bitmap_ptr); entry_x = r_.right_x; next_row_y = r_.next_row_y; };
-                                bottom_row_y = (uint16_t)(next_row_y - line_height);
-                            } else {
-                                fx_r14(0xF4D2);
-                                big_table_addr = (uint16_t)(glyph_index_x2 - 0x0B2E);
-                                big_offset_lo = fx_rom_byte(big_table_addr);
-                                big_offset = (uint16_t)((big_offset_lo & 0xFF) | fx_rom_byte((uint16_t)(big_table_addr + 1)) << 8);
-                                fx_romb(0x0015);
-                                fx_r14(0x8000);
-                                big_bitmap_ptr = (uint16_t)(big_offset - 0x8000);
-                                fx_r14(big_bitmap_ptr);
-                                { FxDrawBitmap16x32Result r_ = FxDrawBitmap16x32(bottom_row_y, start_x, palette_ptr, big_bitmap_ptr); entry_x = r_.end_x; end_row_y = r_.end_row_y; };
-                                bottom_row_y = (uint16_t)(end_row_y - line_height);
-                            }
-                        } else {
-                        }
-                        char_advance = 0x000A;
-                        small_font_for_advance = small_font;
-                        small_font = small_font_for_advance;
-                        if (small_font_for_advance != 0) {
-                        } else {
-                            char_advance = 0x0014;
-                        }
-                        start_x = (uint16_t)(start_x + char_advance);
-                        continue;
-                    } else {
-                        start_x = text_x;
-                        bottom_row_y = (uint16_t)(bottom_row_y + line_height);
-                        continue;
-                    }
-                }
-            } else {
+            uint8_t bank = (uint8_t)fx_work.text_bank;
+            int16_t c;
+
+            fx_romb(bank);
+            c = (int8_t)fx_rom_read(bank, at);
+            at = (uint16_t)(at + 1);
+            if (c == 0)
                 break;
+            switch (c) {
+            case -1:                    /* $FF: the position */
+                x = text_x = fx_rom_read(bank, at);
+                y = fx_rom_read(bank, (uint16_t)(at + 1));
+                at = (uint16_t)(at + 2);
+                continue;
+            case -2:                    /* $FE: the palette */
+                palette = (uint16_t)(0x2702 + 4 * fx_rom_read(bank, at));
+                at = (uint16_t)(at + 1);
+                continue;
+            case -3:                    /* $FD: the font */
+                small = fx_rom_read(bank, at) != 0;
+                line_height = small ? 0x0010 : 0x0020;
+                at = (uint16_t)(at + 1);
+                continue;
+            case -4:                    /* $FC: a space */
+                x = (uint16_t)(x + (small ? 4 : 8));
+                continue;
+            case -0x0B:                 /* $F5: half a line down */
+                x = text_x;
+                y = (uint16_t)(y + fx_div2(line_height));
+                continue;
+            case -5: {                  /* $FB-$F6: pictures from bank $15 */
+                fx_romb(0x15);
+                FxDrawBitmap120x32Result r = FxDrawBitmap120x32(y, x, palette, 0xB700);
+                entry_x = r.right_x; y = r.bottom_row_y;
+                continue;
+            }
+            case -6: {
+                fx_romb(0x15);
+                FxDrawBitmap120x16Result r = FxDrawBitmap120x16(y, x, palette, 0xBB00);
+                entry_x = r.right_x; y = r.next_row_y;
+                continue;
+            }
+            case -7: {
+                fx_romb(0x15);
+                FxDrawBitmap64x16Result r = FxDrawBitmap64x16(y, x, palette, 0x9810);
+                entry_x = r.right_x; y = r.final_row_y;
+                continue;
+            }
+            case -8: {
+                fx_romb(0x15);
+                FxDrawBitmap120x24Result r = FxDrawBitmap120x24(y, x, palette, 0xB700);
+                entry_x = r.end_x; y = r.end_row_y;
+                continue;
+            }
+            case -9: {
+                fx_romb(0x15);
+                FxDrawBitmap120x24Result r = FxDrawBitmap120x24(y, x, palette, 0xBA00);
+                entry_x = r.end_x; y = r.end_row_y;
+                continue;
+            }
+            case -0x0A: {
+                fx_romb(0x15);
+                FxDrawBitmap16x24Result r = FxDrawBitmap16x24(y, x, palette, 0xBD1C);
+                entry_x = r.end_x; y = r.next_y;
+                continue;
+            }
+            case 0x0D:                  /* a new line */
+                x = text_x;
+                y = (uint16_t)(y + line_height);
+                continue;
+            default:                    /* a glyph, or (below '0') only the advance */
+                if (c >= 0x30)
+                    text_glyph((uint16_t)(c - 0x30), small, x, &y, &entry_x, line_height, palette);
+                x = (uint16_t)(x + (small ? 10 : 20));
+                continue;
             }
         }
-    } else {
     }
-    fx_rpix((uint8_t)entry_x, (uint8_t)bottom_row_y);
+    fx_rpix((uint8_t)entry_x, (uint8_t)y);
     fx_unspill(stack);
-    return (FxTextDrawResult){entry_x, bottom_row_y};
+    return (FxTextDrawResult){entry_x, y};
 }
 
