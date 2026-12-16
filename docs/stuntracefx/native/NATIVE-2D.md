@@ -258,9 +258,12 @@ screen drawing itself. It was compiled on macOS and not run.
   full window, which never reached it.
 
 Still left:
-- The course screen's and the results' pieces come from the race's slot table (`pic.sprites` via `OamDmaAll`;
-  `sprites_place_results` for the results). They need the race's own pieces, as the HUD has (`race_hud.c`).
-- The results' fades read `pic.blend` (the race's windows code sets it). Its window 1 outside the bands is not drawn.
+- The course screen's and the results' pieces come from the race's own table as each upload left it
+  (`sprites.c race_pieces_uploaded`), the last two updates kept and eased in `picture.c`, not from `pic.sprites`.
+  The table's writers are still the race's slot routines (`sprites.c`); the results' anchoring is
+  `sprites_place_results`.
+- The results' fades take the window setups' own maths (`windows.setup_maths`) and the fixed colour from the race's
+  colour bytes (`windows.colours`), not `pic.blend`. Its window 1 outside the bands is not drawn.
 - Colours stay in `pic.palette` and the fade in `pic.brightness` (the 3D's indexed images need the palette).
   `pic.fills_window` still tells `fx_draw.c` a menu fills the window.
 - The race's one-player window still lays its bands as engine overlays (`full_window_draw`, the race screens' work).

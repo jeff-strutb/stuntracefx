@@ -294,6 +294,12 @@ typedef struct {
     } maths;
     uint8_t fixed_step;                 /* $7F:3408 */
     uint8_t fixed_level;                /* $7F:340D */
+    /* the maths the window setups chose for the race's screens: the fixed colour taken from (or added to) these
+       layers, halved or not (the results' page's fades by row, picture.c) */
+    struct {
+        uint8_t subtract, half;
+        uint8_t layers;                 /* bits: BG1-4, sprites, backdrop */
+    } setup_maths;
 } Windows;
 
 extern Windows windows;
@@ -378,6 +384,8 @@ uint8_t sprite_high_get(int first);
 typedef enum { SPRITE_X, SPRITE_Y, SPRITE_TILE, SPRITE_ATTRIBUTES } SpriteField;
 void sprite_field_set(int n, SpriteField field, uint8_t v);  /* for tables of sprites' fields */
 void OamDmaAll(void);
+const nshvc_sprite *race_pieces_uploaded(void); /* the race's table as its last upload took it (128) */
+void race_screen_pieces_keep(void);            /* an update's end: the course screen's and results' pieces kept */
 void OamDirectStage(void);
 void OamHideRange(int first, int count);
 void OamBufferClear(void);

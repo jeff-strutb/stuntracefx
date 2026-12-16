@@ -279,6 +279,7 @@ static struct {
 void video_update_end(void)
 {
     deferring = 0;
+    race_screen_pieces_keep();
     if (!pic.race.on) {
         steps_sprites.kept = 0;
         race_hud_step_end();            /* forgets its steps off the race */
