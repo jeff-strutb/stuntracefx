@@ -10,6 +10,7 @@
  */
 #include <stdint.h>
 
+#include "data/art_files.h"
 #include "audio/sound.h"
 #include "data/race_tables.h"
 #include "data/video_tables.h"
@@ -52,16 +53,23 @@ static uint8_t split_byte(unsigned i)
 
 /* The results' tables are in data/race_tables.h: each car's picture word
    and choice byte, the five letters of the word over the totals, the
-   championship screen's palette, and the packed pictures (ResultsPicture). */
-/* A panel: the picture unpacked to the unpack area, its $440 bytes copied
-   into the map buffer, then the name's digits. */
+   championship screen's palette; the panels' maps are the converted ones
+   (ResultsPicture names them). */
+/* A panel: its map's $440 bytes copied into the map buffer, then the name's
+   digits. */
 static void panel(ResultsPicture p)
 {
+    static const char *const names[] = {
+        [RESULTS_PANEL_RACE] = "results/panel_race", [RESULTS_PANEL_STUNT] = "results/panel_stunt",
+        [RESULTS_PANEL_TIMED] = "results/panel_timed", [RESULTS_RECORDS_STUNT] = "results/records_stunt",
+        [RESULTS_RECORDS_TIMED] = "results/records_timed", [RESULTS_PANEL_MENU] = "results/panel_menu",
+    };
+    uint32_t size = 0;
+    const uint8_t *map = art_map(names[p], &size);
     unsigned i;
 
-    results_picture_unpack(p, unpack_buffer, UNPACK_ROOM);
-    for (i = 0; i < 0x440; i++)
-        map_byte_set((uint16_t)i, unpack_buffer[i]);
+    for (i = 0; map && i < 0x440 && i < size; i++)
+        map_byte_set((uint16_t)i, map[i]);
     CarSettingsDigits();
 }
 
@@ -243,10 +251,10 @@ static void ResultsPanelRace(void)
     step_next();
 }
 
-/* @routine 07:CC83 ResultsPicture4000: picture $18:C770, unpacked to results_picture. */
+/* @routine 07:CC83 ResultsPicture4000: picture $18:C770; its art is the converted results/overlay
+   (race_results_picture_write). */
 static void ResultsPictureLoad(void)
 {
-    results_picture_unpack(RESULTS_OVERLAY, results_picture, sizeof results_picture);
     step_next();
     g.overlay_state = 0;
 }
@@ -828,14 +836,9 @@ void ChampionshipStageWaitOpen(void)
 /* @routine 07:BA9A (stage 4) */
 void ChampionshipStagePicture(void)
 {
-    int i;
-
     g.race_again = 0;
     palettes.tile_cycle = 0;
-    results_picture_unpack(RESULTS_PANEL_MENU, unpack_buffer, UNPACK_ROOM);
-    for (i = 0; i < 0x440; i++)
-        map_byte_set((uint16_t)i, unpack_buffer[i]);
-    CarSettingsDigits();
+    panel(RESULTS_PANEL_MENU);
     step_next();
     g.line_effects.results_bg1_off = 1;     /* bit 1 on, bits 2 and 3 (the sky) off */
     g.line_effects.course_scroll = g.line_effects.sky = 0;

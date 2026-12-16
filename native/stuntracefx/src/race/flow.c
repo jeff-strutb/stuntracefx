@@ -178,11 +178,11 @@ static void two_player_rows(int want, uint8_t next)
     g.picture_uploaded = 1;
 }
 
-/* 7E:AA91, AA9A: the map buffer's $9BD7 part to the half's 3D characters
+/* 7E:AA91, AA9A: the map buffer's $9BD7 part, a blank picture, to the half's 3D characters
    (0 the top, 1 the bottom), stage $10, colour 0 = $1CC4. */
 static void split_picture(int half)
 {
-    race_half_characters_write(half, (const uint8_t *)(const void *)race_map_buffer() + 0x0800);
+    race_half_characters_write(half);
     g.split_stage = 0x10;
     palettes.buffer[0] = 0x1CC4;
     pic.palette[0] = 0x1CC4;            /* CGRAM's colour 0 written with it */
@@ -196,7 +196,7 @@ static void split_picture(int half)
  * big picture; the turning picture; the menu's map; the car's picture.
  */
 /* The car picture table's words are where the original kept the three art
-   pictures in work RAM ($7F:63D7, race_pictures here). */
+   pictures in work RAM ($7F:63D7). */
 enum { RACE_PICTURES_ORIGINAL = 0x63D7 };
 
 static void split_upload(void)
@@ -210,7 +210,7 @@ static void split_upload(void)
         CgramUploadAll();
         break;
     case 0x04:
-        race_results_picture_write(results_picture);
+        race_results_picture_write();
         g.split_stage = 0x00;
         break;
     case 0x0A:
@@ -229,7 +229,7 @@ static void split_upload(void)
         race_panel_map_write(race_map_buffer()); /* only after $0C and $0E: the split screen's quit menu */
         break;
     case 0x12:
-        race_car_picture_write(race_pictures + (uint16_t)(g.overlay_picture - RACE_PICTURES_ORIGINAL));
+        race_car_picture_write((uint16_t)(g.overlay_picture - RACE_PICTURES_ORIGINAL) / 32u);
         g.split_stage = 0x02;
         break;
     default:

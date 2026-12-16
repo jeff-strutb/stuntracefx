@@ -16,12 +16,6 @@
 #include "video/art.h"
 #include "system/state.h"
 
-/* Where a packed block is unpacked before it goes to its art, map or table. */
-enum { UNPACK_ROOM = 0xC000 };
-extern uint8_t unpack_buffer[UNPACK_ROOM];
-/* The results' big picture, unpacked and kept until the screen takes it. */
-extern uint8_t results_picture[0x2000];
-
 /* The per-line effects all set at once, as a store of the whole of $0D45 set them. */
 static inline void line_effects_set(int results_bg1_off, int course_wipe, int course_scroll, int sky, int window_bands, int fixed_bands)
 {
@@ -111,13 +105,15 @@ void race_video_init(void);
    places; with two players BG2 draws from its start, with
    one from RACE_ART_SPRITES, where the sprites' characters begin. */
 enum { RACE_ART_TWO_BACKDROP = 0x000, RACE_ART_SPRITES = 0x200, RACE_FRAME_TWO_FRAME = 0x168 };
-void race_art_write(unsigned character, const uint8_t *data, uint32_t bytes);           /* the race art */
+/* Each copies `count` places of the atlas's piece `name` (data/art_files.h), from its place `from` on, to places
+   from `character` on. */
+void race_art_write(unsigned character, const char *name, unsigned from, unsigned count);            /* the race art */
 unsigned race_art_columns(unsigned character);  /* a race art character's columns holding a pixel (bit 7 column 0) */
-void race_frame_art_write(unsigned character, const uint8_t *data, uint32_t bytes);     /* one player: the frame's 8bpp art */
-void race_frame_two_art_write(unsigned character, const uint8_t *data, uint32_t bytes); /* two players: BG1's art (the halves' 3D, then the frame's) */
-void race_course_screen_art_write(unsigned character, const uint8_t *data, uint32_t bytes);
+void race_frame_art_write(unsigned character, const char *name, unsigned from, unsigned count);      /* one player: the frame's 8bpp art */
+void race_frame_two_art_write(unsigned character, const char *name, unsigned from, unsigned count);  /* two players: BG1's art (the halves' 3D, then the frame's) */
+void race_course_screen_art_write(unsigned character, const char *name, unsigned from, unsigned count);
 void race_course_screen_map_write(const uint16_t *words, unsigned rows);               /* 32 entries a row */
-void race_course_maps_keep(void);              /* the unpacked course picture to both maps */
+void race_course_maps_keep(const uint8_t *views); /* the course screen's views, $1000 bytes, to both maps */
 void race_course_preview_reset(void);          /* $7F:C3D7 to $7F:9BD7, $800 bytes */
 void race_frame_art_draw(nshvc_draw_list list);    /* the frame and panels, at screen positions, after the list is cleared */
 void race_frame_art_draw_over(nshvc_draw_list list); /* after the 3D: the course screen's static */
@@ -130,10 +126,10 @@ void VideoRegsReset(void);
 void race_map_page_write(int page, const uint16_t *words);
 void race_panel_map_write(const uint16_t *words);  /* two players: the panel's map over a half (a finished player's, the quit menu's), $400 words */
 /* the results screens' pictures, by what they hold (the art the sprites draw from) */
-void race_results_picture_write(const uint8_t *picture); /* the big picture, $A00 bytes: 5 rows of 16 characters */
-void race_car_picture_write(const uint8_t *picture);     /* the car's picture, $C00 bytes */
-void race_course_picture_write(void);   /* the course's picture, unpacked in unpack_buffer: its four rows to the sprites' art */
-void race_half_characters_write(int half, const uint8_t *characters); /* two players: a half's 3D characters, $1680 bytes, for the quit menu */
+void race_results_picture_write(void);                   /* the big picture: 5 rows of 16 characters */
+void race_car_picture_write(unsigned place);             /* the car's picture, 96 places of the cars' from `place` */
+void race_course_picture_write(void);   /* the course's picture: its four rows to the sprites' art */
+void race_half_characters_write(int half); /* two players: a half's 3D characters made a blank picture, for the quit menu */
 void race_frame_map_two_write(const uint16_t *words);
 void race_two_player_list(void);
 void race_backdrop_two_write(int page, const uint16_t *words);
@@ -145,7 +141,6 @@ void VramUploadGsuBuffer(void);
 void RaceCourseUpload(void);
 uint16_t *race_map_buffer(void);
 void RaceHudLoad(void);
-extern uint8_t race_pictures[0x3000];
 ArtPicture *race_course_cards(void);              /* the course screen's cards */
 void race_screen_start(void);
 void race_screen_end(void);                    /* the race hands the screen back: its layers cleared */

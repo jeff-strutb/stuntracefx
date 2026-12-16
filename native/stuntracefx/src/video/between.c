@@ -96,7 +96,7 @@ typedef struct {
     uint32_t bytes;                     /* the data's (a fill's: the bytes it fills) */
     uint32_t carried;                   /* the data that follows */
     union {
-        struct { ArtImage *to; uint32_t first; int bpp; } art;
+        struct { ArtImage *to; const ArtImage *from; uint32_t first, from_first, count; } art;
         struct { ArtPicture *to; const ArtImage *art; int colours, x, y, w, h; } picture;
         struct { void *to; uint8_t byte; } copy;
     } u;
@@ -144,7 +144,7 @@ static void queue_run(void)
         memcpy(&w, queue + at, sizeof w);
         switch (w.kind) {
         case WRITE_ART:
-            art_decode(w.u.art.to, w.u.art.first, data, w.bytes, w.u.art.bpp);
+            art_copy(w.u.art.to, w.u.art.first, w.u.art.from, w.u.art.from_first, w.u.art.count);
             break;
         case WRITE_PICTURE:
             art_compose(w.u.picture.to, w.u.picture.art, w.u.picture.colours, w.u.picture.x, w.u.picture.y, w.u.picture.w,
@@ -167,21 +167,22 @@ int video_deferring(void)
     return deferring;
 }
 
-void video_art_write(ArtImage *to, unsigned first, const void *data, uint32_t bytes, int bpp)
+void video_art_copy(ArtImage *to, unsigned first, const ArtImage *from, unsigned from_first, unsigned count)
 {
     Write w;
 
     if (!deferring) {
-        art_decode(to, first, data, bytes, bpp);
+        art_copy(to, first, from, from_first, count);
         return;
     }
     memset(&w, 0, sizeof w);
     w.kind = WRITE_ART;
-    w.bytes = w.carried = bytes;
     w.u.art.to = to;
+    w.u.art.from = from;
     w.u.art.first = first;
-    w.u.art.bpp = bpp;
-    queue_add(&w, data);
+    w.u.art.from_first = from_first;
+    w.u.art.count = count;
+    queue_add(&w, NULL);
 }
 
 void video_picture_write(ArtPicture *to, const ArtImage *art, int colours, int x, int y, int w, int h, const uint16_t *words)

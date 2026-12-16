@@ -176,6 +176,6 @@ void RaceHudSetupTwoPlayers(void)
     memset(g.hud_two_panel_off, 0, sizeof g.hud_two_panel_off);
     g.hud_lamp_lights = g.hud_lamp_go = g.hud_lamp_slid = 0;
     /* the split screen's sprite art: the sprites' characters $A0 on */
-    race_art_write(RACE_ART_SPRITES + 0x0A0, unpack_buffer, race_block_unpack(RACE_BLOCK_SPLIT_ART, unpack_buffer, UNPACK_ROOM));
+    race_art_write(RACE_ART_SPRITES + 0x0A0, "race/split_art", 0, 32);
     RaceVarsReset();
 }

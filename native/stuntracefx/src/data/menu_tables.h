@@ -28,31 +28,11 @@ uint8_t menu_selection_model(int choice, int row);      /* a racer's model by it
 uint16_t menu_setting_animation(int setting, int row);  /* the animation that shows a setting's value */
 uint16_t menu_setting_object(int i);                    /* the kind of the object that shows setting i */
 
-/* --- the screens' pictures, tiles, palettes and sounds -------------------- */
-
-typedef enum {
-    MENU_PIC_TITLE_SPRITES, MENU_PIC_TITLE_BG2_PAGE2, MENU_PIC_TITLE_BG1_TILES, MENU_PIC_TITLE_BG1_MAP,
-    MENU_PIC_TITLE_BG2_TILES, MENU_PIC_TITLE_BG2_PAGE1, MENU_PIC_TITLE_CHECKS_MAP,
-    MENU_PIC_GRANITE_MAP, MENU_PIC_MENU_BG2_TILES, MENU_PIC_MENU_BG2_MAP, MENU_PIC_MENU_SPRITES,
-    MENU_PIC_GRANITE_FRAMES,            /* the granite's eight animated frames */
-    MENU_PIC_SPRITE_FRAMES,             /* the objects' animation frames */
-    MENU_PIC_CHAMPION_FRAMES,           /* the championship's selection frames */
-    MENU_PIC_CHAMPION_SPRITES, MENU_PIC_CHAMPION_8BPP, MENU_PIC_CHAMPION_BG2_TILES, MENU_PIC_CHAMPION_MAP,
-    MENU_PIC_COURSE_PICTURES,           /* the two-player race screen's course pictures */
-    MENU_PICS
-} MenuPicture;
-uint32_t menu_picture_unpack(MenuPicture p, uint8_t *to, uint32_t room);   /* its size, 0 if `room` is short */
+/* --- the screens' palettes and sounds (the pictures and tiles are converted art) -- */
 
 /* the two sets of animation frames, as the objects' frame art names its place in them */
 typedef enum { MENU_FRAMES_SPRITES, MENU_FRAMES_GRANITE } MenuFrames;
 MenuFrames menu_frames_place(uint16_t art, uint32_t *at);
-
-typedef enum {
-    MENU_TILES_LOGO_SPRITES,            /* the logo's sprites, $720 bytes */
-    MENU_TILES_TITLE_TEXT,              /* the title's checks, four tiles */
-    MENU_TILES_LOADER                   /* the loading screen's four */
-} MenuTiles;
-const uint8_t *menu_tiles(MenuTiles t);                 /* raw 4-bit tiles */
 
 typedef enum { MENU_PALETTE_TITLE, MENU_PALETTE_MENU, MENU_PALETTE_CHAMPION } MenuPalette;
 uint16_t menu_palette_colour(MenuPalette p, int i);     /* colour i, 0-255 */
