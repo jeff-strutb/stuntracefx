@@ -514,1021 +514,230 @@ FxContactsAnyTouchResult FxContactsAnyTouch(uint16_t place_x)
 
 /*
  * @routine 04:9C3D FxCollideModel
- * WHAT IT DOES: Collides record R9 with the model of record R7 (its
- * shape's +$14 in ROM): R9's place relative to R7's is turned into the
- * model's axes (by quarter turns, or FxTurn for other headings), then
- * each face of the model's list is tested against it: a face the place
- * lies behind, by less than the face's best so far, is kept in one of
- * the twenty contact slots at $23AE (its flags, depth and normal). R0
- * = 0 when the model has no collision list.
- * HOW: Pushes R11, R8 and R9; the slots' depth words set to $7D00
- * first; the face corners from the point table at $2488 (FxModelPoints
- * when the model or its scale changed), the normals by FxNormalize and
- * LMULT cross products, the planes by FMULT; returns by pulling R15.
- * Entry: R7 = the model's record, R9 = the record; R10 = stack; R11 =
- * return address.
- * Exit: R0 = 0 (no list) or as the face walk leaves it; R8, R9 back;
- * the slots filled.
+ * Collides the record with the model of model_record (its header's shape, FxCollideFace): the record's place
+ * relative to the model's is turned into the model's axes (quarter turns, or FxTurn for other headings), then each
+ * face of the shape is tested against it. A face the place lies behind (its plane's depth 0 or more) takes its
+ * contact slot (twenty at $23A4, five words each: flags, depth, normal) when no deeper face has it; bit 7 of a
+ * face's flags only marks the slot; a face the place is in front of marks the slot's high byte, which closes it to
+ * the faces after. Hit = a slot marked by a face with its high byte still clear. The point table at $2488 holds the
+ * model's points (FxModelPoints when the model or its frame changed).
+ * The results: hit; the place turned (x, y); the last word the chip left in R7 (the callers carry it on); the
+ * caller's two words back; the place after the shape.
  */
-FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t rom_at)
-{
-    uint16_t kept_caller_scratch, kept_record;
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    int again_l9E92 = 0;
-    uint16_t k;
-    uint16_t y;
-    uint16_t a2;
-    uint16_t a4;
-    uint16_t y_2;
-    uint16_t a2_2;
-    uint16_t a2_3;
-    uint16_t a2_4;
-    uint16_t a2_5;
-    uint16_t a4_2;
-    uint16_t a4_3;
-    uint16_t a4_4;
-    uint16_t a4_5;
-    uint16_t count;
-    uint16_t new_z;
-    uint16_t pitch;
-    uint16_t half_x;
-    uint16_t r_t_27;
-    uint16_t r_t_28;
-    uint16_t script;
-    uint16_t count_2;
-    uint16_t count_3;
-    uint16_t count_4;
-    uint16_t delta_y;
-    uint16_t delta_z;
-    uint16_t edge1_x;
-    uint16_t edge1_y;
-    uint16_t edge1_z;
-    uint16_t model_z;
-    uint16_t new_x_x;
-    uint16_t half_x_2;
-    uint16_t normal_x;
-    uint16_t record_z;
-    uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
-    uint16_t rom_at_5;
-    uint16_t rom_at_6;
-    uint16_t rom_at_7;
-    uint16_t rom_at_8;
-    uint16_t vector_x;
-    uint16_t vector_y;
-    uint16_t vector_z;
-    uint16_t fxpart_12;
-    uint16_t init_2380;
-    uint16_t init_2382;
-    uint16_t list_size;
-    uint16_t corner_a_x;
-    uint16_t corner_a_y;
-    uint16_t corner_a_z;
-    uint16_t corner_b_x;
-    uint16_t corner_c_x;
-    uint16_t corner_c_y;
-    uint16_t corner_c_z;
-    uint16_t face_flags;
-    uint16_t face_plane;
-    uint16_t face_scale;
-    uint16_t model_turn;
-    uint32_t prod_x2_y1;
-    uint32_t prod_x2_z1;
-    uint32_t prod_y2_x1;
-    uint32_t prod_y2_z1;
-    uint32_t prod_z2_x1;
-    uint32_t prod_z2_y1;
-    uint16_t stored_a_x;
-    uint16_t stored_a_y;
-    uint16_t stored_a_z;
-    uint16_t stored_b_x;
-    uint16_t vector_x_2;
-    uint16_t face_normal;
-    uint16_t init_2380_2;
-    uint16_t init_2382_2;
-    uint16_t points_bank;
-    uint16_t turned_x_x2;
-    uint16_t turned_z_x2;
-    uint16_t cross_x_diff;
-    uint16_t cross_y_diff;
-    uint16_t cross_z_diff;
-    uint16_t delta_half_x;
-    uint16_t face_flags_2;
-    uint16_t face_flags_3;
-    uint16_t face_flags_4;
-    uint16_t corner_a_addr;
-    uint16_t corner_b_addr;
-    uint16_t corner_c_addr;
-    uint16_t edge1_x_again;
-    uint16_t edge1_y_again;
-    uint16_t edge1_z_again;
-    uint16_t face_body_len;
-    uint16_t face_list_ptr;
-    uint16_t face_normal_x;
-    uint16_t face_normal_y;
-    uint16_t face_normal_z;
-    uint16_t high_words_hi;
-    uint16_t next_face_tag;
-    uint16_t prod_x2_y1_lo;
-    uint16_t prod_x2_z1_lo;
-    uint16_t prod_y2_x1_lo;
-    uint16_t prod_y2_z1_lo;
-    uint16_t prod_z2_x1_lo;
-    uint16_t prod_z2_y1_lo;
-    uint16_t corner_a_index;
-    uint16_t corner_b_index;
-    uint16_t corner_c_index;
-    uint16_t face_flag_byte;
-    uint16_t first_face_ptr;
-    uint16_t first_face_tag;
-    uint16_t plane_distance;
-    uint16_t slot_scan_addr;
-    uint16_t slot_scan_word;
-    uint16_t corner_a_y_addr;
-    uint16_t corner_b_y_addr;
-    uint16_t corner_c_y_addr;
-    uint16_t face_list_count;
-    uint16_t face_ptr_skip_1;
-    uint16_t face_ptr_skip_2;
-    uint16_t list_header_ptr;
-    uint16_t model_part_word;
-    uint16_t point_table_ptr;
-    uint16_t points_ptr_copy;
-    uint16_t record_back_hit;
-    uint16_t scaled_vector_x;
-    uint16_t scaled_vector_y;
-    uint16_t scaled_vector_z;
-    uint16_t slot_depth_word;
-    uint16_t slot_flags_word;
-    uint16_t slot_hit_result;
-    uint16_t slot_scan_model;
-    uint16_t corner_index_ptr;
-    uint16_t face_normal_addr;
-    uint16_t face_scale_shift;
-    uint16_t record_back_none;
-    uint16_t stored_b_x_again;
-    uint16_t contact_slot_addr;
-    uint16_t face_list_hdr_ptr;
-    uint16_t face_normal_index;
-    uint16_t scaled_vector_x_2;
-    uint16_t scaled_vector_y_2;
-    uint16_t scaled_vector_z_2;
-    uint16_t slot_flags_word_2;
-    uint16_t slot_flags_word_3;
-    uint16_t caller_scratch_hit;
-    uint16_t collision_list_ptr;
-    uint16_t corner_index_ptr_b;
-    uint16_t corner_index_ptr_c;
-    uint16_t face_body_len_kept;
-    uint16_t face_normal_y_addr;
-    uint16_t face_ptr_after_len;
-    uint16_t fixed_normal_y_ptr;
-    uint16_t fixed_normal_z_ptr;
-    uint16_t caller_scratch_none;
-    uint16_t face_list_count_ptr;
-    uint16_t face_list_pairs_ptr;
-    uint16_t face_ptr_after_body;
-    uint16_t fixed_normal_x_byte;
-    uint16_t fixed_normal_y_byte;
-    uint16_t fixed_normal_z_byte;
-    uint16_t face_normal_y_scaled;
-    uint16_t face_normal_z_scaled;
-    uint16_t face_ptr_after_flags;
+#define COLLIDE_SLOTS 20
 
-    kept_caller_scratch = caller_scratch;   /* given back as they came, at every way out */
-    kept_record = record;
-    fxpart_12 = fx_rec(model_record)->child;
-    fx_work.part_word = fxpart_12;
-    fx_work.push[5] = 0;
-    fx_work.push[6] = 0x7D00;
-    fx_work.push[10] = 0;
-    fx_work.push[11] = 0x7D00;
-    fx_work.push[15] = 0;
-    fx_work.push[16] = 0x7D00;
-    fx_work.push[20] = 0;
-    fx_work.push[21] = 0x7D00;
-    fx_work.push[25] = 0;
-    fx_work.push[26] = 0x7D00;
-    fx_work.push[30] = 0;
-    fx_work.push[31] = 0x7D00;
-    fx_work.push[35] = 0;
-    fx_work.push[36] = 0x7D00;
-    fx_work.push[40] = 0;
-    fx_work.push[41] = 0x7D00;
-    fx_work.push[45] = 0;
-    fx_work.push[46] = 0x7D00;
-    fx_work.push[50] = 0;
-    fx_work.push[51] = 0x7D00;
-    fx_work.push[55] = 0;
-    fx_work.push[56] = 0x7D00;
-    fx_work.push[60] = 0;
-    fx_work.push[61] = 0x7D00;
-    fx_work.push[65] = 0;
-    fx_work.push[66] = 0x7D00;
-    fx_work.push[70] = 0;
-    fx_work.push[71] = 0x7D00;
-    fx_work.push[75] = 0;
-    fx_work.push[76] = 0x7D00;
-    fx_work.push[80] = 0;
-    fx_work.push[81] = 0x7D00;
-    fx_work.push[85] = 0;
-    fx_work.push[86] = 0x7D00;
-    fx_work.push[90] = 0;
-    fx_work.push[91] = 0x7D00;
-    fx_work.push[95] = 0;
-    fx_work.push[96] = 0x7D00;
-    fx_romb(0);
-    fx_table_bank = 0x00;
-    collision_list_ptr = fx_rec(model_record)->script;
-    init_2380 = collision_list_ptr;
-    if (collision_list_ptr != 0) {
-        rom_at_2 = init_2380;
-        at = rom_at_2;
-        list_header_ptr = (uint16_t)(rom_at_2 + 0x000C);
-        rom_at = (uint16_t)(list_header_ptr + 1);
-        list_size = fx_rom_word(list_header_ptr);
-        if (list_size != 0) {
-            rom_at_3 = init_2380;
-            at = rom_at_3;
-            half_x = fx_rec(record)->pos_x;
-            half_x_2 = fx_rec(model_record)->pos_x;
-            delta_half_x = (uint16_t)(half_x - half_x_2);
-            fx_work.angles[0] = delta_half_x;
-            y = fx_rec(record)->pos_y;
-            y_2 = fx_rec(model_record)->pos_y;
-            delta_y = (uint16_t)(y - y_2);
-            fx_work.angles[1] = delta_y;
-            record_z = fx_rec(record)->pos_z;
-            model_z = fx_rec(model_record)->pos_z;
-            delta_z = (uint16_t)(record_z - model_z);
-            fx_work.angles[2] = delta_z;
-            fx_work.push_turn = 0;
-            pitch = fx_rec(model_record)->heading;
-            if (pitch != 0) {
-                model_turn = (uint16_t)(pitch >> 8);
-                fx_work.push_turn = model_turn;
-                model_record = 0x00C0;
-                if (model_turn != model_record) {
-                    model_record = 0x0040;
-                    if (model_turn != model_record) {
-                        model_record = 0x0080;
-                        if (model_turn != model_record) {
-                            fx_romb(0);
-                            { FxTurned t = FxTurn((int16_t)delta_half_x, (uint8_t)((uint16_t)~model_turn + 1), (int16_t)delta_z, 0x00); new_x_x = (uint16_t)t.x; new_z = (uint16_t)t.z; };
-                            turned_x_x2 = (uint16_t)(new_x_x + new_x_x);
-                            turned_z_x2 = (uint16_t)(new_z + new_z);
-                            delta_half_x = (uint16_t)(turned_z_x2 + turned_z_x2);
-                            delta_z = (uint16_t)(turned_x_x2 + turned_x_x2);
-                            at = rom_at_3;
-                            fx_romb(0);
-                        } else {
-                            delta_half_x = (uint16_t)((uint16_t)~delta_half_x + 1);
-                            delta_z = (uint16_t)((uint16_t)~delta_z + 1);
-                        }
-                    } else {
-                        r_t_27 = (uint16_t)((uint16_t)~delta_half_x + 1);
-                        delta_half_x = delta_z;
-                        delta_z = r_t_27;
-                    }
-                } else {
-                    r_t_28 = (uint16_t)((uint16_t)~delta_z + 1);
-                    delta_z = delta_half_x;
-                    delta_half_x = r_t_28;
-                }
-            }
-            face_list_hdr_ptr = (uint16_t)(rom_at_3 + 3);
-            face_list_ptr = fx_rom_word(face_list_hdr_ptr);
-            rom_at_4 = init_2380;
-            at = rom_at_4;
-            points_ptr_copy = rom_at_4;
-            script = fx_rom_word(points_ptr_copy);
-            rom_at_5 = init_2380;
-            at = rom_at_5;
-            face_scale_shift = (uint16_t)(int16_t)(int8_t)fx_rom_byte((uint16_t)(rom_at_5 + 7));
-            count = face_scale_shift;
-            face_scale = 1;
-            for (;;) {
-                face_scale = (uint16_t)(face_scale + face_scale);
-                count = (uint16_t)(count - 1);
-                if (count != 0) {
-                    continue;
-                } else {
-                    break;
-                }
-            }
-            fx_work.face_scale = face_scale;
-            rom_at_6 = init_2380;
-            at = rom_at_6;
-            points_bank = fx_rom_byte((uint16_t)(rom_at_6 + 2));
-            fx_romb(points_bank);
-            fx_table_bank = (uint8_t)(points_bank & 0x7F);
-            init_2382 = fx_work.part_word;
-            init_2380_2 = fx_work.points_model;
-            if (init_2380_2 != init_2380) {
-                fx_work.points_model = init_2380;
-                fx_work.points_frame = init_2382;
-                FxModelPoints(cart_ref((uint8_t)(points_bank & 0x7F), script), init_2382);
-            } else {
-                init_2382_2 = fx_work.points_frame;
-                if (init_2382_2 == init_2382) {
-                } else {
-                    fx_work.points_model = init_2380;
-                    fx_work.points_frame = init_2382;
-                    FxModelPoints(cart_ref((uint8_t)(points_bank & 0x7F), script), init_2382);
-                }
-            }
-            point_table_ptr = 0x2488;
-            at = face_list_ptr;
-            face_list_count_ptr = (uint16_t)(face_list_ptr + 1);
-            face_list_count = fx_rom_byte(face_list_count_ptr);
-            face_list_pairs_ptr = (uint16_t)(face_list_count_ptr + 1);
-            at = face_list_pairs_ptr;
-            first_face_ptr = (uint16_t)(face_list_pairs_ptr + (uint16_t)((uint8_t)face_list_count * (uint8_t)3));
-            first_face_tag = (uint16_t)(int16_t)(int8_t)fx_rom_byte(first_face_ptr);
-            rom_at_7 = (uint16_t)(first_face_ptr + 1);
-            at = rom_at_7;
-            for (;;) {                 /* entered again at the first way */
-                if (again_l9E92 || (first_face_tag != 0x003C)) {
-                    for (;;) {
-                        face_body_len = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                        face_body_len_kept = face_body_len;
-                        face_ptr_after_len = (uint16_t)(rom_at_7 + 1);
-                        at = face_ptr_after_len;
-                        if (face_body_len & 0x8000) {
-                            break;
-                        } else {
-                            face_flag_byte = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                            face_ptr_after_flags = (uint16_t)(face_ptr_after_len + 1);
-                            at = face_ptr_after_flags;
-                            if (face_flag_byte != 0) {
-                                fx_work.face_flags = face_flag_byte;
-                                contact_slot_addr = (uint16_t)((uint16_t)((int8_t)0x000A * (int8_t)(uint16_t)(face_flag_byte & ~0x00E0)) + FX_AT(push));
-                                slot_flags_word = fx_ldw(contact_slot_addr);
-                                if ((uint16_t)(slot_flags_word >> 8) == 0) {
-                                    face_ptr_skip_1 = (uint16_t)(face_ptr_after_flags + 1);
-                                    at = face_ptr_skip_1;
-                                    face_ptr_skip_2 = (uint16_t)(face_ptr_skip_1 + 1);
-                                    at = face_ptr_skip_2;
-                                    model_part_word = fx_work.part_word;
-                                    if (model_part_word != 0) {
-                                        face_flags = fx_work.face_flags;
-                                        if ((0x0040 & face_flags) != 0) {
-                                            corner_index_ptr = (uint16_t)(face_ptr_skip_2 + 3);
-                                            at = corner_index_ptr;
-                                            count_2 = point_table_ptr;
-                                            corner_a_index = fx_rom_read(fxs.rombr, at);
-                                            corner_index_ptr_b = (uint16_t)(corner_index_ptr + 1);
-                                            corner_a_addr = (uint16_t)((uint16_t)((uint8_t)corner_a_index * (uint8_t)6) + count_2);
-                                            corner_a_x = fx_ldw(corner_a_addr);
-                                            corner_a_y_addr = (uint16_t)(corner_a_addr + 2);
-                                            fx_work.vector_x = corner_a_x;
-                                            corner_a_y = fx_ldw(corner_a_y_addr);
-                                            fx_work.vector_y = corner_a_y;
-                                            corner_a_z = fx_ldw((uint16_t)(corner_a_y_addr + 2));
-                                            fx_work.vector_z = corner_a_z;
-                                            corner_b_index = fx_rom_byte(corner_index_ptr_b);
-                                            corner_index_ptr_c = (uint16_t)(corner_index_ptr_b + 1);
-                                            corner_b_addr = (uint16_t)((uint16_t)((uint8_t)corner_b_index * (uint8_t)6) + count_2);
-                                            corner_b_x = fx_ldw(corner_b_addr);
-                                            corner_b_y_addr = (uint16_t)(corner_b_addr + 2);
-                                            fx_work.vector_b_x = corner_b_x;
-                                            a2 = fx_ldw(corner_b_y_addr);
-                                            fx_work.in_a2 = a2;
-                                            a4 = fx_ldw((uint16_t)(corner_b_y_addr + 2));
-                                            fx_work.in_a4 = a4;
-                                            corner_c_index = fx_rom_byte(corner_index_ptr_c);
-                                            at = (uint16_t)(corner_index_ptr_c + 1);
-                                            corner_c_addr = (uint16_t)((uint16_t)((uint8_t)corner_c_index * (uint8_t)6) + count_2);
-                                            corner_c_x = fx_ldw(corner_c_addr);
-                                            corner_c_y_addr = (uint16_t)(corner_c_addr + 2);
-                                            corner_c_y = fx_ldw(corner_c_y_addr);
-                                            corner_c_z = fx_ldw((uint16_t)(corner_c_y_addr + 2));
-                                            stored_a_x = fx_work.vector_x;
-                                            stored_b_x = fx_work.vector_b_x;
-                                            fx_work.vector_x = (uint16_t)(stored_a_x - stored_b_x);
-                                            stored_a_y = fx_work.vector_y;
-                                            a2_2 = fx_work.in_a2;
-                                            fx_work.vector_y = (uint16_t)(stored_a_y - a2_2);
-                                            stored_a_z = fx_work.vector_z;
-                                            a4_2 = fx_work.in_a4;
-                                            fx_work.vector_z = (uint16_t)(stored_a_z - a4_2);
-                                            stored_b_x_again = fx_work.vector_b_x;
-                                            fx_work.vector_b_x = (uint16_t)(stored_b_x_again - corner_c_x);
-                                            a2_3 = fx_work.in_a2;
-                                            fx_work.in_a2 = (uint16_t)(a2_3 - corner_c_y);
-                                            a4_3 = fx_work.in_a4;
-                                            fx_work.in_a4 = (uint16_t)(a4_3 - corner_c_z);
-                                            vector_x = fx_work.vector_x;
-                                            vector_y = fx_work.vector_y;
-                                            vector_z = fx_work.vector_z;
-                                            { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x, (int16_t)vector_y, (int16_t)vector_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; high_words_hi = (uint16_t)n_.x_high; k = (uint16_t)n_.shift; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; high_words_hi = face_flags; k = a4_2; } };
-                                            fx_work.vector_x = scaled_vector_x;
-                                            fx_work.vector_y = scaled_vector_y;
-                                            fx_work.vector_z = scaled_vector_z;
-                                            vector_x_2 = fx_work.vector_b_x;
-                                            a2_4 = fx_work.in_a2;
-                                            a4_4 = fx_work.in_a4;
-                                            { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x_2, (int16_t)a2_4, (int16_t)a4_4}, &n_)) { scaled_vector_x_2 = (uint16_t)n_.unit.x; scaled_vector_y_2 = (uint16_t)n_.unit.y; scaled_vector_z_2 = (uint16_t)n_.unit.z; } else { scaled_vector_x_2 = 0; scaled_vector_y_2 = 0; scaled_vector_z_2 = 0; } };
-                                            edge1_y = fx_work.vector_y;
-                                            prod_z2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge1_y);
-                                            prod_z2_y1_lo = (uint16_t)prod_z2_y1;
-                                            edge1_z = fx_work.vector_z;
-                                            prod_y2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge1_z);
-                                            prod_y2_z1_lo = (uint16_t)prod_y2_z1;
-                                            cross_x_diff = (uint16_t)(prod_z2_y1_lo - prod_y2_z1_lo);
-                                            fx_work.vector_b_x = (uint16_t)((uint16_t)((uint16_t)(prod_z2_y1 >> 16) - (uint16_t)(prod_y2_z1 >> 16) - (prod_z2_y1_lo < prod_y2_z1_lo)) << 1 | ((uint32_t)cross_x_diff + cross_x_diff > 0xFFFF));
-                                            edge1_z_again = fx_work.vector_z;
-                                            prod_x2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge1_z_again);
-                                            prod_x2_z1_lo = (uint16_t)prod_x2_z1;
-                                            edge1_x = fx_work.vector_x;
-                                            prod_z2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge1_x);
-                                            prod_z2_x1_lo = (uint16_t)prod_z2_x1;
-                                            cross_y_diff = (uint16_t)(prod_x2_z1_lo - prod_z2_x1_lo);
-                                            fx_work.in_a2 = (uint16_t)((uint16_t)((uint16_t)(prod_x2_z1 >> 16) - (uint16_t)(prod_z2_x1 >> 16) - (prod_x2_z1_lo < prod_z2_x1_lo)) << 1 | ((uint32_t)cross_y_diff + cross_y_diff > 0xFFFF));
-                                            edge1_x_again = fx_work.vector_x;
-                                            prod_y2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge1_x_again);
-                                            prod_y2_x1_lo = (uint16_t)prod_y2_x1;
-                                            edge1_y_again = fx_work.vector_y;
-                                            prod_x2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge1_y_again);
-                                            prod_x2_y1_lo = (uint16_t)prod_x2_y1;
-                                            cross_z_diff = (uint16_t)(prod_y2_x1_lo - prod_x2_y1_lo);
-                                            fx_work.in_a4 = (uint16_t)((uint16_t)((uint16_t)(prod_y2_x1 >> 16) - (uint16_t)(prod_x2_y1 >> 16) - (prod_y2_x1_lo < prod_x2_y1_lo)) << 1 | ((uint32_t)cross_z_diff + cross_z_diff > 0xFFFF));
-                                            normal_x = fx_work.vector_b_x;
-                                            a2_5 = fx_work.in_a2;
-                                            a4_5 = fx_work.in_a4;
-                                            count_3 = count_2;
-                                            point_table_ptr = count_3;
-                                            rom_at_8 = corner_index_ptr;
-                                            at = rom_at_8;
-                                        } else {
-                                            fixed_normal_x_byte = fx_rom_read(fxs.rombr, at);
-                                            fixed_normal_y_ptr = (uint16_t)(face_ptr_skip_2 + 1);
-                                            normal_x = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_x_byte << 8 | fixed_normal_x_byte >> 8) + 1);
-                                            fixed_normal_y_byte = fx_rom_byte(fixed_normal_y_ptr);
-                                            fixed_normal_z_ptr = (uint16_t)(fixed_normal_y_ptr + 1);
-                                            a2_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_y_byte << 8 | fixed_normal_y_byte >> 8) + 1);
-                                            fixed_normal_z_byte = fx_rom_byte(fixed_normal_z_ptr);
-                                            rom_at_8 = (uint16_t)(fixed_normal_z_ptr + 1);
-                                            at = rom_at_8;
-                                            a4_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_z_byte << 8 | fixed_normal_z_byte >> 8) + 1);
-                                        }
-                                    } else {
-                                        fixed_normal_x_byte = fx_rom_read(fxs.rombr, at);
-                                        fixed_normal_y_ptr = (uint16_t)(face_ptr_skip_2 + 1);
-                                        normal_x = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_x_byte << 8 | fixed_normal_x_byte >> 8) + 1);
-                                        fixed_normal_y_byte = fx_rom_byte(fixed_normal_y_ptr);
-                                        fixed_normal_z_ptr = (uint16_t)(fixed_normal_y_ptr + 1);
-                                        a2_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_y_byte << 8 | fixed_normal_y_byte >> 8) + 1);
-                                        fixed_normal_z_byte = fx_rom_byte(fixed_normal_z_ptr);
-                                        rom_at_8 = (uint16_t)(fixed_normal_z_ptr + 1);
-                                        at = rom_at_8;
-                                        a4_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_z_byte << 8 | fixed_normal_z_byte >> 8) + 1);
-                                    }
-                                    model_record = fx_work.face_scale;
-                                    face_normal_index = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                                    rom_at_7 = (uint16_t)(rom_at_8 + face_body_len_kept);
-                                    at = rom_at_7;
-                                    face_normal_addr = (uint16_t)(point_table_ptr + (uint16_t)((uint8_t)face_normal_index * (uint8_t)6));
-                                    face_normal_x = fx_ldw(face_normal_addr);
-                                    face_normal_y_addr = (uint16_t)(face_normal_addr + 2);
-                                    fx_work.face_normal[0] = (uint16_t)((int8_t)face_normal_x * (int8_t)model_record);
-                                    face_normal_y = fx_ldw(face_normal_y_addr);
-                                    fx_work.face_normal[1] = (uint16_t)((int8_t)face_normal_y * (int8_t)model_record);
-                                    face_normal_z = fx_ldw((uint16_t)(face_normal_y_addr + 2));
-                                    fx_work.face_normal[2] = (uint16_t)((int8_t)face_normal_z * (int8_t)model_record);
-                                    slot_depth_word = fx_ldw(contact_slot_addr);
-                                    if ((uint16_t)(slot_depth_word >> 8) == 0) {
-                                        fx_work.face_plane = (uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)a4_5 * (int16_t)delta_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)delta_half_x) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)a2_5 * (int16_t)delta_y) >> 16));
-                                        face_normal = fx_work.face_normal[0];
-                                        face_normal_y_scaled = fx_work.face_normal[1];
-                                        face_normal_z_scaled = fx_work.face_normal[2];
-                                        face_plane = fx_work.face_plane;
-                                        plane_distance = (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)a4_5 * (int16_t)face_normal_z_scaled) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)face_normal) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)a2_5 * (int16_t)face_normal_y_scaled) >> 16)) - face_plane);
-                                        if (!(plane_distance & 0x8000)) {
-                                            face_flags_2 = fx_work.face_flags;
-                                            if ((0x0080 & face_flags_2) == 0) {
-                                                { FxCollideModelDepthCompareResult tr_ = FxCollideModelDepthCompare(plane_distance, normal_x, a2_5, a4_5, delta_half_x, delta_y, delta_z, point_table_ptr, contact_slot_addr, rom_at_7, kept_caller_scratch, kept_record); return (FxCollideModelResult){tr_.contact_found, tr_.quotient, tr_.place_y_out, tr_.face_scale_out, tr_.exit_aux_record, tr_.exit_record, tr_.rom_at_out}; }
-                                            }
-                                            face_flags_3 = fx_work.face_flags;
-                                            model_record = (face_flags_3 & 0x00FF);
-                                            slot_flags_word_3 = fx_ldw(contact_slot_addr);
-                                            fx_stw(contact_slot_addr, (slot_flags_word_3 | model_record));
-                                            continue;
-                                        } else {
-                                            face_flags_4 = fx_work.face_flags;
-                                            slot_flags_word_2 = fx_ldw(contact_slot_addr);
-                                            model_record = 0xFF00;
-                                            fx_stw(contact_slot_addr, (((uint16_t)(face_flags_4 << 8 | face_flags_4 >> 8) | slot_flags_word_2) & model_record));
-                                            continue;
-                                        }
-                                    } else {
-                                        continue;
-                                    }
-                                } else {
-                                    face_ptr_after_body = (uint16_t)(face_ptr_after_flags + face_body_len_kept);
-                                    at = face_ptr_after_body;
-                                    rom_at_7 = (uint16_t)(face_ptr_after_body + 5);
-                                    at = rom_at_7;
-                                    continue;
-                                }
-                            } else {
-                                face_ptr_after_body = (uint16_t)(face_ptr_after_flags + face_body_len_kept);
-                                at = face_ptr_after_body;
-                                rom_at_7 = (uint16_t)(face_ptr_after_body + 5);
-                                at = rom_at_7;
-                                continue;
-                            }
-                        }
-                    }
-                    next_face_tag = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                    rom_at_7 = (uint16_t)(face_ptr_after_len + 1);
-                    at = rom_at_7;
-                } else {
-                    model_record = 5;
-                    for (;;) {
-                        next_face_tag = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                        if (next_face_tag != 0x0040) {
-                            if (next_face_tag != 0x0028) {
-                                if (next_face_tag != 0x0044) {
-                                    break;
-                                } else {
-                                    rom_at_7 = (uint16_t)(rom_at_7 + 3);
-                                    at = rom_at_7;
-                                    continue;
-                                }
-                            } else {
-                                rom_at_7 = (uint16_t)(rom_at_7 + model_record);
-                                at = rom_at_7;
-                                continue;
-                            }
-                        } else {
-                            rom_at_7 = (uint16_t)(rom_at_7 + 1);
-                            at = rom_at_7;
-                            continue;
-                        }
-                    }
-                    rom_at_7 = (uint16_t)(rom_at_7 + 1);
-                    at = rom_at_7;
-                }
-                if (next_face_tag != 0) {
-                    again_l9E92 = 1;
-                    continue;
-                }
-                break;
-            }
-            slot_scan_addr = FX_AT(push);
-            count_4 = 0x0013;
-            for (;;) {
-                slot_scan_addr = (uint16_t)(slot_scan_addr + 0x000A);
-                slot_scan_word = fx_ldw(slot_scan_addr);
-                if (slot_scan_word == 0) {
-                    count_4 = (uint16_t)(count_4 - 1);
-                    if (count_4 != 0) {
-                        continue;
-                    } else {
-                        slot_hit_result = 0;
-                        break;
-                    }
-                } else {
-                    slot_scan_model = (uint16_t)(slot_scan_word >> 8);
-                    model_record = slot_scan_model;
-                    if (slot_scan_model == 0) {
-                        slot_hit_result = 1;
-                        break;
-                    } else {
-                        count_4 = (uint16_t)(count_4 - 1);
-                        if (count_4 != 0) {
-                            continue;
-                        } else {
-                            slot_hit_result = 0;
-                            break;
-                        }
-                    }
-                }
-            }
-            record_back_hit = kept_record;
-            caller_scratch_hit = kept_caller_scratch;
-            return (FxCollideModelResult){slot_hit_result, delta_half_x, delta_y, model_record, caller_scratch_hit, record_back_hit, rom_at_7};
-        } else {
-            record_back_none = kept_record;
-            caller_scratch_none = kept_caller_scratch;
-            return (FxCollideModelResult){0, place_x, place_y, model_record, caller_scratch_none, record_back_none, rom_at};
-        }
-    } else {
-        record_back_none = kept_record;
-        caller_scratch_none = kept_caller_scratch;
-        return (FxCollideModelResult){0, place_x, place_y, model_record, caller_scratch_none, record_back_none, rom_at};
-    }
-}
+static uint16_t collide_slot(unsigned i) { return (uint16_t)(FX_AT(push) + 10 * i); }
 
+/* a point of the table at $2488, six bytes each */
+static uint16_t collide_point(uint8_t index, int c) { return fx_ldw((uint16_t)(FX_POINTS_W + index * 6 + 2 * c)); }
+
+static uint16_t collide_abs(uint16_t v) { return v & 0x8000 ? (uint16_t)-v : v; }
+
+/* FMULT's high word */
+static uint16_t collide_high(uint16_t a, uint16_t b) { return (uint16_t)((uint32_t)((int32_t)(int16_t)a * (int16_t)b) >> 16); }
 
 /*
- * @routine 04:A0B8 FxCollideModelDepthCompare
- * WHAT IT DOES: FxCollideModel's keep test for a face the place lies
- * behind: the absolute depth kept in the slot (R11 + 2) against the
- * absolute depth R0; a deeper one replaces the slot's flags, depth and
- * normal (R1-R3); then the next face. The game reaches it only with
- * both depths 0 or more (a slot's depth starts at $7D00 and only gets R0,
- * which the BPL before it keeps positive), so their negations at
- * 04:A0C1 and 04:A0C9 never run there; a unit start with both negative
- * runs them so the C is judged against the original.
- * HOW: LDW, MOVES and BPL with NOT, INC for each absolute value; CMP;
- * STW of R0, the flags at $237C and R1-R3 into the slot; IWT R15 to
- * 04:9E92.
- * Entry: R0 = the depth; R1-R3 = the normal; R11 = the slot; R14 = the
- * face list; R10 = stack with the return address, R8 and R9 pushed, as
- * FxCollideModel leaves it.
- * Exit: as FxCollideModel's.
+ * A collision shape (a model header's +$03, in the bank of its points): a byte, a count byte n, n three-byte
+ * entries, then a tag byte. $3C opens a part of entries to pass over ($40 one byte, $28 five, $44 three) that ends
+ * at another tag byte, 0 for a shape with no faces; any other tag is passed. Then the faces, each seven bytes and
+ * its length more, until a negative length; the tag byte after that ends the shape when 0, else more faces follow.
  */
-FxCollideModelDepthCompareResult FxCollideModelDepthCompare(uint16_t depth, uint16_t normal_x, uint16_t normal_y, uint16_t normal_z, uint16_t place_x, uint16_t place_y, uint16_t place_z, uint16_t point_table, uint16_t entry_slot_ptr, uint16_t rom_at, uint16_t caller_scratch, uint16_t record)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    int escape = 0;                    /* a way out of loops within loops */
-    uint16_t k;
-    uint16_t a2;
-    uint16_t a4;
-    uint16_t a2_2;
-    uint16_t a2_3;
-    uint16_t a2_4;
-    uint16_t a4_2;
-    uint16_t a4_3;
-    uint16_t a4_4;
-    uint16_t count;
-    uint16_t count_2;
-    uint16_t count_3;
-    uint16_t count_4;
-    uint16_t count_5;
-    uint16_t edge_x_1;
-    uint16_t edge_x_2;
-    uint16_t edge_y_1;
-    uint16_t edge_y_2;
-    uint16_t edge_z_1;
-    uint16_t edge_z_2;
-    uint16_t rom_at_2;
-    uint16_t vector_x;
-    uint16_t vector_y;
-    uint16_t vector_z;
-    uint16_t corner_a_x;
-    uint16_t corner_a_y;
-    uint16_t corner_a_z;
-    uint16_t corner_b_x;
-    uint16_t corner_c_x;
-    uint16_t corner_c_y;
-    uint16_t corner_c_z;
-    uint16_t depth_copy;
-    uint16_t end_marker;
-    uint16_t face_flags;
-    uint16_t face_plane;
-    uint16_t face_scale;
-    uint16_t list_ptr_1;
-    uint16_t list_ptr_2;
-    uint16_t list_ptr_3;
-    uint16_t list_ptr_4;
-    uint16_t list_ptr_5;
-    uint16_t list_ptr_6;
-    uint16_t list_ptr_7;
-    uint16_t list_ptr_8;
-    uint16_t list_ptr_9;
-    uint32_t prod_x2_y1;
-    uint32_t prod_x2_z1;
-    uint32_t prod_y2_x1;
-    uint32_t prod_y2_z1;
-    uint32_t prod_z2_x1;
-    uint32_t prod_z2_y1;
-    uint16_t vector_x_2;
-    uint16_t face_normal;
-    uint16_t slot_word_1;
-    uint16_t slot_word_2;
-    uint16_t slot_word_3;
-    uint16_t slot_word_4;
-    uint16_t face_flags_2;
-    uint16_t face_flags_3;
-    uint16_t face_flags_4;
-    uint16_t face_flags_5;
-    uint16_t raw_normal_x;
-    uint16_t raw_normal_y;
-    uint16_t raw_normal_z;
-    uint16_t corner_a_addr;
-    uint16_t corner_b_addr;
-    uint16_t corner_c_addr;
-    uint16_t face_normal_y;
-    uint16_t face_normal_z;
-    uint16_t face_skip_len;
-    uint16_t high_words_hi;
-    uint16_t plane_point_x;
-    uint16_t plane_point_y;
-    uint16_t plane_point_z;
-    uint16_t prod_x2_y1_lo;
-    uint16_t prod_x2_z1_lo;
-    uint16_t prod_y2_x1_lo;
-    uint16_t prod_y2_z1_lo;
-    uint16_t prod_z2_x1_lo;
-    uint16_t prod_z2_y1_lo;
-    uint16_t pulled_record;
-    uint16_t slot_scan_ptr;
-    uint16_t corner_a_index;
-    uint16_t corner_b_index;
-    uint16_t corner_c_index;
-    uint16_t depth_slot_ptr;
-    uint16_t flags_slot_ptr;
-    uint16_t corner_a_y_addr;
-    uint16_t corner_b_y_addr;
-    uint16_t corner_c_y_addr;
-    uint16_t cross_x_lo_diff;
-    uint16_t cross_y_lo_diff;
-    uint16_t cross_z_lo_diff;
-    uint16_t face_flags_byte;
-    uint16_t scaled_vector_x;
-    uint16_t scaled_vector_y;
-    uint16_t scaled_vector_z;
-    uint16_t slot_hit_result;
-    uint16_t slot_scale_byte;
-    uint16_t plane_point_addr;
-    uint16_t plane_side_depth;
-    uint16_t skipped_face_ptr;
-    uint16_t corner_a_x_reload;
-    uint16_t corner_a_y_reload;
-    uint16_t corner_a_z_reload;
-    uint16_t corner_b_x_reload;
-    uint16_t normal_x_slot_ptr;
-    uint16_t normal_y_slot_ptr;
-    uint16_t plane_point_index;
-    uint16_t pulled_aux_record;
-    uint16_t scaled_vector_x_2;
-    uint16_t scaled_vector_y_2;
-    uint16_t scaled_vector_z_2;
-    uint16_t scanned_slot_word;
-    uint16_t turned_model_flag;
-    uint16_t face_skip_len_copy;
-    uint16_t plane_point_y_addr;
-    uint16_t corner_b_x_reload_2;
+typedef struct {
+    int8_t length;                      /* +0: its bytes after +7; negative ends a run of faces */
+    uint16_t flags;                     /* +1, signed: 0 for none; bits 0-4 its contact slot; bit 6 its normal from
+                                           its corners (with a model part); bit 7 only marks the slot */
+    uint8_t normal[3];                  /* +4: its normal, x, y, z, each the high byte of the negated word */
+    uint8_t corner[3];                  /* +7: its corners in the point table; the first is its plane's point */
+} FxCollideFace;
 
-    for (;;) {
-        depth_slot_ptr = (uint16_t)(entry_slot_ptr + 2);
-        count = fx_ldw(depth_slot_ptr);
-        face_scale = count;
-        if (!(count & 0x8000)) {
+static FxCollideFace collide_face(uint16_t at)
+{
+    FxCollideFace f;
+    int c;
+
+    f.length = (int8_t)fx_rom_byte(at);
+    f.flags = (uint16_t)(int16_t)(int8_t)fx_rom_byte((uint16_t)(at + 1));
+    for (c = 0; c < 3; c++) {
+        f.normal[c] = (uint8_t)fx_rom_byte((uint16_t)(at + 4 + c));
+        f.corner[c] = (uint8_t)fx_rom_byte((uint16_t)(at + 7 + c));
+    }
+    return f;
+}
+
+/* a face's normal from its corners: the edges a-b and b-c made unit (FxNormalize), their cross product by LMULT
+   (bits 15-30); the first edge's unit is left at $0064, the normal at $006A, $00A2, $00A4 */
+static void collide_face_normal(const FxCollideFace *f, uint16_t n[3])
+{
+    int16_t e1[3], e2[3], u1[3] = {0, 0, 0}, u2[3] = {0, 0, 0};
+    FxNormalized r;
+    int c;
+
+    for (c = 0; c < 3; c++) {
+        uint16_t b = collide_point(f->corner[1], c);
+
+        e1[c] = (int16_t)(uint16_t)(collide_point(f->corner[0], c) - b);
+        e2[c] = (int16_t)(uint16_t)(b - collide_point(f->corner[2], c));
+    }
+    if (FxNormalize((FxVec3){e1[0], e1[1], e1[2]}, &r)) {
+        u1[0] = (int16_t)r.unit.x; u1[1] = (int16_t)r.unit.y; u1[2] = (int16_t)r.unit.z;
+    }
+    if (FxNormalize((FxVec3){e2[0], e2[1], e2[2]}, &r)) {
+        u2[0] = (int16_t)r.unit.x; u2[1] = (int16_t)r.unit.y; u2[2] = (int16_t)r.unit.z;
+    }
+    n[0] = (uint16_t)((uint32_t)((int32_t)u2[2] * u1[1]) - (uint32_t)((int32_t)u2[1] * u1[2]) >> 15);
+    n[1] = (uint16_t)((uint32_t)((int32_t)u2[0] * u1[2]) - (uint32_t)((int32_t)u2[2] * u1[0]) >> 15);
+    n[2] = (uint16_t)((uint32_t)((int32_t)u2[1] * u1[0]) - (uint32_t)((int32_t)u2[0] * u1[1]) >> 15);
+    fx_work.vector_x = (uint16_t)u1[0];
+    fx_work.vector_y = (uint16_t)u1[1];
+    fx_work.vector_z = (uint16_t)u1[2];
+    fx_work.vector_b_x = n[0];
+    fx_work.in_a2 = n[1];
+    fx_work.in_a4 = n[2];
+}
+
+FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t rom_at)
+{
+    uint16_t script, part, d[3], turn, t, at, slot, depth, plane, n[3], word, last = model_record;
+    unsigned i, shift;
+    int c, faces, hit = 0;
+    uint8_t tag;
+    FxModelHeader h;
+    FxCollideFace f;
+
+    part = fx_rec(model_record)->child;
+    fx_work.part_word = part;
+    for (i = 1; i < COLLIDE_SLOTS; i++) {
+        fx_work.push[5 * i] = 0;
+        fx_work.push[5 * i + 1] = 0x7D00;
+    }
+    fx_romb(0);
+    fx_table_bank = 0x00;
+    script = fx_rec(model_record)->script;
+    if (script == 0)
+        return (FxCollideModelResult){0, place_x, place_y, last, caller_scratch, record, rom_at};
+    h = fx_model_header(script);
+    if (h.collides == 0)
+        return (FxCollideModelResult){0, place_x, place_y, last, caller_scratch, record, (uint16_t)(script + 0x0D)};
+
+    /* the record's place from the model's, in the model's axes */
+    d[0] = (uint16_t)(fx_rec(record)->pos_x - fx_rec(model_record)->pos_x);
+    d[1] = (uint16_t)(fx_rec(record)->pos_y - fx_rec(model_record)->pos_y);
+    d[2] = (uint16_t)(fx_rec(record)->pos_z - fx_rec(model_record)->pos_z);
+    for (c = 0; c < 3; c++)
+        fx_work.angles[c] = d[c];
+    fx_work.push_turn = 0;
+    if (fx_rec(model_record)->heading != 0) {
+        turn = (uint16_t)(fx_rec(model_record)->heading >> 8);
+        fx_work.push_turn = turn;
+        if (turn == 0xC0) {
+            last = 0xC0;
+            t = (uint16_t)-d[2]; d[2] = d[0]; d[0] = t;
+        } else if (turn == 0x40) {
+            last = 0x40;
+            t = (uint16_t)-d[0]; d[0] = d[2]; d[2] = t;
+        } else if (turn == 0x80) {
+            last = 0x80;
+            d[0] = (uint16_t)-d[0]; d[2] = (uint16_t)-d[2];
         } else {
-            face_scale = (uint16_t)((uint16_t)~face_scale + 1);
+            FxTurned r = FxTurn((int16_t)d[0], (uint8_t)-turn, (int16_t)d[2], 0x00);
+
+            last = 0x80;
+            d[0] = (uint16_t)(4 * (uint16_t)r.z);
+            d[2] = (uint16_t)(4 * (uint16_t)r.x);
+            fx_romb(0);
         }
-        depth_copy = depth;
-        count_2 = depth_copy;
-        if (!(depth_copy & 0x8000)) {
-        } else {
-            count_2 = (uint16_t)((uint16_t)~count_2 + 1);
-        }
-        if (!((uint16_t)(face_scale - count_2) & 0x8000)) {
-            fx_stw(depth_slot_ptr, depth);
-            flags_slot_ptr = (uint16_t)(depth_slot_ptr - 2);
-            face_flags = fx_work.face_flags;
-            fx_stw(flags_slot_ptr, face_flags);
-            normal_x_slot_ptr = (uint16_t)(flags_slot_ptr + 4);
-            fx_stw(normal_x_slot_ptr, normal_x);
-            normal_y_slot_ptr = (uint16_t)(normal_x_slot_ptr + 2);
-            fx_stw(normal_y_slot_ptr, normal_y);
-            fx_stw((uint16_t)(normal_y_slot_ptr + 2), normal_z);
-        }
+    }
+
+    shift = (uint16_t)(int16_t)(int8_t)h.detail;        /* doubled shift times; 0 or past 15 leaves nothing */
+    fx_work.face_scale = shift >= 1 && shift <= 15 ? (uint16_t)(1u << shift) : 0;
+    fx_romb(h.bank);
+    fx_table_bank = (uint8_t)(h.bank & 0x7F);
+    if (fx_work.points_model != script || fx_work.points_frame != part) {
+        fx_work.points_model = script;
+        fx_work.points_frame = part;
+        FxModelPoints(cart_ref((uint8_t)(h.bank & 0x7F), h.geometry), part);
+    }
+
+    /* the shape's opening */
+    at = (uint16_t)(h.points + 2 + 3 * (uint8_t)fx_rom_byte((uint16_t)(h.points + 1)));
+    tag = (uint8_t)fx_rom_byte(at);
+    at = (uint16_t)(at + 1);
+    faces = 1;
+    if (tag == 0x3C) {
+        last = 5;
         for (;;) {
-            face_skip_len = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-            face_skip_len_copy = face_skip_len;
-            list_ptr_1 = (uint16_t)(rom_at + 1);
-            at = list_ptr_1;
-            if (face_skip_len & 0x8000) {
-                end_marker = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                rom_at = (uint16_t)(list_ptr_1 + 1);
-                at = rom_at;
-                if (end_marker != 0) {
-                    continue;
-                } else {
-                    escape = 1;          /* break lA0B8 */
-                    break;
-                }
-            } else {
-                face_flags_byte = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                list_ptr_2 = (uint16_t)(list_ptr_1 + 1);
-                at = list_ptr_2;
-                if (face_flags_byte != 0) {
-                    fx_work.face_flags = face_flags_byte;
-                    entry_slot_ptr = (uint16_t)((uint16_t)((int8_t)0x000A * (int8_t)(uint16_t)(face_flags_byte & ~0x00E0)) + FX_AT(push));
-                    slot_word_1 = fx_ldw(entry_slot_ptr);
-                    if ((uint16_t)(slot_word_1 >> 8) == 0) {
-                        list_ptr_3 = (uint16_t)(list_ptr_2 + 1);
-                        at = list_ptr_3;
-                        list_ptr_4 = (uint16_t)(list_ptr_3 + 1);
-                        at = list_ptr_4;
-                        turned_model_flag = fx_work.part_word;
-                        if (turned_model_flag != 0) {
-                            face_flags_2 = fx_work.face_flags;
-                            if ((0x0040 & face_flags_2) != 0) {
-                                list_ptr_5 = (uint16_t)(list_ptr_4 + 3);
-                                at = list_ptr_5;
-                                count_3 = point_table;
-                                corner_a_index = fx_rom_read(fxs.rombr, at);
-                                list_ptr_6 = (uint16_t)(list_ptr_5 + 1);
-                                corner_a_addr = (uint16_t)((uint16_t)((uint8_t)corner_a_index * (uint8_t)6) + count_3);
-                                corner_a_x = fx_ldw(corner_a_addr);
-                                corner_a_y_addr = (uint16_t)(corner_a_addr + 2);
-                                fx_work.vector_x = corner_a_x;
-                                corner_a_y = fx_ldw(corner_a_y_addr);
-                                fx_work.vector_y = corner_a_y;
-                                corner_a_z = fx_ldw((uint16_t)(corner_a_y_addr + 2));
-                                fx_work.vector_z = corner_a_z;
-                                corner_b_index = fx_rom_byte(list_ptr_6);
-                                list_ptr_7 = (uint16_t)(list_ptr_6 + 1);
-                                corner_b_addr = (uint16_t)((uint16_t)((uint8_t)corner_b_index * (uint8_t)6) + count_3);
-                                corner_b_x = fx_ldw(corner_b_addr);
-                                corner_b_y_addr = (uint16_t)(corner_b_addr + 2);
-                                fx_work.vector_b_x = corner_b_x;
-                                a2 = fx_ldw(corner_b_y_addr);
-                                fx_work.in_a2 = a2;
-                                a4 = fx_ldw((uint16_t)(corner_b_y_addr + 2));
-                                fx_work.in_a4 = a4;
-                                corner_c_index = fx_rom_byte(list_ptr_7);
-                                at = (uint16_t)(list_ptr_7 + 1);
-                                corner_c_addr = (uint16_t)((uint16_t)((uint8_t)corner_c_index * (uint8_t)6) + count_3);
-                                corner_c_x = fx_ldw(corner_c_addr);
-                                corner_c_y_addr = (uint16_t)(corner_c_addr + 2);
-                                corner_c_y = fx_ldw(corner_c_y_addr);
-                                corner_c_z = fx_ldw((uint16_t)(corner_c_y_addr + 2));
-                                corner_a_x_reload = fx_work.vector_x;
-                                corner_b_x_reload = fx_work.vector_b_x;
-                                fx_work.vector_x = (uint16_t)(corner_a_x_reload - corner_b_x_reload);
-                                corner_a_y_reload = fx_work.vector_y;
-                                a2_2 = fx_work.in_a2;
-                                fx_work.vector_y = (uint16_t)(corner_a_y_reload - a2_2);
-                                corner_a_z_reload = fx_work.vector_z;
-                                a4_2 = fx_work.in_a4;
-                                fx_work.vector_z = (uint16_t)(corner_a_z_reload - a4_2);
-                                corner_b_x_reload_2 = fx_work.vector_b_x;
-                                fx_work.vector_b_x = (uint16_t)(corner_b_x_reload_2 - corner_c_x);
-                                a2_3 = fx_work.in_a2;
-                                fx_work.in_a2 = (uint16_t)(a2_3 - corner_c_y);
-                                a4_3 = fx_work.in_a4;
-                                fx_work.in_a4 = (uint16_t)(a4_3 - corner_c_z);
-                                vector_x = fx_work.vector_x;
-                                vector_y = fx_work.vector_y;
-                                vector_z = fx_work.vector_z;
-                                { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x, (int16_t)vector_y, (int16_t)vector_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; high_words_hi = (uint16_t)n_.x_high; k = (uint16_t)n_.shift; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; high_words_hi = face_flags_2; k = a4_2; } };
-                                fx_work.vector_x = scaled_vector_x;
-                                fx_work.vector_y = scaled_vector_y;
-                                fx_work.vector_z = scaled_vector_z;
-                                vector_x_2 = fx_work.vector_b_x;
-                                a2_4 = fx_work.in_a2;
-                                a4_4 = fx_work.in_a4;
-                                { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x_2, (int16_t)a2_4, (int16_t)a4_4}, &n_)) { scaled_vector_x_2 = (uint16_t)n_.unit.x; scaled_vector_y_2 = (uint16_t)n_.unit.y; scaled_vector_z_2 = (uint16_t)n_.unit.z; } else { scaled_vector_x_2 = 0; scaled_vector_y_2 = 0; scaled_vector_z_2 = 0; } };
-                                edge_y_1 = fx_work.vector_y;
-                                prod_z2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge_y_1);
-                                prod_z2_y1_lo = (uint16_t)prod_z2_y1;
-                                edge_z_1 = fx_work.vector_z;
-                                prod_y2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge_z_1);
-                                prod_y2_z1_lo = (uint16_t)prod_y2_z1;
-                                cross_x_lo_diff = (uint16_t)(prod_z2_y1_lo - prod_y2_z1_lo);
-                                fx_work.vector_b_x = (uint16_t)((uint16_t)((uint16_t)(prod_z2_y1 >> 16) - (uint16_t)(prod_y2_z1 >> 16) - (prod_z2_y1_lo < prod_y2_z1_lo)) << 1 | ((uint32_t)cross_x_lo_diff + cross_x_lo_diff > 0xFFFF));
-                                edge_z_2 = fx_work.vector_z;
-                                prod_x2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge_z_2);
-                                prod_x2_z1_lo = (uint16_t)prod_x2_z1;
-                                edge_x_1 = fx_work.vector_x;
-                                prod_z2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge_x_1);
-                                prod_z2_x1_lo = (uint16_t)prod_z2_x1;
-                                cross_y_lo_diff = (uint16_t)(prod_x2_z1_lo - prod_z2_x1_lo);
-                                fx_work.in_a2 = (uint16_t)((uint16_t)((uint16_t)(prod_x2_z1 >> 16) - (uint16_t)(prod_z2_x1 >> 16) - (prod_x2_z1_lo < prod_z2_x1_lo)) << 1 | ((uint32_t)cross_y_lo_diff + cross_y_lo_diff > 0xFFFF));
-                                edge_x_2 = fx_work.vector_x;
-                                prod_y2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge_x_2);
-                                prod_y2_x1_lo = (uint16_t)prod_y2_x1;
-                                edge_y_2 = fx_work.vector_y;
-                                prod_x2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge_y_2);
-                                prod_x2_y1_lo = (uint16_t)prod_x2_y1;
-                                cross_z_lo_diff = (uint16_t)(prod_y2_x1_lo - prod_x2_y1_lo);
-                                fx_work.in_a4 = (uint16_t)((uint16_t)((uint16_t)(prod_y2_x1 >> 16) - (uint16_t)(prod_x2_y1 >> 16) - (prod_y2_x1_lo < prod_x2_y1_lo)) << 1 | ((uint32_t)cross_z_lo_diff + cross_z_lo_diff > 0xFFFF));
-                                normal_x = fx_work.vector_b_x;
-                                normal_y = fx_work.in_a2;
-                                normal_z = fx_work.in_a4;
-                                count_4 = count_3;
-                                point_table = count_4;
-                                rom_at_2 = list_ptr_5;
-                                at = rom_at_2;
-                            } else {
-                                raw_normal_x = fx_rom_read(fxs.rombr, at);
-                                list_ptr_8 = (uint16_t)(list_ptr_4 + 1);
-                                normal_x = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_x << 8 | raw_normal_x >> 8) + 1);
-                                raw_normal_y = fx_rom_byte(list_ptr_8);
-                                list_ptr_9 = (uint16_t)(list_ptr_8 + 1);
-                                normal_y = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_y << 8 | raw_normal_y >> 8) + 1);
-                                raw_normal_z = fx_rom_byte(list_ptr_9);
-                                rom_at_2 = (uint16_t)(list_ptr_9 + 1);
-                                at = rom_at_2;
-                                normal_z = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_z << 8 | raw_normal_z >> 8) + 1);
-                            }
-                        } else {
-                            raw_normal_x = fx_rom_read(fxs.rombr, at);
-                            list_ptr_8 = (uint16_t)(list_ptr_4 + 1);
-                            normal_x = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_x << 8 | raw_normal_x >> 8) + 1);
-                            raw_normal_y = fx_rom_byte(list_ptr_8);
-                            list_ptr_9 = (uint16_t)(list_ptr_8 + 1);
-                            normal_y = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_y << 8 | raw_normal_y >> 8) + 1);
-                            raw_normal_z = fx_rom_byte(list_ptr_9);
-                            rom_at_2 = (uint16_t)(list_ptr_9 + 1);
-                            at = rom_at_2;
-                            normal_z = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_z << 8 | raw_normal_z >> 8) + 1);
-                        }
-                        face_scale = fx_work.face_scale;
-                        plane_point_index = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                        rom_at = (uint16_t)(rom_at_2 + face_skip_len_copy);
-                        at = rom_at;
-                        plane_point_addr = (uint16_t)(point_table + (uint16_t)((uint8_t)plane_point_index * (uint8_t)6));
-                        plane_point_x = fx_ldw(plane_point_addr);
-                        plane_point_y_addr = (uint16_t)(plane_point_addr + 2);
-                        fx_work.face_normal[0] = (uint16_t)((int8_t)plane_point_x * (int8_t)face_scale);
-                        plane_point_y = fx_ldw(plane_point_y_addr);
-                        fx_work.face_normal[1] = (uint16_t)((int8_t)plane_point_y * (int8_t)face_scale);
-                        plane_point_z = fx_ldw((uint16_t)(plane_point_y_addr + 2));
-                        fx_work.face_normal[2] = (uint16_t)((int8_t)plane_point_z * (int8_t)face_scale);
-                        slot_word_2 = fx_ldw(entry_slot_ptr);
-                        if ((uint16_t)(slot_word_2 >> 8) == 0) {
-                            fx_work.face_plane = (uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)normal_z * (int16_t)place_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)place_x) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_y * (int16_t)place_y) >> 16));
-                            face_normal = fx_work.face_normal[0];
-                            face_normal_y = fx_work.face_normal[1];
-                            face_normal_z = fx_work.face_normal[2];
-                            face_plane = fx_work.face_plane;
-                            plane_side_depth = (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)normal_z * (int16_t)face_normal_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)face_normal) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_y * (int16_t)face_normal_y) >> 16)) - face_plane);
-                            depth = plane_side_depth;
-                            if (!(plane_side_depth & 0x8000)) {
-                                face_flags_3 = fx_work.face_flags;
-                                if ((0x0080 & face_flags_3) == 0) {
-                                    break;
-                                } else {
-                                    face_flags_4 = fx_work.face_flags;
-                                    face_scale = (face_flags_4 & 0x00FF);
-                                    slot_word_3 = fx_ldw(entry_slot_ptr);
-                                    fx_stw(entry_slot_ptr, (slot_word_3 | face_scale));
-                                    continue;
-                                }
-                            } else {
-                                face_flags_5 = fx_work.face_flags;
-                                slot_word_4 = fx_ldw(entry_slot_ptr);
-                                face_scale = 0xFF00;
-                                fx_stw(entry_slot_ptr, (((uint16_t)(face_flags_5 << 8 | face_flags_5 >> 8) | slot_word_4) & face_scale));
-                                continue;
-                            }
-                        } else {
-                            continue;
-                        }
-                    } else {
-                        skipped_face_ptr = (uint16_t)(list_ptr_2 + face_skip_len_copy);
-                        at = skipped_face_ptr;
-                        rom_at = (uint16_t)(skipped_face_ptr + 5);
-                        at = rom_at;
-                        continue;
-                    }
-                } else {
-                    skipped_face_ptr = (uint16_t)(list_ptr_2 + face_skip_len_copy);
-                    at = skipped_face_ptr;
-                    rom_at = (uint16_t)(skipped_face_ptr + 5);
-                    at = rom_at;
-                    continue;
-                }
+            tag = (uint8_t)fx_rom_byte(at);
+            if (tag == 0x40)
+                at = (uint16_t)(at + 1);
+            else if (tag == 0x28)
+                at = (uint16_t)(at + 5);
+            else if (tag == 0x44)
+                at = (uint16_t)(at + 3);
+            else
+                break;
+        }
+        at = (uint16_t)(at + 1);
+        faces = tag != 0;
+    }
+
+    /* its faces */
+    while (faces) {
+        f = collide_face(at);
+        if (f.length < 0) {
+            tag = (uint8_t)fx_rom_byte((uint16_t)(at + 1));
+            at = (uint16_t)(at + 2);
+            if (tag == 0)
+                break;
+            continue;
+        }
+        at = (uint16_t)(at + 7 + f.length);
+        if (f.flags == 0)
+            continue;
+        fx_work.face_flags = f.flags;
+        slot = collide_slot(f.flags & 0x1F);
+        if (fx_ldw(slot) >> 8)
+            continue;
+        if (part != 0 && (f.flags & 0x40))
+            collide_face_normal(&f, n);
+        else
+            for (c = 0; c < 3; c++)
+                n[c] = (uint16_t)-(uint16_t)(f.normal[c] << 8);
+        last = fx_work.face_scale;
+        for (c = 0; c < 3; c++)
+            fx_work.face_normal[c] = (uint16_t)((int8_t)collide_point(f.corner[0], c) * (int8_t)fx_work.face_scale);
+        plane = (uint16_t)(collide_high(n[2], d[2]) + collide_high(n[0], d[0]) + collide_high(n[1], d[1]));
+        fx_work.face_plane = plane;
+        depth = (uint16_t)(collide_high(n[2], fx_work.face_normal[2]) + collide_high(n[0], fx_work.face_normal[0])
+                           + collide_high(n[1], fx_work.face_normal[1]) - plane);
+        if (depth & 0x8000) {               /* in front: the slot closed */
+            last = 0xFF00;
+            fx_stw(slot, (uint16_t)(((uint16_t)(f.flags << 8 | f.flags >> 8) | fx_ldw(slot)) & 0xFF00));
+        } else if (f.flags & 0x80) {        /* behind, marking its slot */
+            last = (uint16_t)(f.flags & 0xFF);
+            fx_stw(slot, (uint16_t)(fx_ldw(slot) | last));
+        } else {                            /* behind: kept unless the slot holds a nearer face (04:A0B8) */
+            last = collide_abs(fx_ldw((uint16_t)(slot + 2)));
+            if (!((uint16_t)(last - collide_abs(depth)) & 0x8000)) {
+                fx_stw((uint16_t)(slot + 2), depth);
+                fx_stw(slot, f.flags);
+                for (c = 0; c < 3; c++)
+                    fx_stw((uint16_t)(slot + 4 + 2 * c), n[c]);
             }
         }
-        if (escape == 1) {
-            escape = 0;
+    }
+
+    /* a slot touched and not closed */
+    for (i = 1; i < COLLIDE_SLOTS; i++) {
+        word = fx_ldw(collide_slot(i));
+        if (word == 0)
+            continue;
+        last = (uint16_t)(word >> 8);
+        if (last == 0) {
+            hit = 1;
             break;
         }
-        continue;
     }
-    slot_scan_ptr = FX_AT(push);
-    count_5 = 0x0013;
-    for (;;) {
-        slot_scan_ptr = (uint16_t)(slot_scan_ptr + 0x000A);
-        scanned_slot_word = fx_ldw(slot_scan_ptr);
-        if (scanned_slot_word == 0) {
-            count_5 = (uint16_t)(count_5 - 1);
-            if (count_5 != 0) {
-                continue;
-            } else {
-                slot_hit_result = 0;
-                break;
-            }
-        } else {
-            slot_scale_byte = (uint16_t)(scanned_slot_word >> 8);
-            face_scale = slot_scale_byte;
-            if (slot_scale_byte == 0) {
-                slot_hit_result = 1;
-                break;
-            } else {
-                count_5 = (uint16_t)(count_5 - 1);
-                if (count_5 != 0) {
-                    continue;
-                } else {
-                    slot_hit_result = 0;
-                    break;
-                }
-            }
-        }
-    }
-    pulled_record = record;             /* FxCollideModel's, which this return is */
-    pulled_aux_record = caller_scratch;
-    return (FxCollideModelDepthCompareResult){slot_hit_result, place_x, place_y, face_scale, pulled_aux_record, pulled_record, rom_at};
+    return (FxCollideModelResult){(uint16_t)hit, d[0], d[1], last, caller_scratch, record, at};
 }
 
 

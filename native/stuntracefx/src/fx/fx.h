@@ -508,7 +508,6 @@ typedef struct { uint16_t angle_sign_xor; uint16_t swap_mark_out; uint16_t last_
 typedef struct { uint16_t last_change_low; uint16_t last_change_high; uint16_t pose_aux; uint16_t last_part_ptr; uint16_t rom_at; } FxCarPoseResult;
 typedef struct { uint16_t course_followed; uint16_t result_speed; uint16_t segment_entry_ptr; uint16_t rom_at_out; } FxCarVelocityFromSegmentResult;
 typedef struct { uint16_t list_face; uint16_t quotient; uint16_t place_y_out; uint16_t model_record_out; uint16_t caller_scratch_back; uint16_t record_back; uint16_t rom_at_out; } FxCollideModelResult;
-typedef struct { uint16_t contact_found; uint16_t quotient; uint16_t place_y_out; uint16_t face_scale_out; uint16_t exit_aux_record; uint16_t exit_record; uint16_t rom_at_out; } FxCollideModelDepthCompareResult;
 typedef struct { uint16_t share_before; uint16_t place_y; } FxCollidePushResult;
 typedef struct { uint16_t contact; uint16_t contact_flag_out; } FxContactNoteResult;
 typedef struct { uint16_t next_slot_ptr; uint16_t push_x_out; uint16_t push_y_out; uint16_t model_record_out; uint16_t rom_at_out; } FxContactResolveResult;
@@ -618,7 +617,6 @@ void FxClearScreenIfSet(void);
 void FxClearScreenLong(void);
 void FxClearScreenShort(void);
 FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t rom_at);
-FxCollideModelDepthCompareResult FxCollideModelDepthCompare(uint16_t depth, uint16_t normal_x, uint16_t normal_y, uint16_t normal_z, uint16_t place_x, uint16_t place_y, uint16_t place_z, uint16_t point_table, uint16_t entry_slot_ptr, uint16_t rom_at, uint16_t caller_scratch, uint16_t record);
 FxCollidePushResult FxCollidePush(uint16_t contact_words, uint16_t other_record, uint16_t record);
 FxContactNoteResult FxContactNote(uint16_t record, uint16_t contact_ptr_in, uint16_t other);
 FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t contact_record, uint16_t rom_at);
