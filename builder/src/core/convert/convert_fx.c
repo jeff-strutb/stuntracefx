@@ -245,17 +245,17 @@ static void decode(Models *m, Geometry *g, unsigned at, FxModelCmd *cmd)
         cmd->op = FXM_JUMP;
         cmd->next = cmd_at(m, g, jump(g, p));
         return;
-    case 0x28:                  /* set: the flag, the queued place's offset, a length, the list;
-                                   clear: the flag, a byte, the length of what is passed */
+    case 0x28:                  /* the flag, the queued place's offset (a word), a length, then the body (a list).
+                                   Set: the body, the place queued, then on `length` past the length byte (0: return).
+                                   Clear: the list `length` past the length byte first (0: none), then on at the body. */
         cmd->op = FXM_IF;
         cmd->flag = get(g, p);
         cmd->sub = cmd_at(m, g, p + 4);
         cmd->queued = cmd_at(m, g, (uint16_t)(p + 2 + get16(g, p + 1)));
         n = get(g, p + 3);
         cmd->next_set = n ? cmd_at(m, g, p + 3 + n) : 0;
-        k = get(g, p + 2);
-        cmd->other = k ? cmd_at(m, g, p + 2 + k) : 0;
-        cmd->next = cmd_at(m, g, p + 3);
+        cmd->other = cmd->next_set;
+        cmd->next = cmd->sub;
         return;
     case 0x30:
         cmd->op = FXM_FACING;
