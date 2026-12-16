@@ -31,7 +31,10 @@
  * "buttons2") and laid out at the game's first update. RESUME, Escape or
  * Select + Start again goes on; QUIT RACE (offered while a race is being
  * driven) closes the screen and asks the game's own pause for its quit
- * (race_pause_quit); DEFAULTS puts the game's own keys and
+ * (race_pause_quit); QUIT GAME (on a computer: Windows, macOS, Linux, Jeff,
+ * 2026-12-16: "Not for Android / iOS, Win/mac/linux only") ends the game
+ * (nshvc_quit), the options and keys already saved as each changed;
+ * DEFAULTS puts the game's own keys and
  * buttons back for the player shown; FULL SCREEN
  * switches between full screen and a window (system/display.c, where the
  * window can) and FPS COUNTER shows or hides the counter (system/fps.c),
@@ -116,6 +119,13 @@
 #define CORNER_SHOWN 1
 #else
 #define CORNER_SHOWN 0
+#endif
+/* QUIT GAME: a computer's, where a game is closed from its own menu; not
+   Android's or iOS's, whose games the system closes */
+#if !MENU_MODE && !defined(__ANDROID__)
+#define QUIT_GAME 1
+#else
+#define QUIT_GAME 0
 #endif
 #define BUTTON_MARGIN 10                /* points from the safe area's corner */
 #define WINDOW_POINTS 800.0f            /* a point: the window's height over this (the earlier screen's
@@ -521,6 +531,7 @@ static void pictures_make(float density)
 
     p.density = density;
     pause_art_full_screen(display_can_full_screen());
+    pause_art_exit(QUIT_GAME);
     m = pause_img_new(0, 0, PAUSE_PW, PAUSE_PH, density);
     pause_draw_panel(&m);
     p.panel = image_of(&m, &p.panel_w, &p.panel_h);
@@ -1007,7 +1018,7 @@ static int button_along(int i, int right)
    panel's first row (left column) or its last (right).
    Panel buttons, three rows each centred: Left and Right along the row, round;
    Down from a row to the next row's button nearest across (staying put when
-   that row offers none: CAMERA's outside a race); Up from a lower row likewise
+   that row offers none: Android's third row outside a race); Up from a lower row likewise
    to the one above's; Up from the first row to the bottom row of the list's
    column the button's middle lies in (the left half's, else the right's).
    Every item reaches every other by these. */
@@ -1527,7 +1538,9 @@ static int pause_step(const nshvc_input *in, uint16_t pad[2])
             race_pause_quit();          /* the game's own pause, taking its quit (race/pause.c) */
             screen_close(pad);
             return held_back(pad);
-        } else if (p.chosen == PAUSE_DEFAULTS)
+        } else if (p.chosen == PAUSE_EXIT)
+            nshvc_quit();               /* the run ends after this update */
+        else if (p.chosen == PAUSE_DEFAULTS)
             keys_default(p.player);
         else if (p.chosen == PAUSE_FULL_SCREEN)
             display_full_screen_set(!display_full_screen());

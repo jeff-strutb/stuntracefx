@@ -234,16 +234,17 @@ const PauseControl pause_controls[PAUSE_CONTROLS] = {
 #define BTN_COLS 3                      /* the most a row takes */
 
 static const char *const k_name[PAUSE_ITEMS - PAUSE_CONTROLS] = {
-    "RESUME", "DEFAULTS", "QUIT RACE", "FULL SCREEN", "FPS COUNTER", "CONTROLS", "CAMERA",
+    "RESUME", "DEFAULTS", "QUIT RACE", "QUIT GAME", "FULL SCREEN", "FPS COUNTER", "CONTROLS", "CAMERA",
 };
 /* the rows, left to right (-1: none) */
 static const int k_row[PAUSE_ROWS][BTN_COLS] = {
     { PAUSE_RESUME, PAUSE_DEFAULTS, PAUSE_QUIT },
     { PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE },
-    { PAUSE_CAMERA, -1, -1 },
+    { PAUSE_CAMERA, PAUSE_EXIT, -1 },
 };
 static int full_screen_offered = 1;
 static int quit_offered;
+static int exit_offered;
 static int camera_offered;
 static int modern;
 void pause_art_modern(int on) { modern = on != 0; }
@@ -264,12 +265,14 @@ static const char *control_name(int i)
 
 void pause_art_full_screen(int offered) { full_screen_offered = offered != 0; }
 void pause_art_quit(int offered) { quit_offered = offered != 0; }
+void pause_art_exit(int offered) { exit_offered = offered != 0; }
 void pause_art_camera(int offered) { camera_offered = offered != 0; }
 
 int pause_item_offered(int item)
 {
     return item == PAUSE_FULL_SCREEN ? full_screen_offered : item == PAUSE_QUIT ? quit_offered
            : item == PAUSE_CAMERA    ? camera_offered
+           : item == PAUSE_EXIT      ? exit_offered
                                      : 1;
 }
 

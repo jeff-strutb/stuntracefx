@@ -46,12 +46,15 @@ extern const PauseControl pause_controls[PAUSE_CONTROLS];
    switch, CONTROLS ORIGINAL or CONTROLS MODERN (input/controls.c); in a row of
    its own, the view's switch, CAMERA and the view in use (NEAR, FAR, IN-CAR,
    HIGH or ISOMETRIC: race_view_name), each press the next as Select's
-   (offered where the race's view can switch, race/overhead.c). They show
+   (offered where the race's view can switch, race/overhead.c), and QUIT GAME,
+   which ends the game (offered on a computer: Windows, macOS, Linux; Jeff,
+   2026-12-16: "There is not \"Quit Game\" option int he pause menu. Add it.",
+   "Not for Android / iOS, Win/mac/linux only"). They show
    their values with their names, so all are drawn into a picture of their own
    (pause_draw_options), not the panel's. A row takes up to three (k_row of
    pause_art.c). (Auto-accelerate, a touch screen's, is the iPhone and iPad
    menu's only, Jeff 2026-11-17.) */
-enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE, PAUSE_CAMERA, PAUSE_ITEMS };
+enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_EXIT, PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE, PAUSE_CAMERA, PAUSE_ITEMS };
 #define PAUSE_OPTION PAUSE_RESUME                       /* the first of the buttons in the picture of their own */
 #define PAUSE_OPTIONS (PAUSE_ITEMS - PAUSE_OPTION)
 #define PAUSE_VALUED PAUSE_FULL_SCREEN                  /* from this item on, a button shows a value: ON or OFF, for PAUSE_MODE ORIGINAL or MODERN, for PAUSE_CAMERA the view's name */
@@ -73,6 +76,8 @@ void pause_art_full_screen(int offered);
 /* whether CAMERA is offered (the race's view can switch, race/overhead.c) */
 void pause_art_camera(int offered);
 void pause_art_quit(int offered);
+/* whether QUIT GAME is (a computer's, pause.c QUIT_GAME) */
+void pause_art_exit(int offered);
 /* whether a panel button is offered now */
 int pause_item_offered(int item);
 /* a panel button's rectangle in points, as laid out now */
