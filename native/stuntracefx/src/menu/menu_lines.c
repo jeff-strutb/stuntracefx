@@ -12,6 +12,7 @@
 #include "menu/menu_window.h"
 #include "video/between.h"
 #include "video/picture.h"
+#include "video/screen_2d.h"
 
 enum { LINES = 225 };
 
@@ -130,9 +131,10 @@ static void table_indirect(MenuTable table, int32_t *values, int32_t before)
    lines', so the window and colour-maths fields among these are made the
    frame's own state too, and those rows show what the picture's first line
    shows. (The rows below keep the last line's, as the engine has them.) */
-enum { FIELDS = 128 };
+enum { FIELDS = LINE_FIELDS };
 static int32_t line0[FIELDS];
 static uint8_t sent[FIELDS];
+static LineValues out;                  /* what the screen is drawn with (video/screen_2d.c) */
 
 /* The moving lines (scrolls and window edges) of update N, kept by a first
    pass over its tables; the second pass sends N-1's, those lines eased
@@ -208,8 +210,9 @@ static void send(nshvc_line_field field, const int32_t *values)
     if ((int)field < FIELDS) {
         line0[field] = values[0];
         sent[field] = 1;
+        memcpy(out.v[field], values, sizeof out.v[field]);
+        out.sent[field] = 1;
     }
-    nshvc_lines(0, 224, field, values);
 }
 
 static void send_tm(const int32_t *tm)
@@ -359,7 +362,7 @@ static void champion_lines(void)
 }
 
 /* The frame's own window and colour-maths state as line 0 has it. */
-static void line0_as_frame(void)
+static void line0_as_frame(nshvc_windows *top_w, nshvc_blend *top_b)
 {
     nshvc_windows w = pic.windows;
     nshvc_blend b = pic.blend;
@@ -384,8 +387,8 @@ static void line0_as_frame(void)
         b.clip = (uint8_t)line0[NSHVC_LINE_CLIP];
     if (sent[NSHVC_LINE_PREVENT])
         b.prevent = (uint8_t)line0[NSHVC_LINE_PREVENT];
-    nshvc_windows_set(&w);
-    nshvc_blend_set(&b);
+    *top_w = w;
+    *top_b = b;
 }
 
 static void lines_from(const LinesState *k)
@@ -398,10 +401,15 @@ static void lines_from(const LinesState *k)
     }
 }
 
-void menu_lines_send(void)
+const LineValues *menu_lines_values(nshvc_windows *top_w, nshvc_blend *top_b)
 {
     static LinesState live;
 
+    *top_w = pic.windows;
+    *top_b = pic.blend;
+    if (!pic.line_tables)
+        return NULL;
+    memset(out.sent, 0, sizeof out.sent);
     memset(sent, 0, sizeof sent);
     memset(newest, 0, sizeof newest);
     if (video_between_eased() && kept[1].update == menu_window_updates() && kept[0].update + 1 == kept[1].update) {
@@ -414,5 +422,6 @@ void menu_lines_send(void)
         lines_from(&live);
     }
     if (pic.fills_window)
-        line0_as_frame();
+        line0_as_frame(top_w, top_b);
+    return &out;
 }

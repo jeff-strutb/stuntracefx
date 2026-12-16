@@ -16,17 +16,17 @@
 enum { KEEP_BG1 = 1, KEEP_BG2 = 2, KEEP_BG3 = 4, KEEP_SPRITES = 16 };
 
 /* A screen opening: the layers kept to the picture, and whether BG1 is the
-   course menu's granite with the car window cut in it (its map is built at
-   the window's size, the granite going on around the picture). */
+   course menu's granite with the car window cut in it (the granite going
+   on around the picture). */
 void menu_window_screen(uint8_t kept, int granite_bg1);
 
-/* What a menu page (32 x 32 words) now holds, for the granite's map. */
-void menu_window_page(int page, const uint16_t *words);
+/* BG1 shows the course menu's granite page: the granite goes on past the picture (video/screen_2d.c) */
+int menu_window_granite(void);
 
 /* The 3D car's place: the original's (32, 96) on the picture, at its origin. */
 void menu_window_car_origin(void);
 
-/* The menus' update ends: the layers, the granite's map and the windows as
+/* The menus' update ends: the layers and the windows as
    the larger screen shows them. It begins: the original's back, for the
    game's own code. */
 void menu_window_frame_end(void);

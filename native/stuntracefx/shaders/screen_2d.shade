@@ -1,0 +1,47 @@
+/* screen_2d.shade: a picture of the non-race screens (src/video/screen_2d.c)
+   in the screen's light: the material's texels sharp (each texel whole, its
+   edges shared between the pixels they cross, the 2 x 2 texels about an edge
+   mixed by their alpha), then, in the 5-bit steps the art is made of:
+   blacked out where the screen's clip says so, the screen's fixed colour
+   added or taken away (and halved) where its maths does, and dimmed to the
+   screen's brightness as its fades go, each channel c * b / 15 rounded.
+
+   Inputs: 0 what is done, bits: 1 the fixed colour added or taken away,
+   2 taken away, 4 halved, 8 blacked out first; 1 the fixed colour, 15-bit
+   BGR; 2 the brightness, 0-15. */
+vec4 shade(vec2 uv) {
+    vec2 span = max(fwidth(uv), vec2(1.0 / 256.0)), b = floor(uv + 0.5);
+    vec2 w = clamp((uv - b) / span + 0.5, 0.0, 1.0);
+    ivec2 k = ivec2(b);
+    vec4 acc = vec4(0.0), c;
+    int what = int(nshvc_input(0) + 0.5), fixed_ = int(nshvc_input(1) + 0.5);
+    uint bright = uint(nshvc_input(2) + 0.5);
+    uvec3 z;
+
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 2; i++) {
+            float wt = (i == 0 ? 1.0 - w.x : w.x) * (j == 0 ? 1.0 - w.y : w.y);
+            vec4 t = nshvc_image(k - 1 + ivec2(i, j));
+
+            acc += vec4(t.rgb * t.a, t.a) * wt;
+        }
+    c = acc.a > 0.0 ? vec4(acc.rgb / acc.a, acc.a) : vec4(0.0);
+    z = uvec3(clamp(c.rgb, 0.0, 1.0) * 255.0 + 0.5);
+    z = z - (z >> 5u);                      /* eighths of a 5-bit step */
+    if ((what & 8) != 0)
+        z = uvec3(0u);
+    if ((what & 1) != 0) {
+        uvec3 y = uvec3(fixed_ & 31, (fixed_ >> 5) & 31, (fixed_ >> 10) & 31) << 3u;
+
+        if ((what & 2) != 0)
+            z = uvec3(greaterThan(z, y)) * (z - y);
+        else
+            z = z + y;
+        if ((what & 4) != 0 && (what & 8) == 0)
+            z = (z >> 4u) << 3u;
+        z = min(z, uvec3(248u));
+    }
+    if (bright < 15u)
+        z = ((((z >> 3u) * bright + 7u) * 4370u) >> 16u) << 3u;
+    return vec4(vec3(z + (z >> 5u)) / 255.0, c.a);
+}

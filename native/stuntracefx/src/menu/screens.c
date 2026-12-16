@@ -18,6 +18,7 @@
 #include "save/save.h"
 #include "system/game.h"
 #include "system/state.h"
+#include "video/art.h"
 #include "video/between.h"
 #include "video/picture.h"
 #include "video/video.h"
@@ -63,11 +64,10 @@ static void tiles_from_picture(nshvc_tiles set, uint32_t first, uint32_t bytes, 
     video_tiles_write(set, first, picture, bytes / per_tile, NSHVC_TILES_PLANAR, bytes / per_tile * per_tile);
 }
 
-/* A menu page written, and kept for the granite's map at the window's size. */
+/* A menu page written. */
 static void page_write(int page, const void *words)
 {
     menu_page_write(page, words);
-    menu_window_page(page, (const uint16_t *)words);
 }
 
 /* A picture's map pages, 32 x 32 words each, from page `first` on. */
@@ -1147,9 +1147,9 @@ int ChampionScreenRun(void)
 
 void menu_video_more_init(void)
 {
-    tiles_8bpp = nshvc_tiles_create(8, 1024, 1);
-    tiles_menu = nshvc_tiles_create(4, 512, 1);
-    tiles_load = nshvc_tiles_create(4, 64, 1);
+    tiles_8bpp = art_tiles_create(8, 1024, 0);
+    tiles_menu = art_tiles_create(4, 512, 0);
+    tiles_load = art_tiles_create(4, 64, 0);
 }
 
 /* What the menu's stage does with the frame: which vblank stage is on. */

@@ -8,28 +8,32 @@
 #include "fx/fx_draw.h"
 #include "race/race.h"
 #include "system/state.h"
+#include "video/art.h"
 #include "video/between.h"
 #include "video/backdrop.h"
 #include "video/picture.h"
 #include "video/race_hud.h"
+#include "video/screen_2d.h"
+#include "menu/menu.h"
+#include "menu/menu_window.h"
 #include "video/video.h"
 
-void menu_lines_send(void);
 
 Picture pic;
 MenuVideo menu_video;
 
 void video_init(void)
 {
-    menu_video.tiles_a = nshvc_tiles_create(4, 1024, 1);
-    menu_video.tiles_b = nshvc_tiles_create(4, 1024, 1);
-    menu_video.tiles_text = nshvc_tiles_create(2, 512, 1);
-    menu_video.sprites = nshvc_tiles_create(4, 512, 1);
-    menu_video.page_0 = nshvc_map_create(32, 32);
-    menu_video.pages_0_1 = nshvc_map_create(64, 32);
-    menu_video.pages_1_2 = nshvc_map_create(64, 32);
-    menu_video.pages_2_3 = nshvc_map_create(64, 32);
-    menu_video.text = nshvc_map_create(32, 32);
+    /* the menus' sets and maps are the game's alone (art.c): their screens draw them as pictures (screen_2d.c) */
+    menu_video.tiles_a = art_tiles_create(4, 1024, 0);
+    menu_video.tiles_b = art_tiles_create(4, 1024, 0);
+    menu_video.tiles_text = art_tiles_create(2, 512, 0);
+    menu_video.sprites = art_tiles_create(4, 512, 0);
+    menu_video.page_0 = art_map_create(32, 32, 0);
+    menu_video.pages_0_1 = art_map_create(64, 32, 0);
+    menu_video.pages_1_2 = art_map_create(64, 32, 0);
+    menu_video.pages_2_3 = art_map_create(64, 32, 0);
+    menu_video.text = art_map_create(32, 32, 0);
     race_video_init();
     pic.blank = 1;
 }
@@ -41,7 +45,7 @@ static void menu_map_write(nshvc_map m, uint32_t x, const uint16_t *w)
     if (video_between_menus_whole())
         video_map_write(m, x, 0, 32, 32, w);
     else
-        nshvc_map_write_snes(m, x, 0, 32, 32, w);
+        art_map_write(m, x, 0, 32, 32, w);
 }
 
 void menu_page_write(int page, const void *words)
@@ -675,6 +679,40 @@ static void results_full_draw(const ScreenShape *sh)
     nshvc_sprites_set(placed, pic.sprite_count, 0);
 }
 
+/* A menu screen over the whole window (logo, title, loader, the course
+   menu's selects, the championship's close): the game's own 2D, one draw list
+   (screen_2d.c) from the screen's pictures, pieces, 3D car, windows and
+   per-line tables (menu_lines.c), in the screen's light. The engine is given
+   that list alone: no tile layers, sprites, windows or colour maths. The
+   palette goes on for the 3D car's indexed images. */
+static void menu_full_draw(const ScreenShape *sh)
+{
+    Screen2D s;
+    nshvc_windows w;
+    nshvc_blend b;
+    int k;
+
+    memset(&s, 0, sizeof s);
+    s.sh = sh;
+    s.p = &pic;
+    s.lines = menu_lines_values(&s.top_windows, &s.top_blend);
+    for (k = 0; k < 5; k++)
+        s.keep[k] = pic.layer_clip[k];
+    s.granite = menu_window_granite();
+    s.brightness = pic.brightness;
+    nshvc_mode_set(1, 0, 0);
+    list_layer(0, screen_2d_draw(&s));
+    for (k = 1; k < 4; k++)
+        list_layer(k, (nshvc_draw_list){ 0 });
+    memset(&w, 0, sizeof w);
+    memset(&b, 0, sizeof b);
+    nshvc_windows_set(&w);
+    nshvc_blend_set(&b);
+    nshvc_palette_write(0, 256, pic.palette);
+    nshvc_sprites_show(0, 0);
+    nshvc_sprites_set(pic.sprites, 0, 0);
+}
+
 /* The picture: between two updates the update before's game state drawn
    (video_between_world_in), its moving per-line tables eased towards the
    newest world's (video_newest_lines_take). */
@@ -704,7 +742,7 @@ static void draw_picture(void)
     s.height = full || menu_full || course_full || results ? sh->height : 224;
     s.origin_x = menu_full || course_full ? sh->origin_x : 0;   /* the race places its own (full_window_draw) */
     s.origin_y = menu_full || course_full ? sh->origin_y : 0;
-    s.brightness = pic.brightness;
+    s.brightness = menu_full ? 15 : pic.brightness;     /* a menu's fade is its own (screen_2d.c) */
     s.blank = pic.blank;
     nshvc_screen_set(&s);
     if (!(course_full && g.line_effects.course_wipe))
@@ -720,14 +758,16 @@ static void draw_picture(void)
         nshvc_limits l;
 
         memset(&l, 0, sizeof l);
-        if (menu_full)
-            memcpy(l.layer_clip, pic.layer_clip, sizeof l.layer_clip);
         if (course_full)
             l.layer_clip[1] = l.layer_clip[4] = 1;      /* the cards and sprites kept to the original's picture */
         nshvc_limits_set(&l);
     }
     if (results) {
         results_full_draw(sh);
+        return;
+    }
+    if (menu_full) {
+        menu_full_draw(sh);
         return;
     }
     if (!(full && !pic.race.split))
@@ -772,8 +812,6 @@ static void draw_picture(void)
         nshvc_sprites_set(kept, n, 0);
     } else
         nshvc_sprites_set(pic.sprites, pic.sprite_count, 0);
-    if (pic.line_tables)
-        menu_lines_send();
     if (pic.race.on)
         race_lines_send();
 }
