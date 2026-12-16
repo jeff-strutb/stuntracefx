@@ -133,17 +133,17 @@ extern uint8_t sound_alt_set_loaded;            /* $10DE: the other set has been
    player 1's. */
 
 /* ---- loading (sound.c) ----
-   The block lists build one image of the driver's memory. A load is
-   sound_upload_begin, any of the uploads, sound_upload_end; the driver starts
-   on the image at the end. */
+   Each load puts its samples, instruments and sequences over those loaded
+   before. A load is sound_upload_begin, any of the parts, sound_upload_end;
+   the driver starts on the new sound at the end. */
 
 void sound_upload_begin(void);                  /* the driver leaves for new data */
-void sound_upload_cart(uint8_t bank, uint16_t addr);    /* ApuUpload */
-void sound_upload_packed(uint16_t which, uint8_t bank);
-void sound_upload_end(void);                    /* the driver starts on the image */
+void sound_upload_end(void);                    /* the driver starts on it */
 
 /* each of these between sound_upload_begin and sound_upload_end */
-void SoundDataLoad(uint16_t which, uint8_t input);
+void sound_load_logo(void);                     /* the sound program's own */
+void sound_load_title(void);
+void sound_load_champion(void);
 void MusicLoadForCourse(uint8_t music);
 
 /* whole loads: each brackets its uploads itself */

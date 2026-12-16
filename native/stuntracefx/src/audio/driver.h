@@ -3,10 +3,10 @@
  * (driver_music.c) and the game's sound rules (driver_race.c,
  * driver_battle.c). All of it lives on the audio thread.
  *
- * A bank's tables (instruments, songs, effects, echo filters, the positional
- * sound's steps) are read into native tables when it is made; the songs' and
- * effects' sequences keep their own format, a byte stream in which positions
- * are 16-bit offsets, as the data stores them.
+ * A bank holds native tables (instruments, songs, effects, echo filters, the
+ * positional sound's steps) and decoded samples; the songs' and effects'
+ * sequences keep their own format, a byte stream in which positions are
+ * 16-bit offsets, as the data stores them.
  */
 #ifndef STUNTRACEFX_DRIVER_H
 #define STUNTRACEFX_DRIVER_H
@@ -36,7 +36,7 @@ typedef struct {
     uint16_t effects[128];                      /* each sound effect's data, by number - 1 */
     int8_t fir_sets[256][8];                    /* the echo's filters */
     uint16_t position_pitch[8];                 /* the positional sound: pitch steps by distance */
-    uint8_t position_sides[16][2];              /* and its two sides by bearing */
+    uint8_t position_sides[8][2];               /* and its two sides by bearing */
     uint8_t countdown_a, countdown_b;           /* bytes whose values say which race sounds are loaded */
     const SynthSample *samples[DRIVER_SAMPLES];
     const SynthSample *noise[128];              /* source $23, by its block header's bits 1-7 */

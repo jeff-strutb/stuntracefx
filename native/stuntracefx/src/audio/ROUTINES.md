@@ -33,10 +33,10 @@ The S-CPU's `SoundPortsSend` path for the direct bytes $10E2 and $10E3 is dead t
 
 | Routine | Why |
 |---|---|
-| 19:C301 SpcReload | The driver's own upload loop. A load here is an image built on the game thread and handed over whole (`sound.c`, `bank.c` `music_bank_fill`, `music.c` MESSAGE_STOP, MESSAGE_BANK) |
+| 19:C301 SpcReload | The driver's own upload loop. A load here fills the bank on the game thread from the named files (`data/sound_tables.c`) and hands it over whole (`sound.c`, `bank.c`, `music.c` MESSAGE_STOP, MESSAGE_BANK) |
 | 19:C66C SpcDspWriteVoice, 19:C674 SpcDspWrite | DSP register writes become `synth_*` calls where the value is made, on the music's voice or the effect channel's (`FX_VOICE`); the flags byte's noise clock and echo writes are set where the song asks; a music voice an effect holds plays no notes (`held_by_sfx`) |
-| 04:D788 ApuUploadNextByte | The upload stream's byte reader; the block lists are read from the cartridge image (`sound_upload_cart`) |
-| 04:D43C ApuPort1Send05, 04:D443 ApuSettleDelay | The command that sends the driver back to its loader, and time for the sound CPU to act; `sound_upload_begin` stops the driver and the image is ready in the same update |
+| 04:D788 ApuUploadNextByte | The upload stream's byte reader; each block the lists sent is a named file under `data/sound/` |
+| 04:D43C ApuPort1Send05, 04:D443 ApuSettleDelay | The command that sends the driver back to its loader, and time for the sound CPU to act; `sound_upload_begin` stops the driver and the bank is ready in the same update |
 
 ## Folded into the code that uses them
 
@@ -126,6 +126,6 @@ in `frame_end`.
 
 ## Not reached by any recording, so shown only by reading
 
-The second course set (`CourseSoundLoad` with $10DC set), `SoundDataLoad`'s copies of $91BC and $AFC6, the noise samples for source $23 (sounds $09,
+The second course set (`CourseSoundLoad` with $10DC set), the songs of courses 8 and 3 (`data/sound/songs/course_8`, `course_3`), the noise samples for source $23 (sounds $09,
 $4D and $67: no recorded play triggers them; queued straight into the driver, each keys on its own variant, headers $C2, $A6 and $96), and the game-side effect routines in the running game (their logic matches the record's C over 3 million
 random states, a one-off check).

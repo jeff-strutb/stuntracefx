@@ -8,22 +8,22 @@
  * thread (music.c), where the echo is; the game pushes commands and says when
  * each frame ends.
  *
- * A load builds one image of the driver's memory on the game thread and hands
- * it over whole. The original's settling delays were time for the sound CPU
- * to act on a command and have no counterpart: the image is ready in the same
- * update.
+ * A load puts its samples, instruments and sequences (data/sound_tables.h)
+ * into the sound held here, over what earlier loads put there, and hands the
+ * whole of it to the driver. The original's settling delays were time for the
+ * sound CPU to act on a command and have no counterpart: it is ready in the
+ * same update.
  */
 #include <string.h>
 
 #include "audio/music.h"
 #include "audio/sound.h"
-#include "data/cart.h"
+#include "data/sound_tables.h"
 #include "data/unpack.h"
 #include "system/state.h"
 
-static uint8_t image[0x10000];
-static uint8_t packed[0x8000];
-static int battle;
+static SoundBank loaded;        /* what the loads so far have put in */
+static int battle;              /* the program is the battle driver */
 
 uint8_t sound_muted;
 uint8_t sound_hold_a, sound_hold_b;
@@ -31,7 +31,7 @@ uint8_t sound_alt_set_loaded;
 
 void sound_init(void)
 {
-    memset(image, 0, sizeof image);
+    memset(&loaded, 0, sizeof loaded);
 }
 
 /*
@@ -124,153 +124,163 @@ void sound_frame(void)
                 g.end_ready ? 0 : g.speed_gauge[1], g.end_ready ? 0 : g.speed_gauge[0]);
 }
 
-/* ---- the driver's memory ---- */
+/* ---- the loads' parts ---- */
+
+/* The sequences' positions: where each kind of them is loaded. */
+enum {
+    EFFECT_SEQUENCES = 0xBCA0,
+    COUNTDOWN_SEQUENCES = 0xCB10,
+    ALTERNATE_SEQUENCES = 0xE0C0,
+    SONG_SEQUENCES = 0xEE40
+};
+
+/* The sample directory: whose entries go where. */
+enum {
+    SAMPLES_BASE = 0,
+    SAMPLES_EFFECTS = 20,
+    SAMPLES_MUSIC = 28,
+    SAMPLES_MUSIC2 = 32,
+    SAMPLES_EXTRA = 36
+};
+
+/* the instruments of a course's effects follow the base ones */
+enum { INSTRUMENTS_EFFECTS = 20 };
 
 void sound_upload_begin(void)
 {
     music_stop();
 }
 
-/* A block list: length, address and bytes; a length of 0 ends it. Addresses
-   wrap at the end of the driver's memory, as the sound CPU's loader's did. */
-static void take_blocks(const uint8_t *data, size_t room, int from_battle)
+void sound_upload_end(void)
 {
-    size_t at = 0;
-
-    while (at + 4 <= room) {
-        uint16_t length = (uint16_t)(data[at] | data[at + 1] << 8);
-        uint16_t to = (uint16_t)(data[at + 2] | data[at + 3] << 8);
-        uint32_t i;
-
-        at += 4;
-        if (!length)
-            break;
-        if (to <= 0x10B0 && (uint32_t)to + length > 0x10B0)
-            battle = from_battle;
-        for (i = 0; i < length && at + i < room; i++)
-            image[(uint16_t)(to + i)] = data[at + i];
-        at += length;
-    }
+    music_bank_set(&loaded, battle);
 }
 
 /*
- * @routine 04:D720 ApuUpload
- * WHAT IT DOES: A block list from the cartridge, where a list runs on across
- * banks (the last list's room is a whole 32 KB bank at a time, so it is read
- * through one copy). The battle driver is the list at $1A:F091.
+ * @routine 04:D720 ApuUpload, 03:F05E SoundDataLoad
+ * WHAT THEY DO: Put a load's data into the sound: here a song's sequences
+ * (unpacked where the data is packed), and below the samples, instruments and
+ * notes of a set.
  */
-void sound_upload_cart(uint8_t bank, uint16_t addr)
+static void song_load(int which)
 {
-    static uint8_t copy[0x20000];
-    size_t n = 0;
-    uint8_t b = bank;
-    uint32_t a = addr;
+    static uint8_t unpacked[0x8000];
+    SoundSong *song = &sound_songs[which];
+    uint16_t at = which == SOUND_SONG_ALTERNATE ? ALTERNATE_SEQUENCES :
+                  which == SOUND_SONG_STUNT_COUNTDOWN ? COUNTDOWN_SEQUENCES : SONG_SEQUENCES;
 
-    while (n < sizeof copy && b < 0x20) {
-        copy[n++] = cart8(b, (uint16_t)a);
-        if (++a > 0xFFFF) {
-            a = 0x8000;
-            b++;
-        }
+    if (song->packed) {
+        uint32_t n = unpack_table(&song->data, unpacked, sizeof unpacked);
+        uint32_t length = n < 4 ? 0 : (uint32_t)(unpacked[0] | unpacked[1] << 8);
+
+        bank_sequences(&loaded, at, unpacked + 4, length < n - 4 ? length : n - 4);
+    } else {
+        bank_sequences(&loaded, at, song->data.bytes, song->data.size);
     }
-    take_blocks(copy, n, bank == 0x1A && addr == 0xF091);
 }
 
-/* A packed block: which is its end in the cartridge's bank. */
-void sound_upload_packed(uint16_t which, uint8_t bank)
+static void samples_load(int first, const SoundSamples *s)
 {
-    uint32_t n = unpack((uint32_t)bank << 16 | which, packed, sizeof packed);
-
-    take_blocks(packed, n, 0);
+    bank_samples(&loaded, first, s->directory.bytes, s->directory.size, s->samples.bytes, s->samples.size, s->start);
 }
 
-void sound_upload_end(void)
+static void effects_load(int which)
 {
-    music_bank_set(image, battle);
+    const SoundEffects *e = &sound_effects[which];
+
+    bank_instruments(&loaded, INSTRUMENTS_EFFECTS, e->instruments.bytes, e->instruments.size);
+    bank_notes(&loaded, e->notes.bytes, e->notes.size);
+    samples_load(SAMPLES_EFFECTS, &e->samples);
 }
+
+static void extra_load(int which)
+{
+    if (which != SOUND_EXTRA_NONE)
+        samples_load(SAMPLES_EXTRA, &sound_extra[which]);
+}
+
+/* The sound program's own: the tables, the base instruments and samples, the
+   effects' and the countdown's sequences; the race's driver. */
+static void base_load(void)
+{
+    int i, k;
+
+    for (i = 0; i < 128; i++)
+        loaded.effects[i] = data_word(&sound_effect_table, (uint32_t)i * 2);
+    for (i = 0; i < 8; i++) {
+        loaded.songs[i] = data_word(&sound_song_table, (uint32_t)i * 2);
+        loaded.position_pitch[i] = data_word(&sound_positions, (uint32_t)i * 2);
+        loaded.position_sides[i][0] = data_byte(&sound_positions, (uint32_t)(16 + i * 2));
+        loaded.position_sides[i][1] = data_byte(&sound_positions, (uint32_t)(17 + i * 2));
+    }
+    for (i = 0; i < (int)(sound_echo_filters.size / 8); i++)
+        for (k = 0; k < 8; k++)
+            loaded.fir_sets[i][k] = (int8_t)sound_echo_filters.bytes[i * 8 + k];
+    bank_instruments(&loaded, 0, sound_base_instruments.bytes, sound_base_instruments.size);
+    samples_load(SAMPLES_BASE, &sound_base_samples);
+    bank_sequences(&loaded, EFFECT_SEQUENCES, sound_effect_sequences.bytes, sound_effect_sequences.size);
+    bank_sequences(&loaded, COUNTDOWN_SEQUENCES, sound_countdown_sequences.bytes, sound_countdown_sequences.size);
+    battle = 0;
+}
+
+/* The title's sound and, with its own song, the championship's. */
+static void title_load(int song)
+{
+    song_load(song);
+    effects_load(SOUND_EFFECTS_A);
+    samples_load(SAMPLES_MUSIC, &sound_music[0]);
+}
+
+void sound_load_logo(void) { base_load(); }
+void sound_load_title(void) { title_load(SOUND_SONG_TITLE); }
+void sound_load_champion(void) { title_load(SOUND_SONG_CHAMPION); }
 
 /* ---- the game's loads ---- */
 
-/* The tables of block lists in bank $04, three bytes an entry: a position
-   ($FFFF for none, 0 for the empty list at the start of work RAM) and a bank. */
-enum {
-    COURSE_SAMPLES = 0xD322,    /* a packed block and its bank, by course */
-    COURSE_EFFECTS = 0xD376,
-    COURSE_EXTRA = 0xD3CA,
-    MUSIC_FIRST = 0xD41E,       /* by music */
-    MUSIC_SECOND = 0xD42D
+/* each course's song, effects and extra sounds */
+static const struct {
+    uint8_t song, effects, extra;
+} course_sound[28] = {
+#define S(n) SOUND_SONG_COURSE_##n
+#define F(x) SOUND_EFFECTS_##x
+#define X(x) SOUND_EXTRA_##x
+    {S(0), F(C), X(C)},      {S(1), F(B), X(B)},      {S(2), F(A), X(NONE)},   {S(3), F(A), X(NONE)},
+    {S(4), F(C), X(NONE)},   {S(1), F(B), X(B)},      {S(6), F(D), X(NONE)},   {S(3), F(A), X(NONE)},
+    {S(8), F(C), X(A)},      {S(2), F(A), X(NONE)},   {S(10), F(C), X(NONE)},  {S(3), F(A), X(B)},
+    {S(4), F(C), X(NONE)},   {S(13), F(C), X(NONE)},  {S(10), F(C), X(NONE)},  {S(15), F(C), X(B)},
+    {S(0), F(C), X(NONE)},   {S(2), F(A), X(NONE)},   {S(8), F(C), X(NONE)},   {S(3), F(A), X(NONE)},
+    {S(20), F(C), X(C)},     {S(20), F(C), X(C)},     {S(20), F(C), X(C)},     {S(23), F(D), X(D)},
+    {S(23), F(D), X(D)},     {S(23), F(D), X(D)},     {S(23), F(D), X(D)},     {S(20), F(C), X(NONE)},
+#undef S
+#undef F
+#undef X
 };
-
-/* The block list in a table's entry, if it has one. An entry of 0 is the
-   original's upload from the start of work RAM, which holds an empty list. */
-static void upload_listed(uint16_t entry)
-{
-    uint16_t addr = cart16(0x04, entry);
-
-    if (addr != 0xFFFF && addr != 0)
-        sound_upload_cart(cart8(0x04, (uint16_t)(entry + 2)), addr);
-}
-
-/*
- * @routine 03:F05E SoundDataLoad
- * WHAT IT DOES: Sound block `which`: $8000, $91BC and $AFC6 are in bank $1E
- * as they are ($11F8, $11F8 and $0DAC bytes), anything else is packed and
- * `input` is its bank.
- */
-void SoundDataLoad(uint16_t which, uint8_t input)
-{
-    if (which == 0x8000 || which == 0x91BC)
-        take_blocks(cart_at(0x1E, which), 0x11F8, 0);
-    else if (which == 0xAFC6)
-        take_blocks(cart_at(0x1E, which), 0x0DAC, 0);
-    else
-        sound_upload_packed(which, input);
-}
 
 /*
  * @routine 04:D251 MusicLoadForCourse
- * WHAT IT DOES: Music `music`'s sound data: the first block list from the
- * music table; then, with two players on the split screen ($0D2B = 2), $1000
- * bytes of the block for player 2's car from bank $19, moved to their second
- * set of voices (+$10 on the block address, +$D30 on the sample directory
- * entries and the sample block's address); otherwise the second list.
+ * WHAT IT DOES: Music `music`'s samples; then, with two players on the split
+ * screen ($0D2B = 2), the music samples of player 2's car as the second set;
+ * otherwise the second set of this music.
  */
 void MusicLoadForCourse(uint8_t music)
 {
-    static const struct { uint16_t off, add; } patch[4] = {
-        {0x0002, 0x0010}, {0x0004, 0x0D30}, {0x0006, 0x0D30}, {0x0016, 0x0D30}};
-    static uint8_t copy[0x1000];
-    uint16_t i = (uint16_t)((music & 0x0F) * 3);
-    uint16_t src;
-    unsigned n;
+    int car = (music & 0x0F) % SOUND_CARS;
 
-    upload_listed((uint16_t)(MUSIC_FIRST + i));
-    if (g.hud_mode != 2) {
-        upload_listed((uint16_t)(MUSIC_SECOND + i));
-        return;
-    }
-    i = (uint16_t)((g.car[1] & 0x0F) * 3);
-    src = cart16(0x04, (uint16_t)(MUSIC_FIRST + i));
-    for (n = 0; n < sizeof copy; n++)
-        copy[n] = cart8(0x19, (uint16_t)(src + n));
-    for (n = 0; n < 4; n++) {
-        uint16_t v = (uint16_t)(copy[patch[n].off] | copy[patch[n].off + 1] << 8);
-
-        v = (uint16_t)(v + patch[n].add);
-        copy[patch[n].off] = (uint8_t)v;
-        copy[patch[n].off + 1] = (uint8_t)(v >> 8);
-    }
-    take_blocks(copy, sizeof copy, 0);
+    samples_load(SAMPLES_MUSIC, &sound_music[car]);
+    if (g.hud_mode != 2)
+        samples_load(SAMPLES_MUSIC2, &sound_music2[car == 4]);
+    else
+        samples_load(SAMPLES_MUSIC2, &sound_music[(g.car[1] & 0x0F) % SOUND_CARS]);
 }
 
 /*
  * @routine 04:D44C ApuUploadBank19
- * WHAT IT DOES: Uploads the sound program, the block list at $19:C27C.
+ * WHAT IT DOES: Loads the sound program.
  */
 void ApuUploadBank19(void)
 {
     sound_upload_begin();
-    sound_upload_cart(0x19, 0xC27C);
+    base_load();
     sound_upload_end();
 }
 
@@ -278,14 +288,14 @@ void ApuUploadBank19(void)
  * @routine 04:D0DB CourseSoundLoad
  * WHAT IT DOES: Loads the course's sound unless the first hold is set. With
  * the second hold set it is the other set, loaded once. Otherwise, by the
- * course: the samples, the effects block, the music for the car and the
- * block for the course's extra sounds, then in the stunt mode without the
- * blanked HUD a last block. (The original last waits for the driver to
- * report its ports clear; the driver has not run yet when the load ends.)
+ * course: its song, its effects, the music for the car and the course's extra
+ * sounds, then in the stunt mode without the blanked HUD the stunt countdown.
+ * (The original last waits for the driver to report its ports clear; the
+ * driver has not run yet when the load ends.)
  */
 void CourseSoundLoad(void)
 {
-    uint16_t x;
+    int course;
 
     if (sound_hold_a)
         return;
@@ -294,22 +304,22 @@ void CourseSoundLoad(void)
             return;
         sound_alt_set_loaded = 0xFF;
         sound_upload_begin();
-        sound_upload_cart(0x19, 0x8D4C);
-        take_blocks(cart_at(0x1E, 0x9B2C), 0x1518, 0);
-        sound_upload_cart(0x1B, 0xB8A0);
+        samples_load(SAMPLES_MUSIC, &sound_music[2]);
+        song_load(SOUND_SONG_ALTERNATE);
+        effects_load(SOUND_EFFECTS_D);
         sound_upload_end();
         SoundReset();
         music_start(SONG_ALT);
         return;
     }
-    x = (uint16_t)(g.course * 3 & 0xFF);
+    course = g.course % 28;
     sound_upload_begin();
-    SoundDataLoad(cart16(0x04, (uint16_t)(COURSE_SAMPLES + x)), cart8(0x04, (uint16_t)(COURSE_SAMPLES + 2 + x)));
-    upload_listed((uint16_t)(COURSE_EFFECTS + x));
+    song_load(course_sound[course].song);
+    effects_load(course_sound[course].effects);
     MusicLoadForCourse(g.car[0]);
-    upload_listed((uint16_t)(COURSE_EXTRA + x));
+    extra_load(course_sound[course].extra);
     if (g.hud_mode == 1 && !g.hud_blank)
-        SoundDataLoad(0xF9B8, 0x1D);
+        song_load(SOUND_SONG_STUNT_COUNTDOWN);
     sound_upload_end();
 }
 
@@ -322,9 +332,9 @@ void RaceLoadSound(void)
 {
     SoundIndicesFromHandlers();
     sound_upload_begin();
-    SoundDataLoad(0xE049, 0x1E);
-    sound_upload_cart(0x1B, 0xB8A0);
-    sound_upload_cart(0x1B, 0xD5FC);
+    song_load(SOUND_SONG_RACE);
+    effects_load(SOUND_EFFECTS_D);
+    extra_load(SOUND_EXTRA_B);
     sound_upload_end();
     SoundReset();
     music_start(SONG_MAIN);
@@ -343,13 +353,12 @@ void RaceModeSetupPickSound(void)
 
 /*
  * @routine 03:D8B3 RaceModeSetup (the battle driver)
- * WHAT IT DOES: In mode 2 the sound program is replaced by the battle driver,
- * the block list at $1A:F091.
+ * WHAT IT DOES: In mode 2 the sound program is replaced by the battle driver.
  */
 void RaceModeSetupBattleSound(void)
 {
     sound_upload_begin();
-    sound_upload_cart(0x1A, 0xF091);
+    battle = 1;
     sound_upload_end();
 }
 
@@ -366,15 +375,12 @@ void SoftResetApu(void)
 
 /*
  * @routine 07:EBE9 SoftResetToBootWarm (its sound part)
- * WHAT IT DOES: Reloads the title's sound: the block $F3B5 and the lists
- * $1B:85F8 and $19:9A98, then 1 on port 0.
+ * WHAT IT DOES: Reloads the title's sound, then 1 on port 0.
  */
 void SoftResetToBootWarmSound(void)
 {
     sound_upload_begin();
-    SoundDataLoad(0xF3B5, 0x1E);
-    sound_upload_cart(0x1B, 0x85F8);
-    sound_upload_cart(0x19, 0x9A98);
+    sound_load_title();
     sound_upload_end();
     SoundReset();
     music_start(SONG_MAIN);
