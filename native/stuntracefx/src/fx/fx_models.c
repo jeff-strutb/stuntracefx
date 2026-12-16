@@ -25,7 +25,6 @@ enum { BANK_BYTES = 0x8000, FACE_LIMIT = 1024 };
 
 static DataTable MODEL_RECORDS = DATA_TABLE("objects/models");     /* bank $00 from $8000: the model table */
 static DataTable MATERIALS = DATA_TABLE("models/materials");
-static DataTable DEPTH_SCALE = DATA_TABLE("models/depth_scale");
 
 static struct Geometry {
     uint8_t bank;
@@ -36,14 +35,6 @@ static struct Geometry {
     {0x0E, DATA_TABLE("models/geometry_0e"), 0}, {0x0F, DATA_TABLE("models/geometry_0f"), 0},
     {0x10, DATA_TABLE("models/geometry_10"), 0}, {0x11, DATA_TABLE("models/geometry_11"), 0},
     {0x16, DATA_TABLE("models/geometry_16"), 0},
-};
-
-static struct {
-    uint8_t bank;
-    DataTable table;
-} SHEETS[] = {
-    {0x06, DATA_TABLE("models/sheet_06")}, {0x12, DATA_TABLE("models/sheet_12")},
-    {0x13, DATA_TABLE("models/sheet_13")},
 };
 
 static FxModel models[FX_MODELS];
@@ -353,13 +344,11 @@ static void model_read(FxModel *m, unsigned place)
 
 void fx_models_load(void)
 {
-    static DataTable *tables[3 + COUNT(GEOMETRY) + COUNT(SHEETS)] = {&MODEL_RECORDS, &MATERIALS, &DEPTH_SCALE};
-    int n = 3, i;
+    static DataTable *tables[2 + COUNT(GEOMETRY)] = {&MODEL_RECORDS, &MATERIALS};
+    int n = 2, i;
 
     for (i = 0; i < COUNT(GEOMETRY); i++)
         tables[n++] = &GEOMETRY[i].table;
-    for (i = 0; i < COUNT(SHEETS); i++)
-        tables[n++] = &SHEETS[i].table;
     data_tables_load(tables, n);
     for (i = 0; i < COUNT(GEOMETRY); i++) {
         if (GEOMETRY[i].table.size < BANK_BYTES) {
@@ -383,7 +372,7 @@ void fx_models_load(void)
     }
 }
 
-/* ---- materials, textures and tables ---- */
+/* ---- materials ---- */
 
 uint8_t fx_material_byte(uint16_t at) { return data_byte(&MATERIALS, at & (BANK_BYTES - 1u)); }
 
@@ -391,15 +380,3 @@ uint16_t fx_material_word(uint16_t at)
 {
     return (uint16_t)(fx_material_byte(at) | fx_material_byte((uint16_t)(at + 1)) << 8);
 }
-
-const uint8_t *fx_texture_sheet(uint8_t bank)
-{
-    static const uint8_t blank[FX_SHEET_BYTES];
-
-    for (int i = 0; i < COUNT(SHEETS); i++)
-        if (SHEETS[i].bank == bank && SHEETS[i].table.size >= FX_SHEET_BYTES)
-            return SHEETS[i].table.bytes;
-    return blank;
-}
-
-uint16_t fx_depth_scale(uint16_t i) { return data_word(&DEPTH_SCALE, 2u * i); }

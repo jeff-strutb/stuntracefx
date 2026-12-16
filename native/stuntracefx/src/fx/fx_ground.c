@@ -270,11 +270,6 @@ static nshvc_image image[4];            /* one a picture: two, and two between s
 static nshvc_shader shader;
 static uint32_t words[IMAGE_W * IMAGE_H];
 
-static uint16_t ram_word(uint32_t a)
-{
-    return (uint16_t)(fx_ram[a] | fx_ram[a + 1] << 8);
-}
-
 static uint32_t float_word(float f)
 {
     uint32_t w;
@@ -1416,14 +1411,14 @@ static void wraps_find(unsigned course)
 
 static void ground_survey(unsigned course, const double eye[3], const double m[9])
 {
-    static uint8_t kept[0x10000];
     static FxPool kept_pool;
     static FxWork kept_work;
     static uint8_t known[GRID_MOST * GRID_MOST];
     static float next[GRID_MOST * GRID_MOST];
     static int queue[GRID_MOST * GRID_MOST];
     FxState state = fxs;
-    unsigned n = (uint8_t)fx_work.frame_record_count, far_n = (uint16_t)(fx_ram[FX_FAR_BANK + FX_FAR_COUNT] | fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] << 8);
+    FxPen pen = fx_pen;
+    unsigned n = (uint8_t)fx_work.frame_record_count, far_n = fx_far_list.count;
     unsigned i, k;
     double xmin = 1e9, xmax = -1e9, zmin = 1e9, zmax = -1e9;
     int x, z, it, head = 0, tail = 0;
@@ -1436,7 +1431,6 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     wrap_kept.plane_y = surface[course].y;
     surveying = 1;
     memset(&rock_survey, 0, sizeof rock_survey);
-    memcpy(kept, fx_ram, sizeof kept);
     kept_pool = fx_pool;
     kept_work = fx_work;
     fx_draw_hold(1);
@@ -1456,21 +1450,19 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     if (far_n > FX_FAR_MAX)
         far_n = FX_FAR_MAX;
     for (i = 0; i < far_n; i++) {       /* the far records, from the view in 32 bits */
-        uint16_t rec = (uint16_t)(FX_FAR_RECORDS + i * FX_FAR_SIZE);
-        const uint8_t *r = &fx_ram[FX_FAR_BANK + rec];
+        const FxFarRecord *f = &fx_far_list.record[i];
         double at[3];
 
         for (k = 0; k < 3; k++)
-            at[k] = eye[k] + (int32_t)((uint32_t)(r[FX_FAR_PLACE + 4 * k] | r[FX_FAR_PLACE + 4 * k + 1] << 8)
-                                       | (uint32_t)(r[FX_FAR_PLACE + 4 * k + 2] | r[FX_FAR_PLACE + 4 * k + 3] << 8) << 16);
-        survey_record(r, at);
+            at[k] = eye[k] + f->place[k];
+        survey_record((const uint8_t *)&f->draw, at);
     }
     fx_draw_hold(0);
     surveying = 0;
-    memcpy(fx_ram, kept, sizeof kept);
     fx_pool = kept_pool;
     fx_work = kept_work;
     fxs = state;
+    fx_pen = pen;
     rock_shades();
     tunnels_find(course);
     linings_find(course);
@@ -3823,7 +3815,7 @@ static void ground_draw(void)
                 eye[i] = whole[i];
         else
             for (i = 0; i < 3; i++)
-                eye[i] = (int16_t)ram_word(FX_FAR_BANK + FX_FAR_VIEW + 2 * i);
+                eye[i] = (int16_t)fx_far_list.view[i];
     }
     for (i = 0; i < 9; i++)
         m[i] = (int16_t)fx_work.object_matrix[i] / 32768.0;

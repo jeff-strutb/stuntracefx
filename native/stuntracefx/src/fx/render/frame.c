@@ -23,7 +23,7 @@
 /*
  * @routine 01:AB13 FxFrameProgram
  * WHAT IT DOES: A program the S-CPU starts once a frame: clears the
- * screen (FxScreenClear, unless the byte at $01C4 is 0), draws the
+ * screen (unless the byte at $01C4 is 0), draws the
  * objects of the sorted draw list (FxObjectsDraw), the weather
  * (FxWeatherDraw, by bits 0 and 1 of the word at +$8A of the record
  * $247A points to; none clears $2B94), the effects (FxEffectsRun) and
@@ -55,10 +55,8 @@ static void frame_program(uint16_t draw_list_end)
 
     (void)draw_list_end;                /* the near list's end: the pass walks the list itself (fx_far.c) */
     word_1c4 = fx_work.screen_clear;
-    if ((uint16_t)(word_1c4 & 0xFF) == 0) {
-    } else {
-        FxScreenClear();
-    }
+    if ((uint16_t)(word_1c4 & 0xFF) != 0)
+        fx_op_clear();
     fx_work.draw_mode = 0;
     if (race_full_window() || race_two_full_window()) {
         nshvc_profile_begin(perf_ground);
@@ -73,7 +71,7 @@ static void frame_program(uint16_t draw_list_end)
     nshvc_profile_end();
     fx_draw_held_by_view(0);
     fx_draw_water();                    /* with the depth test the see-through water after the solid 3D (fx_draw.c) */
-    fx_cmode(0);
+    fx_pen_options(0);
     weather_record = fx_work.view_record;
     if (weather_record == 0) {
         fx_work.weather = 0;
@@ -183,7 +181,7 @@ void FxObjectsDraw(uint16_t draw_list_end)
 
     for (at = fx_work.draw_list; at != 0; at = fx_draw_record(at)->next) {
         dr = fx_draw_record(at);
-        fx_cmode(0);
+        fx_pen_options(0);
         fx_work.points_total = 0;
         for (c = 0; c < 3; c++)
             fx_work.angles[c] = dr->angle[c];
@@ -374,9 +372,9 @@ static FxObjectSpriteResult object_sprite(uint16_t sprite_scale, uint16_t draw_l
             tex_mask = fx_work.tex_mask;
             fx_work.sprite_texture_size = (uint16_t)((uint16_t)(tex_mask & 0xFF) + 1);
             sprite_colour = fx_work.colour;
-            fx_color((uint8_t)sprite_colour);
-            fx_cmode((uint16_t)(sprite_colour << 8 | sprite_colour >> 8));
-            fx_solid_colour(fxs.colr, fxs.por);
+            fx_pen_colour((uint8_t)sprite_colour);
+            fx_pen_options((uint16_t)(sprite_colour << 8 | sprite_colour >> 8));
+            fx_solid_colour(fx_pen.colour, fx_pen.options);
             fx_work.sprite_clip_x = (uint16_t)((uint16_t)~ce_3 + 1);
             clip_width = fx_work.view_right;
             fx_work.sprite_clip_w = (uint16_t)(clip_width - ce_3);
@@ -824,7 +822,7 @@ void FxWeatherDraw(uint16_t weather, uint16_t drops)
     fx_weather_begin(weather);          /* the drops drawn at the window's pixels and across the view (fx_weather.c) */
     seed = fx_work.effects_seed;
     if (drops != 0) {
-        fx_cmode(1);
+        fx_pen_options(1);
         fall_mask = 0x001F;
         if (weather == 1) {
             drift_mask = 0x003F;
@@ -877,7 +875,7 @@ void FxWeatherDraw(uint16_t weather, uint16_t drops)
                     continue;
                 }
                 drop->life--;
-                fx_color(drop->colour);
+                fx_pen_colour(drop->colour);
                 x = drop->x;
                 y = drop->y;
                 z = drop->z;

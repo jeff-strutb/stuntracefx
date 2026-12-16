@@ -50,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "data/fx_data.h"
 #include "fx/fx.h"
 #include "fx/fx_draw.h"
 #include "fx/fx_face.h"
@@ -332,14 +333,14 @@ int fx_solid_hiding(void)
 
 /* its material read (FxSpriteMaterial, COLOR and CMODE): its colour's high
    nibble, and its painting, which shapes a tree */
-void fx_solid_colour(uint8_t colr, uint8_t por)
+void fx_solid_colour(uint8_t colour, uint8_t options)
 {
     if (!armed)
         return;
-    hi = (uint8_t)(colr & 0xF0);
+    hi = (uint8_t)(colour & 0xF0);
     tex_bank = (uint8_t)fx_work.tex_bank;
     tex_base = fx_work.tex_base;
-    tex_nib = (por & 0x04) ? 1 : 0;     /* COLOR's: the high nibble, else the low */
+    tex_nib = (options & 0x04) ? 1 : 0;     /* COLOR's: the high nibble, else the low */
     coloured = 1;
 }
 
@@ -535,7 +536,7 @@ typedef struct {
 
 static uint8_t texel(int u, int v)
 {
-    return (uint8_t)((fx_texture_sheet(tex_bank)[(tex_base + (v << 8) + u) & (FX_SHEET_BYTES - 1)] >> (4 * tex_nib)) & 15);
+    return (uint8_t)((fx_sheet(tex_bank)[(tex_base + (v << 8) + u) & (FX_SHEET_SIZE - 1)] >> (4 * tex_nib)) & 15);
 }
 
 static void paint_measure(const Solid *s, Paint *p)

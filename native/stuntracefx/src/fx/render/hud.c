@@ -7,139 +7,11 @@
  * (fx_glyph_row, fx_glyph_scaled_row). Their pictures are 2 bits a pixel in
  * the cartridge, 32 bytes a row; the low two bits of a byte are its leftmost
  * pixel, each value one of the piece's four colours.
- *
- * Not yet converted, still as the generator wrote them on the chip's RAM:
- * the tile converters below. (The instruction after a
- * branch or LOOP in them, its delay slot, always runs.)
  */
 
 #include "fx/fx.h"
 #include "data/race_tables.h"
 #include "fx/render/hud.h"
-
-/*
- * @routine 07:EE50 FxTiles2bppTo4bppHigh
- * WHAT IT DOES: Converts 96 2-bit tiles at $70:C000 into 4-bit tiles at
- * $70:D000: each tile's 16 bytes (two bit planes, 8 rows) become 32, the
- * upper two planes 0.
- * HOW: Bytes are copied with a 0 after each (8 a tile, LDB and STB), then 16
- * zero bytes; R4 counts the tiles down.
- * Entry: started by the S-CPU. Exit: R0 = 0; R1 = 0; R2 = $C300; R3 = $DC00;
- * R4 = 0; R12 = 0; R13 = $EE7E; RAM bank 0; the last RAM address $DBFF; CY
- * set, OV clear, S, Z from the tile count (Z set).
- */
-void FxTiles2bppTo4bppHigh(void)
-{
-    uint16_t count;
-    uint16_t count_2;
-    uint16_t src_byte;
-    uint16_t byte_count;
-    uint16_t bytes_left;
-    uint16_t next_dst_ptr;
-    uint16_t tile_dst_ptr;
-    uint16_t tile_src_ptr;
-
-    tile_src_ptr = 0xC000;
-    tile_dst_ptr = 0xD000;
-    byte_count = 0x0060;
-    for (;;) {
-        count = 8;
-        for (;;) {
-            src_byte = fx_ldb(tile_src_ptr);
-            fx_stb(tile_dst_ptr, (uint8_t)src_byte);
-            tile_src_ptr = (uint16_t)(tile_src_ptr + 1);
-            next_dst_ptr = (uint16_t)(tile_dst_ptr + 1);
-            fx_stb(next_dst_ptr, (uint8_t)0);
-            count = (uint16_t)(count - 1);
-            tile_dst_ptr = (uint16_t)(next_dst_ptr + 1);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        count_2 = 0x0010;
-        for (;;) {
-            fx_stb(tile_dst_ptr, (uint8_t)0);
-            count_2 = (uint16_t)(count_2 - 1);
-            tile_dst_ptr = (uint16_t)(tile_dst_ptr + 1);
-            if (count_2 != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        bytes_left = (uint16_t)(byte_count - 1);
-        byte_count = bytes_left;
-        if (bytes_left != 0) {
-            continue;
-        } else {
-            break;
-        }
-    }
-    return;
-}
-
-
-/*
- * @routine 07:EE59 FxTiles2bppTo4bppLow
- * WHAT IT DOES: As FxTiles2bppTo4bppHigh, from $70:3000 into $70:4000.
- * HOW: As FxTiles2bppTo4bppHigh, with source $3000 and destination $4000.
- * Entry: started by the S-CPU. Exit: as FxTiles2bppTo4bppHigh, with R2 =
- * $3300, R3 = $4C00 and the last RAM address $4BFF.
- */
-void FxTiles2bppTo4bppLow(void)
-{
-    uint16_t count;
-    uint16_t count_2;
-    uint16_t dst_ptr;
-    uint16_t src_ptr;
-    uint16_t plane_byte;
-    uint16_t tiles_left;
-    uint16_t dst_ptr_odd;
-    uint16_t tiles_left_after;
-
-    src_ptr = 0x3000;
-    dst_ptr = 0x4000;
-    tiles_left = 0x0060;
-    for (;;) {
-        count = 8;
-        for (;;) {
-            plane_byte = fx_ldb(src_ptr);
-            fx_stb(dst_ptr, (uint8_t)plane_byte);
-            src_ptr = (uint16_t)(src_ptr + 1);
-            dst_ptr_odd = (uint16_t)(dst_ptr + 1);
-            fx_stb(dst_ptr_odd, (uint8_t)0);
-            count = (uint16_t)(count - 1);
-            dst_ptr = (uint16_t)(dst_ptr_odd + 1);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        count_2 = 0x0010;
-        for (;;) {
-            fx_stb(dst_ptr, (uint8_t)0);
-            count_2 = (uint16_t)(count_2 - 1);
-            dst_ptr = (uint16_t)(dst_ptr + 1);
-            if (count_2 != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-        tiles_left_after = (uint16_t)(tiles_left - 1);
-        tiles_left = tiles_left_after;
-        if (tiles_left_after != 0) {
-            continue;
-        } else {
-            break;
-        }
-    }
-    return;
-}
-
 
 /* The static's seed, kept between its fills (the original's $70:021C,
    which only these programs read). */
@@ -167,8 +39,8 @@ static uint16_t noise_next(uint16_t seed)
  * WHAT IT DOES: The static: the 16 x 128 pixels at the screen's top left,
  * each row handed to the GPU with the seed at its start (fx_noise_row, whose
  * image holds the colours), the seed stepped once a pixel and kept for the
- * next fill. The original picked each pixel's colour from the ramp
- * NoiseFillWithRamp writes; the GPU's image has the same ramp.
+ * next fill. The original picked each pixel's colour from a ramp
+ * $80, $90, ... $F0; the GPU's image has the same ramp.
  */
 void FxNoiseFill(void)
 {

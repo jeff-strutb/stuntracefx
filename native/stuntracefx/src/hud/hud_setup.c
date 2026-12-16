@@ -18,8 +18,6 @@
 #include "video/screen_pieces.h"
 #include "video/video.h"
 
-enum { UNPACK_ROOM = 0xC000 /* the chip's RAM from the unpack area on */ };
-
 /* The best time the right box shows: minutes, seconds, hundredths, BCD. */
 static void best_time(uint8_t min, uint8_t sec, uint8_t hund)
 {
@@ -114,7 +112,7 @@ static void mode_speed_battle(int speed)
  * @routine 03:DECA RaceHudSetup
  * WHAT IT DOES: The one-player race HUD after its graphics: nothing out of
  * sight, the mode's right box, the scrolls, the HUD's
- * positions and the raster chain; the race's variables reset. The per-line
+ * positions and the picture work to run; the race's variables reset. The per-line
  * gradient tables the original built here are the video side's.
  */
 void RaceHudSetup(void)
@@ -143,7 +141,7 @@ void RaceHudSetup(void)
         mode_speed_battle(0);
         break;
     }
-    g.raster_chain = RASTER_ONE_PLAYER;
+    g.picture_work = PICTURE_WORK_ONE_PLAYER;
     g.gauge_place[4] = 0xC4;
     g.gauge_place[6] = 0x93;
     g.hud_map_origin_x[0] = 0x2A;
@@ -153,7 +151,7 @@ void RaceHudSetup(void)
     g.gauge_place[0] = 0x50;
     g.gauge_place[2] = 0xB8;
     g.fx_upload_stage = 0;
-    g.fx_screen_mode = 0x03;
+    g.sixteen_colours = 0;
     fx_work.screen_clear = 1;
     RaceVarsReset();
 }
@@ -166,7 +164,7 @@ void RaceHudSetup(void)
 void RaceHudSetupTwoPlayers(void)
 {
     fx_work.shade_base = FX_SHADE_BASE_RACE;
-    g.fx_screen_mode = 0x01;
+    g.sixteen_colours = 1;
     fx_work.screen_clear = 2;
     MenuCourseScreenSetup();
     PaletteCourseLoad(g.course);
@@ -178,6 +176,6 @@ void RaceHudSetupTwoPlayers(void)
     memset(g.hud_two_panel_off, 0, sizeof g.hud_two_panel_off);
     g.hud_lamp_lights = g.hud_lamp_go = g.hud_lamp_slid = 0;
     /* the split screen's sprite art: the sprites' characters $A0 on */
-    race_art_write(RACE_ART_SPRITES + 0x0A0, fx_ram + FX_UNPACK_AREA, race_block_unpack(RACE_BLOCK_SPLIT_ART, fx_ram + FX_UNPACK_AREA, UNPACK_ROOM));
+    race_art_write(RACE_ART_SPRITES + 0x0A0, unpack_buffer, race_block_unpack(RACE_BLOCK_SPLIT_ART, unpack_buffer, UNPACK_ROOM));
     RaceVarsReset();
 }

@@ -10,7 +10,7 @@
 
 void CameraFollowStep(Camera *cam);
 
-enum { RASTER_NONE, RASTER_ONE_PLAYER, RASTER_TWO_PLAYERS, RASTER_COURSE };
+enum { PICTURE_WORK_NONE, PICTURE_WORK_ONE_PLAYER, PICTURE_WORK_TWO_PLAYERS, PICTURE_WORK_COURSE };
 
 /* The race's pacing (plan stage 8, decisions 4 and 5): one whole step every
    6 updates in every mode, the step's work told it took 6 frames, with no
@@ -30,7 +30,7 @@ enum { RACE_MENU_STEP_UPDATES = 4 };
    - RaceViewForPicture: the last step's picture part before its frame
      program, for panel 0 and then (two players) panel 1; the caller runs
      FxFrameProgram after each. Writes g, objects (tied objects' facing on
-     the course menu), the draw list and fx_ram only. 0: no such panel.
+     the course menu), the draw list and the far objects only. 0: no such panel.
    - race_steps_end: the race's screen handed back, or the course menu's
      race over (the race session begins); the kept step ends dropped. */
 float race_step_progress(float between);
@@ -106,9 +106,9 @@ void CourseScreenState8(void);
 /* the course screen before a race (course.c) */
 void RaceLoad(void);
 int CourseScreenBegin(void);            /* 0: the mode runs no race, no screen */
-void CourseScreenRasterBlank(void);
+void CourseScreenPictureUpdate(void);
 int CourseScreenUpdate(void);           /* 1: its fade out is done, the race goes on */
-void CourseScreenRasterLine55(void);
+void CourseScreenCountsUpdate(void);
 void CourseScreenStep(void);
 uint8_t CourseFromSelection(void);
 /* the race after the course menu: begin once, then each update until nonzero */

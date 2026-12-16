@@ -326,7 +326,7 @@ static uint8_t *draw_record(Object *o, uint8_t *r, int far)
     put16(r, 0x16, o->anim);
     ObjectRecordLook(o, r, far);        /* what it is drawn with besides its own (animate.c) */
     if (far)
-        return r + FX_FAR_SIZE;
+        return r;               /* a far record is one of its own (far_record) */
     {
         uint16_t at[3];
         uint8_t turn[3];
@@ -364,12 +364,12 @@ static int drawn(const Object *o)
 }
 
 /* A far record: the object's record, its place from the view in 32 bits
-   and its key's lift, at `at` in the chip's second 64 KB; a child on its seat
-   on its car (`place`, `turn`), its key's height part from there. */
-static void far_record(Object *o, uint16_t at, const uint16_t *place, const uint8_t *turn)
+   and its key's lift, number `n` of fx_far_list; a child on its seat on its
+   car (`place`, `turn`), its key's height part from there. */
+static void far_record(Object *o, unsigned n, const uint16_t *place, const uint8_t *turn)
 {
-    uint8_t *r = &fx_ram[FX_FAR_BANK + at];
-    unsigned n = (unsigned)(at - FX_FAR_RECORDS) / FX_FAR_SIZE;
+    FxFarRecord *f = &fx_far_list.record[n];
+    uint8_t *r = (uint8_t *)&f->draw;
     uint16_t p[3] = {o->x, o->y, o->z};
     int32_t d[3], eye[3];
     unsigned k;
@@ -394,13 +394,9 @@ static void far_record(Object *o, uint16_t at, const uint16_t *place, const uint
     d[0] = (int32_t)(int16_t)p[0] - eye[0];
     d[1] = (int32_t)(int16_t)p[1] - eye[1] + ObjectLookDy(o);
     d[2] = (int32_t)(int16_t)p[2] - eye[2];
-    for (k = 0; k < 3; k++) {
-        put16(r, FX_FAR_PLACE + 4 * k, (uint16_t)d[k]);
-        put16(r, FX_FAR_PLACE + 4 * k + 2, (uint16_t)((uint32_t)d[k] >> 16));
-    }
-    r[FX_FAR_LIFT] = (uint8_t)(o->depth_lift & 0x01);
-    /* a child on its seat on a car in the near list: drawn among the near ones */
-    r[FX_FAR_PARKED] = (uint8_t)(place && near_drawn[obj_slot(obj_at(o->parent))]);
+    for (k = 0; k < 3; k++)
+        f->place[k] = d[k];
+    f->lift = (uint8_t)(o->depth_lift & 0x01);
 }
 
 /* Every object of every cell the near list did not draw and would: by its
@@ -428,15 +424,14 @@ static void far_records(void)
             seated = seat_place(o, place, turn);     /* parked or unseated */
             if (!drawable(o, seated) || !model_word_in_cartridge(o->model))
                 continue;
-            far_record(o, (uint16_t)(FX_FAR_RECORDS + n * FX_FAR_SIZE), seated ? place : NULL, turn);
+            far_record(o, n, seated ? place : NULL, turn);
             record_car_note(1, n, o);
             n++;
         }
     }
-    fx_ram[FX_FAR_BANK + FX_FAR_COUNT] = (uint8_t)n;
-    fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] = (uint8_t)(n >> 8);
+    fx_far_list.count = n;
     for (cell = 0; cell < 3; cell++)    /* the view's place, for the ground's surface */
-        put16(&fx_ram[FX_FAR_BANK + FX_FAR_VIEW], 2 * cell, g.view_pos[cell]);
+        fx_far_list.view[cell] = g.view_pos[cell];
 }
 
 /*

@@ -280,7 +280,7 @@ Done in object/animate.c (the remaster's animate.c) and draw_list.c
 With the 3D session's 306606ed and 011ff881
 - The looks and gazes between steps go by fx_tween_t (how far through its
   step a picture is).
-- A parked tyre of a car in the near list is marked (FX_FAR_PARKED) and
+- A parked tyre of a car in the near list is
   drawn among the near objects by depth.
 - Circling pieces keep to their circle between steps: fx_tween adds
   ObjectOrbitBetween's offset after the straight-line place.

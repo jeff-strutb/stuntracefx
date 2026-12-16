@@ -6,13 +6,13 @@
  * about the vertical, and a 3x3 matrix transposed.
  *
  * Angles are 0-255 for a full turn; cosine and sine are signed bytes
- * (64 = 1/2) in the tables at $00:973E and $00:96FE, the cosine table being
- * the sine table 64 entries on. The Super FX reads them through the ROM
- * buffer with ROMBR = 0. Each byte is SWAPped into the high byte, so a
- * product's high word is the value times the byte / 256.
+ * (64 = 1/2), the cosine table being the sine table 64 entries on. Each byte
+ * is SWAPped into the high byte, so a product's high word is the value times
+ * the byte / 256.
  * C: src/stuntracefx/math/fx_rotate.c.
  */
 
+#include "data/fx_data.h"
 #include "data/race_tables.h"
 #include "fx/fx.h"
 #include "fx/math/fx_tables.h"
@@ -23,17 +23,18 @@ uint8_t fx_table_bank;
  * @routine 04:C15C FxTurn
  * WHAT IT DOES: Turns the vector (x, z) in the plane by the angle (256 a full turn): x' = (sin * x + cos * z) / 2^17,
  * z' = (cos * x - sin * z) / 2^17, with the table bytes as signed values times 256.
- * HOW: The sine and cosine bytes are read in `table_bank`: the chip reads them in whatever ROM bank it has, $00 (where
- * the tables are) unless the physics last read a table elsewhere (fx_table_bank, fx_math.h). Each component is the
+ * HOW: The sine and cosine bytes are the ones `table_bank` selects: the chip read them in whatever ROM bank it had,
+ * $00 (where the tables are) unless the physics last read a table elsewhere (fx_table_bank, fx_math.h), and the game's
+ * contacts turn by what was there (fx_turn_sines; where that was code, the turn comes to nothing). Each component is the
  * high word of two 32-bit products summed, halved as signed. For z' the chip subtracts the products' low words the
  * other way round (sin * z minus cos * x) from their high words (cos * x minus sin * z), and only that low
- * subtraction's borrow reaches the result, as here. Nothing after it reads the chip's cursor, left on the sine byte
- * (the fx chip-state analysis).
+ * subtraction's borrow reaches the result, as here.
  */
 FxTurned FxTurn(int16_t x, uint8_t angle, int16_t z, uint8_t table_bank)
 {
-    int16_t cosine = (int16_t)(uint16_t)(trig_cosine_in_bank(table_bank, angle) << 8);
-    int16_t sine = (int16_t)(uint16_t)(trig_sine_in_bank(table_bank, angle) << 8);
+    const uint8_t *table = fx_turn_sines(table_bank);
+    int16_t cosine = (int16_t)(uint16_t)((table ? table[64 + angle] : 0) << 8);
+    int16_t sine = (int16_t)(uint16_t)((table ? table[angle] : 0) << 8);
     uint32_t sin_x = (uint32_t)((int32_t)sine * x), cos_z = (uint32_t)((int32_t)cosine * z);
     uint32_t sin_z = (uint32_t)((int32_t)sine * z), cos_x = (uint32_t)((int32_t)cosine * x);
     uint16_t x_high = (uint16_t)((sin_x + cos_z) >> 16);
@@ -63,7 +64,6 @@ FxMatrixFromAnglesResult FxMatrixFromAngles(uint16_t *m)
 {
     uint16_t s0, c0, s1, c1, s2, c2, s1c2, c1c2, s1s2, c1s2;
 
-    fx_romb(0);
     s0 = fx_sine(fx_work.angles[0]);
     c0 = fx_cosine(fx_work.angles[0]);
     s1 = fx_sine(fx_work.angles[1]);
@@ -166,7 +166,6 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
             }
             numerator_half = (uint16_t)(abs_y >> 1);
             quotient = FxDivide((uint32_t)(uint16_t)(numerator_half >> 1) << 16 | (uint16_t)((uint16_t)(0 >> 1 | (abs_y & 1) << 15) >> 1 | (numerator_half & 1) << 15), divisor);
-            fx_romb(0);
             angle_2 = fx_arctangent((uint8_t)(quotient >> 6));
             swap_marker_copy = prior_swap_marker;
             prior_swap_marker = swap_marker_copy;
@@ -200,8 +199,7 @@ FxAngleOfResult FxAngleOf(uint16_t vector_x, uint16_t vector_y, uint16_t prior_s
  * WHAT IT DOES: The vector along the heading: x = -sin * length * 8, z = cos * length * 8, y = 0, sin and cos being the
  * table bytes / 128 (a byte of 64, one half, gives four times the length).
  * HOW: Each table byte as the high byte of a 1.15 fraction (the chip's SWAP), times the length as the product's high
- * word (FMULT), the sine's negated, then sixteen times (four doublings), all in 16 bits as on the chip. The chip left
- * its ROM bank at $00 and its ROM cursor on the cosine byte; nothing after it reads either (the fx chip-state analysis).
+ * word (FMULT), the sine's negated, then sixteen times (four doublings), all in 16 bits as on the chip.
  */
 FxVec3 FxAngleVector(uint16_t heading, int16_t length)
 {

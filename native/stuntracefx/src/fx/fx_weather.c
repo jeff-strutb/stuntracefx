@@ -9,8 +9,8 @@
  * on the screen as two bytes), moves them each picture (x by the view's
  * turn, y down by the fall, z toward the eye by the speed, each wrapping:
  * x from $1FF to -$1FF, y from $FF to -$FF, z below 0 to $1FF) and
- * projects one whose move did not wrap by the factor in the table at
- * $14:8BC4 + 2z, 128 * 32768 / (z + 300) (the 3D's own focal length, 128
+ * projects one whose move did not wrap by the perspective scale
+ * for depth z + 300, 128 * 32768 / (z + 300) (the 3D's own focal length, 128
  * pixels): on the screen at (cx + x f / 32768, cy + y f / 32768 - 20). It
  * then drew a rain drop as a line of the picture's pixels from its last
  * place to its new one, and a flake as one pixel (four, two by two, at
@@ -41,6 +41,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "data/fx_data.h"
 #include "fx/fx.h"
 #include "fx/fx_draw.h"
 #include "fx/fx_face.h"
@@ -58,13 +59,10 @@ static int on, kind;
 static float cx, cy, left, right, top, bottom, list_x, list_y;
 
 
-/* the chip's factor for depth z: its table's word at $14:(z + 300) * 2 -
-   $7694, read as the chip reads it (fx_rom_read moves nothing) */
+/* the chip's factor for depth z: the perspective scale 300 steps on */
 static float factor(uint16_t z)
 {
-    uint16_t a = (uint16_t)((uint16_t)((z + 0x012C) * 2) - 0x7694);
-
-    return (float)(int16_t)(fx_rom_read(0x14, a) | fx_rom_read(0x14, (uint16_t)(a + 1)) << 8) / 32768.0f;
+    return (float)(int16_t)fx_depth_scale((uint16_t)(z + 0x012C)) / 32768.0f;
 }
 
 void fx_weather_begin(int weather)
@@ -133,7 +131,7 @@ static void draw_kept(float (*p)[2], int n)
             tri[m].u = tri[m].v = 0;
         }
     }
-    fx_draw_flat(tri, (uint32_t)m, fxs.colr);
+    fx_draw_flat(tri, (uint32_t)m, fx_pen.colour);
 }
 
 /* a streak from (x0, y0) to (x1, y1), picture pixels, RAIN_WIDE of the

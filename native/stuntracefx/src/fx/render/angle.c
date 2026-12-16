@@ -102,7 +102,6 @@ uint16_t FxAtan2(uint16_t vector_x, uint16_t vector_y)
             }
             y_halved = (uint16_t)(abs_y >> 1);
             quotient = FxDivide32By16((uint16_t)(y_halved >> 1), (uint16_t)((uint16_t)(0 >> 1 | (abs_y & 1) << 15) >> 1 | (y_halved & 1) << 15), divisor);
-            fx_romb(0);
             angle_2 = fx_arctangent((uint8_t)(quotient >> 6));
             if (larger_side & 0x8000) {
             } else {

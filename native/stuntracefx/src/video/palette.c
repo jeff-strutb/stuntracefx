@@ -26,7 +26,7 @@ static void shown(int first, int n)
 }
 
 /* The animated colours, else colour 0. */
-void RasterColours(void)
+void PictureColours(void)
 {
     if (g.palette_animate)
         shown(0xE1, 3);
@@ -50,8 +50,8 @@ void CgramUploadAll(void)
     shown(0, 256);
 }
 
-/* While animating, colours 0-$2F and $B0-$BF too, then RasterColours. */
-void RasterPaletteUpload(void)
+/* While animating, colours 0-$2F and $B0-$BF too, then PictureColours. */
+void PicturePaletteUpload(void)
 {
     if (!g.palette_animate) {
         shown(0x00, 1);
@@ -59,11 +59,11 @@ void RasterPaletteUpload(void)
     }
     shown(0x00, 0x30);
     shown(0xB0, 0x10);
-    RasterColours();
+    PictureColours();
 }
 
 /* The animated colours and two cycling ones ($10-$11 on even frames, $12-$13 on odd). */
-static void raster_colours_cycling(void)
+static void cycling_colours(void)
 {
     shown(0xE1, 3);
     if (!(g.frame_count & 1))
@@ -72,13 +72,13 @@ static void raster_colours_cycling(void)
         shown(0x12, 2);
 }
 
-/* @routine 7E:B307 RasterColoursUnless0D22: the colours above, unless the split screen's upload stages run ($0D22) */
-void RasterColoursUnlessSplitStages(void)
+/* @routine 7E:B307 PictureColoursUnless0D22: the colours above, unless the split screen's upload stages run ($0D22) */
+void PictureColoursUnlessSplitStages(void)
 {
     if (g.split_stage_on)
         return;
     shown(0xE4, 6);
-    raster_colours_cycling();
+    cycling_colours();
 }
 
 /* One colour-cycling step: the phase runs 0 to 15 and folds back after 7. */

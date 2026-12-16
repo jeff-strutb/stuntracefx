@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "data/fx_data.h"
 #include "fx/fx.h"
 #include "fx/fx_draw.h"
 #include "fx/fx_far.h"
@@ -22,9 +23,9 @@
 #include "video/picture.h"
 #include "video/video.h"
 
-_Alignas(16) uint8_t fx_ram[0x20000];
 FxWork fx_work;
 FxState fxs;
+FxPen fx_pen;
 
 /*
  * A picture is kept as its list of shapes, so that what is on the screen
@@ -212,14 +213,12 @@ void fx_draw_set_palette_row(int row)
     palette_row = row;
 }
 
-/* The bits a pixel keeps at the screen's depth (the screen mode's low two
-   bits: 3 eight, 1 four, 0 two), and the palette entry they show. A pixel
-   whose kept bits are 0 is not plotted. */
+/* The bits a pixel keeps (all eight, or four where the 3D draws in 16
+   colours), and the palette entry they show. A pixel whose kept bits are 0
+   is not plotted. */
 static uint8_t depth_mask(void)
 {
-    int depth = g.fx_screen_mode & 3;
-
-    return depth == 3 ? 0xFF : depth == 1 ? 0x0F : 0x03;
+    return g.sixteen_colours ? 0x0F : 0xFF;
 }
 
 static uint8_t ink(uint8_t c)
@@ -1242,7 +1241,7 @@ void fx_op_clear(void)
     }
 }
 
-/* ---- the textures: a block of the cartridge seen as 256 x 256 texels ---- */
+/* ---- the textures: a block of a sheet seen as 256 x 256 texels ---- */
 
 typedef struct {
     uint8_t bank, colour, options, ink_mask, ink_row;
@@ -1257,6 +1256,7 @@ static int known_count;
 static nshvc_image texture(uint8_t bank, uint16_t base, uint16_t mask, uint8_t colour, uint8_t options)
 {
     static uint8_t t[256 * 256];
+    const uint8_t *sheet = fx_sheet(bank);
     int k, x, y;
 
     for (k = 0; k < known_count; k++)
@@ -1266,7 +1266,7 @@ static nshvc_image texture(uint8_t bank, uint16_t base, uint16_t mask, uint8_t c
             return known[k].image;
     for (y = 0; y < 256; y++)
         for (x = 0; x < 256; x++) {
-            uint8_t v = fx_texture_sheet(bank)[(((y << 8 | x) & mask) + base) & (FX_SHEET_BYTES - 1)], c = v;
+            uint8_t v = sheet[(uint16_t)(((uint16_t)(y << 8 | x) & mask) + base) & (FX_SHEET_SIZE - 1)], c = v;
 
             if (options & 0x04)
                 c = (uint8_t)((colour & 0xF0) | v >> 4);
@@ -1429,7 +1429,7 @@ static void quad(nshvc_image image, int x0, int x1, int y0, int y1, double u0, d
 void fx_flat_row(uint16_t x, uint16_t y, uint16_t n)
 {
     nshvc_vertex v[6];
-    uint8_t colour = ink(fxs.colr);
+    uint8_t colour = ink(fx_pen.colour);
     int i;
 
     if ((!target.id && !recording) || !colour)
@@ -1489,7 +1489,7 @@ uint16_t fx_sprite_magnify(uint16_t c8, uint16_t step, uint16_t left, uint16_t t
 
 static uint16_t sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask)
 {
-    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fxs.colr, fxs.por);
+    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fx_pen.colour, fx_pen.options);
     int x = (int16_t)left, y = (int16_t)top, count = size, skip = 0, bottom = fx_work.view_bottom;
     int clip_w = (int16_t)fx_work.sprite_clip_w, j0 = 0, j1 = size;
     double du = step / 256.0, u0;
@@ -1535,7 +1535,7 @@ static uint16_t sprite_shrink(uint16_t size, uint16_t c8, uint16_t step, uint16_
    pixels. Returns the row error of the original's loop. */
 static uint16_t sprite_magnify(uint16_t c8, uint16_t step, uint16_t left, uint16_t top, uint16_t bank, uint16_t base, uint16_t mask)
 {
-    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fxs.colr, fxs.por);
+    nshvc_image image = texture((uint8_t)bank, base, 0xFFFF, fx_pen.colour, fx_pen.options);
     int x = (int16_t)left, y = (int16_t)top, right = fx_work.view_right, bottom = fx_work.view_bottom;
     uint32_t visible = (uint32_t)((uint32_t)step * (uint32_t)(uint16_t)(right - x)) >> 16;
     int columns = c8 < visible ? c8 : (int)visible, skipped = 0, rows, j0 = 0, j1, width;
@@ -1595,6 +1595,7 @@ static int glyph_count;
 static nshvc_image glyph_image(uint8_t bank, uint16_t base, uint16_t width, uint16_t rows, uint16_t stride, const uint8_t colours[4])
 {
     static uint8_t t[256 * 256];
+    const uint8_t *sheet = fx_sheet(bank);
     int k, x, y;
 
     rows = GLYPH_ROWS;
@@ -1606,7 +1607,7 @@ static nshvc_image glyph_image(uint8_t bank, uint16_t base, uint16_t width, uint
             return glyph_known[k].image;
     for (y = 0; y < rows; y++)
         for (x = 0; x < width; x++) {
-            uint8_t b = fx_rom_read(bank, (uint16_t)(base + y * stride + x / 4));
+            uint8_t b = sheet[(uint16_t)(base + y * stride + x / 4) & (FX_SHEET_SIZE - 1)];
 
             t[y * width + x] = ink(colours[(b >> (2 * (x & 3))) & 3]);
         }
@@ -1650,8 +1651,8 @@ void fx_draw_hud_right_edge(uint16_t column)
     right_edge_now = column;
 }
 
-/* A glyph row of n pixels at (x, y) from the 2-bit row at `base` in ROM
-   bank `bank`, through its four colours: gathered into blocks of rows. */
+/* A glyph row of n pixels at (x, y) from the 2-bit row at `base` in sheet
+   `bank`, through its four colours: gathered into blocks of rows. */
 void fx_glyph_row(uint16_t x, uint16_t y, uint16_t n, uint8_t bank, uint16_t base, const uint8_t colours[4])
 {
     uint16_t next;
@@ -1678,11 +1679,6 @@ void fx_glyph_row(uint16_t x, uint16_t y, uint16_t n, uint8_t bank, uint16_t bas
     block.stride = 0;
 }
 
-void fx_bitmap_row(uint16_t x, uint16_t y, uint16_t n, const uint8_t palette[4], uint16_t base)
-{
-    fx_glyph_row(x, y, n, fxs.rombr, base, palette);
-}
-
 /* The scaled glyphs call fx_scaled_row at every pixel of a row, each time
    with the whole row's width: the row is sent once, at its first pixel. */
 static int scaled_row_open;
@@ -1690,7 +1686,7 @@ static int scaled_row_open;
 void fx_scaled_row_start(void) { scaled_row_open = 1; }
 
 /* One row of a glyph drawn scaled: pixel k shows column ((tu + k) du) / 256
-   of the row at base, of the glyphs from `start` in ROM bank `bank`,
+   of the row at base, of the glyphs from `start` in sheet `bank`,
    through their four colours. */
 void fx_glyph_scaled_row(uint16_t x, uint16_t y, uint16_t n, uint16_t tu, uint16_t du, uint8_t bank, uint16_t start, uint16_t base, const uint8_t colours[4])
 {
@@ -2622,10 +2618,7 @@ uint8_t fx_rpix(uint8_t x, uint8_t y) { (void)x; (void)y; return 0; }
    levels, and one player's haze by the model's tier. The colour is
    computed and given to the GPU as it is; the palette is not touched. */
 
-#define TABLE_ONE 0xA325        /* one player's distance table, nearest tier */
-#define TABLE_TWO 0xA545        /* two players' */
-#define TABLE_LEN 0x88
-#define STEPS_PALETTE 0x8800    /* bank $1F: one player's palette, where the steps are measured */
+#define TABLE_LEN FX_SHADE_LENGTH   /* one player's and two players' distance tables, nearest tier */
 
 /* One player's haze: the colour its far tiers fade toward and how far
    (tier 1, 2, 3), fitted from its distance tables over its palette. */
@@ -2664,22 +2657,21 @@ static void make_shade_steps(void)
     int m, k;
 
     for (k = 0; k < 256; k++) {
-        uint16_t at = (uint16_t)(STEPS_PALETTE + 2 * k);
         float rgb[3];
 
-        bgr555((uint16_t)(fx_rom_read(0x1F, at) | fx_rom_read(0x1F, (uint16_t)(at + 1)) << 8), rgb);
+        bgr555(fx_step_palette[k], rgb);
         lum[k] = luma(rgb);
     }
     for (m = 0; m < TABLE_LEN; m++) {
-        uint8_t one = fx_rom_read(3, (uint16_t)(TABLE_ONE + m)), two = fx_rom_read(3, (uint16_t)(TABLE_TWO + m)) & 0x0F;
+        uint8_t one = fx_shade_one[m], two = fx_shade_two[m] & 0x0F;
         uint8_t seen[256] = { 0 };
         float sum = 0;
         int count = 0, low = 255, high = 0;
 
         for (k = 0; k < TABLE_LEN; k++) {
-            uint8_t o = fx_rom_read(3, (uint16_t)(TABLE_ONE + k));
+            uint8_t o = fx_shade_one[k];
 
-            if ((fx_rom_read(3, (uint16_t)(TABLE_TWO + k)) & 0x0F) == two && (o >> 4) == (one >> 4) && !seen[o]) {
+            if ((fx_shade_two[k] & 0x0F) == two && (o >> 4) == (one >> 4) && !seen[o]) {
                 seen[o] = 1;
                 sum += lum[o];
                 count++;
@@ -2754,9 +2746,9 @@ static uint32_t two_player_colour(const FxShape *sh, uint8_t c)
             x = 15;
         at = (int)x;
         f = x - (float)at;
-        row_colour(fx_rom_read(3, (uint16_t)(sh->tint_index + at - 6)), rgb);
+        row_colour(fx_shade_byte((uint16_t)(sh->tint_index + at - 6)), rgb);
         if (at < 15 && f > 0) {
-            uint8_t next = fx_rom_read(3, (uint16_t)(sh->tint_index + at - 5));
+            uint8_t next = fx_shade_byte((uint16_t)(sh->tint_index + at - 5));
 
             if (next & 0x0F) {
                 row_colour(next, b);
@@ -2834,19 +2826,19 @@ static void shape_draw_body(const FxShape *sh)
         uint16_t word = m->word, base = m->base, mask = m->mask;
 
         colour = (uint8_t)word;
-        fxs.por = (uint8_t)((word >> 8) & 0x1F);
-        fxs.colr = colour;
+        fx_pen.options = (uint8_t)((word >> 8) & 0x1F);
+        fx_pen.colour = colour;
         if (!target.id && !recording)
             return;
         u_off = (int16_t)fx_work.tex_u_off / 256.0;
         v_off = (int16_t)fx_work.tex_v_off / 256.0;
-        image = texture(bank, base, mask, colour, fxs.por).id;
+        image = texture(bank, base, mask, colour, fx_pen.options).id;
         colour = 1;
         lift = texture_lift(sh);
     } else {
         colour = m->colour;
-        fxs.por = 0;
-        fxs.colr = colour;
+        fx_pen.options = 0;
+        fx_pen.colour = colour;
         tinted = two_player_colour(sh, colour);
         colour = ink(colour);
         if ((!target.id && !recording) || !colour)
@@ -3072,7 +3064,7 @@ static void shape_draw(const FxShape *sh)
    state as it was (fx_ground.c: a tunnel piece's faces before its rock). */
 void fx_draw_queued(void)
 {
-    FxState keep = fxs;
+    FxPen keep = fx_pen;
     uint32_t i, n = fx_face_count();
 
     if (!n)
@@ -3081,7 +3073,7 @@ void fx_draw_queued(void)
     for (i = 0; i < n; i++)
         shape_draw(fx_face_at(i));
     fx_face_reset();
-    fxs = keep;
+    fx_pen = keep;
 }
 
 FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr, uint16_t rom_at)
@@ -3093,7 +3085,6 @@ FxDrawListResult FxDrawList(uint16_t caller_list_end, uint16_t caller_write_ptr,
         for (i = 0; i < n; i++)
             shape_draw(fx_face_at(i));
         fx_face_reset();
-        fx_romb(fx_work.model_bank);        /* the model's bank, as the chip's walk left it */
     }
     return (FxDrawListResult){caller_list_end, caller_write_ptr, rom_at};
 }

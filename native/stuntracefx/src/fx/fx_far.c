@@ -9,15 +9,15 @@
  * is turned to the view (the matrix at $00E4, as the sort turns the near
  * ones), left out behind the view or past its sides (the sort's tests, its
  * radius and the view's width), and halved until its place fits 14 bits;
- * every object, near and far (a parked tyre of a car in the near list,
- * FX_FAR_PARKED, among them), is drawn in one order by depth (merged_pass),
+ * every object, near and far (a parked tyre of a car in the near list
+ * among them), is drawn in one order by depth (merged_pass),
  * $31 at a time in the near slots' place, through FxObjectsDraw, with the
  * depth test deciding what is seen (docs/stuntracefx/native/DEPTH.md). While
  * a far one draws, its model's matrix and its sprite's size are halved
  * with its place (render/model.c, render/frame.c, fx_solid.c), so it lands
  * where it stands at its size, and its level of detail and colour tier are
- * taken from its true depth. The chip's first 64 KB and its state are kept
- * and put back after: only the picture changes. Which objects are active
+ * taken from its true depth. The pools, the working words and the pen are
+ * kept and put back after: only the picture changes. Which objects are active
  * stays the trigger list's. While the pass draws, a slot holds another
  * record than its own place says: fx_far_original gives the near record it
  * holds (none for a far one or a tyre), for the eyes' gaze and the angles
@@ -41,7 +41,7 @@ typedef struct {
     int64_t key;
     int16_t at[3];
     uint8_t shift;
-    uint16_t depth, rec;
+    uint16_t depth, rec;        /* rec: its record's number in fx_far_list */
 } Far;
 
 static Far parked[FX_FAR_MAX];          /* the far objects in view this picture */
@@ -49,29 +49,23 @@ static unsigned nparked;
 static uint8_t slot_shift[SLOTS];
 static uint16_t slot_depth[SLOTS];
 static uint16_t slot_original[SLOTS];   /* the near record a slot holds in a pass; 0 none */
-static uint16_t slot_rec[SLOTS];        /* the far record a slot holds in a pass (its address in the second 64 KB); 0 none */
+static uint16_t slot_rec[SLOTS];        /* the far record a slot holds in a pass, its number + 1; 0 none */
 static uint16_t slot_car[SLOTS];        /* the car a slot's record belongs to in the merged pass (draw_record_car); 0 none */
 static uint8_t slot_tyre[SLOTS];        /* and whether it is one of its tyres */
 static uint16_t slot_object[SLOTS];     /* and its object (draw_record_object); 0 none */
 
 static int drawing, shift_now;
 static uint16_t depth_now;
-static uint8_t kept[0x10000];
 static FxPool kept_pool;                /* the record pools and the working words, kept with it */
 static FxWork kept_work;
 
-/* words of the chip's RAM (the second 64 KB, the first), read and written
-   without moving the chip's last RAM address */
-static uint16_t far_word(uint16_t a)
-{
-    return (uint16_t)(fx_ram[FX_FAR_BANK + a] | fx_ram[FX_FAR_BANK + (uint16_t)(a + 1)] << 8);
-}
+FxFarList fx_far_list;
 
 static int64_t magnitude(int64_t v) { return v < 0 ? -v : v; }
 
 void fx_far_pass(void)
 {
-    unsigned count = far_word(FX_FAR_COUNT), i, k;
+    unsigned count = fx_far_list.count, i, k;
     int32_t m[9], centre, half;
 
     nparked = 0;
@@ -79,7 +73,7 @@ void fx_far_pass(void)
         return;
     if (count > FX_FAR_MAX)
         count = FX_FAR_MAX;
-    fx_ram[FX_FAR_BANK + FX_FAR_COUNT] = fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] = 0;
+    fx_far_list.count = 0;
     for (i = 0; i < 9; i++)
         m[i] = (int16_t)fx_work.object_matrix[i];
     /* the view's half-width, as the sort takes it */
@@ -88,7 +82,8 @@ void fx_far_pass(void)
     if ((int16_t)fx_work.view_right + 1 - centre > half)
         half = (int16_t)fx_work.view_right + 1 - centre;
     for (i = 0; i < count; i++) {
-        uint16_t rec = (uint16_t)(FX_FAR_RECORDS + i * FX_FAR_SIZE), shape = far_word((uint16_t)(rec + 0x08));
+        const FxFarRecord *src = &fx_far_list.record[i];
+        uint16_t shape = src->draw.model;
         const FxModel *model = fx_model(shape);
         int32_t radius = (int16_t)model->sprite_size, bias = (int16_t)model->depth_bias;
         int64_t d[3], v[3], big = 0, x, z;
@@ -96,8 +91,7 @@ void fx_far_pass(void)
         int c;
 
         for (k = 0; k < 3; k++)
-            d[k] = (int32_t)(far_word((uint16_t)(rec + FX_FAR_PLACE + 4 * k))
-                             | (uint32_t)far_word((uint16_t)(rec + FX_FAR_PLACE + 4 * k + 2)) << 16);
+            d[k] = src->place[k];
         /* the slot's +$12, +$10, +$14 turned as the sort turns them: each
            product's top 16 bits doubled with bit 15 below, summed */
         for (c = 0; c < 3; c++)
@@ -117,12 +111,12 @@ void fx_far_pass(void)
             Far *f = &parked[nparked++];
 
             /* its key whole, as merged_pass keys the near ones */
-            f->key = (magnitude(d[1]) << 1) + (fx_ram[FX_FAR_BANK + (uint16_t)(rec + FX_FAR_LIFT)] ? 0x1F40 : 0) + bias + v[2];
+            f->key = (magnitude(d[1]) << 1) + (src->lift ? 0x1F40 : 0) + bias + v[2];
             for (k = 0; k < 3; k++)
                 f->at[k] = (int16_t)(v[k] >> s);
             f->shift = (uint8_t)s;
             f->depth = (uint16_t)(v[2] > 0x7FFF ? 0x7FFF : v[2] < 0 ? 0 : v[2]);
-            f->rec = rec;
+            f->rec = (uint16_t)i;
         }
     }
 }
@@ -135,7 +129,7 @@ static void far_slot(unsigned k, const Far *f, int last)
 
     FxDrawRecord *r = fx_draw_record(slot);
 
-    memcpy(r, &fx_ram[FX_FAR_BANK + f->rec], SLOT_SIZE);
+    memcpy(r, &fx_far_list.record[f->rec].draw, SLOT_SIZE);
     r->next = last ? 0 : (uint16_t)(slot + SLOT_SIZE);
     r->key = (uint16_t)key;
     r->x = (uint16_t)f->at[0];
@@ -144,7 +138,7 @@ static void far_slot(unsigned k, const Far *f, int last)
     slot_shift[k] = f->shift;
     slot_depth[k] = f->depth;
     slot_original[k] = 0;
-    slot_rec[k] = f->rec;
+    slot_rec[k] = (uint16_t)(f->rec + 1);
 }
 
 /*
@@ -159,7 +153,7 @@ static void far_slot(unsigned k, const Far *f, int last)
  * depth; a record placed in view space keeps its own key's sign, $F060
  * the nearest), halved with its size while its place passes 14 bits. The
  * far objects (fx_far_pass, all among the parked here) come keyed the same
- * way. Drawn farthest first, $31 at a time; the chip's RAM put back after.
+ * way. Drawn farthest first, $31 at a time; the near records put back after.
  */
 typedef struct {
     int64_t key;
@@ -199,6 +193,7 @@ static void merged_pass(void)
     static Merged e[SLOTS + FX_FAR_MAX];
     static uint8_t by_slot[SLOTS][SLOT_SIZE];
     FxState state = fxs;
+    FxPen pen = fx_pen;
     unsigned n = 0, i, j, b, k, near = 0;
     uint16_t slot;
 
@@ -237,9 +232,9 @@ static void merged_pass(void)
         int tyre = 0;
 
         e[n].key = parked[j].key;
-        e[n].car = draw_record_car(1, (uint16_t)(parked[j].rec - FX_FAR_RECORDS) / FX_FAR_SIZE, &tyre);
+        e[n].car = draw_record_car(1, parked[j].rec, &tyre);
         e[n].tyre = (uint8_t)tyre;
-        e[n].object = draw_record_object(1, (uint16_t)(parked[j].rec - FX_FAR_RECORDS) / FX_FAR_SIZE);
+        e[n].object = draw_record_object(1, parked[j].rec);
         e[n].far = 1;
         e[n].at = j;
         e[n].seq = n;
@@ -258,7 +253,6 @@ static void merged_pass(void)
             e[i].car_key = e[i].car && e[i].car <= OBJECT_COUNT ? car_far[e[i].car] : e[i].key;
     }
     qsort(e, n, sizeof e[0], merged_order);
-    memcpy(kept, fx_ram, sizeof kept);
     kept_pool = fx_pool;
     kept_work = fx_work;
     for (i = 0; i < SLOTS; i++)
@@ -295,10 +289,10 @@ static void merged_pass(void)
     drawing = 0;
     shift_now = 0;
     nparked = 0;
-    memcpy(fx_ram, kept, sizeof kept);
     fx_pool = kept_pool;
     fx_work = kept_work;
     fxs = state;
+    fx_pen = pen;
 }
 
 void fx_far_parked(void)
@@ -327,7 +321,7 @@ int fx_far_record_number(uint16_t record)
     k = (uint16_t)(record - SLOT_FIRST) / SLOT_SIZE;
     if (k >= SLOTS || !slot_rec[k])
         return -1;
-    return (slot_rec[k] - FX_FAR_RECORDS) / FX_FAR_SIZE;
+    return slot_rec[k] - 1;
 }
 
 static void fx_far_record_state(uint16_t record);
@@ -407,8 +401,7 @@ int fx_far_exact_place(uint16_t record, double rel[3], int *in_view)
         unsigned c;
 
         for (c = 0; c < 3; c++)
-            rel[c] = (int32_t)(far_word((uint16_t)(slot_rec[k] + FX_FAR_PLACE + 4 * c))
-                               | (uint32_t)far_word((uint16_t)(slot_rec[k] + FX_FAR_PLACE + 4 * c + 2)) << 16);
+            rel[c] = fx_far_list.record[slot_rec[k] - 1].place[c];
         return 1;
     }
     return slot_original[k] && near_place((uint16_t)(slot_original[k] - SLOT_FIRST) / SLOT_SIZE, record, rel, in_view);

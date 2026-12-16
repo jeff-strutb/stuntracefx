@@ -1,5 +1,5 @@
 /*
- * fx_models.h: the game's 3D models, their collision shapes, materials and textures, from the game's named data
+ * fx_models.h: the game's 3D models, their collision shapes, materials and texture records, from the game's named data
  * (data/objects/models, data/models), decoded once at load (fx_models.c).
  */
 #ifndef STUNTRACEFX_FX_MODELS_H
@@ -107,13 +107,5 @@ static inline uint16_t fx_texture_set(uint16_t set) { return fx_material_word((u
 
 /* the course models' detail limits, four bytes each (by model number less one) */
 #define FX_COURSE_MODEL_LIMITS 0xAE45
-
-/* A texture sheet (a texture's bank), 32 KB of 256-texel rows: the texel at (u, v) of a texture is the byte at
-   (base + 256 v + u) & (FX_SHEET_BYTES - 1). */
-#define FX_SHEET_BYTES 0x8000
-const uint8_t *fx_texture_sheet(uint8_t bank);
-
-/* the perspective scale for each depth step */
-uint16_t fx_depth_scale(uint16_t i);
 
 #endif

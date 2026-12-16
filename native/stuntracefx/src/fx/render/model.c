@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+#include "data/fx_data.h"
 #include "fx/fx.h"
 #include "fx/fx_face.h"
 #include "fx/fx_far.h"
@@ -819,7 +820,7 @@ uint16_t FxModelMaterial(const FxFace *face)
 
     if (fx_work.model_flags & 0x2000) {
         fx_work.face_word = 0;
-        fx_cmode(2);
+        fx_pen_options(2);
         return 9;
     }
     word = material_word(face->material);
@@ -841,14 +842,14 @@ uint16_t FxModelMaterial(const FxFace *face)
         fx_face_material(0, colour, 0, 0);
     } else if (((shade + 1) & 0x003F) == 0) {
         fx_face_material(2, word & 0xFF, 0, 0);
-        colour = fx_material_byte((uint16_t)((word & 0xFF) + fx_work.shade_at));
+        colour = fx_shade_byte((uint16_t)((word & 0xFF) + fx_work.shade_at));
     } else {
         index = (uint16_t)((shade - 1) & 0x003F);
         level = face_light(face->normal, &sum);
         fx_face_material(1, index, fx_work.shade_table, sum);
-        colour = fx_material_byte((uint16_t)(fx_material_word((uint16_t)(fx_work.shade_table + 2 * index)) + level - 6));
+        colour = fx_shade_byte((uint16_t)(fx_material_word((uint16_t)(fx_work.shade_table + 2 * index)) + level - 6));
     }
-    fx_color((uint8_t)colour);
+    fx_pen_colour((uint8_t)colour);
     return colour;
 }
 
@@ -876,17 +877,17 @@ void FxSpriteMaterial(uint16_t material_index, const int8_t normal[3])
     fx_work.face_word = 0;
     shade = (uint16_t)((uint16_t)(word >> 8) + 1) & 0x003F;
     if (shade == 0) {
-        fx_color((uint8_t)word);
+        fx_pen_colour((uint8_t)word);
     } else if (((shade + 1) & 0x003F) == 0) {
-        fx_color(fx_material_byte((uint16_t)((word & 0xFF) + fx_work.shade_at)));
+        fx_pen_colour(fx_shade_byte((uint16_t)((word & 0xFF) + fx_work.shade_at)));
     } else {
         index = (uint16_t)((shade - 1) & 0x003F);
         if (!(fx_work.model_flags & 0x8000)) {
-            fx_color((uint8_t)index);
+            fx_pen_colour((uint8_t)index);
             return;
         }
         level = face_light(normal, &sum);
-        fx_color(fx_material_byte((uint16_t)(fx_material_word((uint16_t)(fx_work.shade_table + 2 * index)) + level - 6)));
+        fx_pen_colour(fx_shade_byte((uint16_t)(fx_material_word((uint16_t)(fx_work.shade_table + 2 * index)) + level - 6)));
     }
 }
 
@@ -900,8 +901,8 @@ static void model_sprite_colour(const FxModelCmd *cmd)
         FxSpriteMaterial(cmd->sprite_material, cmd->sprite_normal);
         return;
     }
-    fx_cmode(0);
-    fx_color(9);
+    fx_pen_options(0);
+    fx_pen_colour(9);
     fx_work.colour = 0;
     fx_work.face_word = 0;
 }

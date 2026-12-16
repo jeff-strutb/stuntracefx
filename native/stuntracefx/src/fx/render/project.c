@@ -8,6 +8,7 @@
  * C: src/stuntracefx/render/project.c.
  */
 
+#include "data/fx_data.h"
 #include "fx/fx.h"
 
 /*

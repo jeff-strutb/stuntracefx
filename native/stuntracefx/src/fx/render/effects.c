@@ -5,8 +5,8 @@
  * and drawn as a 16 x 16 patch of the screen read back moved by a shape of the time's (FxHazeSample, FxHazePlot).
  */
 
+#include "data/fx_data.h"
 #include "fx/fx.h"
-#include "fx/fx_scripts.h"
 
 /* the haze's pixels read back, each with where it goes (the chip listed them at $0342, counted at $0340) */
 typedef struct {
@@ -66,23 +66,23 @@ void FxEffectsRun(void)
  * @routine 01:BFB7 FxHazeSample
  * Reads the pixels of a 16 x 16 shape at (x, y), each row moved down or up by its own offset, and lists the ones the
  * shape covers with where each goes back: x - 8 + its column, y - 8 + its row. The list starts afresh; their number is
- * added to the haze's count. The shape for the time is found at
- * $08:F92E + 4 * time: sixteen signed row offsets and 256 signed column offsets (0 skips the pixel).
+ * added to the haze's count. The shape for the time is
+ * fx_haze_shapes': sixteen signed row offsets and 256 signed column offsets (0 skips the pixel).
  */
 void FxHazeSample(uint16_t time, uint16_t x, uint16_t y)
 {
-    uint16_t cols = fx_haze_pattern(time).cols, rows = fx_haze_pattern(time).rows;
+    FxHazeShape shape = fx_haze_shapes[time & (FX_HAZE_STEPS - 1)];
+    const int8_t *cols = shape.cols, *rows = shape.rows;
     uint16_t back_y = (uint16_t)(y - 8), n = 0;
     int r, c;
 
     fx_work.turned_point[0] = x;
     fx_work.turned_point[1] = (uint16_t)(x - 8);
-    fx_romb(8);
     for (r = 0; r < 16; r++, back_y++) {
-        uint16_t row_y = (uint16_t)((int8_t)fx_rom_byte(rows++) + y);
+        uint16_t row_y = (uint16_t)(*rows++ + y);
 
         for (c = 0; c < 16; c++) {
-            int8_t move = (int8_t)fx_rom_byte(cols++);
+            int8_t move = *cols++;
 
             if (move == 0)
                 continue;
@@ -108,9 +108,9 @@ void FxHazePlot(void)
 
     if (n == 0)
         return;
-    fx_cmode(1);
+    fx_pen_options(1);
     for (i = 0; i < n && i < sizeof haze / sizeof haze[0]; i++) {
-        fx_color((uint8_t)haze[i].colour);
+        fx_pen_colour((uint8_t)haze[i].colour);
         fx_plot(haze[i].x, haze[i].y);
     }
 }

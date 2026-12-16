@@ -69,10 +69,9 @@ Folded into other converted code
 
 Replaced by the engine or by the design (no counterpart by intent)
 ------------------------------------------------------------------
-  00:0108 NmiStub -> no interrupts on the engine
-  00:010C IrqStub -> no interrupts on the engine
+  00:0108, 00:010C (the picture and line handlers' stubs) -> none: the engine calls the update
   00:FE88 ResetVector -> the engine starts the game (system/main.c)
-  00:FE90 InterruptReturn -> no interrupts on the engine
+  00:FE90 (the handlers' return) -> none, as 00:0108
   02:D53D WordCopyStep -> copies only while $0CF6 is set; its only setter is itself counting down, so it never copies
   02:D65A Set7EBC2BTrio -> its bytes ($7E:BC2B-BC2F) are read only by the unused screen (video/unused_screen.c, dead)
   02:D7AB WaitScanline -> a wait for a line (in AttractCourseSetup): no timing model
@@ -81,7 +80,7 @@ Replaced by the engine or by the design (no counterpart by intent)
   03:F329 ReturnOnly -> changes no state (an empty handler; where named, nothing is called)
   0B:E3F7 FrameByteWritePush -> as OamDmaIfPending
   7E:A2FD WaitHBlank -> no lines to wait for: a frame's per-line changes are drawn as rows
-  7E:A305 RasterStage -> race/flow.c raster_frame and race/course.c CourseScreenRaster*: the stages as each update's work
+  7E:A305 (the picture stages) -> race/flow.c picture_update and race/course.c CourseScreen*Update: the stages as each update's work
   7E:A7A3 FrameSoundAndJoypads -> system/frame.c input_read and audio sound_frame
   7E:E18B DataBankTest -> changes no state (N and Z only)
   7E:E1CB GsuWait -> as GsuRun: a program has finished when its function returns
