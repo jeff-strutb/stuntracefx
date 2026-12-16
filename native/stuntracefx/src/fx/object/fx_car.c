@@ -32,7 +32,7 @@
  * R4, R12, R13 as FxPoolTake leaves them; S, Z from R10, OV, CY from the
  * last ADD; the last RAM address R10.
  */
-uint16_t FxCarAddPart(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
+uint16_t FxCarAddPart(uint16_t car_record, uint16_t rom_at)
 {
     uint16_t mass;
     uint16_t mode;
@@ -45,8 +45,7 @@ uint16_t FxCarAddPart(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
 
     FxPartScript part;
 
-    fx_spill(stack);
-    record = FxPoolTake(FX_AT(pool_first), FX_PART_BYTES, stack);
+    record = FxPoolTake(FX_POOL_FIRST, FX_PART_BYTES);
     car_ptr = car_record;
     if (record != 0) {
         part = fx_part_script(rom_at);
@@ -72,7 +71,6 @@ uint16_t FxCarAddPart(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
         fx_rec(record)->mass = mass;
     } else {
     }
-    fx_unspill(stack);
     return rom_at;
 }
 
@@ -92,7 +90,7 @@ uint16_t FxCarAddPart(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
  * the byte times 5; R6 = 5; R11 = $8E97 (with parts); R12 = 0; R13 =
  * $8F61; S, Z from R10, OV, CY from the last ADD; the last RAM address R10.
  */
-void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
+void FxCarFromScript(uint16_t car_record, uint16_t rom_at)
 {
     uint16_t count;
     uint16_t count_2;
@@ -101,7 +99,6 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     uint16_t entry_count;
     uint16_t start_value;
 
-    fx_spill(stack);
     part_count = fx_rom_read(fxs.rombr, rom_at);
     fx_work.vector_x = fx_rom_word_in(fxs.rombr, (uint16_t)(rom_at + 1));
     rom_at_out = (uint16_t)(rom_at + 3);
@@ -109,7 +106,7 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     if (part_count == 0) {
     } else {
         for (;;) {
-            rom_at_out = FxCarAddPart(car_record, stack, rom_at_out);
+            rom_at_out = FxCarAddPart(car_record, rom_at_out);
             count_2 = count;
             count = (uint16_t)(count_2 - 1);
             if (count != 0) {
@@ -130,7 +127,6 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
     fx_rec(car_record)->laps = 0;
     fx_rec(car_record)->counted = 2;
     fx_rec(car_record)->segment = 1;
-    fx_unspill(stack);
     return;
 }
 
@@ -154,7 +150,7 @@ void FxCarFromScript(uint16_t car_record, uint16_t *stack, uint16_t rom_at)
  * R9 = 0; R8 = R12 = the car (R12 as on entry without parts); the others
  * from the last part; S, Z from R10; the last RAM address R10.
  */
-FxCarMovePartsResult FxCarMoveParts(uint16_t entry_scratch_a, uint16_t entry_scratch_b, uint16_t car_record, uint16_t *stack)
+FxCarMovePartsResult FxCarMoveParts(uint16_t entry_scratch_a, uint16_t entry_scratch_b, uint16_t car_record)
 {
     uint16_t y;
     uint16_t car_y;
@@ -162,77 +158,36 @@ FxCarMovePartsResult FxCarMoveParts(uint16_t entry_scratch_a, uint16_t entry_scr
     uint16_t parts;
     uint16_t half_x;
     uint16_t car_pos;
-    uint16_t offset_x;
-    uint16_t offset_y;
-    uint16_t offset_z;
     uint16_t part_ptr;
     uint16_t fxpart_46;
     uint16_t new_part_x;
     uint16_t new_part_y;
     uint16_t new_part_z;
-    uint16_t offset_ptr;
     uint16_t old_part_z;
     uint16_t steer_bias;
-    uint32_t row0_prod_a;
-    uint32_t row0_prod_b;
-    uint32_t row0_prod_c;
-    uint32_t row1_prod_a;
-    uint32_t row1_prod_b;
-    uint32_t row1_prod_c;
-    uint32_t row2_prod_a;
-    uint32_t row2_prod_b;
-    uint32_t row2_prod_c;
     uint16_t fxpart_world;
-    uint16_t offset_y_ptr;
     uint16_t world_offset_y;
-    uint16_t object_matrix_0;
-    uint16_t object_matrix_1;
-    uint16_t object_matrix_2;
-    uint16_t object_matrix_3;
-    uint16_t object_matrix_4;
-    uint16_t object_matrix_5;
-    uint16_t object_matrix_6;
-    uint16_t object_matrix_7;
-    uint16_t object_matrix_8;
-    uint16_t world_offset_ptr;
-    uint16_t world_offset_y_ptr;
 
-    fx_spill(stack);
     parts = fx_rec(car_record)->parts;
     for (;;) {
         part_ptr = parts;
         if (part_ptr != 0) {
             fxpart_46 = fx_rec(part_ptr)->part_flags;
             if ((0x0400 & fxpart_46) == 0) {
-                offset_ptr = (uint16_t)(offsetof(FxRecord, part3c) + part_ptr);
-                world_offset_ptr = (uint16_t)(offsetof(FxRecord, part_world_x) + part_ptr);
-                offset_x = fx_ldw(offset_ptr);
-                offset_y_ptr = (uint16_t)(offset_ptr + 2);
-                offset_y = fx_ldw(offset_y_ptr);
-                offset_z = fx_ldw((uint16_t)(offset_y_ptr + 2));
-                object_matrix_0 = fx_work.object_matrix[0];
-                row0_prod_a = (uint32_t)((int32_t)(int16_t)offset_x * (int16_t)object_matrix_0);
-                object_matrix_3 = fx_work.object_matrix[3];
-                row0_prod_b = (uint32_t)((int32_t)(int16_t)offset_y * (int16_t)object_matrix_3);
-                object_matrix_6 = fx_work.object_matrix[6];
-                row0_prod_c = (uint32_t)((int32_t)(int16_t)offset_z * (int16_t)object_matrix_6);
-                fx_stw(world_offset_ptr, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(row0_prod_c >> 16) << 1 | (int)(row0_prod_c >> 15 & 1)) + (uint16_t)((uint16_t)(row0_prod_a >> 16) << 1 | (int)(row0_prod_a >> 15 & 1))) + (uint16_t)((uint16_t)(row0_prod_b >> 16) << 1 | (int)(row0_prod_b >> 15 & 1))));
-                world_offset_y_ptr = (uint16_t)(world_offset_ptr + 2);
-                object_matrix_1 = fx_work.object_matrix[1];
-                row1_prod_a = (uint32_t)((int32_t)(int16_t)offset_x * (int16_t)object_matrix_1);
-                object_matrix_4 = fx_work.object_matrix[4];
-                row1_prod_b = (uint32_t)((int32_t)(int16_t)offset_y * (int16_t)object_matrix_4);
-                object_matrix_7 = fx_work.object_matrix[7];
-                row1_prod_c = (uint32_t)((int32_t)(int16_t)offset_z * (int16_t)object_matrix_7);
-                fx_stw(world_offset_y_ptr, (uint16_t)((uint16_t)((uint16_t)((uint16_t)(row1_prod_c >> 16) << 1 | (int)(row1_prod_c >> 15 & 1)) + (uint16_t)((uint16_t)(row1_prod_a >> 16) << 1 | (int)(row1_prod_a >> 15 & 1))) + (uint16_t)((uint16_t)(row1_prod_b >> 16) << 1 | (int)(row1_prod_b >> 15 & 1))));
-                object_matrix_2 = fx_work.object_matrix[2];
-                row2_prod_a = (uint32_t)((int32_t)(int16_t)offset_x * (int16_t)object_matrix_2);
-                object_matrix_5 = fx_work.object_matrix[5];
-                row2_prod_b = (uint32_t)((int32_t)(int16_t)offset_y * (int16_t)object_matrix_5);
-                entry_scratch_b = (uint16_t)((uint16_t)((uint16_t)(row2_prod_a >> 16) << 1 | (int)(row2_prod_a >> 15 & 1)) + (uint16_t)((uint16_t)(row2_prod_b >> 16) << 1 | (int)(row2_prod_b >> 15 & 1)));
-                object_matrix_8 = fx_work.object_matrix[8];
-                row2_prod_c = (uint32_t)((int32_t)(int16_t)offset_z * (int16_t)object_matrix_8);
-                fx_stw((uint16_t)(world_offset_y_ptr + 2), (uint16_t)((uint16_t)((uint16_t)(row2_prod_c >> 16) << 1 | (int)(row2_prod_c >> 15 & 1)) + entry_scratch_b));
+                {                       /* its place in the car's axes turned by the car's matrix (FMULT, ROL) */
+                    FxRecord *part = fx_rec(part_ptr);
+                    const uint16_t *m = fx_work.object_matrix;
+                    uint16_t local[3] = {part->part_local_x, part->part_local_y, part->part_local_z}, world[3];
+                    int c;
+
+                    for (c = 0; c < 3; c++)
+                        world[c] = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)local[2] * (int16_t)m[6 + c]) >> 15)
+                                              + (uint16_t)((uint32_t)((int32_t)(int16_t)local[0] * (int16_t)m[c]) >> 15)
+                                              + (uint16_t)((uint32_t)((int32_t)(int16_t)local[1] * (int16_t)m[3 + c]) >> 15));
+                    part->part_world_x = world[0];
+                    part->part_world_y = world[1];
+                    part->part_world_z = world[2];
+                }
                 fxpart_world = fx_rec(part_ptr)->part_world_x;
                 car_pos = fx_work.car_pos[0];
                 half_x = fx_rec(part_ptr)->pos_x;
@@ -265,45 +220,7 @@ FxCarMovePartsResult FxCarMoveParts(uint16_t entry_scratch_a, uint16_t entry_scr
             break;
         }
     }
-    fx_unspill(stack);
     return (FxCarMovePartsResult){entry_scratch_a, entry_scratch_b, part_ptr};
-}
-
-
-/*
- * @routine 04:A5E4 FxCarMovePartsAfterWalk
- * WHAT IT DOES: The bytes after FxCarMoveParts' jump back to its walk (a
- * NOP, then a BRA to its return): no path reaches them, since the jump
- * before them always goes. A unit start runs them so the C is judged
- * against the original.
- * HOW: NOP; BRA to 04:A602 (the return, NOP in the delay slot); the
- * return pulls R15 from the R10 stack.
- * Entry: R10 = stack, the return address the word below it. Exit: R10
- * two lower; S, Z from R10.
- */
-FxCarMovePartsAfterWalkResult FxCarMovePartsAfterWalk(uint16_t *stack)
-{
-
-    fx_unspill(stack);
-    return (FxCarMovePartsAfterWalkResult){1};
-}
-
-
-/*
- * @routine 04:A601 FxCarMovePartsAfterStill
- * WHAT IT DOES: The NOP after the still part's jump back to the walk in
- * FxCarMoveParts, which no path reaches (the jump before it always
- * goes); it runs on into the return. A unit start runs it so the C is
- * judged against the original.
- * HOW: NOP; then the return at 04:A602 pulls R15 from the R10 stack.
- * Entry: R10 = stack, the return address the word below it. Exit: R10
- * two lower; S, Z from R10.
- */
-FxCarMovePartsAfterStillResult FxCarMovePartsAfterStill(uint16_t *stack)
-{
-
-    fx_unspill(stack);
-    return (FxCarMovePartsAfterStillResult){1};
 }
 
 
@@ -319,7 +236,7 @@ FxCarMovePartsAfterStillResult FxCarMovePartsAfterStill(uint16_t *stack)
  * as FxCarMoveParts leaves them (R11 = $BA00 for a car without parts); S,
  * Z from R10; the last RAM address R10.
  */
-FxCarPoseResult FxCarPose(uint16_t car_record, uint16_t *stack)
+FxCarPoseResult FxCarPose(uint16_t car_record)
 {
     uint16_t y;
     uint16_t c2;
@@ -336,15 +253,14 @@ FxCarPoseResult FxCarPose(uint16_t car_record, uint16_t *stack)
     uint16_t world_z_partial_sum;
     uint16_t last_part_velocity_z;
 
-    fx_spill(stack);
     yaw = fx_rec(car_record)->pitch;
     fx_work.angles[0] = (uint16_t)((uint16_t)~yaw + 1);
     pitch = fx_rec(car_record)->heading;
     fx_work.angles[1] = (uint16_t)((uint16_t)~pitch + 1);
     roll = fx_rec(car_record)->roll;
     fx_work.angles[2] = (uint16_t)((uint16_t)~roll + 1);
-    { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(FX_AT(object_matrix)); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
-    FxMatrixTranspose04(FX_AT(object_matrix));
+    { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(fx_work.object_matrix); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
+    FxMatrixTranspose04(fx_work.object_matrix);
     car_record_2 = car_record;
     half_x = fx_rec(car_record_2)->pos_x;
     fx_work.car_pos[0] = half_x;
@@ -352,8 +268,7 @@ FxCarPoseResult FxCarPose(uint16_t car_record, uint16_t *stack)
     fx_work.car_pos[1] = y;
     car_pos_z = fx_rec(car_record_2)->pos_z;
     fx_work.car_pos[2] = car_pos_z;
-    { FxCarMovePartsResult r_ = FxCarMoveParts(s1, c2, car_record_2, stack); last_part_velocity_z = r_.last_part_velocity_z; world_z_partial_sum = r_.world_z_partial_sum; last_part_ptr_2 = r_.last_part_ptr; };
-    fx_unspill(stack);
+    { FxCarMovePartsResult r_ = FxCarMoveParts(s1, c2, car_record_2); last_part_velocity_z = r_.last_part_velocity_z; world_z_partial_sum = r_.world_z_partial_sum; last_part_ptr_2 = r_.last_part_ptr; };
     return (FxCarPoseResult){last_part_velocity_z, world_z_partial_sum, s2, last_part_ptr_2, rom_at_2};
 }
 
@@ -382,8 +297,6 @@ FxCarPoseResult FxCarPose(uint16_t car_record, uint16_t *stack)
  */
 void FxCarNew(void)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
     uint16_t y;
     uint16_t cars;
     uint16_t mass;
@@ -400,7 +313,6 @@ void FxCarNew(void)
 
     FxCarScript script;
 
-    *stack = FX_STACK;
     fx_romb(9);
     record_arg = fx_work.record_arg;
     if ((uint16_t)(0 - record_arg) != 0x7E47) {
@@ -432,7 +344,7 @@ void FxCarNew(void)
         }
     } else {
     }
-    record = FxPoolTake(FX_AT(pool_first), 0x0098, stack);
+    record = FxPoolTake(FX_POOL_FIRST, 0x0098);
     fx_work.record_arg = record;
     if (record != 0) {
         car_number = fx_work.car_attachments;
@@ -470,9 +382,9 @@ void FxCarNew(void)
         } else {
             fx_work.cars = record;
         }
-        FxCarFromScript(record, stack, (uint16_t)(record_arg + FX_CAR_SCRIPT_PARTS));
+        FxCarFromScript(record, (uint16_t)(record_arg + FX_CAR_SCRIPT_PARTS));
         fx_work.car_last = record;
-        FxCarPose(record, stack);
+        FxCarPose(record);
     } else {
     }
     return;
@@ -500,7 +412,7 @@ void FxCarNew(void)
  * R1 = the impact (halved); R2, R0 and the flags from the last test; the
  * last RAM address the last field changed.
  */
-FxCarHitResult FxCarHit(uint16_t spread_in, uint16_t car_y_in, uint16_t prior_car_z, uint16_t car_record, uint16_t prior_other_car, uint16_t *stack)
+FxCarHitResult FxCarHit(uint16_t spread_in, uint16_t car_y_in, uint16_t prior_car_z, uint16_t car_record, uint16_t prior_other_car)
 {
     uint16_t hit;
     uint16_t list;
@@ -615,9 +527,7 @@ FxCarHitResult FxCarHit(uint16_t spread_in, uint16_t car_y_in, uint16_t prior_ca
                             player_car = fx_work.player1;
                             if (player_car != car_record) {
                             } else {
-                                fx_spill(stack);
-                                { FxSpreadCarsResult r_ = FxSpreadCars(spread_in, car_record, stack); spread_in = r_.spread_value_out; car_y_in = r_.car_y_out; prior_car_z = r_.car_z_out; prior_other_car = r_.other_car_out; };
-                                fx_unspill(stack);
+                                { FxSpreadCarsResult r_ = FxSpreadCars(spread_in, car_record); spread_in = r_.spread_value_out; car_y_in = r_.car_y_out; prior_car_z = r_.car_z_out; prior_other_car = r_.other_car_out; };
                             }
                         }
                         fxrec_82_2 = fx_rec(car_record)->damage;

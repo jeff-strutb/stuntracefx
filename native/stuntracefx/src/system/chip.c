@@ -57,8 +57,10 @@ void GsuParamsFromDp(void)
  */
 void GsuRecordsUpload(void)
 {
+    unsigned n = g.frame_record_count < FX_DRAW_RECORDS ? g.frame_record_count : FX_DRAW_RECORDS;
+
     fx_work.frame_record_count = g.frame_record_count;
-    memcpy(&fx_ram[FXIN_RECORDS], g.frame_records, (size_t)g.frame_record_count * 30u);
+    memcpy(fx_work.draw_records, g.frame_records, n * sizeof(FxDrawRecord));
 }
 
 /*
@@ -85,7 +87,7 @@ uint16_t VectorAngle(uint16_t x, uint16_t y)
 {
     fx_work.vector_x = x;
     fx_work.vector_y = y;
-    FxAngleProgram(0);
+    FxAngleProgram();
     return fx_work.angle_result;
 }
 
@@ -99,7 +101,7 @@ void ViewRotateVector(uint16_t x, uint16_t y, uint16_t z)
     fx_work.vector_x = x;
     fx_work.vector_y = y;
     fx_work.vector_z = z;
-    (void)FxMatrixRotateProgram();
+    FxMatrixRotateProgram();
     for (int i = 0; i < 3; i++)
         g.view_rotated[i] = fx_work.turned[i];
 }
@@ -113,7 +115,7 @@ void ViewMatrixMake(void)
 {
     for (int i = 0; i < 3; i++)
         fx_work.angles[i] = g.view_angles_kept[i];
-    (void)FxMatrixFromAnglesProgram();
+    FxMatrixFromAnglesProgram();
     for (int i = 0; i < 9; i++)
         g.view_matrix[i] = (int16_t)fx_work.object_matrix[i];
 }
@@ -192,7 +194,7 @@ void ViewDefaults(void)
  */
 void FramePhysicsAndObjects(void)
 {
-    (void)FxPhysicsProgram(0, 0, 0, 0, 0);
+    FxPhysicsProgram(0, 0, 0, 0, 0);
     BucketTriggersFromView();
     ObjectDrawListBuild();
     BucketTriggersFixedArea();
@@ -229,7 +231,7 @@ void ViewUpdateAndSort(void)
 void FramePicture(void)
 {
     GsuParamsUpdate();
-    (void)FxFrameProgram(0);
+    FxFrameProgram(0);
 }
 
 /* The chip's draw buffer: the two buffers are `$2C00` (screen base $0B) and

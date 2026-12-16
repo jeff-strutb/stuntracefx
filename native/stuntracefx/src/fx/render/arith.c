@@ -63,91 +63,6 @@ uint16_t FxVectorLength(uint16_t x, uint16_t z)
 
 
 /*
- * @routine 01:8186 FxDivideSigned
- * WHAT IT DOES: Divides the 32-bit value R5:R4 (R5 the high word) by R6,
- * signed: R4 = the quotient, R0 = the remainder of the magnitudes, shifted
- * left one.
- * HOW: CACHE; R7 = R5 XOR R6 keeps the quotient's sign; R6 and R5:R4 are
- * made positive (SUB from R0 = 0, the 32-bit one as SUB then SBC); the
- * shared loop; then R4 is negated (NOT, INC) when R7 is negative. There is
- * no closing LSR: the remainder is left shifted.
- * Entry: R5:R4 = dividend, R6 = divisor; R11 = return address. Exit: R4 =
- * quotient, R0 = remainder * 2 plus the last bit shifted in; R5 = the
- * dividend's high word made positive, R6 = the divisor made positive, R7 =
- * the sign word; R12 = 0; R13 = $81A3 (the loop); OV, S, Z from MOVES R7
- * (S and Z from the quotient when it was negated); CY from the loop.
- */
-FxDivideSignedResult FxDivideSigned(uint16_t dividend_lo, uint16_t dividend_hi, uint16_t divisor)
-{
-    uint16_t count;
-    uint16_t quotient_2;
-    uint16_t trial_diff;
-    uint16_t abs_divisor;
-    uint16_t quotient_sign;
-    uint16_t remainder_acc;
-    uint16_t abs_dividend_hi;
-    uint16_t neg_dividend_lo;
-    int trial_no_borrow;
-    int dividend_negative;
-    int quotient_top_bit_a;
-    int quotient_top_bit_b;
-    int dividend_lo_top_bit;
-
-    quotient_sign = (dividend_hi ^ divisor);
-    abs_divisor = divisor;
-    if (!(divisor & 0x8000)) {
-        dividend_negative = ((dividend_hi & 0x8000) != 0);
-        abs_dividend_hi = dividend_hi;
-    } else {
-        abs_divisor = (uint16_t)(0 - abs_divisor);
-        dividend_negative = ((dividend_hi & 0x8000) != 0);
-        abs_dividend_hi = dividend_hi;
-    }
-    if (!dividend_negative) {
-        dividend_lo_top_bit = ((uint32_t)dividend_lo + dividend_lo > 0xFFFF);
-        quotient_2 = (uint16_t)(dividend_lo + dividend_lo);
-    } else {
-        neg_dividend_lo = (uint16_t)(0 - dividend_lo);
-        abs_dividend_hi = (uint16_t)(0 - abs_dividend_hi - (0 < dividend_lo));
-        dividend_lo_top_bit = ((uint32_t)neg_dividend_lo + neg_dividend_lo > 0xFFFF);
-        quotient_2 = (uint16_t)(neg_dividend_lo + neg_dividend_lo);
-    }
-    remainder_acc = (uint16_t)(abs_dividend_hi << 1 | dividend_lo_top_bit);
-    count = 0x0010;
-    for (;;) {
-        trial_diff = (uint16_t)(remainder_acc - abs_divisor);
-        trial_no_borrow = (remainder_acc >= abs_divisor);
-        if (!trial_no_borrow) {
-            quotient_top_bit_b = ((uint32_t)quotient_2 + quotient_2 > 0xFFFF);
-            quotient_2 = (uint16_t)(quotient_2 + quotient_2);
-            count = (uint16_t)(count - 1);
-            remainder_acc = (uint16_t)((uint16_t)(trial_diff + abs_divisor) << 1 | quotient_top_bit_b);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        } else {
-            quotient_top_bit_a = (quotient_2 >> 15);
-            quotient_2 = (uint16_t)(quotient_2 << 1 | trial_no_borrow);
-            count = (uint16_t)(count - 1);
-            remainder_acc = (uint16_t)(trial_diff << 1 | quotient_top_bit_a);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        }
-    }
-    if (!(quotient_sign & 0x8000)) {
-        return (FxDivideSignedResult){quotient_2, abs_divisor, quotient_sign};
-    } else {
-        return (FxDivideSignedResult){(uint16_t)((uint16_t)~quotient_2 + 1), abs_divisor, quotient_sign};
-    }
-}
-
-
-/*
  * @routine 01:81BC FxDivide32By16Halving
  * WHAT IT DOES: Divides the 32-bit value R0:R4 (R0 the high word) by R6,
  * unsigned, halving both first when either has its top bit set: R4 = the
@@ -249,7 +164,7 @@ uint16_t FxDivide32By16(uint16_t dividend_hi, uint16_t dividend_lo, uint16_t div
  * last FxDivideHalving leaves them; S and Z from R10; the last RAM address
  * R10.
  */
-FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divisor, uint16_t *stack)
+FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divisor)
 {
     uint16_t half_x;
     uint16_t half_y;
@@ -261,7 +176,6 @@ FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divis
     uint16_t half_x_hi_byte;
     uint16_t half_y_quarter;
 
-    fx_spill(stack);
     half_x = (uint16_t)((int16_t)pair_x >> 1);
     half_y = (uint16_t)((int16_t)pair_y >> 1);
     half_x_hi_byte = (uint16_t)(half_x >> 8);
@@ -269,7 +183,6 @@ FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divis
         half_y_quarter = (uint16_t)(half_y >> 1);
         half_y_eighth = (uint16_t)((uint16_t)(0 >> 1 | (half_y & 1) << 15) >> 1 | (half_y_quarter & 1) << 15);
         quotient = FxDivideHalving((uint16_t)((uint16_t)(half_y_quarter >> 1) - 0 - !(half_y_eighth >= half_y)), (uint16_t)(half_y_eighth - half_y), half_x);
-        fx_unspill(stack);
         return (FxRatioClampResult){0x3FFF, quotient};
     } else {
         quotient_2 = FxDivideHalving(half_x_hi_byte, (uint16_t)((uint16_t)(half_x & 0xFF) << 8 | (uint16_t)(half_x & 0xFF) >> 8), divisor);
@@ -280,11 +193,9 @@ FxRatioClampResult FxRatioClamp(uint16_t pair_x, uint16_t pair_y, uint16_t divis
             half_y_quarter = (uint16_t)(half_y >> 1);
             half_y_eighth = (uint16_t)((uint16_t)(0 >> 1 | (half_y & 1) << 15) >> 1 | (half_y_quarter & 1) << 15);
             quotient = FxDivideHalving((uint16_t)((uint16_t)(half_y_quarter >> 1) - 0 - !(half_y_eighth >= half_y)), (uint16_t)(half_y_eighth - half_y), half_x);
-            fx_unspill(stack);
             return (FxRatioClampResult){0x3FFF, quotient};
         } else {
             quotient_4 = FxDivideHalving((uint16_t)(half_y >> 8), (uint16_t)((uint16_t)(half_y & 0xFF) << 8 | (uint16_t)(half_y & 0xFF) >> 8), divisor);
-            fx_unspill(stack);
             return (FxRatioClampResult){quotient_2, quotient_4};
         }
     }

@@ -35,7 +35,7 @@
 #include "object/object.h"
 #include "system/state.h"
 
-enum { SLOTS = 0x31, SLOT_SIZE = 0x1E, SLOT_FIRST = 0x0AAA };
+enum { SLOTS = FX_DRAW_RECORDS, SLOT_SIZE = sizeof(FxDrawRecord), SLOT_FIRST = FX_DRAW_RECORDS_AT };
 
 typedef struct {
     int64_t key;
@@ -57,23 +57,14 @@ static uint16_t slot_object[SLOTS];     /* and its object (draw_record_object); 
 static int drawing, shift_now;
 static uint16_t depth_now;
 static uint8_t kept[0x10000];
+static FxPool kept_pool;                /* the record pools and the working words, kept with it */
+static FxWork kept_work;
 
 /* words of the chip's RAM (the second 64 KB, the first) and of ROM bank 0,
    read and written without moving the chip's last RAM address */
 static uint16_t far_word(uint16_t a)
 {
     return (uint16_t)(fx_ram[FX_FAR_BANK + a] | fx_ram[FX_FAR_BANK + (uint16_t)(a + 1)] << 8);
-}
-
-static uint16_t ram_word(uint16_t a)
-{
-    return (uint16_t)(fx_ram[a] | fx_ram[(uint16_t)(a + 1)] << 8);
-}
-
-static void ram_put(uint16_t a, uint16_t v)
-{
-    fx_ram[a] = (uint8_t)v;
-    fx_ram[(uint16_t)(a + 1)] = (uint8_t)(v >> 8);
 }
 
 static uint16_t rom_word(uint16_t a)
@@ -95,7 +86,7 @@ void fx_far_pass(void)
         count = FX_FAR_MAX;
     fx_ram[FX_FAR_BANK + FX_FAR_COUNT] = fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] = 0;
     for (i = 0; i < 9; i++)
-        m[i] = (int16_t)ram_word((uint16_t)(0x00E4 + 2 * i));
+        m[i] = (int16_t)fx_work.object_matrix[i];
     /* the view's half-width, as the sort takes it */
     centre = (int16_t)fx_work.view_centre_x;
     half = centre - (int16_t)fx_work.view_left;
@@ -146,12 +137,14 @@ static void far_slot(unsigned k, const Far *f, int last)
     uint16_t slot = (uint16_t)(SLOT_FIRST + k * SLOT_SIZE);
     int64_t key = f->key < 0 ? 0 : f->key > 0xFFFF ? 0xFFFF : f->key;
 
-    memcpy(&fx_ram[slot], &fx_ram[FX_FAR_BANK + f->rec], SLOT_SIZE);
-    ram_put(slot, last ? 0 : (uint16_t)(slot + SLOT_SIZE));
-    ram_put((uint16_t)(slot + 0x02), (uint16_t)key);
-    ram_put((uint16_t)(slot + 0x12), (uint16_t)f->at[0]);
-    ram_put((uint16_t)(slot + 0x10), (uint16_t)f->at[1]);
-    ram_put((uint16_t)(slot + 0x14), (uint16_t)f->at[2]);
+    FxDrawRecord *r = fx_draw_record(slot);
+
+    memcpy(r, &fx_ram[FX_FAR_BANK + f->rec], SLOT_SIZE);
+    r->next = last ? 0 : (uint16_t)(slot + SLOT_SIZE);
+    r->key = (uint16_t)key;
+    r->x = (uint16_t)f->at[0];
+    r->y = (uint16_t)f->at[1];
+    r->z = (uint16_t)f->at[2];
     slot_shift[k] = f->shift;
     slot_depth[k] = f->depth;
     slot_original[k] = 0;
@@ -205,7 +198,7 @@ static int merged_order(const void *a, const void *b)
     return x->seq < y->seq ? -1 : x->seq > y->seq;
 }
 
-static void merged_pass(uint16_t *stack)
+static void merged_pass(void)
 {
     static Merged e[SLOTS + FX_FAR_MAX];
     static uint8_t by_slot[SLOTS][SLOT_SIZE];
@@ -213,12 +206,12 @@ static void merged_pass(uint16_t *stack)
     unsigned n = 0, i, j, b, k, near = 0;
     uint16_t slot;
 
-    for (slot = fx_work.draw_list; slot && near < SLOTS; slot = ram_word(slot), near++) {
-        uint16_t shape = ram_word((uint16_t)(slot + 0x08));
+    for (slot = fx_work.draw_list; slot && near < SLOTS; slot = fx_draw_record(slot)->next, near++) {
+        uint16_t shape = fx_draw_record(slot)->model;
         int32_t bias = (int16_t)rom_word((uint16_t)(shape + 0x05));
-        int32_t v[3] = { (int16_t)ram_word((uint16_t)(slot + 0x12)), (int16_t)ram_word((uint16_t)(slot + 0x10)),
-                         (int16_t)ram_word((uint16_t)(slot + 0x14)) };
-        uint16_t own = (uint16_t)(ram_word((uint16_t)(slot + 0x02)) - (uint16_t)bias - (uint16_t)v[2]);
+        const FxDrawRecord *r = fx_draw_record(slot);
+        int32_t v[3] = { (int16_t)r->x, (int16_t)r->y, (int16_t)r->z };
+        uint16_t own = (uint16_t)(r->key - (uint16_t)bias - (uint16_t)v[2]);
         int32_t big = 0;
         unsigned s = 0;
 
@@ -227,7 +220,7 @@ static void merged_pass(uint16_t *stack)
                 big = v[k] < 0 ? -v[k] : v[k];
         while ((big >> s) > 0x3FFF)
             s++;
-        e[n].key = ((fx_ram[(uint16_t)(slot + 0x07)] & 0x80) ? (int64_t)(int16_t)own : (int64_t)own) + bias + v[2];
+        e[n].key = ((r->flags & 0x80) ? (int64_t)(int16_t)own : (int64_t)own) + bias + v[2];
         {
             int tyre = 0;
 
@@ -270,8 +263,10 @@ static void merged_pass(uint16_t *stack)
     }
     qsort(e, n, sizeof e[0], merged_order);
     memcpy(kept, fx_ram, sizeof kept);
+    kept_pool = fx_pool;
+    kept_work = fx_work;
     for (i = 0; i < SLOTS; i++)
-        memcpy(by_slot[i], &kept[SLOT_FIRST + i * SLOT_SIZE], SLOT_SIZE);
+        memcpy(by_slot[i], &fx_work.draw_records[i], SLOT_SIZE);
     drawing = 1;
     for (b = 0; b < n; b += SLOTS) {
         unsigned in = n - b < SLOTS ? n - b : SLOTS;
@@ -285,20 +280,19 @@ static void merged_pass(uint16_t *stack)
                 continue;
             }
             slot = (uint16_t)(SLOT_FIRST + k * SLOT_SIZE);
-            memcpy(&fx_ram[slot], by_slot[e[b + k].at], SLOT_SIZE);
-            ram_put(slot, k + 1 < in ? (uint16_t)(slot + SLOT_SIZE) : 0);
-            ram_put((uint16_t)(slot + 0x12), (uint16_t)e[b + k].place[0]);
-            ram_put((uint16_t)(slot + 0x10), (uint16_t)e[b + k].place[1]);
-            ram_put((uint16_t)(slot + 0x14), (uint16_t)e[b + k].place[2]);
+            memcpy(fx_draw_record(slot), by_slot[e[b + k].at], SLOT_SIZE);
+            fx_draw_record(slot)->next = k + 1 < in ? (uint16_t)(slot + SLOT_SIZE) : 0;
+            fx_draw_record(slot)->x = (uint16_t)e[b + k].place[0];
+            fx_draw_record(slot)->y = (uint16_t)e[b + k].place[1];
+            fx_draw_record(slot)->z = (uint16_t)e[b + k].place[2];
             slot_shift[k] = e[b + k].shift;
             slot_depth[k] = e[b + k].depth;
             slot_rec[k] = 0;
             slot_original[k] = (uint16_t)(SLOT_FIRST + e[b + k].at * SLOT_SIZE);
         }
         fx_work.draw_list = SLOT_FIRST;
-        *stack = 0x0240;
-        fx_work.model_1b4 = 0;
-        (void)FxObjectsDraw(0, stack);
+        fx_work.draw_mode = 0;
+        FxObjectsDraw(0);
         fx_ground_object_end();
     }
     fx_draw_flush();
@@ -306,12 +300,14 @@ static void merged_pass(uint16_t *stack)
     shift_now = 0;
     nparked = 0;
     memcpy(fx_ram, kept, sizeof kept);
+    fx_pool = kept_pool;
+    fx_work = kept_work;
     fxs = state;
 }
 
-void fx_far_parked(uint16_t *stack)
+void fx_far_parked(void)
 {
-    merged_pass(stack);
+    merged_pass();
 }
 
 uint16_t fx_far_original(uint16_t record)
@@ -390,7 +386,7 @@ static int near_place(unsigned i, uint16_t slot, double rel[3], int *in_view)
 {
     const uint8_t *r = g.frame_records + 30u * i;
 
-    if (i >= g.frame_record_count || i >= 64 || (uint16_t)(r[0x08] | r[0x09] << 8) != ram_word((uint16_t)(slot + 0x08)))
+    if (i >= g.frame_record_count || i >= 64 || (uint16_t)(r[0x08] | r[0x09] << 8) != fx_draw_record(slot)->model)
         return 0;
     rel[0] = (int16_t)(uint16_t)(r[0x12] | r[0x13] << 8);
     rel[1] = (int16_t)(uint16_t)(r[0x10] | r[0x11] << 8);

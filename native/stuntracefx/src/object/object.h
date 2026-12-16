@@ -61,7 +61,7 @@ typedef uint16_t ObjRef;
     uint8_t unused4[2];                 /* +34 */                                          \
     uint8_t timer;                      /* +36 $FF runs the far handler, 1 clears the record, 0 stopped */ \
     C                                   /* +37-+39 */                                      \
-    uint8_t material;                   /* +3A its draw record's +$1B: a sprite's material (its colour), a model's fx_work.model_1b6 byte */ \
+    uint8_t material;                   /* +3A its draw record's +$1B: a sprite's material (its colour), a model's fx_work.draw_look byte */ \
     uint8_t unused5;                    /* +3B */                                          \
     ObjRef bucket_next, bucket_prev;    /* +3C */                                          \
     uint16_t bucket;                    /* +40 the map cell's bucket key, doubled */       \
@@ -177,9 +177,6 @@ enum { DATA_MODEL = 0, DATA_LOOK = 2, DATA_SIZE = 4, DATA_HANDLER = 6, DATA_HAND
 /* sign-extended byte */
 static inline int16_t sx8(uint8_t v) { return (int16_t)(int8_t)v; }
 
-/* the Super FX's RAM by address, from the fx.h names */
-static inline uint16_t fxram_get(uint16_t at) { return (uint16_t)(fx_ram[at] | fx_ram[(uint16_t)(at + 1)] << 8); }
-static inline void fxram_put(uint16_t at, uint16_t v) { fx_ram[at] = (uint8_t)v; fx_ram[(uint16_t)(at + 1)] = (uint8_t)(v >> 8); }
 
 /* object.c */
 uint16_t ObjectLinkedHandlerSet(Object *o, uint16_t handler);

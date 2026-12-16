@@ -25,8 +25,9 @@
  * or, when nothing is drawn, R0 and R1 as the last test left them; S and
  * Z from R10; the last RAM address R10.
  */
-FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
+void FxTextNotice(void)
 {
+    uint16_t prev_text_arg;
     uint16_t end_x;
     uint16_t near_x;
     uint16_t near_z;
@@ -38,7 +39,6 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
     uint16_t notice_flags;
     uint16_t view_center_x;
 
-    fx_spill(stack);
     notice_flags = fx_work.replay_flags;
     end_x = 1;
     if ((notice_flags & end_x) != 0) {
@@ -71,7 +71,7 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
                         fx_romb(1);
                         /* $01:D1CB: each car's message, by its number */
                         fx_work.text_notice = fx_rom_word_in(1, (uint16_t)(0xD1CB + 2 * fx_rec(prev_text_arg)->car_number));
-                        { FxTextDrawResult r_ = FxTextDraw(text_x_max, stack); end_x = r_.end_x; prev_text_arg = r_.end_y; };
+                        FxTextDraw();
                         fx_work.text_notice = 0;
                     } else {
                     }
@@ -83,8 +83,6 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
         }
     } else {
     }
-    fx_unspill(stack);
-    return (FxTextNoticeResult){end_x, prev_text_arg};
 }
 
 
@@ -95,14 +93,9 @@ FxTextNoticeResult FxTextNotice(uint16_t prev_text_arg, uint16_t *stack)
  * HOW: IWT R10, LINK, the jump, then STOP.
  * Entry: none. Exit: as FxTextDraw, R10 = $0240.
  */
-void FxTextProgram(uint16_t text_ptr)
+void FxTextProgram(void)
 {
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
-
-    *stack = 0x0240;
-    FxTextDraw(text_ptr, stack);
-    return;
+    FxTextDraw();
 }
 
 
@@ -132,7 +125,7 @@ void FxTextProgram(uint16_t text_ptr)
  */
 /* a glyph from '0' up: its bitmap's place from bank 1 ($F52E small, $F4D2 big), drawn from bank $15; the row
    given back is the glyph's top again */
-static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint16_t *right, uint16_t line_height, uint16_t palette)
+static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint16_t line_height, const uint8_t *palette)
 {
     uint16_t at = (uint16_t)(fx_rom_word_in(1, (uint16_t)((small ? 0xF52E : 0xF4D2) + 2 * glyph)) - 0x8000);
 
@@ -140,22 +133,20 @@ static void text_glyph(uint16_t glyph, int small, uint16_t x, uint16_t *y, uint1
     fx_romb(0x15);
     if (small) {
         FxDrawBitmap8x16Result r = FxDrawBitmap8x16(*y, x, palette, at);
-        *right = r.right_x;
         *y = (uint16_t)(r.next_row_y - line_height);
     } else {
         FxDrawBitmap16x32Result r = FxDrawBitmap16x32(*y, x, palette, at);
-        *right = r.end_x;
         *y = (uint16_t)(r.end_row_y - line_height);
     }
 }
 
-FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
+void FxTextDraw(void)
 {
     uint16_t text_x = fx_work.text_x, y = fx_work.text_y, x, at = fx_work.text_notice;
-    uint16_t line_height = 0x0020, palette = 0x2702;
+    uint16_t line_height = 0x0020;
+    const uint8_t *palette = fx_work.text_palettes[0];
     int small = 0;
 
-    fx_spill(stack);
     fx_cmode(0);
     if (at != 0) {
         x = text_x;
@@ -175,7 +166,7 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
                 at = (uint16_t)(at + 2);
                 continue;
             case -2:                    /* $FE: the palette */
-                palette = (uint16_t)(0x2702 + 4 * fx_rom_read(bank, at));
+                palette = fx_work.text_palettes[fx_rom_read(bank, at) % 12];  /* past the twelve it wraps (the chip read on into the words after them) */
                 at = (uint16_t)(at + 1);
                 continue;
             case -3:                    /* $FD: the font */
@@ -193,37 +184,37 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
             case -5: {                  /* $FB-$F6: pictures from bank $15 */
                 fx_romb(0x15);
                 FxDrawBitmap120x32Result r = FxDrawBitmap120x32(y, x, palette, 0xB700);
-                entry_x = r.right_x; y = r.bottom_row_y;
+                y = r.bottom_row_y;
                 continue;
             }
             case -6: {
                 fx_romb(0x15);
                 FxDrawBitmap120x16Result r = FxDrawBitmap120x16(y, x, palette, 0xBB00);
-                entry_x = r.right_x; y = r.next_row_y;
+                y = r.next_row_y;
                 continue;
             }
             case -7: {
                 fx_romb(0x15);
                 FxDrawBitmap64x16Result r = FxDrawBitmap64x16(y, x, palette, 0x9810);
-                entry_x = r.right_x; y = r.final_row_y;
+                y = r.final_row_y;
                 continue;
             }
             case -8: {
                 fx_romb(0x15);
                 FxDrawBitmap120x24Result r = FxDrawBitmap120x24(y, x, palette, 0xB700);
-                entry_x = r.end_x; y = r.end_row_y;
+                y = r.end_row_y;
                 continue;
             }
             case -9: {
                 fx_romb(0x15);
                 FxDrawBitmap120x24Result r = FxDrawBitmap120x24(y, x, palette, 0xBA00);
-                entry_x = r.end_x; y = r.end_row_y;
+                y = r.end_row_y;
                 continue;
             }
             case -0x0A: {
                 fx_romb(0x15);
                 FxDrawBitmap16x24Result r = FxDrawBitmap16x24(y, x, palette, 0xBD1C);
-                entry_x = r.end_x; y = r.next_y;
+                y = r.next_y;
                 continue;
             }
             case 0x0D:                  /* a new line */
@@ -232,14 +223,11 @@ FxTextDrawResult FxTextDraw(uint16_t entry_x, uint16_t *stack)
                 continue;
             default:                    /* a glyph, or (below '0') only the advance */
                 if (c >= 0x30)
-                    text_glyph((uint16_t)(c - 0x30), small, x, &y, &entry_x, line_height, palette);
+                    text_glyph((uint16_t)(c - 0x30), small, x, &y, line_height, palette);
                 x = (uint16_t)(x + (small ? 10 : 20));
                 continue;
             }
         }
     }
-    fx_rpix((uint8_t)entry_x, (uint8_t)y);
-    fx_unspill(stack);
-    return (FxTextDrawResult){entry_x, y};
 }
 

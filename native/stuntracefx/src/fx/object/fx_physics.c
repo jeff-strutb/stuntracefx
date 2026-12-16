@@ -12,6 +12,14 @@
 #include "fx/fx_scripts.h"
 #include "fx/math/fx_tables.h"
 
+/* a turn rate of less than $40 either way stops */
+static uint16_t rate_dead_zone(uint16_t rate)
+{
+    if (rate & 0x8000)
+        return ((uint16_t)(rate + 0x0040) & 0x8000) ? rate : 0;
+    return ((uint16_t)(rate - 0x0040) & 0x8000) ? 0 : rate;
+}
+
 /*
  * @routine 04:8FCA FxPhysicsProgram
  * WHAT IT DOES: A program the S-CPU starts once a race frame: steps
@@ -30,41 +38,38 @@
  * Exit: (at the STOP) $246E = 0; the rest as the last record's handler
  * and FxNearestCar leave them.
  */
-FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entry_scratch_b, uint16_t entry_scratch_c, uint16_t rom_at)
+void FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_sin, uint16_t entry_scratch_b, uint16_t entry_scratch_c, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
-    uint16_t stack_top;
-    uint16_t *stack = &stack_top;
+    int step_ends;                     /* FxCarFollowCourse ended the car's step */
     uint16_t count;
     uint16_t flags1c;
     uint16_t records;
     uint16_t all_next;
     uint16_t fxcar_0a;
     uint16_t flags1c_2;
-    uint16_t init_2470;
-    uint16_t init_2472;
+    uint16_t steps_now;
+    uint16_t touch_wait_now;
     uint16_t view_246c;
     uint16_t record_out;
     uint16_t init_2472_2;
     uint16_t current_record;
     uint16_t candidate_car_out;
 
-    *stack = 0x0240;
     fx_romb(0);
     view_246c = fx_work.physics_on;
     if (view_246c != 0) {
-        init_2472 = fx_work.touch_wait;
-        if (init_2472 == 0) {
+        touch_wait_now = fx_work.touch_wait;
+        if (touch_wait_now == 0) {
         } else {
-            fx_work.touch_wait = (uint16_t)(init_2472 - 1);
+            fx_work.touch_wait = (uint16_t)(touch_wait_now - 1);
         }
-        init_2470 = fx_work.steps;
-        fx_work.steps = (uint16_t)(init_2470 + 1);
+        steps_now = fx_work.steps;
+        fx_work.steps = (uint16_t)(steps_now + 1);
         fx_work.physics_busy = 0xFFFF;
         init_2472_2 = fx_work.touch_wait;
         if (init_2472_2 != 0) {
         } else {
-            { FxAllTouchesResult r_ = FxAllTouches(entry_scratch_a, pose_sin, entry_scratch_b, entry_scratch_c, stack); entry_scratch_a = r_.touch_pos_result; pose_sin = r_.record_z_out; entry_scratch_b = r_.last_contact_ptr_out; entry_scratch_c = r_.last_contact_flags_out; };
+            { FxAllTouchesResult r_ = FxAllTouches(entry_scratch_a, pose_sin, entry_scratch_b, entry_scratch_c); entry_scratch_a = r_.touch_pos_result; pose_sin = r_.record_z_out; entry_scratch_b = r_.last_contact_ptr_out; entry_scratch_c = r_.last_contact_flags_out; };
         }
         records = fx_work.records;
         for (;;) {
@@ -80,19 +85,11 @@ FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_
                     flags1c = fx_rec(record_out)->flags1c;
                     if ((flags1c & 8) == 0) {
                     } else {
-                        fx_push(stack, count);
                         fx_work.hit_on = 0;
-                        { FxRecordHandlerResult r_ = FxRecordHandler(entry_scratch_a, pose_sin, entry_scratch_b, record_out, entry_scratch_c, stack, count, rom_at); up_ = r_.up; entry_scratch_a = r_.pose_cos_out; pose_sin = r_.pose_sin_out; entry_scratch_b = r_.pose_aux_out; record_out = r_.record_out; entry_scratch_c = r_.pose_matrix_ptr_out; rom_at = r_.rom_at_out; };
-                        if (up_) {                       /* it returned past us */
-                            return (FxPhysicsProgramResult){up_ == 1 ? 0 : up_ - 1};
-                        }
-                        count = fx_pull(stack);
+                        { FxRecordHandlerResult r_ = FxRecordHandler(entry_scratch_a, pose_sin, entry_scratch_b, record_out, entry_scratch_c, count, rom_at); entry_scratch_a = r_.pose_cos_out; pose_sin = r_.pose_sin_out; entry_scratch_b = r_.pose_aux_out; record_out = r_.record_out; entry_scratch_c = r_.pose_matrix_ptr_out; rom_at = r_.rom_at_out; };
                     }
                     fx_work.hit_on = 1;
-                    { FxRecordHandlerResult r_ = FxRecordHandler(entry_scratch_a, pose_sin, entry_scratch_b, record_out, entry_scratch_c, stack, count, rom_at); up_ = r_.up; entry_scratch_a = r_.pose_cos_out; pose_sin = r_.pose_sin_out; entry_scratch_b = r_.pose_aux_out; record_out = r_.record_out; entry_scratch_c = r_.pose_matrix_ptr_out; rom_at = r_.rom_at_out; };
-                    if (up_) {                       /* it returned past us */
-                        return (FxPhysicsProgramResult){up_ == 0 ? 0 : up_ - 0};
-                    }
+                    { FxRecordHandlerResult r_ = FxRecordHandler(entry_scratch_a, pose_sin, entry_scratch_b, record_out, entry_scratch_c, count, rom_at); entry_scratch_a = r_.pose_cos_out; pose_sin = r_.pose_sin_out; entry_scratch_b = r_.pose_aux_out; record_out = r_.record_out; entry_scratch_c = r_.pose_matrix_ptr_out; rom_at = r_.rom_at_out; };
                 }
                 flags1c_2 = fx_rec(record_out)->flags1c;
                 if ((flags1c_2 & 4) != 0) {
@@ -101,17 +98,17 @@ FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_
                     continue;
                 } else {
                     all_next = fx_rec(record_out)->all_next;
-                    { FxObjectFreeResult r_ = FxObjectFree(record_out, entry_scratch_a, entry_scratch_b, entry_scratch_c, stack); entry_scratch_a = r_.children_result; entry_scratch_b = r_.sweep_result_7; entry_scratch_c = r_.sweep_result_9; };
+                    { FxObjectFreeResult r_ = FxObjectFree(record_out, entry_scratch_a, entry_scratch_b, entry_scratch_c); entry_scratch_a = r_.children_result; entry_scratch_b = r_.sweep_result_7; entry_scratch_c = r_.sweep_result_9; };
                     records = all_next;
                     continue;
                 }
             }
         }
-        candidate_car_out = FxRankCars(entry_scratch_b, stack);
-        FxNearestCar(candidate_car_out, stack);
+        candidate_car_out = FxRankCars(entry_scratch_b);
+        FxNearestCar(candidate_car_out);
         fx_work.physics_busy = 0;
     }
-    return (FxPhysicsProgramResult){0};
+    return;
 }
 
 
@@ -128,9 +125,8 @@ FxPhysicsProgramResult FxPhysicsProgram(uint16_t entry_scratch_a, uint16_t pose_
  * Exit: R8 back; the rest as FxRecordCollide and the damping leave
  * them.
  */
-FxObjectBounceResult FxObjectBounce(uint16_t place_x, uint16_t pose_aux, uint16_t record, uint16_t *stack, uint16_t rom_at)
+FxObjectBounceResult FxObjectBounce(uint16_t place_x, uint16_t pose_aux, uint16_t record, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     uint16_t hit_depth;
     uint16_t collided_x;
     uint16_t collided_z;
@@ -145,15 +141,10 @@ FxObjectBounceResult FxObjectBounce(uint16_t place_x, uint16_t pose_aux, uint16_
     uint16_t caller_scratch_back;
     uint16_t push_flags_high_out_2;
 
-    fx_spill(stack);
-    fx_push(stack, record);
     record_z_before = fx_rec(record)->vel_y;
     fx_rec(record)->vel_y = (uint16_t)(record_z_before + 0x0078);
     next_entry_end_ptr = FxRecordMove(3, record);
-    { FxRecordCollideResult r_ = FxRecordCollide(place_x, next_entry_end_ptr, pose_aux, record, record, stack, rom_at); up_ = r_.up; world_sum_x_out_2 = r_.world_sum_x_out; world_sum_y_out_2 = r_.world_sum_y_out; push_flags_high_out_2 = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
-    if (up_) {                       /* it returned past us */
-        return (FxObjectBounceResult){world_sum_x_out_2, world_sum_y_out_2, push_flags_high_out_2, caller_scratch_back, record_out, rom_at_out_2, up_ == 2 ? 0 : up_ - 2};
-    }
+    { FxRecordCollideResult r_ = FxRecordCollide(place_x, next_entry_end_ptr, pose_aux, record, record, rom_at); world_sum_x_out_2 = r_.world_sum_x_out; world_sum_y_out_2 = r_.world_sum_y_out; push_flags_high_out_2 = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
     hit_depth = fx_work.hit_depth;
     if (hit_depth == 0) {
     } else {
@@ -167,9 +158,8 @@ FxObjectBounceResult FxObjectBounce(uint16_t place_x, uint16_t pose_aux, uint16_
         collided_y_speed = fx_rec(record_out)->vel_z;
         fx_rec(record_out)->vel_z = (uint16_t)(collided_y_speed - fx_div2(fx_div2(fx_div2(collided_y_speed))));
     }
-    record_restored = fx_pull(stack);
-    fx_unspill(stack);
-    return (FxObjectBounceResult){world_sum_x_out_2, world_sum_y_out_2, push_flags_high_out_2, record_restored, record_out, rom_at_out_2, 0};
+    record_restored = record;
+    return (FxObjectBounceResult){world_sum_x_out_2, world_sum_y_out_2, push_flags_high_out_2, record_restored, record_out, rom_at_out_2};
 }
 
 
@@ -220,9 +210,8 @@ FxObjectMarkTouchedResult FxObjectMarkTouched(uint16_t pose_cos, uint16_t pose_s
  * Exit: R8 back; the rest as FxRecordCollide and the damping leave
  * them.
  */
-FxObjectFallResult FxObjectFall(uint16_t place_x, uint16_t pose_aux, uint16_t record, uint16_t *stack, uint16_t rom_at)
+FxObjectFallResult FxObjectFall(uint16_t place_x, uint16_t pose_aux, uint16_t record, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     uint16_t list;
     uint16_t speed_x;
     uint16_t speed_z;
@@ -237,8 +226,6 @@ FxObjectFallResult FxObjectFall(uint16_t place_x, uint16_t pose_aux, uint16_t re
     uint16_t caller_scratch_back;
     uint16_t push_flags_high_out_2;
 
-    fx_spill(stack);
-    fx_push(stack, record);
     list = fx_rec(record)->contacts;
     if (list == 0) {
     } else {
@@ -246,10 +233,7 @@ FxObjectFallResult FxObjectFall(uint16_t place_x, uint16_t pose_aux, uint16_t re
         fx_rec(record)->vel_y = (uint16_t)(fall_speed_y + 0x0078);
     }
     next_entry_end_ptr = FxRecordMove(3, record);
-    { FxRecordCollideResult r_ = FxRecordCollide(place_x, next_entry_end_ptr, pose_aux, record, record, stack, rom_at); up_ = r_.up; world_sum_x_out_2 = r_.world_sum_x_out; world_sum_y_out_2 = r_.world_sum_y_out; push_flags_high_out_2 = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
-    if (up_) {                       /* it returned past us */
-        return (FxObjectFallResult){world_sum_x_out_2, world_sum_y_out_2, push_flags_high_out_2, caller_scratch_back, record_out, rom_at_out_2, up_ == 2 ? 0 : up_ - 2};
-    }
+    { FxRecordCollideResult r_ = FxRecordCollide(place_x, next_entry_end_ptr, pose_aux, record, record, rom_at); world_sum_x_out_2 = r_.world_sum_x_out; world_sum_y_out_2 = r_.world_sum_y_out; push_flags_high_out_2 = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
     hit_depth = fx_work.hit_depth;
     if (hit_depth == 0) {
     } else {
@@ -258,9 +242,8 @@ FxObjectFallResult FxObjectFall(uint16_t place_x, uint16_t pose_aux, uint16_t re
         speed_z = fx_rec(record_out)->vel_z;
         fx_rec(record_out)->vel_z = (uint16_t)(speed_z - fx_div2(fx_div2(speed_z)));
     }
-    record_restored = fx_pull(stack);
-    fx_unspill(stack);
-    return (FxObjectFallResult){world_sum_x_out_2, world_sum_y_out_2, push_flags_high_out_2, record_restored, record_out, rom_at_out_2, 0};
+    record_restored = record;
+    return (FxObjectFallResult){world_sum_x_out_2, world_sum_y_out_2, push_flags_high_out_2, record_restored, record_out, rom_at_out_2};
 }
 
 
@@ -274,9 +257,8 @@ FxObjectFallResult FxObjectFall(uint16_t place_x, uint16_t pose_aux, uint16_t re
  * Entry: R8 = the record; R10 = stack; R11 = return address.
  * Exit: R8 back; the rest as FxRecordCollide leaves them.
  */
-FxObjectCollideOnlyResult FxObjectCollideOnly(uint16_t place_x, uint16_t place_y, uint16_t last_other_ptr, uint16_t record, uint16_t *stack, uint16_t rom_at)
+FxObjectCollideOnlyResult FxObjectCollideOnly(uint16_t place_x, uint16_t place_y, uint16_t last_other_ptr, uint16_t record, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     uint16_t record_out;
     uint16_t rom_at_out_2;
     uint16_t pulled_record;
@@ -285,15 +267,9 @@ FxObjectCollideOnlyResult FxObjectCollideOnly(uint16_t place_x, uint16_t place_y
     uint16_t caller_scratch_back;
     uint16_t push_flags_high_out;
 
-    fx_spill(stack);
-    fx_push(stack, record);
-    { FxRecordCollideResult r_ = FxRecordCollide(place_x, place_y, last_other_ptr, record, record, stack, rom_at); up_ = r_.up; world_sum_x_out = r_.world_sum_x_out; world_sum_y_out = r_.world_sum_y_out; push_flags_high_out = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
-    if (up_) {                       /* it returned past us */
-        return (FxObjectCollideOnlyResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, caller_scratch_back, record_out, rom_at_out_2, up_ == 2 ? 0 : up_ - 2};
-    }
-    pulled_record = fx_pull(stack);
-    fx_unspill(stack);
-    return (FxObjectCollideOnlyResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, pulled_record, record_out, rom_at_out_2, 0};
+    { FxRecordCollideResult r_ = FxRecordCollide(place_x, place_y, last_other_ptr, record, record, rom_at); world_sum_x_out = r_.world_sum_x_out; world_sum_y_out = r_.world_sum_y_out; push_flags_high_out = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
+    pulled_record = record;
+    return (FxObjectCollideOnlyResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, pulled_record, record_out, rom_at_out_2};
 }
 
 
@@ -309,9 +285,8 @@ FxObjectCollideOnlyResult FxObjectCollideOnly(uint16_t place_x, uint16_t place_y
  * Entry: R8 = the record; R10 = stack; R11 = return address.
  * Exit: R8 back; the rest as FxRecordCollide leaves them.
  */
-FxObjectDropResult FxObjectDrop(uint16_t place_x, uint16_t last_other_ptr, uint16_t record, uint16_t *stack, uint16_t rom_at)
+FxObjectDropResult FxObjectDrop(uint16_t place_x, uint16_t last_other_ptr, uint16_t record, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     uint16_t half_x;
     uint16_t half_x_2;
     uint16_t hit_depth;
@@ -328,8 +303,6 @@ FxObjectDropResult FxObjectDrop(uint16_t place_x, uint16_t last_other_ptr, uint1
     uint16_t push_flags_high_out;
     uint16_t pulled_record_stopped;
 
-    fx_spill(stack);
-    fx_push(stack, record);
     drop_speed = fx_rec(record)->vel_y;
     fx_rec(record)->vel_y = (uint16_t)(drop_speed + 0x003C);
     fx_rec(record)->vel_z = 0;
@@ -337,26 +310,19 @@ FxObjectDropResult FxObjectDrop(uint16_t place_x, uint16_t last_other_ptr, uint1
     next_entry_end_ptr = FxRecordMove(3, record);
     half_x = fx_rec(record)->pos_x;
     record_angle_22 = fx_rec(record)->pos_z;
-    fx_push(stack, half_x);
-    fx_push(stack, record_angle_22);
-    { FxRecordCollideResult r_ = FxRecordCollide(place_x, next_entry_end_ptr, last_other_ptr, record, record, stack, rom_at); up_ = r_.up; world_sum_x_out = r_.world_sum_x_out; world_sum_y_out = r_.world_sum_y_out; push_flags_high_out = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
-    if (up_) {                       /* it returned past us */
-        return (FxObjectDropResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, caller_scratch_back, record_out, rom_at_out_2, up_ == 4 ? 0 : up_ - 4};
-    }
-    restored_angle_22 = fx_pull(stack);
-    half_x_2 = fx_pull(stack);
+    { FxRecordCollideResult r_ = FxRecordCollide(place_x, next_entry_end_ptr, last_other_ptr, record, record, rom_at); world_sum_x_out = r_.world_sum_x_out; world_sum_y_out = r_.world_sum_y_out; push_flags_high_out = r_.push_flags_high_out; caller_scratch_back = r_.caller_scratch_back; record_out = r_.record_out; rom_at_out_2 = r_.rom_at_out; };
+    restored_angle_22 = record_angle_22;
+    half_x_2 = half_x;
     hit_depth = fx_work.hit_depth;
     if (hit_depth != 0) {
         fx_rec(record_out)->handler = 0;
-        pulled_record_stopped = fx_pull(stack);
-        fx_unspill(stack);
-        return (FxObjectDropResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, pulled_record_stopped, record_out, rom_at_out_2, 0};
+        pulled_record_stopped = record;
+        return (FxObjectDropResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, pulled_record_stopped, record_out, rom_at_out_2};
     } else {
         fx_rec(record_out)->pos_x = half_x_2;
         fx_rec(record_out)->pos_z = restored_angle_22;
-        pulled_record_kept = fx_pull(stack);
-        fx_unspill(stack);
-        return (FxObjectDropResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, pulled_record_kept, record_out, rom_at_out_2, 0};
+        pulled_record_kept = record;
+        return (FxObjectDropResult){world_sum_x_out, world_sum_y_out, push_flags_high_out, pulled_record_kept, record_out, rom_at_out_2};
     }
 }
 
@@ -376,9 +342,8 @@ FxObjectDropResult FxObjectDrop(uint16_t place_x, uint16_t last_other_ptr, uint1
  * Exit: $239C = the hit depth (0: none); the rest as the last
  * collision leaves them.
  */
-FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16_t pose_aux, uint16_t other_record, uint16_t record, uint16_t *stack, uint16_t rom_at)
+FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16_t pose_aux, uint16_t other_record, uint16_t record, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     uint16_t y;
     uint16_t list;
     uint16_t next;
@@ -406,7 +371,6 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
     uint16_t record_contact_flags;
     uint16_t push_flags_high_out_2;
 
-    fx_spill(stack);
     fx_work.push_turn = 0;
     fx_work.hit_depth = 0;
     FxSumsClear();
@@ -416,7 +380,6 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
     contact_words = list;
     if (list != 0) {
         for (;;) {
-            fx_push(stack, contact_words);
             collide_model = fx_contact(contact_words)->other;
             fx_work.collide_model = collide_model;
             flags10 = fx_contact(contact_words)->flags;
@@ -424,8 +387,8 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
             fx_work.push_amount = 0;
             flags16 = fx_rec(collide_model)->flags16;
             if ((flags16 & 0x0010) != 0) {
-                { FxCollidePushResult r_ = FxCollidePush(contact_words, collide_model, record, stack); share_before = r_.share_before; place_y_2 = r_.place_y; };
-                { FxPushApplyResult r_ = FxPushApply(FX_AT(push), share_before, place_y_2, collide_model, stack, rom_at); place_x = r_.place_x; place_y = r_.place_y; pose_aux = r_.push_flags_high_out; rom_at = r_.rom_at_out; };
+                { FxCollidePushResult r_ = FxCollidePush(contact_words, collide_model, record); share_before = r_.share_before; place_y_2 = r_.place_y; };
+                { FxPushApplyResult r_ = FxPushApply(fx_work.push, share_before, place_y_2, collide_model, rom_at); place_x = r_.place_x; place_y = r_.place_y; pose_aux = r_.push_flags_high_out; rom_at = r_.rom_at_out; };
                 push_amount = fx_work.push_amount;
                 hit_depth = fx_work.hit_depth;
                 if (hit_depth != 0) {
@@ -433,9 +396,9 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
                     fx_work.hit_depth = push_amount;
                 }
                 if (push_amount == 0) {
-                    pulled_list_record = fx_pull(stack);
+                    pulled_list_record = contact_words;
                 } else {
-                    pulled_list_record = fx_pull(stack);
+                    pulled_list_record = contact_words;
                     push_flags = fx_work.push_flags;
                     if ((push_flags & 0x0020) == 0) {
                     } else {
@@ -446,14 +409,11 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
                     fx_contact(pulled_list_record)->flags = (2 | flags10_2);
                 }
             } else {
-                { FxCollideModelResult r_ = FxCollideModel(place_x, place_y, collide_model, other_record, record, stack, rom_at); up_ = r_.up; list_face = r_.list_face; place_x = r_.quotient; place_y = r_.place_y_out; pose_aux = r_.model_record_out; other_record = r_.caller_scratch_back; record = r_.record_back; rom_at = r_.rom_at_out; };
-                if (up_) {                       /* it returned past us */
-                    return (FxRecordCollideResult){place_x, place_y, pose_aux, other_record, record, rom_at, up_ == 2 ? 0 : up_ - 2};
-                }
+                { FxCollideModelResult r_ = FxCollideModel(place_x, place_y, collide_model, other_record, record, rom_at); list_face = r_.list_face; place_x = r_.quotient; place_y = r_.place_y_out; pose_aux = r_.model_record_out; other_record = r_.caller_scratch_back; record = r_.record_back; rom_at = r_.rom_at_out; };
                 if (list_face == 0) {
-                    pulled_list_record = fx_pull(stack);
+                    pulled_list_record = contact_words;
                 } else {
-                    { FxPushesApplyResult r_ = FxPushesApply(place_x, place_y, pose_aux, stack, rom_at); place_x = r_.place_x; place_y = r_.place_y; pose_aux = r_.push_amount_out; rom_at = r_.rom_at_out; };
+                    { FxPushesApplyResult r_ = FxPushesApply(place_x, place_y, pose_aux, rom_at); place_x = r_.place_x; place_y = r_.place_y; pose_aux = r_.push_amount_out; rom_at = r_.rom_at_out; };
                     push_amount_2 = fx_work.push_amount;
                     push_amount = (uint16_t)((uint16_t)~push_amount_2 + 1);
                     hit_depth = fx_work.hit_depth;
@@ -462,9 +422,9 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
                         fx_work.hit_depth = push_amount;
                     }
                     if (push_amount == 0) {
-                        pulled_list_record = fx_pull(stack);
+                        pulled_list_record = contact_words;
                     } else {
-                        pulled_list_record = fx_pull(stack);
+                        pulled_list_record = contact_words;
                         push_flags = fx_work.push_flags;
                         if ((push_flags & 0x0020) == 0) {
                         } else {
@@ -487,7 +447,7 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
     }
     y = fx_rec(record)->pos_y;
     FxPushSet(y);
-    { FxPushApplyResult r_ = FxPushApply(FX_AT(push), place_x, place_y, pose_aux, stack, rom_at); applied_skipped = r_.applied_skipped; push_flags_high_out_2 = r_.push_flags_high_out; rom_at_out_2 = r_.rom_at_out; };
+    { FxPushApplyResult r_ = FxPushApply(fx_work.push, place_x, place_y, pose_aux, rom_at); applied_skipped = r_.applied_skipped; push_flags_high_out_2 = r_.push_flags_high_out; rom_at_out_2 = r_.rom_at_out; };
     if (applied_skipped == 0) {
     } else {
         flags1c_2 = fx_rec(record)->flags1c;
@@ -500,8 +460,7 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
         }
     }
     { FxSumsApplyResult r_ = FxSumsApply(record); world_sum_x = r_.world_sum_x; world_sum_y = r_.world_sum_y; };
-    fx_unspill(stack);
-    return (FxRecordCollideResult){world_sum_x, world_sum_y, push_flags_high_out_2, other_record, record, rom_at_out_2, 0};
+    return (FxRecordCollideResult){world_sum_x, world_sum_y, push_flags_high_out_2, other_record, record, rom_at_out_2};
 }
 
 
@@ -519,1557 +478,251 @@ FxRecordCollideResult FxRecordCollide(uint16_t place_x, uint16_t place_y, uint16
  */
 FxContactsAnyTouchResult FxContactsAnyTouch(uint16_t place_x)
 {
-    uint16_t r_t_6;
-    uint16_t slot_ptr;
-    uint16_t slot_flags;
-    uint16_t slots_checked;
-    uint16_t slot_depth_ptr;
-    uint16_t slot_after_depth_ptr;
+    FxPush *slot;
 
-    slot_ptr = FX_AT(push[5]);
-    slots_checked = 0;
-    for (;;) {
-        slots_checked = (uint16_t)(slots_checked + 1);
-        if ((uint16_t)((uint16_t)(0 - slots_checked) + 0x0014) == 0) {
-            return (FxContactsAnyTouchResult){0, place_x};
-        } else {
-            slot_flags = fx_ldw(slot_ptr);
-            slot_depth_ptr = (uint16_t)(slot_ptr + 2);
-            if (slot_flags == 0) {
-                slot_ptr = (uint16_t)(slot_depth_ptr + 8);
-                continue;
-            } else {
-                place_x = fx_ldw(slot_depth_ptr);
-                slot_after_depth_ptr = (uint16_t)(slot_depth_ptr + 2);
-                if ((uint16_t)((uint16_t)(0 - place_x) + 0x7D00) == 0) {
-                    slot_ptr = (uint16_t)(slot_after_depth_ptr + 6);
-                    continue;
-                } else {
-                    r_t_6 = place_x;
-                    place_x = r_t_6;
-                    if (!(r_t_6 & 0x8000)) {
-                        break;
-                    } else {
-                        slot_ptr = (uint16_t)(slot_after_depth_ptr + 6);
-                        continue;
-                    }
-                }
-            }
-        }
+    for (slot = &fx_work.push[1]; slot < fx_work.push + FX_PUSH_SLOTS; slot++) {
+        if (slot->flags == 0)
+            continue;
+        place_x = slot->depth;
+        if (place_x != 0x7D00 && !(place_x & 0x8000))
+            return (FxContactsAnyTouchResult){1, place_x};
     }
-    return (FxContactsAnyTouchResult){1, place_x};
+    return (FxContactsAnyTouchResult){0, place_x};
 }
 
 
 /*
  * @routine 04:9C3D FxCollideModel
- * WHAT IT DOES: Collides record R9 with the model of record R7 (its
- * shape's +$14 in ROM): R9's place relative to R7's is turned into the
- * model's axes (by quarter turns, or FxTurn for other headings), then
- * each face of the model's list is tested against it: a face the place
- * lies behind, by less than the face's best so far, is kept in one of
- * the twenty contact slots at $23AE (its flags, depth and normal). R0
- * = 0 when the model has no collision list.
- * HOW: Pushes R11, R8 and R9; the slots' depth words set to $7D00
- * first; the face corners from the point table at $2488 (FxModelPoints
- * when the model or its scale changed), the normals by FxNormalize and
- * LMULT cross products, the planes by FMULT; returns by pulling R15.
- * Entry: R7 = the model's record, R9 = the record; R10 = stack; R11 =
- * return address.
- * Exit: R0 = 0 (no list) or as the face walk leaves it; R8, R9 back;
- * the slots filled.
+ * Collides the record with the model of model_record (its header's shape, FxCollideFace): the record's place
+ * relative to the model's is turned into the model's axes (quarter turns, or FxTurn for other headings), then each
+ * face of the shape is tested against it. A face the place lies behind (its plane's depth 0 or more) takes its
+ * contact slot (twenty at $23A4, five words each: flags, depth, normal) when no deeper face has it; bit 7 of a
+ * face's flags only marks the slot; a face the place is in front of marks the slot's high byte, which closes it to
+ * the faces after. Hit = a slot marked by a face with its high byte still clear. The point table at $2488 holds the
+ * model's points (FxModelPoints when the model or its frame changed).
+ * The results: hit; the place turned (x, y); the last word the chip left in R7 (the callers carry it on); the
+ * caller's two words back; the place after the shape.
  */
-FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t *stack, uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    int again_l9E92 = 0;
-    uint16_t k;
-    uint16_t y;
-    uint16_t a2;
-    uint16_t a4;
-    uint16_t y_2;
-    uint16_t a2_2;
-    uint16_t a2_3;
-    uint16_t a2_4;
-    uint16_t a2_5;
-    uint16_t a4_2;
-    uint16_t a4_3;
-    uint16_t a4_4;
-    uint16_t a4_5;
-    uint16_t count;
-    uint16_t new_z;
-    uint16_t pitch;
-    uint16_t half_x;
-    uint16_t r_t_27;
-    uint16_t r_t_28;
-    uint16_t script;
-    uint16_t count_2;
-    uint16_t count_3;
-    uint16_t count_4;
-    uint16_t delta_y;
-    uint16_t delta_z;
-    uint16_t edge1_x;
-    uint16_t edge1_y;
-    uint16_t edge1_z;
-    uint16_t model_z;
-    uint16_t new_x_x;
-    uint16_t half_x_2;
-    uint16_t normal_x;
-    uint16_t record_z;
-    uint16_t rom_at_2;
-    uint16_t rom_at_3;
-    uint16_t rom_at_4;
-    uint16_t rom_at_5;
-    uint16_t rom_at_6;
-    uint16_t rom_at_7;
-    uint16_t rom_at_8;
-    uint16_t vector_x;
-    uint16_t vector_y;
-    uint16_t vector_z;
-    uint16_t fxpart_12;
-    uint16_t init_2380;
-    uint16_t init_2382;
-    uint16_t list_size;
-    uint16_t corner_a_x;
-    uint16_t corner_a_y;
-    uint16_t corner_a_z;
-    uint16_t corner_b_x;
-    uint16_t corner_c_x;
-    uint16_t corner_c_y;
-    uint16_t corner_c_z;
-    uint16_t face_flags;
-    uint16_t face_plane;
-    uint16_t face_scale;
-    uint16_t model_turn;
-    uint32_t prod_x2_y1;
-    uint32_t prod_x2_z1;
-    uint32_t prod_y2_x1;
-    uint32_t prod_y2_z1;
-    uint32_t prod_z2_x1;
-    uint32_t prod_z2_y1;
-    uint16_t stored_a_x;
-    uint16_t stored_a_y;
-    uint16_t stored_a_z;
-    uint16_t stored_b_x;
-    uint16_t vector_x_2;
-    uint16_t face_normal;
-    uint16_t init_2380_2;
-    uint16_t init_2382_2;
-    uint16_t points_bank;
-    uint16_t turned_x_x2;
-    uint16_t turned_z_x2;
-    uint16_t cross_x_diff;
-    uint16_t cross_y_diff;
-    uint16_t cross_z_diff;
-    uint16_t delta_half_x;
-    uint16_t face_flags_2;
-    uint16_t face_flags_3;
-    uint16_t face_flags_4;
-    uint16_t corner_a_addr;
-    uint16_t corner_b_addr;
-    uint16_t corner_c_addr;
-    uint16_t edge1_x_again;
-    uint16_t edge1_y_again;
-    uint16_t edge1_z_again;
-    uint16_t face_body_len;
-    uint16_t face_list_ptr;
-    uint16_t face_normal_x;
-    uint16_t face_normal_y;
-    uint16_t face_normal_z;
-    uint16_t high_words_hi;
-    uint16_t next_face_tag;
-    uint16_t prod_x2_y1_lo;
-    uint16_t prod_x2_z1_lo;
-    uint16_t prod_y2_x1_lo;
-    uint16_t prod_y2_z1_lo;
-    uint16_t prod_z2_x1_lo;
-    uint16_t prod_z2_y1_lo;
-    uint16_t corner_a_index;
-    uint16_t corner_b_index;
-    uint16_t corner_c_index;
-    uint16_t face_flag_byte;
-    uint16_t first_face_ptr;
-    uint16_t first_face_tag;
-    uint16_t plane_distance;
-    uint16_t slot_scan_addr;
-    uint16_t slot_scan_word;
-    uint16_t corner_a_y_addr;
-    uint16_t corner_b_y_addr;
-    uint16_t corner_c_y_addr;
-    uint16_t face_list_count;
-    uint16_t face_ptr_skip_1;
-    uint16_t face_ptr_skip_2;
-    uint16_t list_header_ptr;
-    uint16_t model_part_word;
-    uint16_t point_table_ptr;
-    uint16_t points_ptr_copy;
-    uint16_t record_back_hit;
-    uint16_t scaled_vector_x;
-    uint16_t scaled_vector_y;
-    uint16_t scaled_vector_z;
-    uint16_t slot_depth_word;
-    uint16_t slot_flags_word;
-    uint16_t slot_hit_result;
-    uint16_t slot_scan_model;
-    uint16_t corner_index_ptr;
-    uint16_t face_normal_addr;
-    uint16_t face_scale_shift;
-    uint16_t record_back_none;
-    uint16_t stored_b_x_again;
-    uint16_t contact_slot_addr;
-    uint16_t face_list_hdr_ptr;
-    uint16_t face_normal_index;
-    uint16_t scaled_vector_x_2;
-    uint16_t scaled_vector_y_2;
-    uint16_t scaled_vector_z_2;
-    uint16_t slot_flags_word_2;
-    uint16_t slot_flags_word_3;
-    uint16_t caller_scratch_hit;
-    uint16_t collision_list_ptr;
-    uint16_t corner_index_ptr_b;
-    uint16_t corner_index_ptr_c;
-    uint16_t face_body_len_kept;
-    uint16_t face_normal_y_addr;
-    uint16_t face_ptr_after_len;
-    uint16_t fixed_normal_y_ptr;
-    uint16_t fixed_normal_z_ptr;
-    uint16_t caller_scratch_none;
-    uint16_t face_list_count_ptr;
-    uint16_t face_list_pairs_ptr;
-    uint16_t face_ptr_after_body;
-    uint16_t fixed_normal_x_byte;
-    uint16_t fixed_normal_y_byte;
-    uint16_t fixed_normal_z_byte;
-    uint16_t face_normal_y_scaled;
-    uint16_t face_normal_z_scaled;
-    uint16_t face_ptr_after_flags;
+#define COLLIDE_SLOTS 20
 
-    fx_spill(stack);
-    fx_push(stack, caller_scratch);
-    fx_push(stack, record);
-    fxpart_12 = fx_rec(model_record)->child;
-    fx_work.part_word = fxpart_12;
-    fx_work.push[5] = 0;
-    fx_work.push[6] = 0x7D00;
-    fx_work.push[10] = 0;
-    fx_work.push[11] = 0x7D00;
-    fx_work.push[15] = 0;
-    fx_work.push[16] = 0x7D00;
-    fx_work.push[20] = 0;
-    fx_work.push[21] = 0x7D00;
-    fx_work.push[25] = 0;
-    fx_work.push[26] = 0x7D00;
-    fx_work.push[30] = 0;
-    fx_work.push[31] = 0x7D00;
-    fx_work.push[35] = 0;
-    fx_work.push[36] = 0x7D00;
-    fx_work.push[40] = 0;
-    fx_work.push[41] = 0x7D00;
-    fx_work.push[45] = 0;
-    fx_work.push[46] = 0x7D00;
-    fx_work.push[50] = 0;
-    fx_work.push[51] = 0x7D00;
-    fx_work.push[55] = 0;
-    fx_work.push[56] = 0x7D00;
-    fx_work.push[60] = 0;
-    fx_work.push[61] = 0x7D00;
-    fx_work.push[65] = 0;
-    fx_work.push[66] = 0x7D00;
-    fx_work.push[70] = 0;
-    fx_work.push[71] = 0x7D00;
-    fx_work.push[75] = 0;
-    fx_work.push[76] = 0x7D00;
-    fx_work.push[80] = 0;
-    fx_work.push[81] = 0x7D00;
-    fx_work.push[85] = 0;
-    fx_work.push[86] = 0x7D00;
-    fx_work.push[90] = 0;
-    fx_work.push[91] = 0x7D00;
-    fx_work.push[95] = 0;
-    fx_work.push[96] = 0x7D00;
+static FxPush *collide_slot(unsigned i) { return &fx_work.push[i]; }
+
+/* a point's word of the collision points ($2488), three words each; one past the 70 points reads 0 */
+static uint16_t collide_point(uint8_t index, int c)
+{
+    unsigned i = 3u * index + (unsigned)c;
+
+    return i < sizeof fx_work.collide_points / sizeof fx_work.collide_points[0] ? fx_work.collide_points[i] : 0;
+}
+
+static uint16_t collide_abs(uint16_t v) { return v & 0x8000 ? (uint16_t)-v : v; }
+
+/* FMULT's high word */
+static uint16_t collide_high(uint16_t a, uint16_t b) { return (uint16_t)((uint32_t)((int32_t)(int16_t)a * (int16_t)b) >> 16); }
+
+/*
+ * A collision shape (a model header's +$03, in the bank of its points): a byte, a count byte n, n three-byte
+ * entries, then a tag byte. $3C opens a part of entries to pass over ($40 one byte, $28 five, $44 three) that ends
+ * at another tag byte, 0 for a shape with no faces; any other tag is passed. Then the faces, each seven bytes and
+ * its length more, until a negative length; the tag byte after that ends the shape when 0, else more faces follow.
+ */
+typedef struct {
+    int8_t length;                      /* +0: its bytes after +7; negative ends a run of faces */
+    uint16_t flags;                     /* +1, signed: 0 for none; bits 0-4 its contact slot; bit 6 its normal from
+                                           its corners (with a model part); bit 7 only marks the slot */
+    uint8_t normal[3];                  /* +4: its normal, x, y, z, each the high byte of the negated word */
+    uint8_t corner[3];                  /* +7: its corners in the point table; the first is its plane's point */
+} FxCollideFace;
+
+static FxCollideFace collide_face(uint16_t at)
+{
+    FxCollideFace f;
+    int c;
+
+    f.length = (int8_t)fx_rom_byte(at);
+    f.flags = (uint16_t)(int16_t)(int8_t)fx_rom_byte((uint16_t)(at + 1));
+    for (c = 0; c < 3; c++) {
+        f.normal[c] = (uint8_t)fx_rom_byte((uint16_t)(at + 4 + c));
+        f.corner[c] = (uint8_t)fx_rom_byte((uint16_t)(at + 7 + c));
+    }
+    return f;
+}
+
+/* a face's normal from its corners: the edges a-b and b-c made unit (FxNormalize), their cross product by LMULT
+   (bits 15-30); the first edge's unit is left at $0064, the normal at $006A, $00A2, $00A4 */
+static void collide_face_normal(const FxCollideFace *f, uint16_t n[3])
+{
+    int16_t e1[3], e2[3], u1[3] = {0, 0, 0}, u2[3] = {0, 0, 0};
+    FxNormalized r;
+    int c;
+
+    for (c = 0; c < 3; c++) {
+        uint16_t b = collide_point(f->corner[1], c);
+
+        e1[c] = (int16_t)(uint16_t)(collide_point(f->corner[0], c) - b);
+        e2[c] = (int16_t)(uint16_t)(b - collide_point(f->corner[2], c));
+    }
+    if (FxNormalize((FxVec3){e1[0], e1[1], e1[2]}, &r)) {
+        u1[0] = (int16_t)r.unit.x; u1[1] = (int16_t)r.unit.y; u1[2] = (int16_t)r.unit.z;
+    }
+    if (FxNormalize((FxVec3){e2[0], e2[1], e2[2]}, &r)) {
+        u2[0] = (int16_t)r.unit.x; u2[1] = (int16_t)r.unit.y; u2[2] = (int16_t)r.unit.z;
+    }
+    n[0] = (uint16_t)((uint32_t)((int32_t)u2[2] * u1[1]) - (uint32_t)((int32_t)u2[1] * u1[2]) >> 15);
+    n[1] = (uint16_t)((uint32_t)((int32_t)u2[0] * u1[2]) - (uint32_t)((int32_t)u2[2] * u1[0]) >> 15);
+    n[2] = (uint16_t)((uint32_t)((int32_t)u2[1] * u1[0]) - (uint32_t)((int32_t)u2[0] * u1[1]) >> 15);
+    fx_work.vector_x = (uint16_t)u1[0];
+    fx_work.vector_y = (uint16_t)u1[1];
+    fx_work.vector_z = (uint16_t)u1[2];
+    fx_work.vector_b_x = n[0];
+    fx_work.cross_y = n[1];
+    fx_work.cross_z = n[2];
+}
+
+FxCollideModelResult FxCollideModel(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t caller_scratch, uint16_t record, uint16_t rom_at)
+{
+    uint16_t script, part, d[3], turn, t, at, depth, plane, n[3], word, last = model_record;
+    FxPush *slot;
+    unsigned i, shift;
+    int c, faces, hit = 0;
+    uint8_t tag;
+    FxModelHeader h;
+    FxCollideFace f;
+
+    part = fx_rec(model_record)->child;
+    fx_work.part_word = part;
+    for (i = 1; i < COLLIDE_SLOTS; i++) {
+        fx_work.push[i].flags = 0;
+        fx_work.push[i].depth = 0x7D00;
+    }
     fx_romb(0);
     fx_table_bank = 0x00;
-    collision_list_ptr = fx_rec(model_record)->script;
-    init_2380 = collision_list_ptr;
-    if (collision_list_ptr != 0) {
-        rom_at_2 = init_2380;
-        at = rom_at_2;
-        list_header_ptr = (uint16_t)(rom_at_2 + 0x000C);
-        rom_at = (uint16_t)(list_header_ptr + 1);
-        list_size = fx_rom_word(list_header_ptr);
-        if (list_size != 0) {
-            rom_at_3 = init_2380;
-            at = rom_at_3;
-            half_x = fx_rec(record)->pos_x;
-            half_x_2 = fx_rec(model_record)->pos_x;
-            delta_half_x = (uint16_t)(half_x - half_x_2);
-            fx_work.angles[0] = delta_half_x;
-            y = fx_rec(record)->pos_y;
-            y_2 = fx_rec(model_record)->pos_y;
-            delta_y = (uint16_t)(y - y_2);
-            fx_work.angles[1] = delta_y;
-            record_z = fx_rec(record)->pos_z;
-            model_z = fx_rec(model_record)->pos_z;
-            delta_z = (uint16_t)(record_z - model_z);
-            fx_work.angles[2] = delta_z;
-            fx_work.push_turn = 0;
-            pitch = fx_rec(model_record)->heading;
-            if (pitch != 0) {
-                model_turn = (uint16_t)(pitch >> 8);
-                fx_work.push_turn = model_turn;
-                model_record = 0x00C0;
-                if (model_turn != model_record) {
-                    model_record = 0x0040;
-                    if (model_turn != model_record) {
-                        model_record = 0x0080;
-                        if (model_turn != model_record) {
-                            fx_push(stack, rom_at_3);
-                            fx_push(stack, init_2380);
-                            fx_spill(stack);
-                            fx_spill(stack);
-                            fx_push(stack, delta_y);
-                            fx_push(stack, model_record);
-                            fx_push(stack, record);
-                            fx_romb(0);
-                            { FxTurned t = FxTurn((int16_t)delta_half_x, (uint8_t)((uint16_t)~model_turn + 1), (int16_t)delta_z, 0x00); new_x_x = (uint16_t)t.x; new_z = (uint16_t)t.z; };
-                            turned_x_x2 = (uint16_t)(new_x_x + new_x_x);
-                            turned_z_x2 = (uint16_t)(new_z + new_z);
-                            delta_half_x = (uint16_t)(turned_z_x2 + turned_z_x2);
-                            delta_z = (uint16_t)(turned_x_x2 + turned_x_x2);
-                            fx_unspill(stack);
-                            model_record = fx_pull(stack);
-                            delta_y = fx_pull(stack);
-                            fx_unspill(stack);
-                            fx_unspill(stack);
-                            init_2380 = fx_pull(stack);
-                            rom_at_3 = fx_pull(stack);
-                            at = rom_at_3;
-                            fx_romb(0);
-                        } else {
-                            delta_half_x = (uint16_t)((uint16_t)~delta_half_x + 1);
-                            delta_z = (uint16_t)((uint16_t)~delta_z + 1);
-                        }
-                    } else {
-                        r_t_27 = (uint16_t)((uint16_t)~delta_half_x + 1);
-                        delta_half_x = delta_z;
-                        delta_z = r_t_27;
-                    }
-                } else {
-                    r_t_28 = (uint16_t)((uint16_t)~delta_z + 1);
-                    delta_z = delta_half_x;
-                    delta_half_x = r_t_28;
-                }
-            }
-            face_list_hdr_ptr = (uint16_t)(rom_at_3 + 3);
-            face_list_ptr = fx_rom_word(face_list_hdr_ptr);
-            rom_at_4 = init_2380;
-            at = rom_at_4;
-            points_ptr_copy = rom_at_4;
-            script = fx_rom_word(points_ptr_copy);
-            rom_at_5 = init_2380;
-            at = rom_at_5;
-            face_scale_shift = (uint16_t)(int16_t)(int8_t)fx_rom_byte((uint16_t)(rom_at_5 + 7));
-            count = face_scale_shift;
-            face_scale = 1;
-            for (;;) {
-                face_scale = (uint16_t)(face_scale + face_scale);
-                count = (uint16_t)(count - 1);
-                if (count != 0) {
-                    continue;
-                } else {
-                    break;
-                }
-            }
-            fx_work.face_scale = face_scale;
-            rom_at_6 = init_2380;
-            at = rom_at_6;
-            points_bank = fx_rom_byte((uint16_t)(rom_at_6 + 2));
-            fx_romb(points_bank);
-            fx_table_bank = (uint8_t)(points_bank & 0x7F);
-            init_2382 = fx_work.part_word;
-            init_2380_2 = fx_work.points_model;
-            if (init_2380_2 != init_2380) {
-                fx_work.points_model = init_2380;
-                fx_work.points_frame = init_2382;
-                FxModelPoints(cart_ref((uint8_t)(points_bank & 0x7F), script), init_2382);
-            } else {
-                init_2382_2 = fx_work.points_frame;
-                if (init_2382_2 == init_2382) {
-                } else {
-                    fx_work.points_model = init_2380;
-                    fx_work.points_frame = init_2382;
-                    FxModelPoints(cart_ref((uint8_t)(points_bank & 0x7F), script), init_2382);
-                }
-            }
-            point_table_ptr = 0x2488;
-            at = face_list_ptr;
-            face_list_count_ptr = (uint16_t)(face_list_ptr + 1);
-            face_list_count = fx_rom_byte(face_list_count_ptr);
-            face_list_pairs_ptr = (uint16_t)(face_list_count_ptr + 1);
-            at = face_list_pairs_ptr;
-            first_face_ptr = (uint16_t)(face_list_pairs_ptr + (uint16_t)((uint8_t)face_list_count * (uint8_t)3));
-            first_face_tag = (uint16_t)(int16_t)(int8_t)fx_rom_byte(first_face_ptr);
-            rom_at_7 = (uint16_t)(first_face_ptr + 1);
-            at = rom_at_7;
-            for (;;) {                 /* entered again at the first way */
-                if (again_l9E92 || (first_face_tag != 0x003C)) {
-                    for (;;) {
-                        face_body_len = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                        face_body_len_kept = face_body_len;
-                        face_ptr_after_len = (uint16_t)(rom_at_7 + 1);
-                        at = face_ptr_after_len;
-                        if (face_body_len & 0x8000) {
-                            break;
-                        } else {
-                            face_flag_byte = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                            face_ptr_after_flags = (uint16_t)(face_ptr_after_len + 1);
-                            at = face_ptr_after_flags;
-                            if (face_flag_byte != 0) {
-                                fx_work.face_flags = face_flag_byte;
-                                contact_slot_addr = (uint16_t)((uint16_t)((int8_t)0x000A * (int8_t)(uint16_t)(face_flag_byte & ~0x00E0)) + FX_AT(push));
-                                slot_flags_word = fx_ldw(contact_slot_addr);
-                                if ((uint16_t)(slot_flags_word >> 8) == 0) {
-                                    face_ptr_skip_1 = (uint16_t)(face_ptr_after_flags + 1);
-                                    at = face_ptr_skip_1;
-                                    face_ptr_skip_2 = (uint16_t)(face_ptr_skip_1 + 1);
-                                    at = face_ptr_skip_2;
-                                    model_part_word = fx_work.part_word;
-                                    if (model_part_word != 0) {
-                                        face_flags = fx_work.face_flags;
-                                        if ((0x0040 & face_flags) != 0) {
-                                            corner_index_ptr = (uint16_t)(face_ptr_skip_2 + 3);
-                                            at = corner_index_ptr;
-                                            count_2 = point_table_ptr;
-                                            corner_a_index = fx_rom_read(fxs.rombr, at);
-                                            corner_index_ptr_b = (uint16_t)(corner_index_ptr + 1);
-                                            corner_a_addr = (uint16_t)((uint16_t)((uint8_t)corner_a_index * (uint8_t)6) + count_2);
-                                            corner_a_x = fx_ldw(corner_a_addr);
-                                            corner_a_y_addr = (uint16_t)(corner_a_addr + 2);
-                                            fx_work.vector_x = corner_a_x;
-                                            corner_a_y = fx_ldw(corner_a_y_addr);
-                                            fx_work.vector_y = corner_a_y;
-                                            corner_a_z = fx_ldw((uint16_t)(corner_a_y_addr + 2));
-                                            fx_work.vector_z = corner_a_z;
-                                            corner_b_index = fx_rom_byte(corner_index_ptr_b);
-                                            corner_index_ptr_c = (uint16_t)(corner_index_ptr_b + 1);
-                                            corner_b_addr = (uint16_t)((uint16_t)((uint8_t)corner_b_index * (uint8_t)6) + count_2);
-                                            corner_b_x = fx_ldw(corner_b_addr);
-                                            corner_b_y_addr = (uint16_t)(corner_b_addr + 2);
-                                            fx_work.vector_b_x = corner_b_x;
-                                            a2 = fx_ldw(corner_b_y_addr);
-                                            fx_work.in_a2 = a2;
-                                            a4 = fx_ldw((uint16_t)(corner_b_y_addr + 2));
-                                            fx_work.in_a4 = a4;
-                                            corner_c_index = fx_rom_byte(corner_index_ptr_c);
-                                            at = (uint16_t)(corner_index_ptr_c + 1);
-                                            corner_c_addr = (uint16_t)((uint16_t)((uint8_t)corner_c_index * (uint8_t)6) + count_2);
-                                            corner_c_x = fx_ldw(corner_c_addr);
-                                            corner_c_y_addr = (uint16_t)(corner_c_addr + 2);
-                                            corner_c_y = fx_ldw(corner_c_y_addr);
-                                            corner_c_z = fx_ldw((uint16_t)(corner_c_y_addr + 2));
-                                            stored_a_x = fx_work.vector_x;
-                                            stored_b_x = fx_work.vector_b_x;
-                                            fx_work.vector_x = (uint16_t)(stored_a_x - stored_b_x);
-                                            stored_a_y = fx_work.vector_y;
-                                            a2_2 = fx_work.in_a2;
-                                            fx_work.vector_y = (uint16_t)(stored_a_y - a2_2);
-                                            stored_a_z = fx_work.vector_z;
-                                            a4_2 = fx_work.in_a4;
-                                            fx_work.vector_z = (uint16_t)(stored_a_z - a4_2);
-                                            stored_b_x_again = fx_work.vector_b_x;
-                                            fx_work.vector_b_x = (uint16_t)(stored_b_x_again - corner_c_x);
-                                            a2_3 = fx_work.in_a2;
-                                            fx_work.in_a2 = (uint16_t)(a2_3 - corner_c_y);
-                                            a4_3 = fx_work.in_a4;
-                                            fx_work.in_a4 = (uint16_t)(a4_3 - corner_c_z);
-                                            vector_x = fx_work.vector_x;
-                                            vector_y = fx_work.vector_y;
-                                            vector_z = fx_work.vector_z;
-                                            { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x, (int16_t)vector_y, (int16_t)vector_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; high_words_hi = (uint16_t)n_.x_high; k = (uint16_t)n_.shift; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; high_words_hi = face_flags; k = a4_2; } };
-                                            fx_work.vector_x = scaled_vector_x;
-                                            fx_work.vector_y = scaled_vector_y;
-                                            fx_work.vector_z = scaled_vector_z;
-                                            vector_x_2 = fx_work.vector_b_x;
-                                            a2_4 = fx_work.in_a2;
-                                            a4_4 = fx_work.in_a4;
-                                            { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x_2, (int16_t)a2_4, (int16_t)a4_4}, &n_)) { scaled_vector_x_2 = (uint16_t)n_.unit.x; scaled_vector_y_2 = (uint16_t)n_.unit.y; scaled_vector_z_2 = (uint16_t)n_.unit.z; } else { scaled_vector_x_2 = 0; scaled_vector_y_2 = 0; scaled_vector_z_2 = 0; } };
-                                            edge1_y = fx_work.vector_y;
-                                            prod_z2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge1_y);
-                                            prod_z2_y1_lo = (uint16_t)prod_z2_y1;
-                                            edge1_z = fx_work.vector_z;
-                                            prod_y2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge1_z);
-                                            prod_y2_z1_lo = (uint16_t)prod_y2_z1;
-                                            cross_x_diff = (uint16_t)(prod_z2_y1_lo - prod_y2_z1_lo);
-                                            fx_work.vector_b_x = (uint16_t)((uint16_t)((uint16_t)(prod_z2_y1 >> 16) - (uint16_t)(prod_y2_z1 >> 16) - (prod_z2_y1_lo < prod_y2_z1_lo)) << 1 | ((uint32_t)cross_x_diff + cross_x_diff > 0xFFFF));
-                                            edge1_z_again = fx_work.vector_z;
-                                            prod_x2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge1_z_again);
-                                            prod_x2_z1_lo = (uint16_t)prod_x2_z1;
-                                            edge1_x = fx_work.vector_x;
-                                            prod_z2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge1_x);
-                                            prod_z2_x1_lo = (uint16_t)prod_z2_x1;
-                                            cross_y_diff = (uint16_t)(prod_x2_z1_lo - prod_z2_x1_lo);
-                                            fx_work.in_a2 = (uint16_t)((uint16_t)((uint16_t)(prod_x2_z1 >> 16) - (uint16_t)(prod_z2_x1 >> 16) - (prod_x2_z1_lo < prod_z2_x1_lo)) << 1 | ((uint32_t)cross_y_diff + cross_y_diff > 0xFFFF));
-                                            edge1_x_again = fx_work.vector_x;
-                                            prod_y2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge1_x_again);
-                                            prod_y2_x1_lo = (uint16_t)prod_y2_x1;
-                                            edge1_y_again = fx_work.vector_y;
-                                            prod_x2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge1_y_again);
-                                            prod_x2_y1_lo = (uint16_t)prod_x2_y1;
-                                            cross_z_diff = (uint16_t)(prod_y2_x1_lo - prod_x2_y1_lo);
-                                            fx_work.in_a4 = (uint16_t)((uint16_t)((uint16_t)(prod_y2_x1 >> 16) - (uint16_t)(prod_x2_y1 >> 16) - (prod_y2_x1_lo < prod_x2_y1_lo)) << 1 | ((uint32_t)cross_z_diff + cross_z_diff > 0xFFFF));
-                                            normal_x = fx_work.vector_b_x;
-                                            a2_5 = fx_work.in_a2;
-                                            a4_5 = fx_work.in_a4;
-                                            count_3 = count_2;
-                                            point_table_ptr = count_3;
-                                            rom_at_8 = corner_index_ptr;
-                                            at = rom_at_8;
-                                        } else {
-                                            fixed_normal_x_byte = fx_rom_read(fxs.rombr, at);
-                                            fixed_normal_y_ptr = (uint16_t)(face_ptr_skip_2 + 1);
-                                            normal_x = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_x_byte << 8 | fixed_normal_x_byte >> 8) + 1);
-                                            fixed_normal_y_byte = fx_rom_byte(fixed_normal_y_ptr);
-                                            fixed_normal_z_ptr = (uint16_t)(fixed_normal_y_ptr + 1);
-                                            a2_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_y_byte << 8 | fixed_normal_y_byte >> 8) + 1);
-                                            fixed_normal_z_byte = fx_rom_byte(fixed_normal_z_ptr);
-                                            rom_at_8 = (uint16_t)(fixed_normal_z_ptr + 1);
-                                            at = rom_at_8;
-                                            a4_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_z_byte << 8 | fixed_normal_z_byte >> 8) + 1);
-                                        }
-                                    } else {
-                                        fixed_normal_x_byte = fx_rom_read(fxs.rombr, at);
-                                        fixed_normal_y_ptr = (uint16_t)(face_ptr_skip_2 + 1);
-                                        normal_x = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_x_byte << 8 | fixed_normal_x_byte >> 8) + 1);
-                                        fixed_normal_y_byte = fx_rom_byte(fixed_normal_y_ptr);
-                                        fixed_normal_z_ptr = (uint16_t)(fixed_normal_y_ptr + 1);
-                                        a2_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_y_byte << 8 | fixed_normal_y_byte >> 8) + 1);
-                                        fixed_normal_z_byte = fx_rom_byte(fixed_normal_z_ptr);
-                                        rom_at_8 = (uint16_t)(fixed_normal_z_ptr + 1);
-                                        at = rom_at_8;
-                                        a4_5 = (uint16_t)((uint16_t)~(uint16_t)(fixed_normal_z_byte << 8 | fixed_normal_z_byte >> 8) + 1);
-                                    }
-                                    model_record = fx_work.face_scale;
-                                    face_normal_index = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                                    rom_at_7 = (uint16_t)(rom_at_8 + face_body_len_kept);
-                                    at = rom_at_7;
-                                    face_normal_addr = (uint16_t)(point_table_ptr + (uint16_t)((uint8_t)face_normal_index * (uint8_t)6));
-                                    face_normal_x = fx_ldw(face_normal_addr);
-                                    face_normal_y_addr = (uint16_t)(face_normal_addr + 2);
-                                    fx_work.face_normal[0] = (uint16_t)((int8_t)face_normal_x * (int8_t)model_record);
-                                    face_normal_y = fx_ldw(face_normal_y_addr);
-                                    fx_work.face_normal[1] = (uint16_t)((int8_t)face_normal_y * (int8_t)model_record);
-                                    face_normal_z = fx_ldw((uint16_t)(face_normal_y_addr + 2));
-                                    fx_work.face_normal[2] = (uint16_t)((int8_t)face_normal_z * (int8_t)model_record);
-                                    slot_depth_word = fx_ldw(contact_slot_addr);
-                                    if ((uint16_t)(slot_depth_word >> 8) == 0) {
-                                        fx_work.face_plane = (uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)a4_5 * (int16_t)delta_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)delta_half_x) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)a2_5 * (int16_t)delta_y) >> 16));
-                                        face_normal = fx_work.face_normal[0];
-                                        face_normal_y_scaled = fx_work.face_normal[1];
-                                        face_normal_z_scaled = fx_work.face_normal[2];
-                                        face_plane = fx_work.face_plane;
-                                        plane_distance = (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)a4_5 * (int16_t)face_normal_z_scaled) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)face_normal) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)a2_5 * (int16_t)face_normal_y_scaled) >> 16)) - face_plane);
-                                        if (!(plane_distance & 0x8000)) {
-                                            face_flags_2 = fx_work.face_flags;
-                                            if ((0x0080 & face_flags_2) == 0) {
-                                                { FxCollideModelDepthCompareResult tr_ = FxCollideModelDepthCompare(plane_distance, normal_x, a2_5, a4_5, delta_half_x, delta_y, delta_z, point_table_ptr, stack, contact_slot_addr, rom_at_7); return (FxCollideModelResult){tr_.contact_found, tr_.quotient, tr_.place_y_out, tr_.face_scale_out, tr_.exit_aux_record, tr_.exit_record, tr_.rom_at_out, tr_.up ? tr_.up == 3 ? 0 : tr_.up - 3 : 0}; }
-                                            }
-                                            face_flags_3 = fx_work.face_flags;
-                                            model_record = (face_flags_3 & 0x00FF);
-                                            slot_flags_word_3 = fx_ldw(contact_slot_addr);
-                                            fx_stw(contact_slot_addr, (slot_flags_word_3 | model_record));
-                                            continue;
-                                        } else {
-                                            face_flags_4 = fx_work.face_flags;
-                                            slot_flags_word_2 = fx_ldw(contact_slot_addr);
-                                            model_record = 0xFF00;
-                                            fx_stw(contact_slot_addr, (((uint16_t)(face_flags_4 << 8 | face_flags_4 >> 8) | slot_flags_word_2) & model_record));
-                                            continue;
-                                        }
-                                    } else {
-                                        continue;
-                                    }
-                                } else {
-                                    face_ptr_after_body = (uint16_t)(face_ptr_after_flags + face_body_len_kept);
-                                    at = face_ptr_after_body;
-                                    rom_at_7 = (uint16_t)(face_ptr_after_body + 5);
-                                    at = rom_at_7;
-                                    continue;
-                                }
-                            } else {
-                                face_ptr_after_body = (uint16_t)(face_ptr_after_flags + face_body_len_kept);
-                                at = face_ptr_after_body;
-                                rom_at_7 = (uint16_t)(face_ptr_after_body + 5);
-                                at = rom_at_7;
-                                continue;
-                            }
-                        }
-                    }
-                    next_face_tag = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                    rom_at_7 = (uint16_t)(face_ptr_after_len + 1);
-                    at = rom_at_7;
-                } else {
-                    model_record = 5;
-                    for (;;) {
-                        next_face_tag = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                        if (next_face_tag != 0x0040) {
-                            if (next_face_tag != 0x0028) {
-                                if (next_face_tag != 0x0044) {
-                                    break;
-                                } else {
-                                    rom_at_7 = (uint16_t)(rom_at_7 + 3);
-                                    at = rom_at_7;
-                                    continue;
-                                }
-                            } else {
-                                rom_at_7 = (uint16_t)(rom_at_7 + model_record);
-                                at = rom_at_7;
-                                continue;
-                            }
-                        } else {
-                            rom_at_7 = (uint16_t)(rom_at_7 + 1);
-                            at = rom_at_7;
-                            continue;
-                        }
-                    }
-                    rom_at_7 = (uint16_t)(rom_at_7 + 1);
-                    at = rom_at_7;
-                }
-                if (next_face_tag != 0) {
-                    again_l9E92 = 1;
-                    continue;
-                }
-                break;
-            }
-            slot_scan_addr = FX_AT(push);
-            count_4 = 0x0013;
-            for (;;) {
-                slot_scan_addr = (uint16_t)(slot_scan_addr + 0x000A);
-                slot_scan_word = fx_ldw(slot_scan_addr);
-                if (slot_scan_word == 0) {
-                    count_4 = (uint16_t)(count_4 - 1);
-                    if (count_4 != 0) {
-                        continue;
-                    } else {
-                        slot_hit_result = 0;
-                        break;
-                    }
-                } else {
-                    slot_scan_model = (uint16_t)(slot_scan_word >> 8);
-                    model_record = slot_scan_model;
-                    if (slot_scan_model == 0) {
-                        slot_hit_result = 1;
-                        break;
-                    } else {
-                        count_4 = (uint16_t)(count_4 - 1);
-                        if (count_4 != 0) {
-                            continue;
-                        } else {
-                            slot_hit_result = 0;
-                            break;
-                        }
-                    }
-                }
-            }
-            record_back_hit = fx_pull(stack);
-            caller_scratch_hit = fx_pull(stack);
-            fx_unspill(stack);
-            return (FxCollideModelResult){slot_hit_result, delta_half_x, delta_y, model_record, caller_scratch_hit, record_back_hit, rom_at_7, 0};
+    script = fx_rec(model_record)->script;
+    if (script == 0)
+        return (FxCollideModelResult){0, place_x, place_y, last, caller_scratch, record, rom_at};
+    h = fx_model_header(script);
+    if (h.collides == 0)
+        return (FxCollideModelResult){0, place_x, place_y, last, caller_scratch, record, (uint16_t)(script + 0x0D)};
+
+    /* the record's place from the model's, in the model's axes */
+    d[0] = (uint16_t)(fx_rec(record)->pos_x - fx_rec(model_record)->pos_x);
+    d[1] = (uint16_t)(fx_rec(record)->pos_y - fx_rec(model_record)->pos_y);
+    d[2] = (uint16_t)(fx_rec(record)->pos_z - fx_rec(model_record)->pos_z);
+    for (c = 0; c < 3; c++)
+        fx_work.angles[c] = d[c];
+    fx_work.push_turn = 0;
+    if (fx_rec(model_record)->heading != 0) {
+        turn = (uint16_t)(fx_rec(model_record)->heading >> 8);
+        fx_work.push_turn = turn;
+        if (turn == 0xC0) {
+            last = 0xC0;
+            t = (uint16_t)-d[2]; d[2] = d[0]; d[0] = t;
+        } else if (turn == 0x40) {
+            last = 0x40;
+            t = (uint16_t)-d[0]; d[0] = d[2]; d[2] = t;
+        } else if (turn == 0x80) {
+            last = 0x80;
+            d[0] = (uint16_t)-d[0]; d[2] = (uint16_t)-d[2];
         } else {
-            record_back_none = fx_pull(stack);
-            caller_scratch_none = fx_pull(stack);
-            fx_unspill(stack);
-            return (FxCollideModelResult){0, place_x, place_y, model_record, caller_scratch_none, record_back_none, rom_at, 0};
+            FxTurned r = FxTurn((int16_t)d[0], (uint8_t)-turn, (int16_t)d[2], 0x00);
+
+            last = 0x80;
+            d[0] = (uint16_t)(4 * (uint16_t)r.z);
+            d[2] = (uint16_t)(4 * (uint16_t)r.x);
+            fx_romb(0);
         }
-    } else {
-        record_back_none = fx_pull(stack);
-        caller_scratch_none = fx_pull(stack);
-        fx_unspill(stack);
-        return (FxCollideModelResult){0, place_x, place_y, model_record, caller_scratch_none, record_back_none, rom_at, 0};
     }
-}
 
+    shift = (uint16_t)(int16_t)(int8_t)h.detail;        /* doubled shift times; 0 or past 15 leaves nothing */
+    fx_work.face_scale = shift >= 1 && shift <= 15 ? (uint16_t)(1u << shift) : 0;
+    fx_romb(h.bank);
+    fx_table_bank = (uint8_t)(h.bank & 0x7F);
+    if (fx_work.points_model != script || fx_work.points_frame != part) {
+        fx_work.points_model = script;
+        fx_work.points_frame = part;
+        FxModelPoints(cart_ref((uint8_t)(h.bank & 0x7F), h.geometry), part);
+    }
 
-/*
- * @routine 04:A053 FxCollideModelSkipFace
- * WHAT IT DOES: FxCollideModel's skip of a face whose slot word has its
- * high byte set: on to the next face of the list (04:A0F8 at its end).
- * The game never runs it: the same slot word was tested just before
- * with nothing written between, so the BEQ at 04:A050 always branches
- * past it. A unit start runs it so the C is judged against the
- * original.
- * HOW: IWT R15 to 04:9E92 (NOP in the delay slot); then as
- * FxCollideModel's face walk.
- * Entry: R14 = the face list (ROM, the bank set); R10 = stack with the
- * return address, R8 and R9 pushed, as FxCollideModel leaves it.
- * Exit: as FxCollideModel's.
- */
-FxCollideModelSkipFaceResult FxCollideModelSkipFace(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t vertex_base, uint16_t *stack, uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    int escape = 0;                    /* a way out of loops within loops */
-    uint16_t k;
-    uint16_t a2;
-    uint16_t a4;
-    uint16_t a2_2;
-    uint16_t a2_3;
-    uint16_t a2_4;
-    uint16_t a2_5;
-    uint16_t a4_2;
-    uint16_t a4_3;
-    uint16_t a4_4;
-    uint16_t a4_5;
-    uint16_t count;
-    uint16_t count_2;
-    uint16_t count_3;
-    uint16_t edge_a_x;
-    uint16_t edge_a_y;
-    uint16_t edge_a_z;
-    uint16_t edge_b_x;
-    uint16_t normal_x;
-    uint16_t rom_at_2;
-    uint16_t vector_x;
-    uint16_t vector_y;
-    uint16_t vector_z;
-    uint16_t face_flags;
-    uint16_t face_plane;
-    uint16_t face_scale;
-    uint16_t plane_side;
-    uint16_t vector_x_2;
-    uint16_t vertex_a_x;
-    uint16_t vertex_a_y;
-    uint16_t vertex_a_z;
-    uint16_t vertex_b_x;
-    uint16_t vertex_c_x;
-    uint16_t vertex_c_y;
-    uint16_t vertex_c_z;
-    uint16_t face_normal;
-    uint16_t normal_addr;
-    uint16_t face_flags_2;
-    uint16_t face_flags_3;
-    uint16_t face_flags_4;
-    uint16_t normal_index;
-    uint16_t skip_rom_ptr;
-    uint16_t cross_x_low_1;
-    uint16_t cross_x_low_2;
-    uint16_t cross_y_low_1;
-    uint16_t cross_y_low_2;
-    uint16_t cross_z_low_1;
-    uint16_t cross_z_low_2;
-    uint16_t edge_a_x_term;
-    uint16_t edge_a_y_term;
-    uint16_t edge_a_z_term;
-    uint16_t high_words_hi;
-    uint16_t normal_x_comp;
-    uint16_t normal_y_addr;
-    uint16_t normal_y_comp;
-    uint16_t normal_z_comp;
-    uint16_t rom_ptr_moved;
-    uint16_t vertex_a_addr;
-    uint16_t vertex_b_addr;
-    uint16_t vertex_c_addr;
-    uint32_t cross_x_prod_1;
-    uint32_t cross_x_prod_2;
-    uint32_t cross_y_prod_1;
-    uint32_t cross_y_prod_2;
-    uint32_t cross_z_prod_1;
-    uint32_t cross_z_prod_2;
-    uint16_t face_slot_addr;
-    uint16_t face_slot_word;
-    uint16_t scan_slot_addr;
-    uint16_t scan_slot_word;
-    uint16_t vertex_index_a;
-    uint16_t vertex_index_b;
-    uint16_t vertex_index_c;
-    uint16_t edge_a_x_term_z;
-    uint16_t edge_a_y_term_z;
-    uint16_t edge_a_z_term_y;
-    uint16_t edge_b_x_reload;
-    uint16_t extra_skip_byte;
-    uint16_t face_slot_index;
-    uint16_t normal_y_loaded;
-    uint16_t normal_z_loaded;
-    uint16_t scaled_vector_x;
-    uint16_t scaled_vector_y;
-    uint16_t scaled_vector_z;
-    uint16_t vertex_a_y_addr;
-    uint16_t vertex_b_y_addr;
-    uint16_t vertex_c_y_addr;
-    uint16_t cross_x_low_diff;
-    uint16_t cross_y_low_diff;
-    uint16_t cross_z_low_diff;
-    uint16_t face_header_byte;
-    uint16_t face_skip_length;
-    uint16_t vertex_index_ptr;
-    uint16_t scaled_vector_x_2;
-    uint16_t scaled_vector_y_2;
-    uint16_t scaled_vector_z_2;
-    uint16_t slot_word_recheck;
-    uint16_t rom_ptr_after_slot;
-    uint16_t rom_ptr_after_flags;
-    uint16_t stored_normal_x_raw;
-    uint16_t stored_normal_y_raw;
-    uint16_t stored_normal_z_raw;
-    uint16_t rom_ptr_after_header;
-    uint16_t rom_ptr_after_flags_2;
-    uint16_t rom_ptr_after_index_a;
-    uint16_t rom_ptr_after_index_b;
-    uint16_t slot_word_back_facing;
-    uint16_t rom_ptr_after_normal_x;
-    uint16_t rom_ptr_after_normal_y;
-    uint16_t slot_word_front_facing;
-
-    for (;;) {
+    /* the shape's opening */
+    at = (uint16_t)(h.points + 2 + 3 * (uint8_t)fx_rom_byte((uint16_t)(h.points + 1)));
+    tag = (uint8_t)fx_rom_byte(at);
+    at = (uint16_t)(at + 1);
+    faces = 1;
+    if (tag == 0x3C) {
+        last = 5;
         for (;;) {
-            face_header_byte = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-            face_skip_length = face_header_byte;
-            rom_ptr_after_header = (uint16_t)(rom_at + 1);
-            at = rom_ptr_after_header;
-            if (face_header_byte & 0x8000) {
-                extra_skip_byte = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                rom_at = (uint16_t)(rom_ptr_after_header + 1);
-                at = rom_at;
-                if (extra_skip_byte != 0) {
-                    continue;
-                } else {
-                    escape = 1;          /* break lA053 */
-                    break;
-                }
-            } else {
-                face_slot_index = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                rom_ptr_after_slot = (uint16_t)(rom_ptr_after_header + 1);
-                at = rom_ptr_after_slot;
-                if (face_slot_index != 0) {
-                    fx_work.face_flags = face_slot_index;
-                    face_slot_addr = (uint16_t)((uint16_t)((int8_t)0x000A * (int8_t)(uint16_t)(face_slot_index & ~0x00E0)) + FX_AT(push));
-                    face_slot_word = fx_ldw(face_slot_addr);
-                    if ((uint16_t)(face_slot_word >> 8) == 0) {
-                        rom_ptr_after_flags = (uint16_t)(rom_ptr_after_slot + 1);
-                        at = rom_ptr_after_flags;
-                        rom_ptr_after_flags_2 = (uint16_t)(rom_ptr_after_flags + 1);
-                        at = rom_ptr_after_flags_2;
-                        rom_ptr_moved = fx_work.part_word;
-                        if (rom_ptr_moved != 0) {
-                            face_flags = fx_work.face_flags;
-                            if ((0x0040 & face_flags) != 0) {
-                                vertex_index_ptr = (uint16_t)(rom_ptr_after_flags_2 + 3);
-                                at = vertex_index_ptr;
-                                count = vertex_base;
-                                vertex_index_a = fx_rom_read(fxs.rombr, at);
-                                rom_ptr_after_index_a = (uint16_t)(vertex_index_ptr + 1);
-                                vertex_a_addr = (uint16_t)((uint16_t)((uint8_t)vertex_index_a * (uint8_t)6) + count);
-                                vertex_a_x = fx_ldw(vertex_a_addr);
-                                vertex_a_y_addr = (uint16_t)(vertex_a_addr + 2);
-                                fx_work.vector_x = vertex_a_x;
-                                vertex_a_y = fx_ldw(vertex_a_y_addr);
-                                fx_work.vector_y = vertex_a_y;
-                                vertex_a_z = fx_ldw((uint16_t)(vertex_a_y_addr + 2));
-                                fx_work.vector_z = vertex_a_z;
-                                vertex_index_b = fx_rom_byte(rom_ptr_after_index_a);
-                                rom_ptr_after_index_b = (uint16_t)(rom_ptr_after_index_a + 1);
-                                vertex_b_addr = (uint16_t)((uint16_t)((uint8_t)vertex_index_b * (uint8_t)6) + count);
-                                vertex_b_x = fx_ldw(vertex_b_addr);
-                                vertex_b_y_addr = (uint16_t)(vertex_b_addr + 2);
-                                fx_work.vector_b_x = vertex_b_x;
-                                a2 = fx_ldw(vertex_b_y_addr);
-                                fx_work.in_a2 = a2;
-                                a4 = fx_ldw((uint16_t)(vertex_b_y_addr + 2));
-                                fx_work.in_a4 = a4;
-                                vertex_index_c = fx_rom_byte(rom_ptr_after_index_b);
-                                at = (uint16_t)(rom_ptr_after_index_b + 1);
-                                vertex_c_addr = (uint16_t)((uint16_t)((uint8_t)vertex_index_c * (uint8_t)6) + count);
-                                vertex_c_x = fx_ldw(vertex_c_addr);
-                                vertex_c_y_addr = (uint16_t)(vertex_c_addr + 2);
-                                vertex_c_y = fx_ldw(vertex_c_y_addr);
-                                vertex_c_z = fx_ldw((uint16_t)(vertex_c_y_addr + 2));
-                                edge_a_x = fx_work.vector_x;
-                                edge_b_x = fx_work.vector_b_x;
-                                fx_work.vector_x = (uint16_t)(edge_a_x - edge_b_x);
-                                edge_a_y = fx_work.vector_y;
-                                a2_2 = fx_work.in_a2;
-                                fx_work.vector_y = (uint16_t)(edge_a_y - a2_2);
-                                edge_a_z = fx_work.vector_z;
-                                a4_2 = fx_work.in_a4;
-                                fx_work.vector_z = (uint16_t)(edge_a_z - a4_2);
-                                edge_b_x_reload = fx_work.vector_b_x;
-                                fx_work.vector_b_x = (uint16_t)(edge_b_x_reload - vertex_c_x);
-                                a2_3 = fx_work.in_a2;
-                                fx_work.in_a2 = (uint16_t)(a2_3 - vertex_c_y);
-                                a4_3 = fx_work.in_a4;
-                                fx_work.in_a4 = (uint16_t)(a4_3 - vertex_c_z);
-                                vector_x = fx_work.vector_x;
-                                vector_y = fx_work.vector_y;
-                                vector_z = fx_work.vector_z;
-                                { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x, (int16_t)vector_y, (int16_t)vector_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; high_words_hi = (uint16_t)n_.x_high; k = (uint16_t)n_.shift; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; high_words_hi = face_flags; k = a4_2; } };
-                                fx_work.vector_x = scaled_vector_x;
-                                fx_work.vector_y = scaled_vector_y;
-                                fx_work.vector_z = scaled_vector_z;
-                                vector_x_2 = fx_work.vector_b_x;
-                                a2_4 = fx_work.in_a2;
-                                a4_4 = fx_work.in_a4;
-                                { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x_2, (int16_t)a2_4, (int16_t)a4_4}, &n_)) { scaled_vector_x_2 = (uint16_t)n_.unit.x; scaled_vector_y_2 = (uint16_t)n_.unit.y; scaled_vector_z_2 = (uint16_t)n_.unit.z; } else { scaled_vector_x_2 = 0; scaled_vector_y_2 = 0; scaled_vector_z_2 = 0; } };
-                                edge_a_y_term = fx_work.vector_y;
-                                cross_x_prod_1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge_a_y_term);
-                                cross_x_low_1 = (uint16_t)cross_x_prod_1;
-                                edge_a_z_term = fx_work.vector_z;
-                                cross_x_prod_2 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge_a_z_term);
-                                cross_x_low_2 = (uint16_t)cross_x_prod_2;
-                                cross_x_low_diff = (uint16_t)(cross_x_low_1 - cross_x_low_2);
-                                fx_work.vector_b_x = (uint16_t)((uint16_t)((uint16_t)(cross_x_prod_1 >> 16) - (uint16_t)(cross_x_prod_2 >> 16) - (cross_x_low_1 < cross_x_low_2)) << 1 | ((uint32_t)cross_x_low_diff + cross_x_low_diff > 0xFFFF));
-                                edge_a_z_term_y = fx_work.vector_z;
-                                cross_y_prod_1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge_a_z_term_y);
-                                cross_y_low_1 = (uint16_t)cross_y_prod_1;
-                                edge_a_x_term = fx_work.vector_x;
-                                cross_y_prod_2 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge_a_x_term);
-                                cross_y_low_2 = (uint16_t)cross_y_prod_2;
-                                cross_y_low_diff = (uint16_t)(cross_y_low_1 - cross_y_low_2);
-                                fx_work.in_a2 = (uint16_t)((uint16_t)((uint16_t)(cross_y_prod_1 >> 16) - (uint16_t)(cross_y_prod_2 >> 16) - (cross_y_low_1 < cross_y_low_2)) << 1 | ((uint32_t)cross_y_low_diff + cross_y_low_diff > 0xFFFF));
-                                edge_a_x_term_z = fx_work.vector_x;
-                                cross_z_prod_1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge_a_x_term_z);
-                                cross_z_low_1 = (uint16_t)cross_z_prod_1;
-                                edge_a_y_term_z = fx_work.vector_y;
-                                cross_z_prod_2 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge_a_y_term_z);
-                                cross_z_low_2 = (uint16_t)cross_z_prod_2;
-                                cross_z_low_diff = (uint16_t)(cross_z_low_1 - cross_z_low_2);
-                                fx_work.in_a4 = (uint16_t)((uint16_t)((uint16_t)(cross_z_prod_1 >> 16) - (uint16_t)(cross_z_prod_2 >> 16) - (cross_z_low_1 < cross_z_low_2)) << 1 | ((uint32_t)cross_z_low_diff + cross_z_low_diff > 0xFFFF));
-                                normal_x = fx_work.vector_b_x;
-                                a2_5 = fx_work.in_a2;
-                                a4_5 = fx_work.in_a4;
-                                count_2 = count;
-                                vertex_base = count_2;
-                                rom_at_2 = vertex_index_ptr;
-                                at = rom_at_2;
-                            } else {
-                                stored_normal_x_raw = fx_rom_read(fxs.rombr, at);
-                                rom_ptr_after_normal_x = (uint16_t)(rom_ptr_after_flags_2 + 1);
-                                normal_x = (uint16_t)((uint16_t)~(uint16_t)(stored_normal_x_raw << 8 | stored_normal_x_raw >> 8) + 1);
-                                stored_normal_y_raw = fx_rom_byte(rom_ptr_after_normal_x);
-                                rom_ptr_after_normal_y = (uint16_t)(rom_ptr_after_normal_x + 1);
-                                a2_5 = (uint16_t)((uint16_t)~(uint16_t)(stored_normal_y_raw << 8 | stored_normal_y_raw >> 8) + 1);
-                                stored_normal_z_raw = fx_rom_byte(rom_ptr_after_normal_y);
-                                rom_at_2 = (uint16_t)(rom_ptr_after_normal_y + 1);
-                                at = rom_at_2;
-                                a4_5 = (uint16_t)((uint16_t)~(uint16_t)(stored_normal_z_raw << 8 | stored_normal_z_raw >> 8) + 1);
-                            }
-                        } else {
-                            stored_normal_x_raw = fx_rom_read(fxs.rombr, at);
-                            rom_ptr_after_normal_x = (uint16_t)(rom_ptr_after_flags_2 + 1);
-                            normal_x = (uint16_t)((uint16_t)~(uint16_t)(stored_normal_x_raw << 8 | stored_normal_x_raw >> 8) + 1);
-                            stored_normal_y_raw = fx_rom_byte(rom_ptr_after_normal_x);
-                            rom_ptr_after_normal_y = (uint16_t)(rom_ptr_after_normal_x + 1);
-                            a2_5 = (uint16_t)((uint16_t)~(uint16_t)(stored_normal_y_raw << 8 | stored_normal_y_raw >> 8) + 1);
-                            stored_normal_z_raw = fx_rom_byte(rom_ptr_after_normal_y);
-                            rom_at_2 = (uint16_t)(rom_ptr_after_normal_y + 1);
-                            at = rom_at_2;
-                            a4_5 = (uint16_t)((uint16_t)~(uint16_t)(stored_normal_z_raw << 8 | stored_normal_z_raw >> 8) + 1);
-                        }
-                        face_scale = fx_work.face_scale;
-                        normal_index = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                        rom_at = (uint16_t)(rom_at_2 + face_skip_length);
-                        at = rom_at;
-                        normal_addr = (uint16_t)(vertex_base + (uint16_t)((uint8_t)normal_index * (uint8_t)6));
-                        normal_x_comp = fx_ldw(normal_addr);
-                        normal_y_addr = (uint16_t)(normal_addr + 2);
-                        fx_work.face_normal[0] = (uint16_t)((int8_t)normal_x_comp * (int8_t)face_scale);
-                        normal_y_comp = fx_ldw(normal_y_addr);
-                        fx_work.face_normal[1] = (uint16_t)((int8_t)normal_y_comp * (int8_t)face_scale);
-                        normal_z_comp = fx_ldw((uint16_t)(normal_y_addr + 2));
-                        fx_work.face_normal[2] = (uint16_t)((int8_t)normal_z_comp * (int8_t)face_scale);
-                        slot_word_recheck = fx_ldw(face_slot_addr);
-                        if ((uint16_t)(slot_word_recheck >> 8) == 0) {
-                            fx_work.face_plane = (uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)a4_5 * (int16_t)point_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)point_x) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)a2_5 * (int16_t)point_y) >> 16));
-                            face_normal = fx_work.face_normal[0];
-                            normal_y_loaded = fx_work.face_normal[1];
-                            normal_z_loaded = fx_work.face_normal[2];
-                            face_plane = fx_work.face_plane;
-                            plane_side = (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)a4_5 * (int16_t)normal_z_loaded) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)face_normal) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)a2_5 * (int16_t)normal_y_loaded) >> 16)) - face_plane);
-                            if (!(plane_side & 0x8000)) {
-                                face_flags_2 = fx_work.face_flags;
-                                if ((0x0080 & face_flags_2) == 0) {
-                                    { FxCollideModelDepthCompareResult tr_ = FxCollideModelDepthCompare(plane_side, normal_x, a2_5, a4_5, point_x, point_y, point_z, vertex_base, stack, face_slot_addr, rom_at); return (FxCollideModelSkipFaceResult){tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
-                                }
-                                face_flags_3 = fx_work.face_flags;
-                                slot_word_front_facing = fx_ldw(face_slot_addr);
-                                fx_stw(face_slot_addr, (slot_word_front_facing | (face_flags_3 & 0x00FF)));
-                                continue;
-                            } else {
-                                face_flags_4 = fx_work.face_flags;
-                                slot_word_back_facing = fx_ldw(face_slot_addr);
-                                fx_stw(face_slot_addr, (((uint16_t)(face_flags_4 << 8 | face_flags_4 >> 8) | slot_word_back_facing) & 0xFF00));
-                                continue;
-                            }
-                        } else {
-                            break;
-                        }
-                    } else {
-                        skip_rom_ptr = (uint16_t)(rom_ptr_after_slot + face_skip_length);
-                        at = skip_rom_ptr;
-                        rom_at = (uint16_t)(skip_rom_ptr + 5);
-                        at = rom_at;
-                        continue;
-                    }
-                } else {
-                    skip_rom_ptr = (uint16_t)(rom_ptr_after_slot + face_skip_length);
-                    at = skip_rom_ptr;
-                    rom_at = (uint16_t)(skip_rom_ptr + 5);
-                    at = rom_at;
-                    continue;
-                }
+            tag = (uint8_t)fx_rom_byte(at);
+            if (tag == 0x40)
+                at = (uint16_t)(at + 1);
+            else if (tag == 0x28)
+                at = (uint16_t)(at + 5);
+            else if (tag == 0x44)
+                at = (uint16_t)(at + 3);
+            else
+                break;
+        }
+        at = (uint16_t)(at + 1);
+        faces = tag != 0;
+    }
+
+    /* its faces */
+    while (faces) {
+        f = collide_face(at);
+        if (f.length < 0) {
+            tag = (uint8_t)fx_rom_byte((uint16_t)(at + 1));
+            at = (uint16_t)(at + 2);
+            if (tag == 0)
+                break;
+            continue;
+        }
+        at = (uint16_t)(at + 7 + f.length);
+        if (f.flags == 0)
+            continue;
+        fx_work.face_flags = f.flags;
+        slot = collide_slot(f.flags & 0x1F);
+        if (slot->flags >> 8)
+            continue;
+        if (part != 0 && (f.flags & 0x40))
+            collide_face_normal(&f, n);
+        else
+            for (c = 0; c < 3; c++)
+                n[c] = (uint16_t)-(uint16_t)(f.normal[c] << 8);
+        last = fx_work.face_scale;
+        for (c = 0; c < 3; c++)
+            fx_work.face_normal[c] = (uint16_t)((int8_t)collide_point(f.corner[0], c) * (int8_t)fx_work.face_scale);
+        plane = (uint16_t)(collide_high(n[2], d[2]) + collide_high(n[0], d[0]) + collide_high(n[1], d[1]));
+        fx_work.face_plane = plane;
+        depth = (uint16_t)(collide_high(n[2], fx_work.face_normal[2]) + collide_high(n[0], fx_work.face_normal[0])
+                           + collide_high(n[1], fx_work.face_normal[1]) - plane);
+        if (depth & 0x8000) {               /* in front: the slot closed */
+            last = 0xFF00;
+            slot->flags = (uint16_t)(((uint16_t)(f.flags << 8 | f.flags >> 8) | slot->flags) & 0xFF00);
+        } else if (f.flags & 0x80) {        /* behind, marking its slot */
+            last = (uint16_t)(f.flags & 0xFF);
+            slot->flags = (uint16_t)(slot->flags | last);
+        } else {                            /* behind: kept unless the slot holds a nearer face (04:A0B8) */
+            last = collide_abs(slot->depth);
+            if (!((uint16_t)(last - collide_abs(depth)) & 0x8000)) {
+                slot->depth = depth;
+                slot->flags = f.flags;
+                for (c = 0; c < 3; c++)
+                    slot->normal[c] = n[c];
             }
         }
-        if (escape == 1) {
-            escape = 0;
+    }
+
+    /* a slot touched and not closed */
+    for (i = 1; i < COLLIDE_SLOTS; i++) {
+        word = collide_slot(i)->flags;
+        if (word == 0)
+            continue;
+        last = (uint16_t)(word >> 8);
+        if (last == 0) {
+            hit = 1;
             break;
         }
-        continue;
     }
-    scan_slot_addr = FX_AT(push);
-    count_3 = 0x0013;
-    for (;;) {
-        scan_slot_addr = (uint16_t)(scan_slot_addr + 0x000A);
-        scan_slot_word = fx_ldw(scan_slot_addr);
-        if (scan_slot_word == 0) {
-            count_3 = (uint16_t)(count_3 - 1);
-            if (count_3 != 0) {
-                continue;
-            } else {
-                break;
-            }
-        } else {
-            if ((uint16_t)(scan_slot_word >> 8) == 0) {
-                break;
-            } else {
-                count_3 = (uint16_t)(count_3 - 1);
-                if (count_3 != 0) {
-                    continue;
-                } else {
-                    break;
-                }
-            }
-        }
-    }
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    return (FxCollideModelSkipFaceResult){3};
-}
-
-
-/*
- * @routine 04:A0B8 FxCollideModelDepthCompare
- * WHAT IT DOES: FxCollideModel's keep test for a face the place lies
- * behind: the absolute depth kept in the slot (R11 + 2) against the
- * absolute depth R0; a deeper one replaces the slot's flags, depth and
- * normal (R1-R3); then the next face. The game reaches it only with
- * both depths 0 or more (a slot's depth starts at $7D00 and only gets R0,
- * which the BPL before it keeps positive), so their negations at
- * 04:A0C1 and 04:A0C9 never run there; a unit start with both negative
- * runs them so the C is judged against the original.
- * HOW: LDW, MOVES and BPL with NOT, INC for each absolute value; CMP;
- * STW of R0, the flags at $237C and R1-R3 into the slot; IWT R15 to
- * 04:9E92.
- * Entry: R0 = the depth; R1-R3 = the normal; R11 = the slot; R14 = the
- * face list; R10 = stack with the return address, R8 and R9 pushed, as
- * FxCollideModel leaves it.
- * Exit: as FxCollideModel's.
- */
-FxCollideModelDepthCompareResult FxCollideModelDepthCompare(uint16_t depth, uint16_t normal_x, uint16_t normal_y, uint16_t normal_z, uint16_t place_x, uint16_t place_y, uint16_t place_z, uint16_t point_table, uint16_t *stack, uint16_t entry_slot_ptr, uint16_t rom_at)
-{
-    uint16_t at = rom_at;                 /* the place in the cartridge being read */
-    int escape = 0;                    /* a way out of loops within loops */
-    uint16_t k;
-    uint16_t a2;
-    uint16_t a4;
-    uint16_t a2_2;
-    uint16_t a2_3;
-    uint16_t a2_4;
-    uint16_t a4_2;
-    uint16_t a4_3;
-    uint16_t a4_4;
-    uint16_t count;
-    uint16_t count_2;
-    uint16_t count_3;
-    uint16_t count_4;
-    uint16_t count_5;
-    uint16_t edge_x_1;
-    uint16_t edge_x_2;
-    uint16_t edge_y_1;
-    uint16_t edge_y_2;
-    uint16_t edge_z_1;
-    uint16_t edge_z_2;
-    uint16_t rom_at_2;
-    uint16_t vector_x;
-    uint16_t vector_y;
-    uint16_t vector_z;
-    uint16_t corner_a_x;
-    uint16_t corner_a_y;
-    uint16_t corner_a_z;
-    uint16_t corner_b_x;
-    uint16_t corner_c_x;
-    uint16_t corner_c_y;
-    uint16_t corner_c_z;
-    uint16_t depth_copy;
-    uint16_t end_marker;
-    uint16_t face_flags;
-    uint16_t face_plane;
-    uint16_t face_scale;
-    uint16_t list_ptr_1;
-    uint16_t list_ptr_2;
-    uint16_t list_ptr_3;
-    uint16_t list_ptr_4;
-    uint16_t list_ptr_5;
-    uint16_t list_ptr_6;
-    uint16_t list_ptr_7;
-    uint16_t list_ptr_8;
-    uint16_t list_ptr_9;
-    uint32_t prod_x2_y1;
-    uint32_t prod_x2_z1;
-    uint32_t prod_y2_x1;
-    uint32_t prod_y2_z1;
-    uint32_t prod_z2_x1;
-    uint32_t prod_z2_y1;
-    uint16_t vector_x_2;
-    uint16_t face_normal;
-    uint16_t slot_word_1;
-    uint16_t slot_word_2;
-    uint16_t slot_word_3;
-    uint16_t slot_word_4;
-    uint16_t face_flags_2;
-    uint16_t face_flags_3;
-    uint16_t face_flags_4;
-    uint16_t face_flags_5;
-    uint16_t raw_normal_x;
-    uint16_t raw_normal_y;
-    uint16_t raw_normal_z;
-    uint16_t corner_a_addr;
-    uint16_t corner_b_addr;
-    uint16_t corner_c_addr;
-    uint16_t face_normal_y;
-    uint16_t face_normal_z;
-    uint16_t face_skip_len;
-    uint16_t high_words_hi;
-    uint16_t plane_point_x;
-    uint16_t plane_point_y;
-    uint16_t plane_point_z;
-    uint16_t prod_x2_y1_lo;
-    uint16_t prod_x2_z1_lo;
-    uint16_t prod_y2_x1_lo;
-    uint16_t prod_y2_z1_lo;
-    uint16_t prod_z2_x1_lo;
-    uint16_t prod_z2_y1_lo;
-    uint16_t pulled_record;
-    uint16_t slot_scan_ptr;
-    uint16_t corner_a_index;
-    uint16_t corner_b_index;
-    uint16_t corner_c_index;
-    uint16_t depth_slot_ptr;
-    uint16_t flags_slot_ptr;
-    uint16_t corner_a_y_addr;
-    uint16_t corner_b_y_addr;
-    uint16_t corner_c_y_addr;
-    uint16_t cross_x_lo_diff;
-    uint16_t cross_y_lo_diff;
-    uint16_t cross_z_lo_diff;
-    uint16_t face_flags_byte;
-    uint16_t scaled_vector_x;
-    uint16_t scaled_vector_y;
-    uint16_t scaled_vector_z;
-    uint16_t slot_hit_result;
-    uint16_t slot_scale_byte;
-    uint16_t plane_point_addr;
-    uint16_t plane_side_depth;
-    uint16_t skipped_face_ptr;
-    uint16_t corner_a_x_reload;
-    uint16_t corner_a_y_reload;
-    uint16_t corner_a_z_reload;
-    uint16_t corner_b_x_reload;
-    uint16_t normal_x_slot_ptr;
-    uint16_t normal_y_slot_ptr;
-    uint16_t plane_point_index;
-    uint16_t pulled_aux_record;
-    uint16_t scaled_vector_x_2;
-    uint16_t scaled_vector_y_2;
-    uint16_t scaled_vector_z_2;
-    uint16_t scanned_slot_word;
-    uint16_t turned_model_flag;
-    uint16_t face_skip_len_copy;
-    uint16_t plane_point_y_addr;
-    uint16_t corner_b_x_reload_2;
-
-    for (;;) {
-        depth_slot_ptr = (uint16_t)(entry_slot_ptr + 2);
-        count = fx_ldw(depth_slot_ptr);
-        face_scale = count;
-        if (!(count & 0x8000)) {
-        } else {
-            face_scale = (uint16_t)((uint16_t)~face_scale + 1);
-        }
-        depth_copy = depth;
-        count_2 = depth_copy;
-        if (!(depth_copy & 0x8000)) {
-        } else {
-            count_2 = (uint16_t)((uint16_t)~count_2 + 1);
-        }
-        if (!((uint16_t)(face_scale - count_2) & 0x8000)) {
-            fx_stw(depth_slot_ptr, depth);
-            flags_slot_ptr = (uint16_t)(depth_slot_ptr - 2);
-            face_flags = fx_work.face_flags;
-            fx_stw(flags_slot_ptr, face_flags);
-            normal_x_slot_ptr = (uint16_t)(flags_slot_ptr + 4);
-            fx_stw(normal_x_slot_ptr, normal_x);
-            normal_y_slot_ptr = (uint16_t)(normal_x_slot_ptr + 2);
-            fx_stw(normal_y_slot_ptr, normal_y);
-            fx_stw((uint16_t)(normal_y_slot_ptr + 2), normal_z);
-        }
-        for (;;) {
-            face_skip_len = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-            face_skip_len_copy = face_skip_len;
-            list_ptr_1 = (uint16_t)(rom_at + 1);
-            at = list_ptr_1;
-            if (face_skip_len & 0x8000) {
-                end_marker = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                rom_at = (uint16_t)(list_ptr_1 + 1);
-                at = rom_at;
-                if (end_marker != 0) {
-                    continue;
-                } else {
-                    escape = 1;          /* break lA0B8 */
-                    break;
-                }
-            } else {
-                face_flags_byte = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                list_ptr_2 = (uint16_t)(list_ptr_1 + 1);
-                at = list_ptr_2;
-                if (face_flags_byte != 0) {
-                    fx_work.face_flags = face_flags_byte;
-                    entry_slot_ptr = (uint16_t)((uint16_t)((int8_t)0x000A * (int8_t)(uint16_t)(face_flags_byte & ~0x00E0)) + FX_AT(push));
-                    slot_word_1 = fx_ldw(entry_slot_ptr);
-                    if ((uint16_t)(slot_word_1 >> 8) == 0) {
-                        list_ptr_3 = (uint16_t)(list_ptr_2 + 1);
-                        at = list_ptr_3;
-                        list_ptr_4 = (uint16_t)(list_ptr_3 + 1);
-                        at = list_ptr_4;
-                        turned_model_flag = fx_work.part_word;
-                        if (turned_model_flag != 0) {
-                            face_flags_2 = fx_work.face_flags;
-                            if ((0x0040 & face_flags_2) != 0) {
-                                list_ptr_5 = (uint16_t)(list_ptr_4 + 3);
-                                at = list_ptr_5;
-                                count_3 = point_table;
-                                corner_a_index = fx_rom_read(fxs.rombr, at);
-                                list_ptr_6 = (uint16_t)(list_ptr_5 + 1);
-                                corner_a_addr = (uint16_t)((uint16_t)((uint8_t)corner_a_index * (uint8_t)6) + count_3);
-                                corner_a_x = fx_ldw(corner_a_addr);
-                                corner_a_y_addr = (uint16_t)(corner_a_addr + 2);
-                                fx_work.vector_x = corner_a_x;
-                                corner_a_y = fx_ldw(corner_a_y_addr);
-                                fx_work.vector_y = corner_a_y;
-                                corner_a_z = fx_ldw((uint16_t)(corner_a_y_addr + 2));
-                                fx_work.vector_z = corner_a_z;
-                                corner_b_index = fx_rom_byte(list_ptr_6);
-                                list_ptr_7 = (uint16_t)(list_ptr_6 + 1);
-                                corner_b_addr = (uint16_t)((uint16_t)((uint8_t)corner_b_index * (uint8_t)6) + count_3);
-                                corner_b_x = fx_ldw(corner_b_addr);
-                                corner_b_y_addr = (uint16_t)(corner_b_addr + 2);
-                                fx_work.vector_b_x = corner_b_x;
-                                a2 = fx_ldw(corner_b_y_addr);
-                                fx_work.in_a2 = a2;
-                                a4 = fx_ldw((uint16_t)(corner_b_y_addr + 2));
-                                fx_work.in_a4 = a4;
-                                corner_c_index = fx_rom_byte(list_ptr_7);
-                                at = (uint16_t)(list_ptr_7 + 1);
-                                corner_c_addr = (uint16_t)((uint16_t)((uint8_t)corner_c_index * (uint8_t)6) + count_3);
-                                corner_c_x = fx_ldw(corner_c_addr);
-                                corner_c_y_addr = (uint16_t)(corner_c_addr + 2);
-                                corner_c_y = fx_ldw(corner_c_y_addr);
-                                corner_c_z = fx_ldw((uint16_t)(corner_c_y_addr + 2));
-                                corner_a_x_reload = fx_work.vector_x;
-                                corner_b_x_reload = fx_work.vector_b_x;
-                                fx_work.vector_x = (uint16_t)(corner_a_x_reload - corner_b_x_reload);
-                                corner_a_y_reload = fx_work.vector_y;
-                                a2_2 = fx_work.in_a2;
-                                fx_work.vector_y = (uint16_t)(corner_a_y_reload - a2_2);
-                                corner_a_z_reload = fx_work.vector_z;
-                                a4_2 = fx_work.in_a4;
-                                fx_work.vector_z = (uint16_t)(corner_a_z_reload - a4_2);
-                                corner_b_x_reload_2 = fx_work.vector_b_x;
-                                fx_work.vector_b_x = (uint16_t)(corner_b_x_reload_2 - corner_c_x);
-                                a2_3 = fx_work.in_a2;
-                                fx_work.in_a2 = (uint16_t)(a2_3 - corner_c_y);
-                                a4_3 = fx_work.in_a4;
-                                fx_work.in_a4 = (uint16_t)(a4_3 - corner_c_z);
-                                vector_x = fx_work.vector_x;
-                                vector_y = fx_work.vector_y;
-                                vector_z = fx_work.vector_z;
-                                { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x, (int16_t)vector_y, (int16_t)vector_z}, &n_)) { scaled_vector_x = (uint16_t)n_.unit.x; scaled_vector_y = (uint16_t)n_.unit.y; scaled_vector_z = (uint16_t)n_.unit.z; high_words_hi = (uint16_t)n_.x_high; k = (uint16_t)n_.shift; } else { scaled_vector_x = 0; scaled_vector_y = 0; scaled_vector_z = 0; high_words_hi = face_flags_2; k = a4_2; } };
-                                fx_work.vector_x = scaled_vector_x;
-                                fx_work.vector_y = scaled_vector_y;
-                                fx_work.vector_z = scaled_vector_z;
-                                vector_x_2 = fx_work.vector_b_x;
-                                a2_4 = fx_work.in_a2;
-                                a4_4 = fx_work.in_a4;
-                                { FxNormalized n_; if (FxNormalize((FxVec3){(int16_t)vector_x_2, (int16_t)a2_4, (int16_t)a4_4}, &n_)) { scaled_vector_x_2 = (uint16_t)n_.unit.x; scaled_vector_y_2 = (uint16_t)n_.unit.y; scaled_vector_z_2 = (uint16_t)n_.unit.z; } else { scaled_vector_x_2 = 0; scaled_vector_y_2 = 0; scaled_vector_z_2 = 0; } };
-                                edge_y_1 = fx_work.vector_y;
-                                prod_z2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge_y_1);
-                                prod_z2_y1_lo = (uint16_t)prod_z2_y1;
-                                edge_z_1 = fx_work.vector_z;
-                                prod_y2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge_z_1);
-                                prod_y2_z1_lo = (uint16_t)prod_y2_z1;
-                                cross_x_lo_diff = (uint16_t)(prod_z2_y1_lo - prod_y2_z1_lo);
-                                fx_work.vector_b_x = (uint16_t)((uint16_t)((uint16_t)(prod_z2_y1 >> 16) - (uint16_t)(prod_y2_z1 >> 16) - (prod_z2_y1_lo < prod_y2_z1_lo)) << 1 | ((uint32_t)cross_x_lo_diff + cross_x_lo_diff > 0xFFFF));
-                                edge_z_2 = fx_work.vector_z;
-                                prod_x2_z1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge_z_2);
-                                prod_x2_z1_lo = (uint16_t)prod_x2_z1;
-                                edge_x_1 = fx_work.vector_x;
-                                prod_z2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_z_2 * (int16_t)edge_x_1);
-                                prod_z2_x1_lo = (uint16_t)prod_z2_x1;
-                                cross_y_lo_diff = (uint16_t)(prod_x2_z1_lo - prod_z2_x1_lo);
-                                fx_work.in_a2 = (uint16_t)((uint16_t)((uint16_t)(prod_x2_z1 >> 16) - (uint16_t)(prod_z2_x1 >> 16) - (prod_x2_z1_lo < prod_z2_x1_lo)) << 1 | ((uint32_t)cross_y_lo_diff + cross_y_lo_diff > 0xFFFF));
-                                edge_x_2 = fx_work.vector_x;
-                                prod_y2_x1 = (uint32_t)((int32_t)(int16_t)scaled_vector_y_2 * (int16_t)edge_x_2);
-                                prod_y2_x1_lo = (uint16_t)prod_y2_x1;
-                                edge_y_2 = fx_work.vector_y;
-                                prod_x2_y1 = (uint32_t)((int32_t)(int16_t)scaled_vector_x_2 * (int16_t)edge_y_2);
-                                prod_x2_y1_lo = (uint16_t)prod_x2_y1;
-                                cross_z_lo_diff = (uint16_t)(prod_y2_x1_lo - prod_x2_y1_lo);
-                                fx_work.in_a4 = (uint16_t)((uint16_t)((uint16_t)(prod_y2_x1 >> 16) - (uint16_t)(prod_x2_y1 >> 16) - (prod_y2_x1_lo < prod_x2_y1_lo)) << 1 | ((uint32_t)cross_z_lo_diff + cross_z_lo_diff > 0xFFFF));
-                                normal_x = fx_work.vector_b_x;
-                                normal_y = fx_work.in_a2;
-                                normal_z = fx_work.in_a4;
-                                count_4 = count_3;
-                                point_table = count_4;
-                                rom_at_2 = list_ptr_5;
-                                at = rom_at_2;
-                            } else {
-                                raw_normal_x = fx_rom_read(fxs.rombr, at);
-                                list_ptr_8 = (uint16_t)(list_ptr_4 + 1);
-                                normal_x = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_x << 8 | raw_normal_x >> 8) + 1);
-                                raw_normal_y = fx_rom_byte(list_ptr_8);
-                                list_ptr_9 = (uint16_t)(list_ptr_8 + 1);
-                                normal_y = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_y << 8 | raw_normal_y >> 8) + 1);
-                                raw_normal_z = fx_rom_byte(list_ptr_9);
-                                rom_at_2 = (uint16_t)(list_ptr_9 + 1);
-                                at = rom_at_2;
-                                normal_z = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_z << 8 | raw_normal_z >> 8) + 1);
-                            }
-                        } else {
-                            raw_normal_x = fx_rom_read(fxs.rombr, at);
-                            list_ptr_8 = (uint16_t)(list_ptr_4 + 1);
-                            normal_x = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_x << 8 | raw_normal_x >> 8) + 1);
-                            raw_normal_y = fx_rom_byte(list_ptr_8);
-                            list_ptr_9 = (uint16_t)(list_ptr_8 + 1);
-                            normal_y = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_y << 8 | raw_normal_y >> 8) + 1);
-                            raw_normal_z = fx_rom_byte(list_ptr_9);
-                            rom_at_2 = (uint16_t)(list_ptr_9 + 1);
-                            at = rom_at_2;
-                            normal_z = (uint16_t)((uint16_t)~(uint16_t)(raw_normal_z << 8 | raw_normal_z >> 8) + 1);
-                        }
-                        face_scale = fx_work.face_scale;
-                        plane_point_index = (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, at);
-                        rom_at = (uint16_t)(rom_at_2 + face_skip_len_copy);
-                        at = rom_at;
-                        plane_point_addr = (uint16_t)(point_table + (uint16_t)((uint8_t)plane_point_index * (uint8_t)6));
-                        plane_point_x = fx_ldw(plane_point_addr);
-                        plane_point_y_addr = (uint16_t)(plane_point_addr + 2);
-                        fx_work.face_normal[0] = (uint16_t)((int8_t)plane_point_x * (int8_t)face_scale);
-                        plane_point_y = fx_ldw(plane_point_y_addr);
-                        fx_work.face_normal[1] = (uint16_t)((int8_t)plane_point_y * (int8_t)face_scale);
-                        plane_point_z = fx_ldw((uint16_t)(plane_point_y_addr + 2));
-                        fx_work.face_normal[2] = (uint16_t)((int8_t)plane_point_z * (int8_t)face_scale);
-                        slot_word_2 = fx_ldw(entry_slot_ptr);
-                        if ((uint16_t)(slot_word_2 >> 8) == 0) {
-                            fx_work.face_plane = (uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)normal_z * (int16_t)place_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)place_x) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_y * (int16_t)place_y) >> 16));
-                            face_normal = fx_work.face_normal[0];
-                            face_normal_y = fx_work.face_normal[1];
-                            face_normal_z = fx_work.face_normal[2];
-                            face_plane = fx_work.face_plane;
-                            plane_side_depth = (uint16_t)((uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)normal_z * (int16_t)face_normal_z) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_x * (int16_t)face_normal) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)normal_y * (int16_t)face_normal_y) >> 16)) - face_plane);
-                            depth = plane_side_depth;
-                            if (!(plane_side_depth & 0x8000)) {
-                                face_flags_3 = fx_work.face_flags;
-                                if ((0x0080 & face_flags_3) == 0) {
-                                    break;
-                                } else {
-                                    face_flags_4 = fx_work.face_flags;
-                                    face_scale = (face_flags_4 & 0x00FF);
-                                    slot_word_3 = fx_ldw(entry_slot_ptr);
-                                    fx_stw(entry_slot_ptr, (slot_word_3 | face_scale));
-                                    continue;
-                                }
-                            } else {
-                                face_flags_5 = fx_work.face_flags;
-                                slot_word_4 = fx_ldw(entry_slot_ptr);
-                                face_scale = 0xFF00;
-                                fx_stw(entry_slot_ptr, (((uint16_t)(face_flags_5 << 8 | face_flags_5 >> 8) | slot_word_4) & face_scale));
-                                continue;
-                            }
-                        } else {
-                            continue;
-                        }
-                    } else {
-                        skipped_face_ptr = (uint16_t)(list_ptr_2 + face_skip_len_copy);
-                        at = skipped_face_ptr;
-                        rom_at = (uint16_t)(skipped_face_ptr + 5);
-                        at = rom_at;
-                        continue;
-                    }
-                } else {
-                    skipped_face_ptr = (uint16_t)(list_ptr_2 + face_skip_len_copy);
-                    at = skipped_face_ptr;
-                    rom_at = (uint16_t)(skipped_face_ptr + 5);
-                    at = rom_at;
-                    continue;
-                }
-            }
-        }
-        if (escape == 1) {
-            escape = 0;
-            break;
-        }
-        continue;
-    }
-    slot_scan_ptr = FX_AT(push);
-    count_5 = 0x0013;
-    for (;;) {
-        slot_scan_ptr = (uint16_t)(slot_scan_ptr + 0x000A);
-        scanned_slot_word = fx_ldw(slot_scan_ptr);
-        if (scanned_slot_word == 0) {
-            count_5 = (uint16_t)(count_5 - 1);
-            if (count_5 != 0) {
-                continue;
-            } else {
-                slot_hit_result = 0;
-                break;
-            }
-        } else {
-            slot_scale_byte = (uint16_t)(scanned_slot_word >> 8);
-            face_scale = slot_scale_byte;
-            if (slot_scale_byte == 0) {
-                slot_hit_result = 1;
-                break;
-            } else {
-                count_5 = (uint16_t)(count_5 - 1);
-                if (count_5 != 0) {
-                    continue;
-                } else {
-                    slot_hit_result = 0;
-                    break;
-                }
-            }
-        }
-    }
-    pulled_record = fx_pull(stack);
-    pulled_aux_record = fx_pull(stack);
-    fx_unspill(stack);
-    return (FxCollideModelDepthCompareResult){slot_hit_result, place_x, place_y, face_scale, pulled_aux_record, pulled_record, rom_at, 3};
-}
-
-
-/*
- * @routine 04:A124 FxCollideModelUnused
- * WHAT IT DOES: Code no jump or branch reaches, after FxCollideModel's
- * return: a branch back to its slot scan (04:A0F8), which then ends as
- * FxCollideModel does (R0 = 1 when a slot holds a touch, else 0; R9, R8
- * and R15 pulled). The store after it is FxCollideModelUnusedStore
- * (04:A127). A unit start runs it so the C is judged against the
- * original.
- * HOW: BRA to 04:A0F8 (NOP in the delay slot).
- * Entry: R10 = stack with the return address, R8 and R9 pushed, as
- * FxCollideModel leaves it.
- * Exit: as FxCollideModel's.
- */
-FxCollideModelUnusedResult FxCollideModelUnused(uint16_t *stack)
-{
-    uint16_t count;
-    uint16_t scan_slot_addr;
-    uint16_t scan_slot_word;
-
-    scan_slot_addr = FX_AT(push);
-    count = 0x0013;
-    for (;;) {
-        scan_slot_addr = (uint16_t)(scan_slot_addr + 0x000A);
-        scan_slot_word = fx_ldw(scan_slot_addr);
-        if (scan_slot_word == 0) {
-            count = (uint16_t)(count - 1);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        } else {
-            if ((uint16_t)(scan_slot_word >> 8) == 0) {
-                break;
-            } else {
-                count = (uint16_t)(count - 1);
-                if (count != 0) {
-                    continue;
-                } else {
-                    break;
-                }
-            }
-        }
-    }
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    return (FxCollideModelUnusedResult){3};
-}
-
-
-/*
- * @routine 04:A127 FxCollideModelUnusedStore
- * WHAT IT DOES: Code no jump or branch reaches, after FxCollideModel's
- * return: stores record R9's y (+$20) minus the low seven bits of its x
- * plus z (+$1E + +$22) in the slot word at $23A4, then the slot scan
- * at 04:A0F8 as FxCollideModelUnused. A unit start runs it so the C is
- * judged against the original.
- * HOW: R11 = $23A4; ADD, AND #$7F, NOT, INC, ADD, STW (R11); BRA to
- * 04:A0F8.
- * Entry: R9 = the record; R10 = stack with the return address, R8 and
- * R9 pushed, as FxCollideModel leaves it.
- * Exit: as FxCollideModel's.
- */
-FxCollideModelUnusedStoreResult FxCollideModelUnusedStore(uint16_t record, uint16_t *stack)
-{
-    uint16_t y;
-    uint16_t count;
-    uint16_t half_x;
-    uint16_t slot_ptr;
-    uint16_t slot_flags;
-    uint16_t record_field_22;
-
-    half_x = fx_rec(record)->pos_x;
-    record_field_22 = fx_rec(record)->pos_z;
-    y = fx_rec(record)->pos_y;
-    fx_work.push[0] = (uint16_t)((uint16_t)((uint16_t)~((uint16_t)(half_x + record_field_22) & 0x007F) + y) + 1);
-    slot_ptr = FX_AT(push);
-    count = 0x0013;
-    for (;;) {
-        slot_ptr = (uint16_t)(slot_ptr + 0x000A);
-        slot_flags = fx_ldw(slot_ptr);
-        if (slot_flags == 0) {
-            count = (uint16_t)(count - 1);
-            if (count != 0) {
-                continue;
-            } else {
-                break;
-            }
-        } else {
-            if ((uint16_t)(slot_flags >> 8) == 0) {
-                break;
-            } else {
-                count = (uint16_t)(count - 1);
-                if (count != 0) {
-                    continue;
-                } else {
-                    break;
-                }
-            }
-        }
-    }
-    fx_unspill(stack);
-    fx_unspill(stack);
-    fx_unspill(stack);
-    return (FxCollideModelUnusedStoreResult){3};
+    return (FxCollideModelResult){(uint16_t)hit, d[0], d[1], last, caller_scratch, record, at};
 }
 
 
@@ -2085,9 +738,8 @@ FxCollideModelUnusedStoreResult FxCollideModelUnusedStore(uint16_t record, uint1
  * Exit: R0 = 0 at the list's end; R9 the last part; the rest as the
  * last part's update leaves them.
  */
-FxPartsUpdateResult FxPartsUpdate(uint16_t entry_product_lo, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t *stack, uint16_t rom_at)
+FxPartsUpdateResult FxPartsUpdate(uint16_t entry_product_lo, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     uint16_t parts;
     uint16_t fxpart_46;
     uint16_t wheel_out;
@@ -2095,7 +747,6 @@ FxPartsUpdateResult FxPartsUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
     uint16_t car_depth_flags;
     uint16_t current_part_ptr;
 
-    fx_spill(stack);
     fx_rec(car)->flags44 = 0;
     fx_rec(car)->part_flags = 0;
     fx_rec(car)->slide = 0;
@@ -2108,12 +759,9 @@ FxPartsUpdateResult FxPartsUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
         } else {
             fxpart_46 = fx_rec(wheel_out)->part_flags;
             if ((fxpart_46 & 0x0800) == 0) {
-                { FxWheelUpdateResult r_ = FxWheelUpdate(entry_product_lo, push_y, model_record, car, wheel_out, stack, rom_at); up_ = r_.up; entry_product_lo = r_.last_low; push_y = r_.y_row; model_record = r_.model_record_out; car = r_.car_out; wheel_out = r_.wheel_out; rom_at = r_.rom_at_out; };
-                if (up_) {                       /* it returned past us */
-                    return (FxPartsUpdateResult){entry_product_lo, push_y, model_record, car, wheel_out, rom_at, up_ == 1 ? 0 : up_ - 1};
-                }
+                { FxWheelUpdateResult r_ = FxWheelUpdate(entry_product_lo, push_y, model_record, car, wheel_out, rom_at); entry_product_lo = r_.last_low; push_y = r_.y_row; model_record = r_.model_record_out; car = r_.car_out; wheel_out = r_.wheel_out; rom_at = r_.rom_at_out; };
             } else {
-                { FxPartPullResult r_ = FxPartPull(push_y, model_record, car, wheel_out, stack, rom_at); entry_product_lo = r_.quotient; push_y = r_.push_y_out; model_record = r_.high_words_hi; rom_at = r_.rom_at_out; };
+                { FxPartPullResult r_ = FxPartPull(push_y, model_record, car, wheel_out, rom_at); entry_product_lo = r_.quotient; push_y = r_.push_y_out; model_record = r_.high_words_hi; rom_at = r_.rom_at_out; };
             }
             part_depth = fx_rec(wheel_out)->contact_flags;
             car_depth_flags = fx_rec(car)->part_contacts;
@@ -2122,8 +770,7 @@ FxPartsUpdateResult FxPartsUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
             continue;
         }
     }
-    fx_unspill(stack);
-    return (FxPartsUpdateResult){entry_product_lo, push_y, model_record, car, wheel_out, rom_at, 0};
+    return (FxPartsUpdateResult){entry_product_lo, push_y, model_record, car, wheel_out, rom_at};
 }
 
 
@@ -2144,7 +791,7 @@ FxPartsUpdateResult FxPartsUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
  * address.
  * Exit: as the push leaves them.
  */
-FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t part, uint16_t *stack, uint16_t rom_at)
+FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t part, uint16_t rom_at)
 {
     uint16_t y;
     uint16_t hit;
@@ -2237,7 +884,6 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
 
     fxcar_64 = fx_rec(car)->flags64;
     if ((fxcar_64 & 1) == 0) {
-        fx_spill(stack);
         fxpart_46 = fx_rec(part)->part_flags;
         if ((4 & fxpart_46) != 0) {
             anchor_part = fx_rec(car)->partner;
@@ -2330,8 +976,8 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             } else {
                 pull_y = (uint16_t)(pull_y - part_z_speed);
             }
-            { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)(pull_x + anchor_speed_x_x4), (uint16_t)(pull_y + anchor_speed_y_x4), (uint16_t)(pull_z + anchor_speed_z_x4), stack); push_x_out = r_.push_x_out; push_y_out_2 = r_.push_y_out; };
-            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out, push_y_out_2, r_t_41, part, stack); quotient_2 = r_.quotient; place_y_out = r_.place_y_out; high_words_hi_2 = r_.high_words_hi; };
+            { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)(pull_x + anchor_speed_x_x4), (uint16_t)(pull_y + anchor_speed_y_x4), (uint16_t)(pull_z + anchor_speed_z_x4)); push_x_out = r_.push_x_out; push_y_out_2 = r_.push_y_out; };
+            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out, push_y_out_2, r_t_41); quotient_2 = r_.quotient; place_y_out = r_.place_y_out; high_words_hi_2 = r_.high_words_hi; };
             fxpart_3c = fx_rec(part)->part3c;
             parts_2 = fx_rec(part)->parts;
             flags40 = fx_rec(part)->flags40;
@@ -2340,12 +986,10 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             param_push = fx_work.param_push;
             push_variant = fx_push_variant(param_push);
             push_variant_hi_ptr = (uint16_t)(0x9BC6 + param_push + 1); /* R14 */
-            { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c, parts_2, flags40, quotient_2, place_y_out, high_words_hi_2, stack, push_variant); push_x_out_2 = r_.push_x_out; push_y_out_3 = r_.push_y_out; model_record_out = r_.model_record_out; };
-            fx_unspill(stack);
+            { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c, parts_2, flags40, quotient_2, place_y_out, high_words_hi_2, push_variant); push_x_out_2 = r_.push_x_out; push_y_out_3 = r_.push_y_out; model_record_out = r_.model_record_out; };
             return (FxPartPullResult){push_x_out_2, push_y_out_3, model_record_out, push_variant_hi_ptr};
         } else {
             fx_rec(part)->part_flags = (4 | fxpart_46);
-            fx_unspill(stack);
             return (FxPartPullResult){1, push_y, model_record, rom_at};
         }
     } else {
@@ -2355,7 +999,6 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
         fx_rec(part)->vel_y = car_speed_y;
         car_speed_z = fx_work.hit[2];
         fx_rec(part)->vel_z = car_speed_z;
-        fx_spill(stack);
         fxpart_46_3 = fx_rec(part)->part_flags;
         if ((4 & fxpart_46_3) != 0) {
             anchor_part_car = fx_rec(car)->partner;
@@ -2387,8 +1030,8 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             offset_x_car_x2 = (uint16_t)(offset_x_car + offset_x_car);
             offset_y_car_x2 = (uint16_t)(offset_y_car + offset_y_car);
             offset_z_car_x2 = (uint16_t)(offset_z_car + offset_z_car);
-            { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)(offset_x_car_x2 + offset_x_car_x2), (uint16_t)(offset_y_car_x2 + offset_y_car_x2), (uint16_t)(offset_z_car_x2 + offset_z_car_x2), stack); push_x_out_3 = r_.push_x_out; push_y_out_4 = r_.push_y_out; };
-            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out_3, push_y_out_4, anchor_part_car, part, stack); quotient_3 = r_.quotient; place_y_out_2 = r_.place_y_out; high_words_hi_3 = r_.high_words_hi; };
+            { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)(offset_x_car_x2 + offset_x_car_x2), (uint16_t)(offset_y_car_x2 + offset_y_car_x2), (uint16_t)(offset_z_car_x2 + offset_z_car_x2)); push_x_out_3 = r_.push_x_out; push_y_out_4 = r_.push_y_out; };
+            { FxHitAddUnitResult r_ = FxHitAddUnit(0, 0, 0, push_x_out_3, push_y_out_4, anchor_part_car); quotient_3 = r_.quotient; place_y_out_2 = r_.place_y_out; high_words_hi_3 = r_.high_words_hi; };
             fxpart_3c_2 = fx_rec(part)->part3c;
             parts_4 = fx_rec(part)->parts;
             flags40_2 = fx_rec(part)->flags40;
@@ -2397,12 +1040,10 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
             param_push_2 = fx_work.param_push;
             push_variant_car = fx_push_variant(param_push_2);
             push_variant_hi_ptr_car = (uint16_t)(0x9BC6 + param_push_2 + 1); /* R14 */
-            { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_2, parts_4, flags40_2, quotient_3, place_y_out_2, high_words_hi_3, stack, push_variant_car); push_x_out_4 = r_.push_x_out; push_y_out_5 = r_.push_y_out; model_record_out_2 = r_.model_record_out; };
-            fx_unspill(stack);
+            { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_2, parts_4, flags40_2, quotient_3, place_y_out_2, high_words_hi_3, push_variant_car); push_x_out_4 = r_.push_x_out; push_y_out_5 = r_.push_y_out; model_record_out_2 = r_.model_record_out; };
             return (FxPartPullResult){push_x_out_4, push_y_out_5, model_record_out_2, push_variant_hi_ptr_car};
         } else {
             fx_rec(part)->part_flags = (4 | fxpart_46_3);
-            fx_unspill(stack);
             return (FxPartPullResult){1, push_y, model_record, rom_at};
         }
     }
@@ -2427,9 +1068,9 @@ FxPartPullResult FxPartPull(uint16_t push_y, uint16_t model_record, uint16_t car
  * address.
  * Exit: $2484 = the wheel's flags; the rest as the pushes leave them.
  */
-FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t wheel, uint16_t *stack, uint16_t rom_at)
+FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t wheel, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
+    int slot_clear;
     int wheel_takes_car_angles = 0;
     int surface_from_model = 0;
     uint16_t y;
@@ -2584,7 +1225,6 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
     uint16_t wheel_contact_flags_e;
     uint16_t wheel_contact_flags_surface;
 
-    fx_spill(stack);
     fxpart_46 = fx_rec(wheel)->part_flags;
     fx_work.wheel_flags = fxpart_46;
     fx_rec(wheel)->contact_flags = 0;
@@ -2617,44 +1257,10 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
         wheel_flags_3 = fx_work.wheel_flags;
         if ((wheel_flags_3 & 0x0080) == 0) {
             FxSumsClear();
-            fx_work.push[5] = 0;
-            fx_work.push[6] = 0x7D00;
-            fx_work.push[10] = 0;
-            fx_work.push[11] = 0x7D00;
-            fx_work.push[15] = 0;
-            fx_work.push[16] = 0x7D00;
-            fx_work.push[20] = 0;
-            fx_work.push[21] = 0x7D00;
-            fx_work.push[25] = 0;
-            fx_work.push[26] = 0x7D00;
-            fx_work.push[30] = 0;
-            fx_work.push[31] = 0x7D00;
-            fx_work.push[35] = 0;
-            fx_work.push[36] = 0x7D00;
-            fx_work.push[40] = 0;
-            fx_work.push[41] = 0x7D00;
-            fx_work.push[45] = 0;
-            fx_work.push[46] = 0x7D00;
-            fx_work.push[50] = 0;
-            fx_work.push[51] = 0x7D00;
-            fx_work.push[55] = 0;
-            fx_work.push[56] = 0x7D00;
-            fx_work.push[60] = 0;
-            fx_work.push[61] = 0x7D00;
-            fx_work.push[65] = 0;
-            fx_work.push[66] = 0x7D00;
-            fx_work.push[70] = 0;
-            fx_work.push[71] = 0x7D00;
-            fx_work.push[75] = 0;
-            fx_work.push[76] = 0x7D00;
-            fx_work.push[80] = 0;
-            fx_work.push[81] = 0x7D00;
-            fx_work.push[85] = 0;
-            fx_work.push[86] = 0x7D00;
-            fx_work.push[90] = 0;
-            fx_work.push[91] = 0x7D00;
-            fx_work.push[95] = 0;
-            fx_work.push[96] = 0x7D00;
+            for (slot_clear = 1; slot_clear < FX_PUSH_SLOTS; slot_clear++) {
+                fx_work.push[slot_clear].flags = 0;
+                fx_work.push[slot_clear].depth = 0x7D00;
+            }
             fx_work.contact_sum[0] = 0;
             fx_work.contact_sum[1] = 0;
             fx_work.contact_sum[2] = 0;
@@ -2666,14 +1272,11 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
             if (list != 0) {
                 collide_model = fx_contact(list)->other;
                 fx_work.collide_model = collide_model;
-                { FxCollideModelResult r_ = FxCollideModel(entry_product_lo, push_y, collide_model, car, wheel, stack, rom_at); up_ = r_.up; list_face = r_.list_face; entry_product_lo = r_.quotient; push_y = r_.place_y_out; model_record = r_.model_record_out; car = r_.caller_scratch_back; wheel = r_.record_back; rom_at = r_.rom_at_out; };
-                if (up_) {                       /* it returned past us */
-                    return (FxWheelUpdateResult){entry_product_lo, push_y, model_record, car, wheel, rom_at, up_ == 1 ? 0 : up_ - 1};
-                }
+                { FxCollideModelResult r_ = FxCollideModel(entry_product_lo, push_y, collide_model, car, wheel, rom_at); list_face = r_.list_face; entry_product_lo = r_.quotient; push_y = r_.place_y_out; model_record = r_.model_record_out; car = r_.caller_scratch_back; wheel = r_.record_back; rom_at = r_.rom_at_out; };
                 if (list_face == 0) {
                     surface_from_model = 1;
                 } else {
-                    { FxContactsResolveResult r_ = FxContactsResolve(entry_product_lo, push_y, model_record, car, wheel, stack, rom_at); push_flags_out = r_.push_flags_out; entry_product_lo = r_.entry_product_lo; push_y = r_.push_y_out; model_record = r_.model_record_out; rom_at = r_.rom_at_out; };
+                    { FxContactsResolveResult r_ = FxContactsResolve(entry_product_lo, push_y, model_record, car, wheel, rom_at); push_flags_out = r_.push_flags_out; entry_product_lo = r_.entry_product_lo; push_y = r_.push_y_out; model_record = r_.model_record_out; rom_at = r_.rom_at_out; };
                     if (push_flags_out == 0) {
                         surface_from_model = 1;
                     } else {
@@ -2839,7 +1442,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                 push_flag = FxPushSet(amount);
                 if (push_flag == 0) {
                 } else {
-                    { FxContactResolveResult r_ = FxContactResolve(FX_AT(push), entry_product_lo, push_y, model_record, wheel, stack, rom_at); entry_product_lo = r_.push_x_out; push_y = r_.push_y_out; model_record = r_.model_record_out; rom_at = r_.rom_at_out; };
+                    { FxContactResolveResult r_ = FxContactResolve(fx_work.push, entry_product_lo, push_y, model_record, wheel, rom_at); entry_product_lo = r_.push_x_out; push_y = r_.push_y_out; model_record = r_.model_record_out; rom_at = r_.rom_at_out; };
                 }
             }
             contact_force_up = fx_work.contact_force_up;
@@ -2879,7 +1482,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                         object_matrix_6 = fx_work.object_matrix[6];
                         object_matrix_7 = fx_work.object_matrix[7];
                         object_matrix_8 = fx_work.object_matrix[8];
-                        FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_6 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_7 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_8 * (int16_t)wheel_load_doubled) >> 16), stack);
+                        FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_6 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_7 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_8 * (int16_t)wheel_load_doubled) >> 16));
                     } else {
                         part_load_copy = fxpart_3c;
                         fxpart_3c = part_load_copy;
@@ -2902,7 +1505,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                             object_matrix_6 = fx_work.object_matrix[6];
                             object_matrix_7 = fx_work.object_matrix[7];
                             object_matrix_8 = fx_work.object_matrix[8];
-                            FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_6 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_7 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_8 * (int16_t)wheel_load_doubled) >> 16), stack);
+                            FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_6 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_7 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_8 * (int16_t)wheel_load_doubled) >> 16));
                         }
                     }
                 }
@@ -3053,7 +1656,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                         fx_work.wheel_flags = (0x0020 | wheel_flags_9);
                     }
                 }
-                FxSumsPushLocal(grip_demand_x4, 0, 0, stack);
+                FxSumsPushLocal(grip_demand_x4, 0, 0);
                 car_drag_factor = fx_rec(car)->drag;
                 if (car_drag_factor == 0) {
                 } else {
@@ -3071,7 +1674,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                             drag_push_clamped = 0x00C8;
                         }
                     }
-                    FxSumsPushLocal(0, 0, drag_push_clamped, stack);
+                    FxSumsPushLocal(0, 0, drag_push_clamped);
                 }
                 { FxSumsRotateLocalResult r_ = FxSumsRotateLocal(); old_world = r_.old_world; push_y = r_.y_row; };
                 world_sum = fx_work.world_sum[0];
@@ -3082,7 +1685,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                     vector_y = fx_rec(wheel)->part_world_y;
                     steer_bias_3 = fx_rec(wheel)->part_world_z;
                     param_hit = fx_work.param_hit;
-                    last_low_2 = FxHitAddScaled(fxpart_world, vector_y, steer_bias_3, old_world, param_hit, stack);
+                    last_low_2 = FxHitAddScaled(fxpart_world, vector_y, steer_bias_3, old_world, param_hit);
                     wheel_flags_10 = fx_work.wheel_flags;
                     if ((0x0200 & wheel_flags_10) == 0) {
                     }
@@ -3096,7 +1699,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
                     param_push = fx_work.param_push;
                     push_routine_addr = fx_push_variant(param_push);
                     rom_at = (uint16_t)(0x9BC6 + param_push + 1); /* R14 */
-                    { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_3, (uint16_t)(parts + push_point_y_offset), (uint16_t)(flags40_3 + push_point_z_offset), last_low_2, push_y, model_record, stack, push_routine_addr); push_y = r_.push_y_out; model_record = r_.model_record_out; };
+                    { FxPushAtVariantResult r_ = FxPushAtVariant(fxpart_3c_3, (uint16_t)(parts + push_point_y_offset), (uint16_t)(flags40_3 + push_point_z_offset), last_low_2, push_y, model_record, push_routine_addr); push_y = r_.push_y_out; model_record = r_.model_record_out; };
                 }
                 param_bounce = fx_work.param_bounce;
                 neg_bounce_limit = (uint16_t)((uint16_t)~param_bounce + 1);
@@ -3164,509 +1767,7 @@ FxWheelUpdateResult FxWheelUpdate(uint16_t entry_product_lo, uint16_t push_y, ui
     }
     wheel_flags_11 = fx_work.wheel_flags;
     fx_rec(wheel)->part_flags = wheel_flags_11;
-    fx_unspill(stack);
-    return (FxWheelUpdateResult){entry_product_lo, push_y, model_record, car, wheel, rom_at, 0};
-}
-
-
-/*
- * @routine 04:AA02 FxWheelUpdateNoSlot
- * WHAT IT DOES: FxWheelUpdate's way on when the contact flags from
- * FxContactsResolve (R1) are set but their slot bits (bits 0-4) are
- * clear: straight to the surface kind from the car's +$8A (04:AA98)
- * and the rest of the update. No play or unit start found so far makes
- * those flags (every slot word that is applied carries its slot
- * number), so a unit start runs it so the C is judged against the
- * original.
- * HOW: IWT R15 to 04:AA98 (NOP in the delay slot); then as
- * FxWheelUpdate from there.
- * Entry: R1 = the contact flags; R8 = the car, R9 = the wheel; R10 =
- * stack, the return address the word below it.
- * Exit: as FxWheelUpdate's.
- */
-FxWheelUpdateNoSlotResult FxWheelUpdateNoSlot(uint16_t entry_product_lo, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t wheel, uint16_t *stack, uint16_t rom_at)
-{
-    uint16_t y;
-    uint16_t parts;
-    uint16_t pitch;
-    uint16_t sides;
-    uint16_t y_row;
-    uint16_t amount;
-    uint16_t half_x;
-    uint16_t flags40;
-    uint16_t pitch_2;
-    uint16_t pitch_3;
-    uint16_t last_low;
-    uint16_t vector_y;
-    uint16_t flags40_2;
-    uint16_t fxpart_3c;
-    uint16_t fxpart_46;
-    uint16_t fxpart_50;
-    uint16_t old_world;
-    uint16_t param_hit;
-    uint16_t push_flag;
-    uint16_t wheel_yaw;
-    uint16_t world_sum;
-    uint16_t grip_limit;
-    uint16_t param_push;
-    uint16_t steer_bias;
-    uint16_t wheel_side;
-    uint16_t ahead_speed;
-    uint16_t car_speed_z;
-    uint16_t contact_sum;
-    uint16_t fxpart_3c_2;
-    uint16_t fxpart_3c_3;
-    uint16_t fxpart_46_2;
-    uint16_t fxpart_50_2;
-    uint16_t grip_demand;
-    uint16_t grip_excess;
-    uint16_t neg_speed_x;
-    uint16_t neg_speed_y;
-    uint16_t neg_speed_z;
-    uint32_t side_prod_x;
-    uint32_t side_prod_y;
-    uint32_t side_prod_z;
-    uint16_t wheel_ahead;
-    uint16_t wheel_flags;
-    uint16_t world_sum_y;
-    uint16_t world_sum_z;
-    uint32_t ahead_prod_x;
-    uint32_t ahead_prod_y;
-    uint32_t ahead_prod_z;
-    uint16_t car_offset_y;
-    uint16_t car_offset_z;
-    uint16_t car_yaw_rate;
-    uint16_t fxpart_world;
-    uint16_t param_bounce;
-    uint16_t steer_bias_2;
-    uint16_t steer_bias_3;
-    uint16_t contact_depth;
-    uint16_t contact_force;
-    uint16_t contact_sum_y;
-    uint16_t contact_sum_z;
-    uint16_t drag_push_raw;
-    uint16_t view_matrix_2;
-    uint16_t view_matrix_8;
-    uint16_t wheel_ahead_2;
-    uint16_t wheel_flags_2;
-    uint16_t wheel_flags_3;
-    uint16_t wheel_flags_4;
-    uint16_t wheel_flags_5;
-    uint16_t wheel_flags_6;
-    uint16_t wheel_flags_7;
-    uint16_t wheel_speed_x;
-    uint16_t wheel_speed_y;
-    uint16_t wheel_speed_z;
-    uint16_t car_counter_44;
-    uint16_t grip_demand_x2;
-    uint16_t grip_demand_x4;
-    uint16_t part_load_copy;
-    uint16_t wheel_field_22;
-    uint16_t wheel_load_cap;
-    uint16_t car_drag_factor;
-    uint16_t contact_force_2;
-    uint16_t contact_force_3;
-    uint16_t contact_speed_x;
-    uint16_t contact_speed_y;
-    uint16_t contact_speed_z;
-    uint16_t grip_demand_abs;
-    uint16_t grip_excess_abs;
-    uint16_t object_matrix_0;
-    uint16_t object_matrix_1;
-    uint16_t object_matrix_2;
-    uint16_t object_matrix_6;
-    uint16_t object_matrix_7;
-    uint16_t object_matrix_8;
-    uint16_t param_grip_free;
-    uint16_t param_grip_side;
-    uint16_t view_matrix_2_2;
-    uint16_t view_matrix_8_2;
-    uint16_t ahead_factor_raw;
-    uint16_t contact_force_up;
-    uint16_t cross_factor_raw;
-    uint16_t grip_demand_copy;
-    uint16_t grip_demand_sign;
-    uint16_t neg_bounce_limit;
-    uint16_t param_grip_ahead;
-    uint16_t param_grip_slide;
-    uint16_t pitch_diff_index;
-    uint16_t car_ground_kind_b;
-    uint16_t car_slide_total_a;
-    uint16_t car_slide_total_b;
-    uint16_t curve_ahead_entry;
-    uint16_t curve_cross_entry;
-    uint16_t drag_push_clamped;
-    uint16_t object_matrix_6_2;
-    uint16_t object_matrix_7_2;
-    uint16_t object_matrix_8_2;
-    uint16_t param_slide_limit;
-    uint16_t push_routine_addr;
-    uint16_t world_sum_y_check;
-    uint16_t contact_force_side;
-    uint16_t wheel_load_doubled;
-    uint16_t contact_sum_x_eighth;
-    uint16_t contact_sum_y_eighth;
-    uint16_t contact_sum_z_eighth;
-    uint16_t ground_contact_flags;
-    uint16_t wheel_contact_flags_b;
-    uint16_t wheel_contact_flags_c;
-    uint16_t wheel_contact_flags_d;
-    uint16_t wheel_contact_flags_e;
-
-    car_ground_kind_b = fx_rec(car)->flags8a;
-    ground_contact_flags = 0x0040;
-    if ((4 & car_ground_kind_b) != 0) {
-    } else {
-        ground_contact_flags = 0x00C0;
-        if ((0x0020 & car_ground_kind_b) != 0) {
-        } else {
-            ground_contact_flags = 0x1040;
-            if ((0x0040 & car_ground_kind_b) != 0) {
-            } else {
-                ground_contact_flags = 0x0840;
-                if ((2 & car_ground_kind_b) != 0) {
-                } else {
-                    ground_contact_flags = 0x0060;
-                }
-            }
-        }
-    }
-    wheel_contact_flags_b = fx_rec(wheel)->contact_flags;
-    fx_rec(wheel)->contact_flags = (wheel_contact_flags_b | ground_contact_flags);
-    y = fx_rec(wheel)->pos_y;
-    amount = y;
-    if (y & 0x8000) {
-    } else {
-        wheel_contact_flags_c = fx_rec(wheel)->contact_flags;
-        if ((wheel_contact_flags_c & 0x0020) == 0) {
-        } else {
-            half_x = fx_rec(wheel)->pos_x;
-            wheel_field_22 = fx_rec(wheel)->pos_z;
-            amount = (uint16_t)((uint16_t)(amount + (fx_div2(fx_div2(fx_div2((uint16_t)(half_x + wheel_field_22)))) & 0x000F)) + 0x000A);
-        }
-        push_flag = FxPushSet(amount);
-        if (push_flag == 0) {
-        } else {
-            { FxContactResolveResult r_ = FxContactResolve(FX_AT(push), entry_product_lo, push_y, model_record, wheel, stack, rom_at); model_record = r_.model_record_out; };
-        }
-    }
-    contact_force_up = fx_work.contact_force_up;
-    fx_work.contact_force = contact_force_up;
-    wheel_contact_flags_d = fx_rec(wheel)->contact_flags;
-    if ((0x0020 & wheel_contact_flags_d) == 0) {
-    } else {
-        contact_force_side = fx_work.contact_force_side;
-        fx_work.contact_force = contact_force_side;
-        fxpart_46 = fx_rec(car)->part_flags;
-        fx_rec(car)->part_flags = (uint16_t)(fxpart_46 + 1);
-        world_sum_y_check = fx_work.world_sum[1];
-        if (world_sum_y_check != 0) {
-        } else {
-            wheel_contact_flags_e = fx_rec(wheel)->contact_flags;
-            fx_rec(wheel)->contact_flags = (uint16_t)(wheel_contact_flags_e & ~0x0020);
-        }
-    }
-    wheel_flags = fx_work.wheel_flags;
-    contact_depth = fx_work.contact_depth;
-    if (contact_depth != 0x7D00) {
-        flags40 = fx_rec(car)->flags40;
-        fx_rec(car)->flags40 = (uint16_t)(flags40 & ~0x0100);
-        fx_work.wheel_flags = (0x0010 | wheel_flags);
-        wheel_flags_2 = fx_work.wheel_flags;
-        if ((8 & wheel_flags_2) == 0) {
-        } else {
-            fx_work.wheel_load = 0;
-            fxpart_50 = fx_rec(wheel)->part50;
-            contact_force = fx_work.contact_force;
-            wheel_load_cap = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50 + fxpart_50) * (int16_t)contact_force) >> 16);
-            fxpart_3c = fx_rec(car)->part3c;
-            car_speed_z = fx_rec(car)->part_offset_z;
-            if (!((uint16_t)(car_speed_z - 2) & 0x8000)) {
-                wheel_load_doubled = (uint16_t)(fxpart_3c + fxpart_3c);
-                fx_work.wheel_load = wheel_load_doubled;
-                object_matrix_6 = fx_work.object_matrix[6];
-                object_matrix_7 = fx_work.object_matrix[7];
-                object_matrix_8 = fx_work.object_matrix[8];
-                FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_6 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_7 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_8 * (int16_t)wheel_load_doubled) >> 16), stack);
-            } else {
-                part_load_copy = fxpart_3c;
-                fxpart_3c = part_load_copy;
-                if (part_load_copy == 0) {
-                } else {
-                    if (part_load_copy & 0x8000) {
-                    } else {
-                        if (!((uint16_t)(wheel_load_cap - fxpart_3c) & 0x8000)) {
-                        } else {
-                            fxpart_3c = wheel_load_cap;
-                            fx_work.wheel_flags = (0x0020 | wheel_flags_2);
-                            car_slide_total_a = fx_rec(car)->slide;
-                            fx_rec(car)->slide = (uint16_t)(car_slide_total_a + 0x1F40);
-                            contact_force_2 = fx_work.contact_force;
-                            fx_work.contact_force = fx_div2(contact_force_2);
-                        }
-                    }
-                    wheel_load_doubled = (uint16_t)(fxpart_3c + fxpart_3c);
-                    fx_work.wheel_load = wheel_load_doubled;
-                    object_matrix_6 = fx_work.object_matrix[6];
-                    object_matrix_7 = fx_work.object_matrix[7];
-                    object_matrix_8 = fx_work.object_matrix[8];
-                    FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_6 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_7 * (int16_t)wheel_load_doubled) >> 16), (uint16_t)((uint32_t)((int32_t)(int16_t)object_matrix_8 * (int16_t)wheel_load_doubled) >> 16), stack);
-                }
-            }
-        }
-        fx_romb(0);
-        pitch = fx_rec(wheel)->heading;
-        pitch_2 = fx_rec(car)->heading;
-        pitch_diff_index = (uint16_t)((uint16_t)(pitch - pitch_2) >> 8);
-        curve_cross_entry = trig_sine((uint8_t)pitch_diff_index);
-        cross_factor_raw = fx_div2(fx_div2((uint16_t)(curve_cross_entry << 8 | curve_cross_entry >> 8)));
-        view_matrix_2 = cross_factor_raw;
-        if (cross_factor_raw & 0x8000) {
-            if (!((uint16_t)(view_matrix_2 + 0x0FA0) & 0x8000)) {
-            } else {
-                view_matrix_2 = 0xF060;
-            }
-        } else {
-            if ((uint16_t)(view_matrix_2 - 0x0FA0) & 0x8000) {
-            } else {
-                view_matrix_2 = 0x0FA0;
-            }
-        }
-        fx_work.view_matrix[2] = view_matrix_2;
-        curve_ahead_entry = trig_cosine((uint8_t)pitch_diff_index);
-        ahead_factor_raw = (uint16_t)(curve_ahead_entry << 8 | curve_ahead_entry >> 8);
-        view_matrix_8 = ahead_factor_raw;
-        if (!(ahead_factor_raw & 0x8000)) {
-        } else {
-            view_matrix_8 = (uint16_t)((uint16_t)~view_matrix_8 + 1);
-        }
-        fx_work.view_matrix[8] = view_matrix_8;
-        wheel_speed_x = fx_rec(wheel)->vel_x;
-        neg_speed_x = (uint16_t)((uint16_t)~wheel_speed_x + 1);
-        wheel_speed_y = fx_rec(wheel)->vel_y;
-        neg_speed_y = (uint16_t)((uint16_t)~wheel_speed_y + 1);
-        wheel_speed_z = fx_rec(wheel)->vel_z;
-        neg_speed_z = (uint16_t)((uint16_t)~wheel_speed_z + 1);
-        object_matrix_0 = fx_work.object_matrix[0];
-        side_prod_x = (uint32_t)((int32_t)(int16_t)neg_speed_x * (int16_t)object_matrix_0);
-        object_matrix_1 = fx_work.object_matrix[1];
-        side_prod_y = (uint32_t)((int32_t)(int16_t)neg_speed_y * (int16_t)object_matrix_1);
-        object_matrix_2 = fx_work.object_matrix[2];
-        side_prod_z = (uint32_t)((int32_t)(int16_t)neg_speed_z * (int16_t)object_matrix_2);
-        fx_work.wheel_side = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(side_prod_z >> 16) << 1 | (int)(side_prod_z >> 15 & 1)) + (uint16_t)((uint16_t)(side_prod_x >> 16) << 1 | (int)(side_prod_x >> 15 & 1))) + (uint16_t)((uint16_t)(side_prod_y >> 16) << 1 | (int)(side_prod_y >> 15 & 1)));
-        object_matrix_6_2 = fx_work.object_matrix[6];
-        ahead_prod_x = (uint32_t)((int32_t)(int16_t)neg_speed_x * (int16_t)object_matrix_6_2);
-        object_matrix_7_2 = fx_work.object_matrix[7];
-        ahead_prod_y = (uint32_t)((int32_t)(int16_t)neg_speed_y * (int16_t)object_matrix_7_2);
-        object_matrix_8_2 = fx_work.object_matrix[8];
-        ahead_prod_z = (uint32_t)((int32_t)(int16_t)neg_speed_z * (int16_t)object_matrix_8_2);
-        ahead_speed = (uint16_t)((uint16_t)((uint16_t)((uint16_t)(ahead_prod_z >> 16) << 1 | (int)(ahead_prod_z >> 15 & 1)) + (uint16_t)((uint16_t)(ahead_prod_x >> 16) << 1 | (int)(ahead_prod_x >> 15 & 1))) + (uint16_t)((uint16_t)(ahead_prod_y >> 16) << 1 | (int)(ahead_prod_y >> 15 & 1)));
-        fx_work.wheel_ahead = ahead_speed;
-        wheel_yaw = fx_rec(wheel)->pitch;
-        fx_rec(wheel)->pitch = (uint16_t)(wheel_yaw + ahead_speed);
-        wheel_side = fx_work.wheel_side;
-        wheel_ahead = fx_work.wheel_ahead;
-        view_matrix_8_2 = fx_work.view_matrix[8];
-        view_matrix_2_2 = fx_work.view_matrix[2];
-        grip_demand = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(wheel_ahead + wheel_ahead) * (int16_t)view_matrix_2_2) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)wheel_side * (int16_t)view_matrix_8_2) >> 16));
-        grip_demand_x2 = (uint16_t)(grip_demand + grip_demand);
-        grip_demand_x4 = (uint16_t)(grip_demand_x2 + grip_demand_x2);
-        fxpart_50_2 = fx_rec(wheel)->part50;
-        fxpart_3c_2 = fx_rec(car)->part3c;
-        if (fxpart_3c_2 != 0) {
-        } else {
-            param_grip_free = fx_work.param_grip_free;
-            fxpart_50_2 = (uint16_t)(fxpart_50_2 + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50_2 + fxpart_50_2) * (int16_t)param_grip_free) >> 16));
-        }
-        steer_bias = fx_rec(car)->steer_bias;
-        if (steer_bias == 0) {
-            wheel_flags_3 = fx_work.wheel_flags;
-            if ((2 & wheel_flags_3) == 0) {
-            } else {
-                param_grip_slide = fx_work.param_grip_slide;
-                fxpart_50_2 = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50_2 + fxpart_50_2) * (int16_t)param_grip_slide) >> 16);
-            }
-        } else {
-            car_yaw_rate = fx_rec(car)->heading_rate;
-            if (!(car_yaw_rate & 0x8000)) {
-                if (!(steer_bias & 0x8000)) {
-                } else {
-                    wheel_flags_3 = fx_work.wheel_flags;
-                    if ((2 & wheel_flags_3) == 0) {
-                    } else {
-                        param_grip_slide = fx_work.param_grip_slide;
-                        fxpart_50_2 = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50_2 + fxpart_50_2) * (int16_t)param_grip_slide) >> 16);
-                    }
-                }
-            } else {
-                if (!(steer_bias & 0x8000)) {
-                    wheel_flags_3 = fx_work.wheel_flags;
-                    if ((2 & wheel_flags_3) == 0) {
-                    } else {
-                        param_grip_slide = fx_work.param_grip_slide;
-                        fxpart_50_2 = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50_2 + fxpart_50_2) * (int16_t)param_grip_slide) >> 16);
-                    }
-                }
-            }
-        }
-        wheel_flags_4 = fx_work.wheel_flags;
-        sides = fx_rec(car)->sides;
-        if ((0x000C & sides) == 0) {
-        } else {
-            if ((2 & wheel_flags_4) == 0) {
-                if ((1 & wheel_flags_4) == 0) {
-                } else {
-                    param_grip_ahead = fx_work.param_grip_ahead;
-                    fxpart_50_2 = (uint16_t)(fxpart_50_2 + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50_2 + fxpart_50_2) * (int16_t)param_grip_ahead) >> 16));
-                }
-            } else {
-                param_grip_side = fx_work.param_grip_side;
-                fxpart_50_2 = (uint16_t)(fxpart_50_2 + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50_2 + fxpart_50_2) * (int16_t)param_grip_side) >> 16));
-            }
-        }
-        if ((2 & wheel_flags_4) == 0) {
-        } else {
-            fx_work.contact_force = 0x4650;
-        }
-        contact_force_3 = fx_work.contact_force;
-        grip_limit = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(fxpart_50_2 + fxpart_50_2) * (int16_t)contact_force_3) >> 16);
-        grip_demand_copy = grip_demand_x4;
-        grip_demand_abs = grip_demand_copy;
-        if (!(grip_demand_copy & 0x8000)) {
-        } else {
-            grip_demand_abs = (uint16_t)((uint16_t)~grip_demand_abs + 1);
-        }
-        if ((uint16_t)(grip_demand_abs - grip_limit) & 0x8000) {
-        } else {
-            grip_demand_sign = grip_demand_x4;
-            if (!(grip_demand_sign & 0x8000)) {
-            } else {
-                grip_limit = (uint16_t)((uint16_t)~grip_limit + 1);
-            }
-            grip_demand_x4 = grip_limit;
-            grip_excess = (uint16_t)(grip_demand_sign - grip_limit);
-            grip_excess_abs = grip_excess;
-            if (!(grip_excess & 0x8000)) {
-            } else {
-                grip_excess_abs = (uint16_t)((uint16_t)~grip_excess_abs + 1);
-            }
-            param_slide_limit = fx_work.param_slide_limit;
-            if (!((uint16_t)(param_slide_limit - grip_excess_abs) & 0x8000)) {
-            } else {
-                car_slide_total_b = fx_rec(car)->slide;
-                fx_rec(car)->slide = (uint16_t)(car_slide_total_b + grip_excess_abs);
-                wheel_flags_5 = fx_work.wheel_flags;
-                fx_work.wheel_flags = (0x0020 | wheel_flags_5);
-            }
-        }
-        FxSumsPushLocal(grip_demand_x4, 0, 0, stack);
-        car_drag_factor = fx_rec(car)->drag;
-        if (car_drag_factor == 0) {
-        } else {
-            wheel_ahead_2 = fx_work.wheel_ahead;
-            drag_push_raw = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(wheel_ahead_2 + wheel_ahead_2) * (int16_t)car_drag_factor) >> 16);
-            drag_push_clamped = drag_push_raw;
-            if (drag_push_raw & 0x8000) {
-                if (!((uint16_t)(drag_push_clamped + 0x00C8) & 0x8000)) {
-                } else {
-                    drag_push_clamped = 0xFF38;
-                }
-            } else {
-                if ((uint16_t)(drag_push_clamped - 0x00C8) & 0x8000) {
-                } else {
-                    drag_push_clamped = 0x00C8;
-                }
-            }
-            FxSumsPushLocal(0, 0, drag_push_clamped, stack);
-        }
-        { FxSumsRotateLocalResult r_ = FxSumsRotateLocal(); old_world = r_.old_world; y_row = r_.y_row; };
-        world_sum = fx_work.world_sum[0];
-        world_sum_y = fx_work.world_sum[1];
-        world_sum_z = fx_work.world_sum[2];
-        if (((world_sum | world_sum_y) | world_sum_z) != 0) {
-            fxpart_world = fx_rec(wheel)->part_world_x;
-            vector_y = fx_rec(wheel)->part_world_y;
-            steer_bias_2 = fx_rec(wheel)->part_world_z;
-            param_hit = fx_work.param_hit;
-            last_low = FxHitAddScaled(fxpart_world, vector_y, steer_bias_2, old_world, param_hit, stack);
-            wheel_flags_6 = fx_work.wheel_flags;
-            if ((0x0200 & wheel_flags_6) == 0) {
-            }
-            fxpart_3c_3 = fx_rec(wheel)->part3c;
-            parts = fx_rec(wheel)->parts;
-            flags40_2 = fx_rec(wheel)->flags40;
-            car_offset_y = fx_rec(car)->push_offset_y;
-            car_offset_z = fx_rec(car)->push_offset_z;
-            fx_romb(4);
-            param_push = fx_work.param_push;
-            push_routine_addr = fx_push_variant(param_push);
-            FxPushAtVariant(fxpart_3c_3, (uint16_t)(parts + car_offset_y), (uint16_t)(flags40_2 + car_offset_z), last_low, y_row, model_record, stack, push_routine_addr);
-        }
-        param_bounce = fx_work.param_bounce;
-        neg_bounce_limit = (uint16_t)((uint16_t)~param_bounce + 1);
-        contact_sum = fx_work.contact_sum[0];
-        contact_sum_x_eighth = fx_div2(fx_div2(fx_div2(contact_sum)));
-        contact_speed_x = contact_sum_x_eighth;
-        if (contact_sum_x_eighth & 0x8000) {
-            if (!((uint16_t)(contact_speed_x - neg_bounce_limit) & 0x8000)) {
-            } else {
-                contact_speed_x = neg_bounce_limit;
-            }
-        } else {
-            if ((uint16_t)(contact_speed_x - param_bounce) & 0x8000) {
-            } else {
-                contact_speed_x = param_bounce;
-            }
-        }
-        fx_rec(wheel)->part_offset_x = contact_speed_x;
-        contact_sum_z = fx_work.contact_sum[2];
-        contact_sum_z_eighth = fx_div2(fx_div2(fx_div2(contact_sum_z)));
-        contact_speed_z = contact_sum_z_eighth;
-        if (contact_sum_z_eighth & 0x8000) {
-            if (!((uint16_t)(contact_speed_z - neg_bounce_limit) & 0x8000)) {
-            } else {
-                contact_speed_z = neg_bounce_limit;
-            }
-        } else {
-            if ((uint16_t)(contact_speed_z - param_bounce) & 0x8000) {
-            } else {
-                contact_speed_z = param_bounce;
-            }
-        }
-        fx_rec(wheel)->part_offset_z = contact_speed_z;
-        contact_sum_y = fx_work.contact_sum[1];
-        contact_sum_y_eighth = fx_div2(fx_div2(fx_div2(contact_sum_y)));
-        contact_speed_y = contact_sum_y_eighth;
-        if (contact_sum_y_eighth & 0x8000) {
-            if (!((uint16_t)(contact_speed_y - neg_bounce_limit) & 0x8000)) {
-            } else {
-                contact_speed_y = neg_bounce_limit;
-            }
-        } else {
-            if ((uint16_t)(contact_speed_y - param_bounce) & 0x8000) {
-            } else {
-                contact_speed_y = param_bounce;
-            }
-        }
-        fx_rec(wheel)->part_offset_y = contact_speed_y;
-    } else {
-        fx_rec(wheel)->part_offset_x = 0;
-        fx_rec(wheel)->part_offset_y = 0;
-        fx_rec(wheel)->part_offset_z = 0;
-        car_counter_44 = fx_rec(car)->flags44;
-        fx_rec(car)->flags44 = (uint16_t)(car_counter_44 + 1);
-    }
-    fxpart_46_2 = fx_rec(wheel)->part_flags;
-    if ((2 & fxpart_46_2) == 0) {
-    } else {
-        pitch_3 = fx_rec(wheel)->heading;
-        steer_bias_3 = fx_rec(car)->steer_bias;
-        fx_rec(wheel)->heading = (uint16_t)(pitch_3 + steer_bias_3);
-    }
-    wheel_flags_7 = fx_work.wheel_flags;
-    fx_rec(wheel)->part_flags = wheel_flags_7;
-    fx_unspill(stack);
-    return (FxWheelUpdateNoSlotResult){1};
+    return (FxWheelUpdateResult){entry_product_lo, push_y, model_record, car, wheel, rom_at};
 }
 
 
@@ -3680,7 +1781,7 @@ FxWheelUpdateNoSlotResult FxWheelUpdateNoSlot(uint16_t entry_product_lo, uint16_
  * Entry: R8 = the car; R10 = stack; R11 = return address.
  * Exit: R0 = $2480; the wheel's +$2C = $239C.
  */
-FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t contact_record, uint16_t *stack, uint16_t rom_at)
+FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t car, uint16_t contact_record, uint16_t rom_at)
 {
     uint16_t hit_depth;
     uint16_t slot_word;
@@ -3688,25 +1789,24 @@ FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint
     uint16_t hit_depth_2;
     uint16_t slot_counter;
     uint16_t contact_force_up;
-    uint16_t contact_slot_addr;
+    FxPush *contact_slot_addr;
 
-    fx_spill(stack);
     fx_romb(0);
     fx_table_bank = 0x00;
     fx_work.push_flags = 0;
     hit_depth = fx_rec(car)->contact_flags;
     fx_work.hit_depth = hit_depth;
-    contact_slot_addr = FX_AT(push[5]);
+    contact_slot_addr = &fx_work.push[1];
     slot_counter = 0;
     for (;;) {
         slot_counter = (uint16_t)(slot_counter + 1);
         if ((uint16_t)((uint16_t)(0 - slot_counter) + 0x0014) != 0) {
-            slot_word = fx_ldw(contact_slot_addr);
+            slot_word = contact_slot_addr->flags;
             if (slot_word == 0) {
-                contact_slot_addr = (uint16_t)(contact_slot_addr + 0x000A);
+                contact_slot_addr++;
                 continue;
             } else {
-                { FxContactResolveResult r_ = FxContactResolve(contact_slot_addr, push_x, push_y, model_record, contact_record, stack, rom_at); contact_slot_addr = r_.next_slot_ptr; push_x = r_.push_x_out; push_y = r_.push_y_out; model_record = r_.model_record_out; rom_at = r_.rom_at_out; };
+                { FxContactResolveResult r_ = FxContactResolve(contact_slot_addr, push_x, push_y, model_record, contact_record, rom_at); contact_slot_addr = r_.next_slot_ptr; push_x = r_.push_x_out; push_y = r_.push_y_out; model_record = r_.model_record_out; rom_at = r_.rom_at_out; };
                 contact_force_up = fx_work.contact_force_up;
                 fx_work.contact_force = contact_force_up;
                 continue;
@@ -3718,7 +1818,6 @@ FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint
     hit_depth_2 = fx_work.hit_depth;
     fx_rec(car)->contact_flags = hit_depth_2;
     push_flags = fx_work.push_flags;
-    fx_unspill(stack);
     return (FxContactsResolveResult){push_flags, push_x, push_y, model_record, rom_at};
 }
 
@@ -3738,7 +1837,7 @@ FxContactsResolveResult FxContactsResolve(uint16_t push_x, uint16_t push_y, uint
  * address.
  * Exit: R3 past the slot; the rest as the code leaves them.
  */
-FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t contact_record, uint16_t *stack, uint16_t rom_at)
+FxContactResolveResult FxContactResolve(FxPush *slot, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t contact_record, uint16_t rom_at)
 {
     int turn_by_push = 0;
     uint16_t x;
@@ -3776,7 +1875,6 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
     uint16_t record_dir_y;
     uint16_t record_dir_z;
     uint16_t record_scale;
-    uint16_t slot_end_ptr;
     uint16_t contact_depth;
     uint16_t contact_sum_y;
     uint16_t contact_sum_z;
@@ -3786,7 +1884,6 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
     uint16_t abs_lift_force;
     uint16_t clamped_dot_x2;
     uint16_t clamped_dot_x4;
-    uint16_t slot_depth_ptr;
     uint16_t normal_y_reload;
     uint16_t normal_z_reload;
     uint16_t push_force_copy;
@@ -3796,24 +1893,15 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
     uint16_t normal_z_reload_2;
     uint16_t normal_z_reload_3;
     uint16_t normal_z_reload_4;
-    uint16_t slot_normal_x_ptr;
-    uint16_t slot_normal_y_ptr;
-    uint16_t slot_normal_z_ptr;
     uint16_t dot_scaled_swapped;
-    uint16_t normal_x_store_ptr;
-    uint16_t normal_y_store_ptr;
-    uint16_t normal_z_store_ptr;
     uint16_t negated_dir_dot_normal;
 
-    slot_flags = fx_ldw(slot_ptr);
-    slot_depth_ptr = (uint16_t)(slot_ptr + 2);
+    slot_flags = slot->flags;
     if (slot_flags != 0) {
         push_flags = fx_work.push_flags;
         fx_work.push_flags = (slot_flags | push_flags);
         if ((uint16_t)(slot_flags >> 8) == 0) {
-            fx_spill(stack);
-            slot_depth = fx_ldw(slot_depth_ptr);
-            slot_normal_x_ptr = (uint16_t)(slot_depth_ptr + 2);
+            slot_depth = slot->depth;
             if (!(slot_depth & 0x8000)) {
                 contact_depth = fx_work.contact_depth;
                 push_y = contact_depth;
@@ -3835,12 +1923,9 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
                     depth_x4 = (uint16_t)(depth_x2 + depth_x2);
                     depth_x8 = (uint16_t)(depth_x4 + depth_x4);
                     depth_x16 = (uint16_t)(depth_x8 + depth_x8);
-                    push_x_out_2 = fx_ldw(slot_normal_x_ptr);
-                    slot_normal_y_ptr = (uint16_t)(slot_normal_x_ptr + 2);
-                    slot_normal_y = fx_ldw(slot_normal_y_ptr);
-                    slot_normal_z_ptr = (uint16_t)(slot_normal_y_ptr + 2);
-                    slot_normal_z = fx_ldw(slot_normal_z_ptr);
-                    slot_end_ptr = (uint16_t)(slot_normal_z_ptr + 2);
+                    push_x_out_2 = slot->normal[0];
+                    slot_normal_y = slot->normal[1];
+                    slot_normal_z = slot->normal[2];
                     if ((push_x_out_2 | slot_normal_z) != 0) {
                         turn_by_push = 1;
                     } else {
@@ -3857,13 +1942,6 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
                             if (push_turn != 0x0040) {
                                 if (push_turn != 0x00C0) {
                                     if (push_turn != 0x0080) {
-                                        fx_push(stack, push_flags);
-                                        fx_push(stack, slot_end_ptr);
-                                        fx_push(stack, slot_normal_y);
-                                        fx_push(stack, depth_x16);
-                                        fx_spill(stack);
-                                        fx_push(stack, contact_record);
-                                        fx_spill(stack);
                                         x = push_x_out_2;
                                         z = slot_normal_z;
                                         if ((x | z) == 0) {
@@ -3874,15 +1952,8 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
                                             turned_z_x2 = (uint16_t)(new_z + new_z);
                                             z = (uint16_t)(turned_z_x2 + turned_z_x2);
                                         }
-                                        fx_unspill(stack);
                                         push_x_out_2 = z;
                                         slot_normal_z = x;
-                                        contact_record = fx_pull(stack);
-                                        fx_unspill(stack);
-                                        depth_x16 = fx_pull(stack);
-                                        slot_normal_y = fx_pull(stack);
-                                        slot_end_ptr = fx_pull(stack);
-                                        fx_unspill(stack);
                                     } else {
                                         push_x_out_2 = (uint16_t)((uint16_t)~push_x_out_2 + 1);
                                         slot_normal_z = (uint16_t)((uint16_t)~slot_normal_z + 1);
@@ -3898,13 +1969,9 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
                                 push_x_out_2 = r_t_30;
                             }
                         }
-                        normal_x_store_ptr = (uint16_t)(slot_end_ptr - 6);
-                        fx_stw(normal_x_store_ptr, push_x_out_2);
-                        normal_y_store_ptr = (uint16_t)(normal_x_store_ptr + 2);
-                        fx_stw(normal_y_store_ptr, slot_normal_y);
-                        normal_z_store_ptr = (uint16_t)(normal_y_store_ptr + 2);
-                        fx_stw(normal_z_store_ptr, slot_normal_z);
-                        slot_end_ptr = (uint16_t)(normal_z_store_ptr + 2);
+                        slot->normal[0] = push_x_out_2;
+                        slot->normal[1] = slot_normal_y;
+                        slot->normal[2] = slot_normal_z;
                         fx_work.slot_normal[0] = push_x_out_2;
                         fx_work.slot_normal[1] = slot_normal_y;
                         fx_work.slot_normal[2] = slot_normal_z;
@@ -3973,7 +2040,7 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
                         }
                         sizes_3 = fx_work.slot_normal[0];
                         normal_z_reload_3 = fx_work.slot_normal[2];
-                        { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)push_force_copy * (int16_t)sizes_3) >> 16), push_force_y, (uint16_t)((uint32_t)((int32_t)(int16_t)push_force_copy * (int16_t)normal_z_reload_3) >> 16), stack); push_x_out_2 = r_.push_x_out; slot_normal_y = r_.push_y_out; };
+                        { FxSumsPushWorldResult r_ = FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)push_force_copy * (int16_t)sizes_3) >> 16), push_force_y, (uint16_t)((uint32_t)((int32_t)(int16_t)push_force_copy * (int16_t)normal_z_reload_3) >> 16)); push_x_out_2 = r_.push_x_out; slot_normal_y = r_.push_y_out; };
                         sizes_4 = fx_work.slot_normal[0];
                         contact_sum = fx_work.contact_sum[0];
                         fx_work.contact_sum[0] = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)depth_x16 * (int16_t)sizes_4) >> 16) + contact_sum);
@@ -3984,260 +2051,18 @@ FxContactResolveResult FxContactResolve(uint16_t slot_ptr, uint16_t push_x, uint
                         contact_sum_z = fx_work.contact_sum[2];
                         fx_work.contact_sum[2] = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)depth_x16 * (int16_t)normal_z_reload_4) >> 16) + contact_sum_z);
                     }
-                    fx_unspill(stack);
-                    return (FxContactResolveResult){slot_end_ptr, push_x_out_2, slot_normal_y, depth_x16, rom_at};
+                    return (FxContactResolveResult){slot + 1, push_x_out_2, slot_normal_y, depth_x16, rom_at};
                 } else {
-                    fx_unspill(stack);
-                    return (FxContactResolveResult){(uint16_t)(slot_normal_x_ptr + 6), push_x, push_y, slot_depth, rom_at};
+                    return (FxContactResolveResult){slot + 1, push_x, push_y, slot_depth, rom_at};
                 }
             } else {
-                fx_unspill(stack);
-                return (FxContactResolveResult){(uint16_t)(slot_normal_x_ptr + 6), push_x, push_y, slot_depth, rom_at};
+                return (FxContactResolveResult){slot + 1, push_x, push_y, slot_depth, rom_at};
             }
         } else {
-            return (FxContactResolveResult){(uint16_t)(slot_depth_ptr + 8), push_x, push_y, model_record, rom_at};
+            return (FxContactResolveResult){slot + 1, push_x, push_y, model_record, rom_at};
         }
     } else {
-        return (FxContactResolveResult){(uint16_t)(slot_depth_ptr + 8), push_x, push_y, model_record, rom_at};
-    }
-}
-
-
-/*
- * @routine 04:AF90 FxContactResolveNegate
- * WHAT IT DOES: FxContactResolve with the slot's depth (R7, copied to
- * R4) negative at its absolute value: R4 = -R4, then the rest of
- * FxContactResolve from its depth compare. The game never runs it: a
- * negative depth branches to 04:B191 before, so the BPL at 04:AF8D
- * always branches past it. A unit start runs it so the C is judged
- * against the original.
- * HOW: WITH R4; NOT; INC R4; then as FxContactResolve from 04:AF93.
- * Entry: R3 = the slot past its depth word; R4 = R7 = the depth; R5 =
- * the shallowest depth so far, made positive; R8 = the car; R10 =
- * stack, the return address the word below it.
- * Exit: as FxContactResolve's.
- */
-FxContactResolveNegateResult FxContactResolveNegate(uint16_t slot_past, uint16_t depth_x, uint16_t shallowest_depth, uint16_t depth_z, uint16_t car_ptr, uint16_t *stack)
-{
-    int turn_by_push = 0;
-    uint16_t x;
-    uint16_t z;
-    uint16_t new_z;
-    uint16_t sizes;
-    uint16_t r_t_23;
-    uint16_t r_t_24;
-    uint16_t new_x_x;
-    uint16_t sizes_2;
-    uint16_t sizes_3;
-    uint16_t sizes_4;
-    uint16_t sizes_5;
-    uint16_t depth_x2;
-    uint16_t depth_x4;
-    uint16_t depth_x8;
-    uint16_t normal_y;
-    uint16_t normal_z;
-    uint16_t fxpart_3c;
-    uint16_t hit_depth;
-    uint16_t impulse_y;
-    uint16_t push_turn;
-    uint16_t car_axis_x;
-    uint16_t car_axis_y;
-    uint16_t car_axis_z;
-    uint16_t slot_y_ptr;
-    uint16_t slot_z_ptr;
-    uint16_t contact_sum;
-    uint16_t hit_depth_2;
-    uint16_t hit_depth_3;
-    uint16_t turned_x_x2;
-    uint16_t turned_z_x2;
-    uint16_t wheel_flags;
-    uint16_t car_field_44;
-    uint16_t depth_scaled;
-    uint16_t normal_y_ram;
-    uint16_t normal_z_ram;
-    uint16_t contact_sum_y;
-    uint16_t contact_sum_z;
-    uint16_t impulse_mid16;
-    uint16_t impulse_scale;
-    uint16_t slot_next_ptr;
-    uint16_t wheel_contact;
-    uint16_t impulse_adjust;
-    uint16_t neg_normal_dot;
-    uint16_t normal_y_ram_2;
-    uint16_t normal_y_ram_3;
-    uint16_t normal_z_ram_2;
-    uint16_t normal_z_ram_3;
-    uint16_t normal_z_ram_4;
-    uint16_t boosted_impulse;
-    uint16_t clamped_neg_dot;
-    uint16_t contact_impulse;
-    uint16_t normal_store_ptr;
-    uint16_t abs_impulse_adjust;
-    uint16_t clamped_neg_dot_x2;
-    uint32_t dot_times_field_44;
-    uint16_t normal_store_y_ptr;
-
-    if ((uint16_t)((uint16_t)(shallowest_depth - (uint16_t)~depth_x) - 1) & 0x8000) {
-    } else {
-        fx_work.contact_depth = depth_z;
-    }
-    if ((uint16_t)((uint16_t)(0 - depth_z) + 0x7D00) != 0) {
-        depth_x2 = (uint16_t)(depth_z + depth_z);
-        depth_x4 = (uint16_t)(depth_x2 + depth_x2);
-        depth_x8 = (uint16_t)(depth_x4 + depth_x4);
-        depth_scaled = (uint16_t)(depth_x8 + depth_x8);
-        sizes = fx_ldw(slot_past);
-        slot_y_ptr = (uint16_t)(slot_past + 2);
-        normal_y = fx_ldw(slot_y_ptr);
-        slot_z_ptr = (uint16_t)(slot_y_ptr + 2);
-        normal_z = fx_ldw(slot_z_ptr);
-        slot_next_ptr = (uint16_t)(slot_z_ptr + 2);
-        if ((sizes | normal_z) != 0) {
-            turn_by_push = 1;
-        } else {
-            wheel_contact = fx_work.wheel_contact;
-            if (wheel_contact == 0) {
-                fx_work.wheel_contact = 1;
-                turn_by_push = 1;
-            }
-        }
-        if (turn_by_push) {
-            turn_by_push = 0;
-            push_turn = fx_work.push_turn;
-            if (push_turn != 0) {
-                if (push_turn != 0x0040) {
-                    if (push_turn != 0x00C0) {
-                        if (push_turn != 0x0080) {
-                            fx_spill(stack);
-                            fx_push(stack, slot_next_ptr);
-                            fx_push(stack, normal_y);
-                            fx_push(stack, depth_scaled);
-                            fx_spill(stack);
-                            fx_push(stack, car_ptr);
-                            fx_spill(stack);
-                            x = sizes;
-                            z = normal_z;
-                            if ((x | z) == 0) {
-                            } else {
-                                { FxTurned t = FxTurn((int16_t)x, (uint8_t)push_turn, (int16_t)z, fx_table_bank); new_x_x = (uint16_t)t.x; new_z = (uint16_t)t.z; };
-                                turned_x_x2 = (uint16_t)(new_x_x + new_x_x);
-                                x = (uint16_t)(turned_x_x2 + turned_x_x2);
-                                turned_z_x2 = (uint16_t)(new_z + new_z);
-                                z = (uint16_t)(turned_z_x2 + turned_z_x2);
-                            }
-                            fx_unspill(stack);
-                            sizes = z;
-                            normal_z = x;
-                            car_ptr = fx_pull(stack);
-                            fx_unspill(stack);
-                            depth_scaled = fx_pull(stack);
-                            normal_y = fx_pull(stack);
-                            slot_next_ptr = fx_pull(stack);
-                            fx_unspill(stack);
-                        } else {
-                            sizes = (uint16_t)((uint16_t)~sizes + 1);
-                            normal_z = (uint16_t)((uint16_t)~normal_z + 1);
-                        }
-                    } else {
-                        r_t_23 = (uint16_t)((uint16_t)~sizes + 1);
-                        sizes = normal_z;
-                        normal_z = r_t_23;
-                    }
-                } else {
-                    r_t_24 = (uint16_t)((uint16_t)~normal_z + 1);
-                    normal_z = sizes;
-                    sizes = r_t_24;
-                }
-            }
-            normal_store_ptr = (uint16_t)(slot_next_ptr - 6);
-            fx_stw(normal_store_ptr, sizes);
-            normal_store_y_ptr = (uint16_t)(normal_store_ptr + 2);
-            fx_stw(normal_store_y_ptr, normal_y);
-            fx_stw((uint16_t)(normal_store_y_ptr + 2), normal_z);
-            fx_work.slot_normal[0] = sizes;
-            fx_work.slot_normal[1] = normal_y;
-            fx_work.slot_normal[2] = normal_z;
-            car_axis_x = fx_rec(car_ptr)->vel_x;
-            sizes_2 = fx_work.slot_normal[0];
-            car_axis_y = fx_rec(car_ptr)->vel_y;
-            normal_y_ram = fx_work.slot_normal[1];
-            car_axis_z = fx_rec(car_ptr)->vel_z;
-            normal_z_ram = fx_work.slot_normal[2];
-            neg_normal_dot = (uint16_t)((uint16_t)~(uint16_t)((uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(car_axis_x + car_axis_x) * (int16_t)sizes_2) >> 16) + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(car_axis_y + car_axis_y) * (int16_t)normal_y_ram) >> 16)) + (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(car_axis_z + car_axis_z) * (int16_t)normal_z_ram) >> 16)) + 1);
-            fx_rec(car_ptr)->sides = neg_normal_dot;
-            car_field_44 = fx_rec(car_ptr)->flags44;
-            dot_times_field_44 = (uint32_t)((int32_t)(int16_t)neg_normal_dot * (int16_t)car_field_44);
-            impulse_mid16 = ((uint16_t)((uint16_t)((uint16_t)(dot_times_field_44 >> 16) & 0xFF) << 8 | (uint16_t)((uint16_t)(dot_times_field_44 >> 16) & 0xFF) >> 8) | (uint16_t)((uint16_t)dot_times_field_44 >> 8));
-            contact_impulse = impulse_mid16;
-            if (!(impulse_mid16 & 0x8000)) {
-                if (!((uint16_t)(contact_impulse - 0x07D0) & 0x8000)) {
-                } else {
-                    contact_impulse = (uint16_t)(contact_impulse + depth_scaled);
-                }
-            } else {
-                contact_impulse = (uint16_t)(fx_div2(contact_impulse) + depth_scaled);
-                wheel_flags = fx_work.wheel_flags;
-                if ((0x0100 & wheel_flags) == 0) {
-                } else {
-                    contact_impulse = 0;
-                }
-            }
-            impulse_scale = contact_impulse;
-            normal_y_ram_2 = fx_work.slot_normal[1];
-            impulse_y = (uint16_t)((uint32_t)((int32_t)(int16_t)impulse_scale * (int16_t)normal_y_ram_2) >> 16);
-            if (normal_y_ram_2 != 0) {
-            } else {
-                clamped_neg_dot = neg_normal_dot;
-                if (!(neg_normal_dot & 0x8000)) {
-                } else {
-                    clamped_neg_dot = 0;
-                }
-                clamped_neg_dot_x2 = (uint16_t)(clamped_neg_dot + clamped_neg_dot);
-                boosted_impulse = (uint16_t)((uint16_t)(clamped_neg_dot_x2 + clamped_neg_dot_x2) + depth_scaled);
-                impulse_adjust = (uint16_t)((uint32_t)((int32_t)(int16_t)(uint16_t)(boosted_impulse + boosted_impulse) * (int16_t)0x1000) >> 16);
-                impulse_scale = (uint16_t)(boosted_impulse + impulse_adjust);
-                abs_impulse_adjust = impulse_adjust;
-                if (!(impulse_adjust & 0x8000)) {
-                } else {
-                    abs_impulse_adjust = (uint16_t)((uint16_t)~abs_impulse_adjust + 1);
-                }
-                if (!((uint16_t)((uint16_t)(0 - abs_impulse_adjust) + 0x0064) & 0x8000)) {
-                } else {
-                    fxpart_3c = fx_rec(car_ptr)->part3c;
-                    if (!(fxpart_3c & 0x8000)) {
-                        hit_depth = fx_work.hit_depth;
-                        fx_work.hit_depth = (hit_depth | 0x0200);
-                    } else {
-                        hit_depth_2 = fx_work.hit_depth;
-                        fx_work.hit_depth = (hit_depth_2 | 0x0100);
-                    }
-                }
-            }
-            sizes_3 = fx_work.slot_normal[0];
-            normal_z_ram_2 = fx_work.slot_normal[2];
-            if ((sizes_3 | normal_z_ram_2) == 0) {
-            } else {
-                hit_depth_3 = fx_work.hit_depth;
-                fx_work.hit_depth = (hit_depth_3 | 0x0400);
-            }
-            sizes_4 = fx_work.slot_normal[0];
-            normal_z_ram_3 = fx_work.slot_normal[2];
-            FxSumsPushWorld((uint16_t)((uint32_t)((int32_t)(int16_t)impulse_scale * (int16_t)sizes_4) >> 16), impulse_y, (uint16_t)((uint32_t)((int32_t)(int16_t)impulse_scale * (int16_t)normal_z_ram_3) >> 16), stack);
-            sizes_5 = fx_work.slot_normal[0];
-            contact_sum = fx_work.contact_sum[0];
-            fx_work.contact_sum[0] = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)depth_scaled * (int16_t)sizes_5) >> 16) + contact_sum);
-            normal_y_ram_3 = fx_work.slot_normal[1];
-            contact_sum_y = fx_work.contact_sum[1];
-            fx_work.contact_sum[1] = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)depth_scaled * (int16_t)normal_y_ram_3) >> 16) + contact_sum_y);
-            normal_z_ram_4 = fx_work.slot_normal[2];
-            contact_sum_z = fx_work.contact_sum[2];
-            fx_work.contact_sum[2] = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)depth_scaled * (int16_t)normal_z_ram_4) >> 16) + contact_sum_z);
-        }
-        fx_unspill(stack);
-        return (FxContactResolveNegateResult){1};
-    } else {
-        fx_unspill(stack);
-        return (FxContactResolveNegateResult){1};
+        return (FxContactResolveResult){slot + 1, push_x, push_y, model_record, rom_at};
     }
 }
 
@@ -4254,9 +2079,9 @@ FxContactResolveNegateResult FxContactResolveNegate(uint16_t slot_past, uint16_t
  * Entry: R8 = the car; R10 = stack; R11 = return address.
  * Exit: R8 back; the rest as the last call leaves them.
  */
-FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t *stack)
+FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
+    int step_ends;                      /* FxCarFollowCourse ended the car's step */
     uint16_t y;
     uint16_t c2;
     uint16_t s1;
@@ -4311,8 +2136,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t flags40_9;
     uint16_t fxpart_46;
     uint16_t fxpart_50;
-    uint16_t init_2470;
-    uint16_t init_2472;
+    uint16_t steps_now;
+    uint16_t touch_wait_now;
     uint16_t last_part;
     uint16_t lift_base;
     uint16_t new_value;
@@ -4405,7 +2230,6 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
     uint16_t signed_speed_octupled;
     uint16_t normalize_work_reg_out;
 
-    fx_spill(stack);
     flags1c = fx_rec(car)->flags1c;
     fx_rec(car)->flags1c = (flags1c | 4);
     parts = fx_rec(car)->parts;
@@ -4420,8 +2244,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             continue;
         }
     }
-    init_2472 = fx_work.touch_wait;
-    if (init_2472 == 0) {
+    touch_wait_now = fx_work.touch_wait;
+    if (touch_wait_now == 0) {
         flags1c_3 = fx_rec(car)->flags1c;
         fx_rec(car)->flags1c = (uint16_t)(flags1c_3 & ~2);
         fx_rec(car)->part_contacts = 0;
@@ -4435,26 +2259,24 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             } else {
                 fxcar_64 = fx_rec(car)->flags64;
                 if ((fxcar_64 & 8) != 0) {
-                    { FxCarFollowCourseResult r_ = FxCarFollowCourse(pose_cos, pose_sin, pose_aux, car, pose_matrix_ptr, stack, rom_at_out); up_ = r_.up; course_followed = r_.course_followed; last_change_low = r_.last_change_low; last_change_high = r_.last_change_high; pose_aux = r_.last_scan_value; pose_matrix_ptr = r_.last_scan_aux; rom_at_out = r_.rom_at_out; };
-                    if (up_) {                       /* it returned past us */
-                        return (FxCarHandlerResult){last_change_low, last_change_high, pose_aux, car, pose_matrix_ptr, rom_at_out, up_ == 1 ? 0 : up_ - 1};
+                    { FxCarFollowCourseResult r_ = FxCarFollowCourse(pose_cos, pose_sin, pose_aux, car, pose_matrix_ptr, rom_at_out); step_ends = r_.step_ends; course_followed = r_.course_followed; last_change_low = r_.last_change_low; last_change_high = r_.last_change_high; pose_aux = r_.last_scan_value; pose_matrix_ptr = r_.last_scan_aux; rom_at_out = r_.rom_at_out; };
+                    if (step_ends) {                 /* FxCarVelocityFromSegment ended the step */
+                        return (FxCarHandlerResult){last_change_low, last_change_high, pose_aux, car, pose_matrix_ptr, rom_at_out};
                     }
                     if (course_followed != 0) {
                     } else {
                         { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
                         counted = fx_rec(car)->counted;
-                        { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, stack, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+                        { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
                         fx_rec(car)->to_go = distance;
-                        fx_unspill(stack);
-                        return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3, 0};
+                        return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
                     }
                 } else {
                     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
                     counted = fx_rec(car)->counted;
-                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, stack, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
                     fx_rec(car)->to_go = distance;
-                    fx_unspill(stack);
-                    return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3, 0};
+                    return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
                 }
             }
             FxRecordMove(6, car);
@@ -4464,25 +2286,25 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             fx_work.angles[1] = (uint16_t)((uint16_t)~pitch + 1);
             roll = fx_rec(car)->roll;
             fx_work.angles[2] = (uint16_t)((uint16_t)~roll + 1);
-            { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(0x00E4); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
-            matrix_out = FxMatrixTranspose04(0x00E4);
+            { FxMatrixFromAnglesResult r_ = FxMatrixFromAngles(fx_work.object_matrix); s1 = r_.s1; c2 = r_.c2; s2 = r_.s2; rom_at_2 = r_.rom_at; };
+            FxMatrixTranspose04(fx_work.object_matrix);
+            matrix_out = (uint16_t)(FX_AT(object_matrix) + 4);     /* the chip's R9, left on element 2 */
             fxcar_64_2 = fx_rec(car)->flags64;
             if ((fxcar_64_2 & 8) == 0) {
-                { FxRecordSegmentResult r_ = FxRecordSegment(s1, c2, s2, car, matrix_out, stack); segment_number = r_.segment_number; };
+                { FxRecordSegmentResult r_ = FxRecordSegment(s1, c2, s2, car, matrix_out); segment_number = r_.segment_number; };
                 fx_rec(car)->segment = segment_number;
             } else {
-                { FxCarFollowCourseResult r_ = FxCarFollowCourse(s1, c2, s2, car, matrix_out, stack, rom_at_2); up_ = r_.up; course_followed_2 = r_.course_followed; last_change_low_2 = r_.last_change_low; last_change_high_2 = r_.last_change_high; pose_aux = r_.last_scan_value; pose_matrix_ptr = r_.last_scan_aux; rom_at_out = r_.rom_at_out; };
-                if (up_) {                       /* it returned past us */
-                    return (FxCarHandlerResult){last_change_low_2, last_change_high_2, pose_aux, car, pose_matrix_ptr, rom_at_out, up_ == 1 ? 0 : up_ - 1};
+                { FxCarFollowCourseResult r_ = FxCarFollowCourse(s1, c2, s2, car, matrix_out, rom_at_2); step_ends = r_.step_ends; course_followed_2 = r_.course_followed; last_change_low_2 = r_.last_change_low; last_change_high_2 = r_.last_change_high; pose_aux = r_.last_scan_value; pose_matrix_ptr = r_.last_scan_aux; rom_at_out = r_.rom_at_out; };
+                if (step_ends) {                 /* FxCarVelocityFromSegment ended the step */
+                    return (FxCarHandlerResult){last_change_low_2, last_change_high_2, pose_aux, car, pose_matrix_ptr, rom_at_out};
                 }
                 if (course_followed_2 != 0) {
                 } else {
                     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
                     counted = fx_rec(car)->counted;
-                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, stack, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+                    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
                     fx_rec(car)->to_go = distance;
-                    fx_unspill(stack);
-                    return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3, 0};
+                    return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
                 }
             }
             fx_work.hit[0] = 0;
@@ -4696,8 +2518,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                         }
                     }
                 }
-                init_2470 = fx_work.steps;
-                if ((init_2470 & 3) != 0) {
+                steps_now = fx_work.steps;
+                if ((steps_now & 3) != 0) {
                 } else {
                     current_curve_index = fx_rec(car)->part_offset_z;
                     if (current_curve_index == curve_index) {
@@ -4734,8 +2556,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             } else {
                 if ((0x0410 & sides) == 0) {
                     curve_index = 0;
-                    init_2470 = fx_work.steps;
-                    if ((init_2470 & 3) != 0) {
+                    steps_now = fx_work.steps;
+                    if ((steps_now & 3) != 0) {
                     } else {
                         current_curve_index = fx_rec(car)->part_offset_z;
                         if (current_curve_index == curve_index) {
@@ -4779,9 +2601,9 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             fx_rec(car)->part50 = (uint16_t)(fx_div2(fx_div2((uint16_t)(last_low - fxpart_50))) + fxpart_50);
             if ((0x0800 & sides) == 0) {
             } else {
-                FxSumsPushLocal(0, 0, 0x0258, stack);
+                FxSumsPushLocal(0, 0, 0x0258);
                 { FxSumsRotateLocalResult r_ = FxSumsRotateLocal(); old_world = r_.old_world; y_row = r_.y_row; };
-                last_low = FxHitAddScaled(0, 0, 0, old_world, 0x7FFF, stack);
+                last_low = FxHitAddScaled(0, 0, 0, old_world, 0x7FFF);
             }
             param_wheel_48 = 0;
             if ((0x0410 & sides) != 0) {
@@ -4819,11 +2641,8 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
             fx_rec(car)->drag = param_wheel_48;
             fx_rec(car)->sides = sides;
             fx_rec(car)->contact_flags = 0x0040;
-            { FxCarMovePartsResult r_ = FxCarMoveParts(last_low, y_row, car, stack); last_part_velocity_z = r_.last_part_velocity_z; world_z_partial_sum = r_.world_z_partial_sum; };
-            { FxPartsUpdateResult r_ = FxPartsUpdate(last_part_velocity_z, world_z_partial_sum, pose_aux_2, car, stack, param_curve_a); up_ = r_.up; last_low_2 = r_.last_low; y_row_2 = r_.y_row; model_record_out = r_.model_record_out; car_out_2 = r_.car_out; last_part = r_.last_part; rom_at_out_4 = r_.rom_at_out; };
-            if (up_) {                       /* it returned past us */
-                return (FxCarHandlerResult){last_low_2, y_row_2, model_record_out, car_out_2, last_part, rom_at_out_4, up_ == 1 ? 0 : up_ - 1};
-            }
+            { FxCarMovePartsResult r_ = FxCarMoveParts(last_low, y_row, car); last_part_velocity_z = r_.last_part_velocity_z; world_z_partial_sum = r_.world_z_partial_sum; };
+            { FxPartsUpdateResult r_ = FxPartsUpdate(last_part_velocity_z, world_z_partial_sum, pose_aux_2, car, param_curve_a); last_low_2 = r_.last_low; y_row_2 = r_.y_row; model_record_out = r_.model_record_out; car_out_2 = r_.car_out; last_part = r_.last_part; rom_at_out_4 = r_.rom_at_out; };
             FxRecordHoldY(car_out_2);
             sides_2 = fx_rec(car_out_2)->sides;
             if ((0x0400 & sides_2) == 0) {
@@ -4843,45 +2662,40 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
                     }
                 }
             }
-            { FxCarCollideResult r_ = FxCarCollide(last_low_2, y_row_2, model_record_out, car_out_2, stack, rom_at_out_4); up_ = r_.up; share_before = r_.share_before; next_entry_end_ptr_3 = r_.next_entry_end_ptr; model_record_out_2 = r_.model_record_out; caller_scratch_back = r_.caller_scratch_back; record_ptr = r_.record_ptr; rom_at_out_5 = r_.rom_at_out; };
-            if (up_) {                       /* it returned past us */
-                return (FxCarHandlerResult){share_before, next_entry_end_ptr_3, model_record_out_2, caller_scratch_back, record_ptr, rom_at_out_5, up_ == 1 ? 0 : up_ - 1};
-            }
-            { FxRecordAlignmentResult r_ = FxRecordAlignment(model_record_out_2, caller_scratch_back, record_ptr, stack); last_product_hi = r_.last_product_hi; last_product_lo = r_.last_product_lo; low_word = r_.low_word; normalize_work_reg_out = r_.normalize_work_reg_out; };
-            { FxCarHitResult r_ = FxCarHit(last_product_hi, last_product_lo, low_word, caller_scratch_back, normalize_work_reg_out, stack); spread_out = r_.spread_out; car_y_out = r_.car_y_out; car_z_out = r_.car_z_out; other_car_out = r_.other_car_out; };
+            { FxCarCollideResult r_ = FxCarCollide(last_low_2, y_row_2, model_record_out, car_out_2, rom_at_out_4); share_before = r_.share_before; next_entry_end_ptr_3 = r_.next_entry_end_ptr; model_record_out_2 = r_.model_record_out; caller_scratch_back = r_.caller_scratch_back; record_ptr = r_.record_ptr; rom_at_out_5 = r_.rom_at_out; };
+            { FxRecordAlignmentResult r_ = FxRecordAlignment(caller_scratch_back, record_ptr); last_product_hi = r_.last_product_hi; last_product_lo = r_.last_product_lo; low_word = r_.low_word; normalize_work_reg_out = r_.normalize_work_reg_out; };
+            { FxCarHitResult r_ = FxCarHit(last_product_hi, last_product_lo, low_word, caller_scratch_back, normalize_work_reg_out); spread_out = r_.spread_out; car_y_out = r_.car_y_out; car_z_out = r_.car_z_out; other_car_out = r_.other_car_out; };
             direction_2 = fx_rec(caller_scratch_back)->direction;
             if ((0x0080 & direction_2) == 0) {
-                { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out, stack, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out, tr_.up ? tr_.up == 1 ? 0 : tr_.up - 1 : 0}; }
+                { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
             }
             segment = fx_rec(caller_scratch_back)->segment;
             if (segment != 0) {
                 record_state_flags = fx_rec(caller_scratch_back)->flags8a;
                 if ((0x0100 & record_state_flags) != 0) {
-                    { FxRecordHeadingAheadResult r_ = FxRecordHeadingAhead(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out, stack); heading_angle = r_.heading_angle; spread_out = r_.angle_sign_xor; car_y_out = r_.swap_mark; car_z_out = r_.nearest_number_out; other_car_out = r_.nearest_dist_x_out; rom_at_out_5 = r_.rom_at; };
+                    { FxRecordHeadingAheadResult r_ = FxRecordHeadingAhead(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out); heading_angle = r_.heading_angle; spread_out = r_.angle_sign_xor; car_y_out = r_.swap_mark; car_z_out = r_.nearest_number_out; other_car_out = r_.nearest_dist_x_out; rom_at_out_5 = r_.rom_at; };
                     pitch_2 = fx_rec(caller_scratch_back)->heading;
                     fx_rec(caller_scratch_back)->heading = (uint16_t)(fx_div2(fx_div2((uint16_t)(heading_angle - pitch_2))) + pitch_2);
                     fx_work.spin[0] = 0;
                     fx_rec(caller_scratch_back)->heading_rate = 0;
                     if (fx_div2((uint16_t)(int16_t)(int8_t)(uint16_t)((uint16_t)(pitch_2 - heading_angle) >> 8)) != 0) {
-                        { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out, stack, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out, tr_.up ? tr_.up == 1 ? 0 : tr_.up - 1 : 0}; }
+                        { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
                     }
                 }
             }
             direction_3 = fx_rec(caller_scratch_back)->direction;
             fx_rec(caller_scratch_back)->direction = (uint16_t)(direction_3 & ~0x0080);
-            { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(spread_out, car_y_out, car_z_out, caller_scratch_back, other_car_out, stack, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out, tr_.up ? tr_.up == 1 ? 0 : tr_.up - 1 : 0}; }
+            { FxCarHandlerClampResult tr_ = FxCarHandlerClamp(car_z_out, caller_scratch_back, other_car_out, rom_at_out_5); return (FxCarHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
         } else {
             { FxLapSegmentResult r_ = FxLapSegment(car, rom_at_out); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
             counted = fx_rec(car)->counted;
-            { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, stack, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+            { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
             fx_rec(car)->to_go = distance;
-            fx_unspill(stack);
-            return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3, 0};
+            return (FxCarHandlerResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
         }
     } else {
-        { FxCarPoseResult r_ = FxCarPose(car, stack); last_change_low_3 = r_.last_change_low; last_change_high_3 = r_.last_change_high; pose_aux_3 = r_.pose_aux; last_part_ptr = r_.last_part_ptr; rom_at_3 = r_.rom_at; };
-        fx_unspill(stack);
-        return (FxCarHandlerResult){last_change_low_3, last_change_high_3, pose_aux_3, car, last_part_ptr, rom_at_3, 0};
+        { FxCarPoseResult r_ = FxCarPose(car); last_change_low_3 = r_.last_change_low; last_change_high_3 = r_.last_change_high; pose_aux_3 = r_.pose_aux; last_part_ptr = r_.last_part_ptr; rom_at_3 = r_.rom_at; };
+        return (FxCarHandlerResult){last_change_low_3, last_change_high_3, pose_aux_3, car, last_part_ptr, rom_at_3};
     }
 }
 
@@ -4901,11 +2715,10 @@ FxCarHandlerResult FxCarHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t p
  * it.
  * Exit: as FxCarHandler's.
  */
-FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t *stack, uint16_t rom_at)
+FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t rom_at)
 {
     uint16_t roll;
     uint16_t spin;
-    uint16_t count;
     uint16_t sides;
     uint16_t speed;
     uint16_t sum_a;
@@ -4918,20 +2731,13 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
     uint16_t x_part;
     uint16_t counted;
     uint16_t flags40;
-    uint16_t vel_ptr;
     uint16_t distance;
     uint16_t fxcar_64;
-    uint16_t vel_word;
-    uint16_t accel_ptr;
     uint16_t flags40_2;
     uint16_t fxpart_50;
     uint16_t speed_abs;
-    uint16_t accel_word;
     uint16_t old_word_52;
     uint16_t segment_out;
-    uint16_t turn_rate_a;
-    uint16_t turn_rate_b;
-    uint16_t turn_rate_c;
     uint16_t car_flags_2c;
     uint16_t clamped_spin;
     uint16_t rom_at_out_2;
@@ -4947,20 +2753,14 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
     uint16_t clamped_sum_b;
     uint16_t clamped_sum_c;
     uint16_t count_word_44;
-    uint16_t turn_rate_ptr;
     uint16_t vel_x_limited;
     uint16_t vel_y_limited;
     uint16_t vel_z_limited;
     uint16_t object_matrix_6;
     uint16_t object_matrix_7;
     uint16_t object_matrix_8;
-    uint16_t turn_rate_ptr_b;
-    uint16_t turn_rate_ptr_c;
     uint16_t vel_x_before_drag;
     uint16_t vel_z_before_drag;
-    uint16_t turn_rate_a_limited;
-    uint16_t turn_rate_b_limited;
-    uint16_t turn_rate_c_limited;
     uint16_t next_entry_end_ptr_2;
 
     sum_a = fx_work.hit[1];
@@ -5035,7 +2835,7 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
     }
     flags40 = fx_rec(car)->flags40;
     if ((0 & flags40) != 0) {
-        { FxCarHandlerFlipResult tr_ = FxCarHandlerFlip(pose_aux, car, pose_matrix_ptr, stack, rom_at); return (FxCarHandlerClampResult){tr_.distance_x_part_out, tr_.next_entry_ptr_out, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
+        { FxCarHandlerFlipResult tr_ = FxCarHandlerFlip(pose_aux, car, pose_matrix_ptr, rom_at); return (FxCarHandlerClampResult){tr_.distance_x_part_out, tr_.next_entry_ptr_out, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
     }
     angle_word_26 = fx_rec(car)->pitch;
     if (angle_word_26 & 0x8000) {
@@ -5068,21 +2868,15 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
         vel_z_before_drag = fx_rec(car)->vel_z;
         fx_rec(car)->vel_z = (uint16_t)(vel_z_before_drag - fx_div2(fx_div2(fx_div2(vel_z_before_drag))));
     }
-    accel_ptr = FX_AT(hit);
-    vel_ptr = (uint16_t)(car + 0x002E);
-    count = 6;
-    for (;;) {
-        accel_word = fx_ldw(accel_ptr);
-        accel_ptr = (uint16_t)(accel_ptr + 2);
-        vel_word = fx_ldw(vel_ptr);
-        fx_stw(vel_ptr, (uint16_t)(accel_word + vel_word));
-        vel_ptr = (uint16_t)(vel_ptr + 2);
-        count = (uint16_t)(count - 1);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
+    {                                   /* the hit's push and turn ($2334-$233E) added to its velocity and turn rates */
+        FxRecord *r = fx_rec(car);
+
+        r->vel_x = (uint16_t)(fx_work.hit[0] + r->vel_x);
+        r->vel_y = (uint16_t)(fx_work.hit[1] + r->vel_y);
+        r->vel_z = (uint16_t)(fx_work.hit[2] + r->vel_z);
+        r->heading_rate = (uint16_t)(fx_work.spin[0] + r->heading_rate);
+        r->pitch_rate = (uint16_t)(fx_work.spin[1] + r->pitch_rate);
+        r->roll_rate = (uint16_t)(fx_work.spin[2] + r->roll_rate);
     }
     fxcar_64 = fx_rec(car)->flags64;
     if ((8 & fxcar_64) == 0) {
@@ -5134,51 +2928,9 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
                 fx_rec(car)->vel_y = vel_y_limited;
             }
         }
-        turn_rate_ptr = (uint16_t)(car + 0x0034);
-        turn_rate_a = fx_ldw(turn_rate_ptr);
-        turn_rate_ptr_b = (uint16_t)(turn_rate_ptr + 2);
-        turn_rate_a_limited = turn_rate_a;
-        if (turn_rate_a & 0x8000) {
-            if ((uint16_t)(turn_rate_a_limited + 0x0040) & 0x8000) {
-            } else {
-                turn_rate_a_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(turn_rate_a_limited - 0x0040) & 0x8000)) {
-            } else {
-                turn_rate_a_limited = 0;
-            }
-        }
-        fx_stw(turn_rate_ptr, turn_rate_a_limited);
-        turn_rate_b = fx_ldw(turn_rate_ptr_b);
-        turn_rate_ptr_c = (uint16_t)(turn_rate_ptr_b + 2);
-        turn_rate_b_limited = turn_rate_b;
-        if (turn_rate_b & 0x8000) {
-            if ((uint16_t)(turn_rate_b_limited + 0x0040) & 0x8000) {
-            } else {
-                turn_rate_b_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(turn_rate_b_limited - 0x0040) & 0x8000)) {
-            } else {
-                turn_rate_b_limited = 0;
-            }
-        }
-        fx_stw(turn_rate_ptr_b, turn_rate_b_limited);
-        turn_rate_c = fx_ldw(turn_rate_ptr_c);
-        turn_rate_c_limited = turn_rate_c;
-        if (turn_rate_c & 0x8000) {
-            if ((uint16_t)(turn_rate_c_limited + 0x0040) & 0x8000) {
-            } else {
-                turn_rate_c_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(turn_rate_c_limited - 0x0040) & 0x8000)) {
-            } else {
-                turn_rate_c_limited = 0;
-            }
-        }
-        fx_stw(turn_rate_ptr_c, turn_rate_c_limited);
+        fx_rec(car)->heading_rate = rate_dead_zone(fx_rec(car)->heading_rate);
+        fx_rec(car)->pitch_rate = rate_dead_zone(fx_rec(car)->pitch_rate);
+        fx_rec(car)->roll_rate = rate_dead_zone(fx_rec(car)->roll_rate);
     }
     vel_x = fx_rec(car)->vel_x;
     vel_y = fx_rec(car)->vel_y;
@@ -5203,10 +2955,9 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
     fx_rec(car)->part50_mean = (uint16_t)(fx_div2((uint16_t)(fxpart_50 - old_word_52)) + old_word_52);
     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
     counted = fx_rec(car)->counted;
-    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, stack, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr_2 = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
     fx_rec(car)->to_go = distance;
-    fx_unspill(stack);
-    return (FxCarHandlerClampResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3, 1};
+    return (FxCarHandlerClampResult){x_part, next_entry_end_ptr_2, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
 }
 
 
@@ -5224,11 +2975,10 @@ FxCarHandlerClampResult FxCarHandlerClamp(uint16_t pose_cos, uint16_t pose_sin, 
  * it.
  * Exit: as FxCarHandler's.
  */
-FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t *stack, uint16_t rom_at)
+FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_t pose_matrix_ptr, uint16_t rom_at)
 {
     uint16_t roll;
     uint16_t spin;
-    uint16_t count;
     uint16_t sides;
     uint16_t speed;
     uint16_t vel_x;
@@ -5237,10 +2987,8 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     uint16_t x_part;
     uint16_t counted;
     uint16_t flags40;
-    uint16_t vel_ptr;
     uint16_t distance;
     uint16_t fxcar_64;
-    uint16_t vel_word;
     uint16_t flags40_2;
     uint16_t fxpart_50;
     uint16_t speed_abs;
@@ -5248,17 +2996,9 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     uint16_t vel_y_raw;
     uint16_t vel_z_raw;
     uint16_t flip_timer;
-    uint16_t spin_ptr_x;
-    uint16_t spin_ptr_y;
-    uint16_t spin_ptr_z;
-    uint16_t spin_x_raw;
-    uint16_t spin_y_raw;
-    uint16_t spin_z_raw;
     uint16_t tilt_angle;
-    uint16_t impulse_ptr;
     uint16_t segment_out;
     uint16_t car_state_2c;
-    uint16_t impulse_word;
     uint16_t rom_at_out_2;
     uint16_t rom_at_out_3;
     uint32_t speed_prod_x;
@@ -5268,9 +3008,6 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     uint16_t vel_x_limited;
     uint16_t vel_y_limited;
     uint16_t vel_z_limited;
-    uint16_t spin_x_limited;
-    uint16_t spin_y_limited;
-    uint16_t spin_z_limited;
     uint16_t tilt_angle_abs;
     uint16_t object_matrix_6;
     uint16_t object_matrix_7;
@@ -5315,21 +3052,15 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
         vel_z_before_damp = fx_rec(car)->vel_z;
         fx_rec(car)->vel_z = (uint16_t)(vel_z_before_damp - fx_div2(fx_div2(fx_div2(vel_z_before_damp))));
     }
-    impulse_ptr = FX_AT(hit);
-    vel_ptr = (uint16_t)(car + 0x002E);
-    count = 6;
-    for (;;) {
-        impulse_word = fx_ldw(impulse_ptr);
-        impulse_ptr = (uint16_t)(impulse_ptr + 2);
-        vel_word = fx_ldw(vel_ptr);
-        fx_stw(vel_ptr, (uint16_t)(impulse_word + vel_word));
-        vel_ptr = (uint16_t)(vel_ptr + 2);
-        count = (uint16_t)(count - 1);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
+    {                                   /* the hit's push and turn ($2334-$233E) added to its velocity and turn rates */
+        FxRecord *r = fx_rec(car);
+
+        r->vel_x = (uint16_t)(fx_work.hit[0] + r->vel_x);
+        r->vel_y = (uint16_t)(fx_work.hit[1] + r->vel_y);
+        r->vel_z = (uint16_t)(fx_work.hit[2] + r->vel_z);
+        r->heading_rate = (uint16_t)(fx_work.spin[0] + r->heading_rate);
+        r->pitch_rate = (uint16_t)(fx_work.spin[1] + r->pitch_rate);
+        r->roll_rate = (uint16_t)(fx_work.spin[2] + r->roll_rate);
     }
     fxcar_64 = fx_rec(car)->flags64;
     if ((8 & fxcar_64) == 0) {
@@ -5381,51 +3112,9 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
                 fx_rec(car)->vel_y = vel_y_limited;
             }
         }
-        spin_ptr_x = (uint16_t)(car + 0x0034);
-        spin_x_raw = fx_ldw(spin_ptr_x);
-        spin_ptr_y = (uint16_t)(spin_ptr_x + 2);
-        spin_x_limited = spin_x_raw;
-        if (spin_x_raw & 0x8000) {
-            if ((uint16_t)(spin_x_limited + 0x0040) & 0x8000) {
-            } else {
-                spin_x_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(spin_x_limited - 0x0040) & 0x8000)) {
-            } else {
-                spin_x_limited = 0;
-            }
-        }
-        fx_stw(spin_ptr_x, spin_x_limited);
-        spin_y_raw = fx_ldw(spin_ptr_y);
-        spin_ptr_z = (uint16_t)(spin_ptr_y + 2);
-        spin_y_limited = spin_y_raw;
-        if (spin_y_raw & 0x8000) {
-            if ((uint16_t)(spin_y_limited + 0x0040) & 0x8000) {
-            } else {
-                spin_y_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(spin_y_limited - 0x0040) & 0x8000)) {
-            } else {
-                spin_y_limited = 0;
-            }
-        }
-        fx_stw(spin_ptr_y, spin_y_limited);
-        spin_z_raw = fx_ldw(spin_ptr_z);
-        spin_z_limited = spin_z_raw;
-        if (spin_z_raw & 0x8000) {
-            if ((uint16_t)(spin_z_limited + 0x0040) & 0x8000) {
-            } else {
-                spin_z_limited = 0;
-            }
-        } else {
-            if (!((uint16_t)(spin_z_limited - 0x0040) & 0x8000)) {
-            } else {
-                spin_z_limited = 0;
-            }
-        }
-        fx_stw(spin_ptr_z, spin_z_limited);
+        fx_rec(car)->heading_rate = rate_dead_zone(fx_rec(car)->heading_rate);
+        fx_rec(car)->pitch_rate = rate_dead_zone(fx_rec(car)->pitch_rate);
+        fx_rec(car)->roll_rate = rate_dead_zone(fx_rec(car)->roll_rate);
     }
     vel_x = fx_rec(car)->vel_x;
     vel_y = fx_rec(car)->vel_y;
@@ -5450,10 +3139,9 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
     fx_rec(car)->part50_mean = (uint16_t)(fx_div2((uint16_t)(fxpart_50 - old_smoothed_value)) + old_smoothed_value);
     { FxLapSegmentResult r_ = FxLapSegment(car, rom_at); segment_out = r_.segment_out; rom_at_out_2 = r_.rom_at_out; };
     counted = fx_rec(car)->counted;
-    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, segment_out, car, stack, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
+    { FxCourseNextDistanceResult r_ = FxCourseNextDistance(counted, car, rom_at_out_2); distance = r_.distance; x_part = r_.x_part; next_entry_end_ptr = r_.next_entry_end_ptr; rom_at_out_3 = r_.rom_at_out; };
     fx_rec(car)->to_go = distance;
-    fx_unspill(stack);
-    return (FxCarHandlerFlipResult){x_part, next_entry_end_ptr, pose_aux, car, pose_matrix_ptr, rom_at_out_3, 1};
+    return (FxCarHandlerFlipResult){x_part, next_entry_end_ptr, pose_aux, car, pose_matrix_ptr, rom_at_out_3};
 }
 
 
@@ -5471,9 +3159,8 @@ FxCarHandlerFlipResult FxCarHandlerFlip(uint16_t pose_aux, uint16_t car, uint16_
  * Entry: R8 = the car; R10 = stack; R11 = return address.
  * Exit: as the last collision leaves them.
  */
-FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t car, uint16_t *stack, uint16_t rom_at)
+FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t model_record, uint16_t car, uint16_t rom_at)
 {
-    int up_ = 0;                       /* levels a callee returned past us */
     int sums_from_contact = 0;
     uint16_t hit;
     uint16_t list;
@@ -5542,7 +3229,6 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
     uint16_t hit_point_z_quarter;
     uint16_t caller_scratch_back_2;
 
-    fx_spill(stack);
     fx_work.push_turn = 0;
     fx_work.hit_depth = 0;
     fx_work.push_amount = 0;
@@ -5584,8 +3270,6 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
                         }
                         if (sums_from_contact) {
                             sums_from_contact = 0;
-                            fx_push(stack, contact_words);
-                            fx_push(stack, car);
                             FxSumsClear();
                             if ((2 & flags16) == 0) {
                             } else {
@@ -5604,20 +3288,11 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
                             }
                             flags16_2 = fx_rec(car)->flags16;
                             if ((flags16_2 & 0x0010) == 0) {
-                                fx_push(stack, contact_words);
-                                fx_push(stack, model_record);
-                                fx_push(stack, record_ptr_2);
-                                { FxCollideModelResult r_ = FxCollideModel(place_x, place_y, record_ptr_2, car, model_record, stack, rom_at); up_ = r_.up; list_face = r_.list_face; place_x = r_.quotient; place_y = r_.place_y_out; model_record_out_2 = r_.model_record_out; caller_scratch_back_2 = r_.caller_scratch_back; record_back = r_.record_back; rom_at = r_.rom_at_out; };
-                                if (up_) {                       /* it returned past us */
-                                    return (FxCarCollideResult){place_x, place_y, model_record_out_2, caller_scratch_back_2, record_back, rom_at, up_ == 6 ? 0 : up_ - 6};
-                                }
-                                record_ptr_2 = fx_pull(stack);
-                                model_record = fx_pull(stack);
-                                fx_unspill(stack);
+                                { FxCollideModelResult r_ = FxCollideModel(place_x, place_y, record_ptr_2, car, model_record, rom_at); list_face = r_.list_face; place_x = r_.quotient; place_y = r_.place_y_out; model_record_out_2 = r_.model_record_out; caller_scratch_back_2 = r_.caller_scratch_back; record_back = r_.record_back; rom_at = r_.rom_at_out; };
                                 if (list_face != 0) {
                                     { FxContactsAnyTouchResult r_ = FxContactsAnyTouch(place_x); any_touch = r_.any_touch; place_x = r_.depth; };
                                     if (any_touch != 0) {
-                                        { FxPushesApplyResult r_ = FxPushesApply(place_x, place_y, model_record, stack, rom_at); place_x_2 = r_.place_x; place_y_2 = r_.place_y; push_amount_out = r_.push_amount_out; rom_at = r_.rom_at_out; };
+                                        { FxPushesApplyResult r_ = FxPushesApply(place_x, place_y, model_record, rom_at); place_x_2 = r_.place_x; place_y_2 = r_.place_y; push_amount_out = r_.push_amount_out; rom_at = r_.rom_at_out; };
                                         world_sum = fx_work.world_sum[0];
                                         neg_world_sum = (uint16_t)((uint16_t)~world_sum + 1);
                                         fx_work.world_sum[0] = (uint16_t)(neg_world_sum + neg_world_sum);
@@ -5625,7 +3300,7 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
                                         push_sum_y = fx_work.world_sum[2];
                                         neg_push_sum_y = (uint16_t)((uint16_t)~push_sum_y + 1);
                                         fx_work.world_sum[2] = (uint16_t)(neg_push_sum_y + neg_push_sum_y);
-                                        FxHitAddUnit(0, 0, 0, place_x_2, place_y_2, push_amount_out, record_ptr_2, stack);
+                                        FxHitAddUnit(0, 0, 0, place_x_2, place_y_2, push_amount_out);
                                         hit_point_x = fx_work.angles[0];
                                         hit_point_x_quarter = fx_div2(fx_div2(hit_point_x));
                                         hit_point_z = fx_work.angles[2];
@@ -5654,13 +3329,13 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
                                         point_x = fx_work.angles[0];
                                         point_y = fx_work.angles[1];
                                         point_z = fx_work.angles[2];
-                                        { FxPushAt4Result r_ = FxPushAt4(point_x, point_y, point_z, stack); place_x = r_.place_x; place_y = r_.place_y; model_record = r_.model_record; };
+                                        { FxPushAt4Result r_ = FxPushAt4(point_x, point_y, point_z); place_x = r_.place_x; place_y = r_.place_y; model_record = r_.model_record; };
                                     }
                                 }
                             } else {
-                                { FxCollidePushResult r_ = FxCollidePush(contact_words, model_record, record_ptr_2, stack); share_before_2 = r_.share_before; place_y_3 = r_.place_y; };
+                                { FxCollidePushResult r_ = FxCollidePush(contact_words, model_record, record_ptr_2); share_before_2 = r_.share_before; place_y_3 = r_.place_y; };
                                 fx_work.push_turn = 0;
-                                { FxPushApplyResult r_ = FxPushApply(FX_AT(push), share_before_2, place_y_3, model_record, stack, rom_at); applied_skipped = r_.applied_skipped; place_x = r_.place_x; place_y = r_.place_y; model_record = r_.push_flags_high_out; rom_at = r_.rom_at_out; };
+                                { FxPushApplyResult r_ = FxPushApply(fx_work.push, share_before_2, place_y_3, model_record, rom_at); applied_skipped = r_.applied_skipped; place_x = r_.place_x; place_y = r_.place_y; model_record = r_.push_flags_high_out; rom_at = r_.rom_at_out; };
                                 if (applied_skipped == 0) {
                                 } else {
                                     push_amount = fx_work.turned_point[0];
@@ -5683,8 +3358,6 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
                                 fx_work.world_sum[1] = 0;
                                 fx_work.world_sum[1] = 0;
                             }
-                            car = fx_pull(stack);
-                            contact_words = fx_pull(stack);
                         }
                     }
                 }
@@ -5697,34 +3370,32 @@ FxCarCollideResult FxCarCollide(uint16_t place_x, uint16_t place_y, uint16_t mod
                 }
             }
         }
-        fx_unspill(stack);
-        return (FxCarCollideResult){place_x, place_y, model_record, car, record_ptr_2, rom_at, 0};
+        return (FxCarCollideResult){place_x, place_y, model_record, car, record_ptr_2, rom_at};
     } else {
         flags1c_2 = fx_rec(car)->flags1c;
         fx_rec(car)->flags1c = (uint16_t)(flags1c_2 & ~0x0040);
-        fx_unspill(stack);
-        return (FxCarCollideResult){place_x, place_y, model_record, car, record_ptr_2, rom_at, 0};
+        return (FxCarCollideResult){place_x, place_y, model_record, car, record_ptr_2, rom_at};
     }
 }
 
 
 /* the push at a variant by its routine word: moved from fx/dispatch.c (the chip jumps through a register) */
-FxPushAtVariantResult FxPushAtVariant(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t *stack, uint16_t count)
+FxPushAtVariantResult FxPushAtVariant(uint16_t point_x, uint16_t point_y, uint16_t point_z, uint16_t push_x, uint16_t push_y, uint16_t model_record, uint16_t count)
 {
 
     switch (count) {
     case 0x9A9B:
-        { FxPushAt4Result tr_ = FxPushAt4(point_x, point_y, point_z, stack); return (FxPushAtVariantResult){tr_.place_x, tr_.place_y, tr_.model_record}; }
+        { FxPushAt4Result tr_ = FxPushAt4(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.place_x, tr_.place_y, tr_.model_record}; }
     case 0x99A1:
-        { FxPushAt2Result tr_ = FxPushAt2(point_x, point_y, point_z, stack); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
+        { FxPushAt2Result tr_ = FxPushAt2(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
     case 0x99C9:
-        { FxPushAt1Result tr_ = FxPushAt1(point_x, point_y, point_z, stack); return (FxPushAtVariantResult){tr_.push_x_out, tr_.push_y_out, tr_.model_record}; }
+        { FxPushAt1Result tr_ = FxPushAt1(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x_out, tr_.push_y_out, tr_.model_record}; }
     case 0x99EE:
-        { FxPushAtHalfResult tr_ = FxPushAtHalf(point_x, point_y, point_z, stack); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
+        { FxPushAtHalfResult tr_ = FxPushAtHalf(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
     case 0x9A19:
-        { FxPushAtQuarterResult tr_ = FxPushAtQuarter(point_x, point_y, point_z, stack); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
+        { FxPushAtQuarterResult tr_ = FxPushAtQuarter(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
     case 0x9A4A:
-        { FxPushAt4TwistResult tr_ = FxPushAt4Twist(point_x, point_y, point_z, stack); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
+        { FxPushAt4TwistResult tr_ = FxPushAt4Twist(point_x, point_y, point_z); return (FxPushAtVariantResult){tr_.push_x, tr_.push_y, tr_.model_record}; }
     default:
         fx_bad_dispatch(count);
     }
@@ -5732,22 +3403,22 @@ FxPushAtVariantResult FxPushAtVariant(uint16_t point_x, uint16_t point_y, uint16
 
 
 /* a record's handler, by the word +$0A holds: moved from fx/dispatch.c (the chip jumps through a register) */
-FxRecordHandlerResult FxRecordHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t pose_aux, uint16_t record, uint16_t pose_matrix_ptr, uint16_t *stack, uint16_t count, uint16_t rom_at)
+FxRecordHandlerResult FxRecordHandler(uint16_t pose_cos, uint16_t pose_sin, uint16_t pose_aux, uint16_t record, uint16_t pose_matrix_ptr, uint16_t count, uint16_t rom_at)
 {
 
     switch (count) {
     case 0x907A:
-        { FxObjectBounceResult tr_ = FxObjectBounce(pose_cos, pose_aux, record, stack, rom_at); return (FxRecordHandlerResult){tr_.world_sum_x_out, tr_.world_sum_y_out, tr_.push_flags_high_out, tr_.record_restored_out, tr_.working_record_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
+        { FxObjectBounceResult tr_ = FxObjectBounce(pose_cos, pose_aux, record, rom_at); return (FxRecordHandlerResult){tr_.world_sum_x_out, tr_.world_sum_y_out, tr_.push_flags_high_out, tr_.record_restored_out, tr_.working_record_out, tr_.rom_at_out}; }
     case 0x90E8:
-        { FxObjectMarkTouchedResult tr_ = FxObjectMarkTouched(pose_cos, pose_sin, pose_aux, record, pose_matrix_ptr, rom_at); return (FxRecordHandlerResult){tr_.pose_cos_out, tr_.pose_sin_out, tr_.pose_aux_out, tr_.record_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out, 0}; }
+        { FxObjectMarkTouchedResult tr_ = FxObjectMarkTouched(pose_cos, pose_sin, pose_aux, record, pose_matrix_ptr, rom_at); return (FxRecordHandlerResult){tr_.pose_cos_out, tr_.pose_sin_out, tr_.pose_aux_out, tr_.record_out, tr_.pose_matrix_ptr_out, tr_.rom_at_out}; }
     case 0x910A:
-        { FxObjectFallResult tr_ = FxObjectFall(pose_cos, pose_aux, record, stack, rom_at); return (FxRecordHandlerResult){tr_.world_sum_x_out, tr_.world_sum_y_out, tr_.push_flags_high_out, tr_.record_restored_out, tr_.working_record_out, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
+        { FxObjectFallResult tr_ = FxObjectFall(pose_cos, pose_aux, record, rom_at); return (FxRecordHandlerResult){tr_.world_sum_x_out, tr_.world_sum_y_out, tr_.push_flags_high_out, tr_.record_restored_out, tr_.working_record_out, tr_.rom_at_out}; }
     case 0x916D:
-        { FxObjectCollideOnlyResult tr_ = FxObjectCollideOnly(pose_cos, pose_sin, pose_aux, record, stack, rom_at); return (FxRecordHandlerResult){tr_.last_collision_result, tr_.last_contact_ptr, tr_.last_other_ptr_out, tr_.record_restored, tr_.collided_record, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
+        { FxObjectCollideOnlyResult tr_ = FxObjectCollideOnly(pose_cos, pose_sin, pose_aux, record, rom_at); return (FxRecordHandlerResult){tr_.last_collision_result, tr_.last_contact_ptr, tr_.last_other_ptr_out, tr_.record_restored, tr_.collided_record, tr_.rom_at_out}; }
     case 0x9185:
-        { FxObjectDropResult tr_ = FxObjectDrop(pose_cos, pose_aux, record, stack, rom_at); return (FxRecordHandlerResult){tr_.last_collision_result, tr_.last_contact_ptr, tr_.last_other_ptr_out, tr_.record_restored, tr_.collided_record, tr_.rom_at_out, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
+        { FxObjectDropResult tr_ = FxObjectDrop(pose_cos, pose_aux, record, rom_at); return (FxRecordHandlerResult){tr_.last_collision_result, tr_.last_contact_ptr, tr_.last_other_ptr_out, tr_.record_restored, tr_.collided_record, tr_.rom_at_out}; }
     case 0xB1A1:
-        { FxCarHandlerResult tr_ = FxCarHandler(pose_cos, pose_sin, pose_aux, record, pose_matrix_ptr, stack); return (FxRecordHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at, tr_.up ? tr_.up == 0 ? 0 : tr_.up - 0 : 0}; }
+        { FxCarHandlerResult tr_ = FxCarHandler(pose_cos, pose_sin, pose_aux, record, pose_matrix_ptr); return (FxRecordHandlerResult){tr_.course_x_part, tr_.next_entry_end_ptr, tr_.pose_aux_out, tr_.car_out, tr_.pose_matrix_ptr_out, tr_.rom_at}; }
     default:
         fx_bad_dispatch(count);
     }

@@ -57,11 +57,6 @@
 static int on, kind;
 static float cx, cy, left, right, top, bottom, list_x, list_y;
 
-/* a word of the chip's RAM, read without moving its last RAM address */
-static float word_at(uint16_t a)
-{
-    return (float)(int16_t)(fx_ram[a] | fx_ram[(uint16_t)(a ^ 1)] << 8);
-}
 
 /* the chip's factor for depth z: its table's word at $14:(z + 300) * 2 -
    $7694, read as the chip reads it (fx_rom_read moves nothing) */
@@ -76,8 +71,8 @@ void fx_weather_begin(int weather)
 {
     kind = weather;
     on = 1;
-    cx = word_at(0x0034);
-    cy = word_at(0x0036);
+    cx = (int16_t)fx_work.view_centre_x;
+    cy = (int16_t)fx_work.view_centre_y;
     fx_face_view_rect(&left, &right, &top, &bottom);
     fx_draw_world_scale(&list_x, &list_y);
     if (list_x <= 0)

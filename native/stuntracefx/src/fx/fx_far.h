@@ -46,7 +46,7 @@ uint16_t fx_far_depth(uint16_t depth);
 int fx_far_drawing(void);
 /* The frame program's objects (render/frame.c): the near list with every
    far object and parked tyre among it, in one order by depth. */
-void fx_far_parked(uint16_t *stack);
+void fx_far_parked(void);
 /* While a pass draws: the near record a slot holds (its $0AAA address), 0
    for a far record or a tyre; `record` as it is outside a pass. */
 uint16_t fx_far_original(uint16_t record);

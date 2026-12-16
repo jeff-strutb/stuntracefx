@@ -221,7 +221,7 @@ static void hud_frame_while_gsu_runs(void)
 static void frame_picture_panel_b(void)
 {
     GsuParamsUpdate();
-    (void)FxFrameProgram(0);
+    FxFrameProgram(0);
     hud_frame_while_gsu_runs();
     HudGaugesPanelB();
     if (g.split_screen) {
@@ -238,7 +238,7 @@ static void frame_picture_panel_b(void)
 static void frame_picture_panel_a(void)
 {
     GsuParamsUpdate();
-    (void)FxFrameProgram(0);
+    FxFrameProgram(0);
     hud_frame_while_gsu_runs();
     HudGaugesPanelA();
     MapMarkersPanelA();
@@ -278,7 +278,7 @@ void RaceFrameRun(void)
     SpeedGaugeUpdate(fx_work.player1);
     NearCarSoundUpdate();
     if (fx_work.text_notice)
-        FxTextProgram(0);
+        FxTextProgram();
     else
         RaceSoundsAndHud();
     one_player_finish();
@@ -667,7 +667,7 @@ void AttractCourseSetup(void)
     attract_view_start();
     (void)SpriteSlotFirst();
     RaceHudLoad();
-    (void)FxTable2702Program();
+    FxTextPalettesProgram();
 }
 
 /*

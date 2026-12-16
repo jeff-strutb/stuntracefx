@@ -619,11 +619,11 @@ static void position_sound(int x)
     a = (uint8_t)(p >> 4);
     if (p & 0x80) {
         a = (uint8_t)((a & 0x0F) ^ 0x0F);
-        c->vol[1] = pan_scale(bank()->position_sides[a & 15][0]);
-        c->vol[0] = pan_scale(bank()->position_sides[a & 15][1]);
+        c->vol[1] = pan_scale(bank()->position_sides[a & 7][0]);
+        c->vol[0] = pan_scale(bank()->position_sides[a & 7][1]);
     } else {
-        c->vol[0] = pan_scale(bank()->position_sides[a & 15][0]);
-        c->vol[1] = pan_scale(bank()->position_sides[a & 15][1]);
+        c->vol[0] = pan_scale(bank()->position_sides[a & 7][0]);
+        c->vol[1] = pan_scale(bank()->position_sides[a & 7][1]);
     }
 }
 

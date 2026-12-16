@@ -162,8 +162,9 @@ static inline uint16_t fx_push_variant(uint16_t param_push) { return fx_rom_word
 typedef struct {
     uint16_t geometry;                  /* +$00: the model's commands */
     uint8_t bank;                       /* +$02: their bank */
-    uint16_t points;                    /* +$03: its points */
-    uint8_t detail;                     /* +$07: its detail level */
+    uint16_t points;                    /* +$03: its points; for a model things collide with, its shape */
+    uint8_t detail;                     /* +$07: its detail level; for a collision shape, its scale's shift */
+    uint16_t collides;                  /* +$0C: not 0 for a model things collide with */
     uint16_t sprite_size;               /* +$10: a sprite's size */
     uint16_t material_table;            /* +$12: its default materials ($8F91 a mark for $108A's) */
     uint16_t lod[3];                    /* +$16, +$18, +$1A: the simpler models from 1,000, 2,000 and 3,000 away */
@@ -177,6 +178,7 @@ static inline FxModelHeader fx_model_header(uint16_t at)
     h.bank = fx_rom_read(0, (uint16_t)(at + 2));
     h.points = fx_rom_word_in(0, (uint16_t)(at + 3));
     h.detail = fx_rom_read(0, (uint16_t)(at + 7));
+    h.collides = fx_rom_word_in(0, (uint16_t)(at + 0x0C));
     h.sprite_size = fx_rom_word_in(0, (uint16_t)(at + 0x10));
     h.material_table = fx_rom_word_in(0, (uint16_t)(at + 0x12));
     h.lod[0] = fx_rom_word_in(0, (uint16_t)(at + 0x16));

@@ -878,19 +878,18 @@ static void wrap_keep(int c)
 }
 
 /* one record (30 bytes) in the first slot, its place in the world `at` */
-static void survey_record(const uint8_t *record, double at[3], uint16_t *stack)
+static void survey_record(const uint8_t *record, double at[3])
 {
     uint8_t flags = record[0x07];
 
     if (flags & 0x8C)                   /* placed in view space, an effect, a sprite */
         return;
-    memcpy(&fx_ram[0x0AAA], record, 0x1E);
-    fx_ram[0x0AAA] = fx_ram[0x0AAB] = 0;
-    fx_ram[0x0AAA + 0x12] = fx_ram[0x0AAA + 0x13] = 0;
-    fx_ram[0x0AAA + 0x10] = fx_ram[0x0AAA + 0x11] = 0;
-    fx_ram[0x0AAA + 0x14] = (uint8_t)SURVEY_AHEAD;
-    fx_ram[0x0AAA + 0x15] = (uint8_t)(SURVEY_AHEAD >> 8);
-    fx_work.draw_list = 0x0AAA;         /* the first of the frame's draw records (FXIN_RECORDS) */
+    memcpy(&fx_work.draw_records[0], record, sizeof(FxDrawRecord));
+    fx_work.draw_records[0].next = 0;
+    fx_work.draw_records[0].x = 0;
+    fx_work.draw_records[0].y = 0;
+    fx_work.draw_records[0].z = (uint16_t)SURVEY_AHEAD;
+    fx_work.draw_list = fx_draw_handle(0);   /* the first of the frame's draw records */
     {
         int from = survey_points, i, kept_n = from;
         float lowest = -1e9f;
@@ -898,8 +897,7 @@ static void survey_record(const uint8_t *record, double at[3], uint16_t *stack)
         memset(rec_area, 0, sizeof rec_area);
         nrec_face = 0;
         fx_face_survey(survey_sink, survey_face, at);
-        *stack = 0x0240;
-        (void)FxObjectsDraw(0, stack);
+        FxObjectsDraw(0);
         fx_face_survey(NULL, NULL, NULL);
         if (survey_points > from && ncand < CANDIDATES) {
             int q;
@@ -1419,11 +1417,12 @@ static void wraps_find(unsigned course)
 static void ground_survey(unsigned course, const double eye[3], const double m[9])
 {
     static uint8_t kept[0x10000];
+    static FxPool kept_pool;
+    static FxWork kept_work;
     static uint8_t known[GRID_MOST * GRID_MOST];
     static float next[GRID_MOST * GRID_MOST];
     static int queue[GRID_MOST * GRID_MOST];
     FxState state = fxs;
-    uint16_t stack_top = 0x0240;
     unsigned n = (uint8_t)fx_work.frame_record_count, far_n = (uint16_t)(fx_ram[FX_FAR_BANK + FX_FAR_COUNT] | fx_ram[FX_FAR_BANK + FX_FAR_COUNT + 1] << 8);
     unsigned i, k;
     double xmin = 1e9, xmax = -1e9, zmin = 1e9, zmax = -1e9;
@@ -1438,20 +1437,21 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     surveying = 1;
     memset(&rock_survey, 0, sizeof rock_survey);
     memcpy(kept, fx_ram, sizeof kept);
+    kept_pool = fx_pool;
+    kept_work = fx_work;
     fx_draw_hold(1);
     for (i = 0; i < 9; i++) {           /* the identity, as the chip's fractions */
         uint16_t v = (i % 4 == 0) ? 0x7FFF : 0;
 
-        fx_ram[0x00E4 + 2 * i] = (uint8_t)v;
-        fx_ram[0x00E4 + 2 * i + 1] = (uint8_t)(v >> 8);
+        fx_work.object_matrix[i] = v;
     }
     for (i = 0; i < n && i < 0x31; i++) {   /* the near records, in view space after the sort */
-        const uint8_t *r = &kept[0x0AAA + i * 0x1E];
+        const uint8_t *r = (const uint8_t *)&kept_work.draw_records[i];
         double v[3] = { (int16_t)(r[0x12] | r[0x13] << 8), (int16_t)(r[0x10] | r[0x11] << 8), (int16_t)(r[0x14] | r[0x15] << 8) }, at[3];
 
         for (k = 0; k < 3; k++)
             at[k] = eye[k] + m[3 * k] * v[0] + m[3 * k + 1] * v[1] + m[3 * k + 2] * v[2];
-        survey_record(r, at, &stack_top);
+        survey_record(r, at);
     }
     if (far_n > FX_FAR_MAX)
         far_n = FX_FAR_MAX;
@@ -1463,11 +1463,13 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
         for (k = 0; k < 3; k++)
             at[k] = eye[k] + (int32_t)((uint32_t)(r[FX_FAR_PLACE + 4 * k] | r[FX_FAR_PLACE + 4 * k + 1] << 8)
                                        | (uint32_t)(r[FX_FAR_PLACE + 4 * k + 2] | r[FX_FAR_PLACE + 4 * k + 3] << 8) << 16);
-        survey_record(r, at, &stack_top);
+        survey_record(r, at);
     }
     fx_draw_hold(0);
     surveying = 0;
     memcpy(fx_ram, kept, sizeof kept);
+    fx_pool = kept_pool;
+    fx_work = kept_work;
     fxs = state;
     rock_shades();
     tunnels_find(course);
@@ -2277,9 +2279,9 @@ static void record_place(uint16_t record, int shift, const double eye[3], const 
     double v[3];
     int k;
 
-    v[0] = ldexp((int16_t)(fx_ram[(uint16_t)(record + 0x12)] | fx_ram[(uint16_t)(record + 0x13)] << 8), shift);
-    v[1] = ldexp((int16_t)(fx_ram[(uint16_t)(record + 0x10)] | fx_ram[(uint16_t)(record + 0x11)] << 8), shift);
-    v[2] = ldexp((int16_t)(fx_ram[(uint16_t)(record + 0x14)] | fx_ram[(uint16_t)(record + 0x15)] << 8), shift);
+    v[0] = ldexp((int16_t)fx_draw_record(record)->x, shift);
+    v[1] = ldexp((int16_t)fx_draw_record(record)->y, shift);
+    v[2] = ldexp((int16_t)fx_draw_record(record)->z, shift);
     for (k = 0; k < 3; k++)
         at[k] = eye[k] + m[3 * k] * v[0] + m[3 * k + 1] * v[1] + m[3 * k + 2] * v[2];
 }
@@ -2295,7 +2297,7 @@ void fx_ground_object_begin(uint16_t record, int shift)
     wrap_pending = -1;
     if (surveying)
         return;
-    shape = (uint16_t)(fx_ram[(uint16_t)(record + 0x08)] | fx_ram[(uint16_t)(record + 0x09)] << 8);
+    shape = fx_draw_record(record)->model;
     if (wrap_view.on && wraps.course == (int)g.course)
         for (i = 0; i < wraps.n; i++)
             if (wraps.w[i].shape == shape) {
@@ -3824,7 +3826,7 @@ static void ground_draw(void)
                 eye[i] = (int16_t)ram_word(FX_FAR_BANK + FX_FAR_VIEW + 2 * i);
     }
     for (i = 0; i < 9; i++)
-        m[i] = (int16_t)ram_word((uint32_t)(0x00E4 + 2 * i)) / 32768.0;
+        m[i] = (int16_t)fx_work.object_matrix[i] / 32768.0;
     lining_view.on = 1;                 /* the tunnels' lining on every course */
     memcpy(lining_view.eye, eye, sizeof lining_view.eye);
     memcpy(lining_view.m, m, sizeof lining_view.m);

@@ -9,16 +9,6 @@
 #include "system/state.h"
 #include "video/video.h"
 
-/* a word of Super FX RAM, as the S-CPU reads it */
-#define FX_PLAYER_RECORD 0x2476         /* the player's car record */
-#define FX_NEAR_LEVEL 0x2642            /* how far off the nearest car is, negative with none */
-#define FX_RECORD_SCRIPT 0x66           /* in a car's record: its script */
-#define FX_RECORD_DISTANCE 0x88         /* in a car's record */
-
-static uint16_t fx_word(uint16_t at)
-{
-    return (uint16_t)(fx_ram[at] | fx_ram[at + 1] << 8);
-}
 
 static uint8_t near_car_mark;           /* $0E1A: the near car's sound is playing */
 static uint8_t sound_hold[2];           /* $0DD8: each player's held-by-buttons sound is on */
@@ -188,11 +178,11 @@ void SoundNearCarOnce(void)
     sound_near_car_start();
     if (g.freeze)
         return;
-    player_record = fx_word(FX_PLAYER_RECORD);
-    near_record = fx_word(FX_NEAR_CAR);
-    if (fx_word((uint16_t)(FX_RECORD_DISTANCE + near_record)) < fx_word((uint16_t)(FX_RECORD_DISTANCE + player_record)))
+    player_record = fx_work.player1;
+    near_record = fx_work.near_car;
+    if (fx_rec(near_record)->rank < fx_rec(player_record)->rank)       /* the S-CPU's +$88 of each record */
         return;
-    script = fx_word((uint16_t)(FX_RECORD_SCRIPT + near_record));
+    script = fx_rec(near_record)->car_script;
     if (script == 0x876E)
         sound_play(SND_NEAR_CAR_A);
     else if (script == 0x8AA8)
@@ -215,14 +205,14 @@ void NearCarSoundUpdate(void)
 
     if (g.end_ready)
         return;
-    level = fx_word(FX_NEAR_LEVEL);
+    level = fx_work.smoothed_gap;      /* how far off the nearest car is, negative with none */
     if (level & 0x8000) {
         g.near_car_none = 1;
         Sound0E1AStop();
         return;
     }
-    g.speed_gauge[1] = (uint8_t)(level >> 4 | fx_word(FX_NEAR_SIDE) << 4);     /* $0E47, the first speed's byte */
-    band = fx_word(FX_NEAR_BAND);
+    g.speed_gauge[1] = (uint8_t)(level >> 4 | fx_work.near_side << 4);     /* $0E47, the first speed's byte */
+    band = fx_work.near_band;
     if (band == near_band_sent)
         return;
     near_band_sent = band;

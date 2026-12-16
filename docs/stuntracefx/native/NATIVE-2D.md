@@ -303,8 +303,17 @@ pixels wide, a piece's number is its place), and composed or cut by name. It was
   piece at the update's end, `menu_art_piece`).
 - Gone: `video_tiles_write` / `video_map_write`, the menus' tile sets and map pages, `sprites_use_tiles`, the
   per-palette-row atlases of the HUD and the compositor.
-- Where `draw_picture` falls back (no full-window list is ready, as before the two-player 3D's rectangles are), no
-  tile layers or sprites are drawn.
+
+### The hand-over: draw lists alone (2026-12-16)
+
+`picture.c` gives the engine every screen's picture as draw lists, each drawn over the one before
+(`nshvc_picture_lists`, engine API 6.25): no layers, mode, windows, colour maths, sprites, per-line tables or
+brightness. The palette is still written for the 3D's indexed images. The race's lists, back to front: sky and hills,
+3D, HUD (two players: 3D, HUD); its screen fade is black laid over them by the call. The other screens are one list,
+their fades in their own colours. Colour 0 is drawn as the bottom list, and alone
+where there is no screen of its own (the stop screen). The pause's
+blur is a list given the same way. The console-shaped branch of `video_draw` is gone; other code still writes
+`pic`'s layers, windows and sprites, which nothing reads for the picture. Compiled on macOS, not run.
 
 ## The race's lighting in the whole window (one player)
 

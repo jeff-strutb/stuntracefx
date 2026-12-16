@@ -94,13 +94,6 @@ enum {
     SPRITE_FRAMES_ART = 0x3FD7,         /* the frame art's names for the two sets of frames: */
     GRANITE_FRAMES_ART = 0xA7D7,        /* where the original unpacked them in its RAM */
 };
-/* the sound driver's uploads, which take the cartridge's bank and address (audio/sound.c) */
-enum {
-    SOUND_TITLE_SET = 0x0F73B5,           /* packed */
-    SOUND_CHAMPION_SET = 0x0EF884,        /* packed */
-    SOUND_LOGO_SET = 0x0CC27C, SOUND_SAMPLES_A = 0x0D85F8, SOUND_SAMPLES_B = 0x0C9A98,
-};
-
 void menu_tables_load(void)
 {
     static DataTable *const tables[] = {
@@ -320,8 +313,6 @@ uint8_t records_panel_column(int stunt, int character)
 }
 
 /* the sound driver's uploads take a bank and address */
-static uint32_t bank_address(uint32_t image) { return (image >> 15) << 16 | 0x8000 | (image & 0x7FFF); }
-
 uint32_t menu_picture_unpack(MenuPicture p, uint8_t *to, uint32_t room)
 {
     return unpack_table(&pictures[p], to, room);
@@ -353,31 +344,17 @@ uint16_t menu_palette_colour(MenuPalette p, int i)
     return data_word(palettes[p], (uint32_t)i * 2);
 }
 
-static void sound_cart(uint32_t image)
-{
-    uint32_t r = bank_address(image);
-
-    sound_upload_cart((uint8_t)(r >> 16), (uint16_t)r);
-}
-
-static void sound_packed(uint32_t image)
-{
-    uint32_t r = bank_address(image);
-
-    sound_upload_packed((uint16_t)r, (uint8_t)(r >> 16));
-}
-
 void menu_sounds_upload(MenuSounds s)
 {
     switch (s) {
     case MENU_SOUNDS_LOGO:
-        sound_cart(SOUND_LOGO_SET);
+        sound_load_logo();
         break;
     case MENU_SOUNDS_TITLE:
+        sound_load_title();
+        break;
     case MENU_SOUNDS_CHAMPION:
-        sound_packed(s == MENU_SOUNDS_TITLE ? SOUND_TITLE_SET : SOUND_CHAMPION_SET);
-        sound_cart(SOUND_SAMPLES_A);
-        sound_cart(SOUND_SAMPLES_B);
+        sound_load_champion();
         break;
     }
 }

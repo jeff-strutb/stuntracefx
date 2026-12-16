@@ -6,6 +6,9 @@
  * C: src/stuntracefx/gsu/fx_init.c.
  */
 
+#include <stddef.h>
+#include <string.h>
+
 #include "fx/fx.h"
 
 /*
@@ -25,8 +28,6 @@
  */
 void FxInit(void)
 {
-    uint16_t count;
-    uint16_t clear_ptr;
     uint16_t ram_test_w;
 
     fx_work.text_notice = 0;
@@ -37,31 +38,17 @@ void FxInit(void)
     } else {
         fx_work.ram_fault = 0x000F;
     }
-    clear_ptr = FX_AT(pool_first);
-    count = 0x0B2C;
-    for (;;) {
-        fx_stw(clear_ptr, 0);
-        count = (uint16_t)(count - 1);
-        clear_ptr = (uint16_t)(clear_ptr + 2);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
-    }
-    fx_work.init_2636 = 0x0100;
+    memset(fx_work.pools, 0, offsetof(FxWork, ram_fault) - offsetof(FxWork, pools));    /* $0B2C words from $1098 */
+    fx_work.unused_2636 = 0x0100;
     fx_work.points_frame = 0xFFFF;
     fx_work.points_model = 0xFFFF;
     fx_work.smoothed_gap = 0xFFFF;
-    fx_work.pool_first[0] = 0;
-    fx_work.pool_first[1] = 0x0CD8;
-    fx_work.pool_second[0] = 0;
-    fx_work.pool_second[1] = 0x05BE;
+    fx_pool_reset();                    /* the pools each one free block ($1098, $CD8 bytes; $1D70, $5BE) */
     fx_work.weather = 0;
-    fx_work.weather_2b92 = 0;
-    fx_work.init_2684 = 0;
-    fx_work.init_2686 = 0;
-    fx_work.init_1090 = 0;
+    fx_work.unused_2b92 = 0;
+    fx_work.unused_2684 = 0;
+    fx_work.unused_2686 = 0;
+    fx_work.unused_1090 = 0;
     fx_work.steps = 0;
     fx_work.replay_flags = 0;
     fx_work.touch_wait = 3;
@@ -69,53 +56,4 @@ void FxInit(void)
     return;
 }
 
-
-/*
- * @routine 04:8822 FxInitRamBad
- * WHAT IT DOES: FxInit's RAM test failure: $26F0 = $0F, then the rest of
- * FxInit (the pools and the starting words). The game never runs it: the
- * word FxInit writes reads back the same on every machine it runs on, so
- * the BEQ at 04:881F always branches past it. A unit program start runs
- * it so the C is judged against the original.
- * HOW: IBT R0,#$0F; SM ($26F0); then as FxInit from 04:8828.
- * Entry: started here as a program (R10 as the start leaves it). Exit:
- * as FxInit's, with R2, R3 and R10 as at the start.
- */
-void FxInitRamBad(void)
-{
-    uint16_t count;
-    uint16_t clear_ptr;
-
-    fx_work.ram_fault = 0x000F;
-    clear_ptr = FX_AT(pool_first);
-    count = 0x0B2C;
-    for (;;) {
-        fx_stw(clear_ptr, 0);
-        count = (uint16_t)(count - 1);
-        clear_ptr = (uint16_t)(clear_ptr + 2);
-        if (count != 0) {
-            continue;
-        } else {
-            break;
-        }
-    }
-    fx_work.init_2636 = 0x0100;
-    fx_work.points_frame = 0xFFFF;
-    fx_work.points_model = 0xFFFF;
-    fx_work.smoothed_gap = 0xFFFF;
-    fx_work.pool_first[0] = 0;
-    fx_work.pool_first[1] = 0x0CD8;
-    fx_work.pool_second[0] = 0;
-    fx_work.pool_second[1] = 0x05BE;
-    fx_work.weather = 0;
-    fx_work.weather_2b92 = 0;
-    fx_work.init_2684 = 0;
-    fx_work.init_2686 = 0;
-    fx_work.init_1090 = 0;
-    fx_work.steps = 0;
-    fx_work.replay_flags = 0;
-    fx_work.touch_wait = 3;
-    fx_work.ram_test = 0;
-    return;
-}
 
