@@ -315,10 +315,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                         model_points_check = fx_work.points;
                         if (model_points_check == 0) {
                         } else {
-                            { FxModelDrawResult r_ = FxModelDraw(draw_list_end, stack); up_ = r_.up; draw_list_end = r_.draw_list_end_out; };
-                            if (up_) {                       /* it returned past us */
-                                return (FxObjectsDrawResult){up_ == 2 ? 0 : up_ - 2};
-                            }
+                            FxModelDraw(stack);
                         }
                     } else {
                         model_1b4 = fx_work.model_1b4;
@@ -333,10 +330,7 @@ FxObjectsDrawResult FxObjectsDraw(uint16_t draw_list_end, uint16_t *stack)
                             model_points_check = fx_work.points;
                             if (model_points_check == 0) {
                             } else {
-                                { FxModelDrawResult r_ = FxModelDraw(draw_list_end, stack); up_ = r_.up; draw_list_end = r_.draw_list_end_out; };
-                                if (up_) {                       /* it returned past us */
-                                    return (FxObjectsDrawResult){up_ == 2 ? 0 : up_ - 2};
-                                }
+                                FxModelDraw(stack);
                             }
                         } else {
                             fx_romb(0);
