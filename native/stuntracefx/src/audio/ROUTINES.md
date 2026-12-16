@@ -33,7 +33,7 @@ The S-CPU's `SoundPortsSend` path for the direct bytes $10E2 and $10E3 is dead t
 
 | Routine | Why |
 |---|---|
-| 19:C301 SpcReload | The driver's own upload loop. A load here is an image built on the game thread and handed over whole (`sound.c`, `music.c` MESSAGE_STOP, MESSAGE_BANK) |
+| 19:C301 SpcReload | The driver's own upload loop. A load here is an image built on the game thread and handed over whole (`sound.c`, `bank.c` `music_bank_fill`, `music.c` MESSAGE_STOP, MESSAGE_BANK) |
 | 19:C66C SpcDspWriteVoice, 19:C674 SpcDspWrite | DSP register writes become `synth_*` calls where the value is made, on the music's voice or the effect channel's (`FX_VOICE`); the flags byte's noise clock and echo writes are set where the song asks; a music voice an effect holds plays no notes (`held_by_sfx`) |
 | 04:D788 ApuUploadNextByte | The upload stream's byte reader; the block lists are read from the cartridge image (`sound_upload_cart`) |
 | 04:D43C ApuPort1Send05, 04:D443 ApuSettleDelay | The command that sends the driver back to its loader, and time for the sound CPU to act; `sound_upload_begin` stops the driver and the image is ready in the same update |
@@ -107,7 +107,7 @@ The S-CPU's `SoundPortsSend` path for the direct bytes $10E2 and $10E3 is dead t
 | 1A:F2DF SpcBSoundQueuePush | `sfx_queue_push` |
 | 1A:F61C SpcBPortCommand | `port_command` |
 | 1A:F851 SpcBSfxStop | `sfx_stop` |
-| 19:F40D SpcNoiseSampleInit, 1B:856D SpcBNoiseSampleInit, 1B:859D SpcBNoiseSample | `music.c` `noise_make`, `noise_samples_make` (the noise made once per header on the game thread, see the plan's known differences), `sfx_read` ($FD), `noise_tick` |
+| 19:F40D SpcNoiseSampleInit, 1B:856D SpcBNoiseSampleInit, 1B:859D SpcBNoiseSample | `bank.c` `noise_make`, `noise_samples_make` (the noise made once per header on the game thread, see the plan's known differences), `sfx_read` ($FD), `noise_tick` |
 
 The other 41 driver routines carry their `@routine` tag in `driver_music.c`, `driver_race.c` and `driver_battle.c`.
 
