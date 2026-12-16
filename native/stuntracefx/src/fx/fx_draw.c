@@ -24,7 +24,6 @@
 #include "video/video.h"
 
 FxWork fx_work;
-FxState fxs;
 FxPen fx_pen;
 
 /*

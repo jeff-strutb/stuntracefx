@@ -1416,7 +1416,6 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     static uint8_t known[GRID_MOST * GRID_MOST];
     static float next[GRID_MOST * GRID_MOST];
     static int queue[GRID_MOST * GRID_MOST];
-    FxState state = fxs;
     FxPen pen = fx_pen;
     unsigned n = (uint8_t)fx_work.frame_record_count, far_n = fx_far_list.count;
     unsigned i, k;
@@ -1461,7 +1460,6 @@ static void ground_survey(unsigned course, const double eye[3], const double m[9
     surveying = 0;
     fx_pool = kept_pool;
     fx_work = kept_work;
-    fxs = state;
     fx_pen = pen;
     rock_shades();
     tunnels_find(course);

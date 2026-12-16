@@ -1,25 +1,18 @@
 /*
- * fx_rt.h: what the Super FX logic reads and draws with: the cartridge, and
- * the pen its drawing routines set.
+ * fx_rt.h: what the Super FX logic draws with: the pen its drawing routines
+ * set, and the working words.
  */
 #ifndef STUNTRACEFX_FX_RT_H
 #define STUNTRACEFX_FX_RT_H
 
 #include <stdint.h>
 
-#include "data/cart.h"
 #include "nshvc/nshvc.h"
 
 /* The working words (FxWork, fx.h) */
 #define FX_WORK_SIZE 0x2B96
 struct FxWork;
 extern struct FxWork fx_work;
-
-typedef struct {
-    uint8_t rombr;
-} FxState;
-
-extern FxState fxs;
 
 /* What the drawing routines draw in: the colour the shapes and points after take, and how it is taken (bit 0:
    colour 0 is drawn too; bit 2: the source's high nibble; bit 3: the colour's high nibble kept). */
@@ -28,25 +21,6 @@ typedef struct {
 } FxPen;
 
 extern FxPen fx_pen;
-
-static inline uint8_t fx_rom_read(uint8_t bank, uint16_t a)
-{
-    return cart[(bank < 0x40 ? (uint32_t)bank << 15 | (a & 0x7FFFu) : (uint32_t)(bank - 0x40) << 16 | a) & (CART_SIZE - 1)];
-}
-
-/* A word of a ROM bank */
-static inline uint16_t fx_rom_word_in(uint8_t bank, uint16_t a)
-{
-    return (uint16_t)(fx_rom_read(bank, a) | fx_rom_read(bank, (uint16_t)(a + 1)) << 8);
-}
-
-/* Reads in the bank the code chose (ROMBR): a byte, a signed byte, a byte into a word's high half, a little-endian
-   word */
-static inline uint8_t fx_rom_byte(uint16_t a) { return fx_rom_read(fxs.rombr, a); }
-static inline uint16_t fx_rom_sbyte(uint16_t a) { return (uint16_t)(int16_t)(int8_t)fx_rom_read(fxs.rombr, a); }
-static inline uint16_t fx_rom_high(uint16_t a, uint16_t low) { return (uint16_t)(fx_rom_read(fxs.rombr, a) << 8 | (low & 0xFF)); }
-static inline uint16_t fx_rom_word(uint16_t a) { return fx_rom_word_in(fxs.rombr, a); }
-static inline void fx_romb(uint16_t a) { fxs.rombr = (uint8_t)(a & 0x7F); }
 
 static inline void fx_pen_colour(uint8_t v)
 {

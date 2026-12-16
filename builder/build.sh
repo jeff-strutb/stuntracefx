@@ -10,11 +10,10 @@
 #   build/builder/dist/StuntRaceFXBuilder-VERSION-Linux-arm64.tar.gz   and game/ (the payload), per CPU
 #
 # Each carries the game (native/stuntracefx on nativeshvc) built with none of
-# the cartridge's data in it: the game reads cart.dat and its named data
-# files (data/), which the builder writes from the player's ROM; check_payload.py proves that before anything
+# the cartridge's data in it: the game reads its named data files (data/), which the builder writes from the player's ROM; check_payload.py proves that before anything
 # is packaged. The payload is built from HEAD, or REV (a worktree of it at
-# build/builder/tree, so cart.dat, which is never committed, cannot be in
-# it), never from the working tree, so what is released is what is committed.
+# build/builder/tree, so the data files, which are never committed, cannot
+# be in it), never from the working tree, so what is released is what is committed.
 # Its icon, and the builder's, is the game's own (native/stuntracefx/icon/
 # icon.png, made into each system's form by nativeshvc's nshvc-icons).
 #

@@ -12,7 +12,6 @@
 
 #include <stdint.h>
 
-#include "data/cart.h"
 #include "nshvc/nshvc.h"
 #include "video/art.h"
 #include "system/state.h"

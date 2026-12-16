@@ -2,19 +2,18 @@
  *
  * Mac: an app bundle
  *   Stunt Race FX.app/Contents/MacOS/Stunt Race FX      the game
- *                    /Contents/Resources/cart.dat      the cartridge's data (srfx.c)
  *                    /Contents/Resources/data/         its named tables and pictures (srfx.c)
  *                    /Contents/Resources/shaders/      its shaders
  *                    /Contents/Resources/AppIcon.icns  its icon
  * iPhone: Stunt Race FX.ipa, the app (Payload/Stunt Race FX.app, its shaders
- *   and icon in it) with cart.dat and data/ inside, signed with the player's Xcode
+ *   and icon in it) with data/ inside, signed with the player's Xcode
  *   signing when this Mac has it (rb_ios_signing), else unsigned for the
  *   player to sign
  * Windows: a folder
- *   Stunt Race FX\Stunt Race FX.exe (its icon built in), shaders\, cart.dat, data\
+ *   Stunt Race FX\Stunt Race FX.exe (its icon built in), shaders\, data\
  * Linux: a folder
  *   Stunt Race FX/Stunt Race FX     the game
- *                /shaders/, cart.dat, data/
+ *                /shaders/, data/
  *                /icon.png, icon.argb      its icon: the desktop file's, the window's
  *                /Stunt Race FX.desktop    a launcher for the folder as built (copy it to
  *                                          ~/.local/share/applications to list the game)
@@ -372,12 +371,8 @@ static int data(ctx *c)
     if (!img)
         return 0;
     say(c, 0.7, "Writing the game's data");
-    rb_join(path, sizeof path, c->res, "cart.dat");
-    ok = rb_write_file(path, img, n);
-    if (!ok)
-        rb_err(c->err, c->errlen, "cannot write %s", path);
-    else
-        ok = rb_data_files(img, c->res, c->err, c->errlen);
+    (void)n;
+    ok = rb_data_files(img, c->res, c->err, c->errlen);
     free(img);
     return ok && !cancelled(c);
 }

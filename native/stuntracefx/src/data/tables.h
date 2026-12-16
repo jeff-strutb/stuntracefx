@@ -25,7 +25,7 @@ typedef struct {
 void data_tables_load(DataTable *const *tables, int n);
 #define DATA_TABLES_LOAD(list) data_tables_load(list, (int)(sizeof list / sizeof list[0]))
 
-/* the data's tables, every module's, and the cartridge image Super FX code still reads (data/cart.h) */
+/* the data's tables, every module's */
 void data_load(void);
 
 /* The two blocks of code and data the original copied to work RAM at start,

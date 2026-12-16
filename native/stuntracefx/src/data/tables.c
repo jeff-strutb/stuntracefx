@@ -5,7 +5,6 @@
 #include <stdlib.h>
 
 #include "nshvc/nshvc.h"
-#include "data/cart.h"
 #include "data/fx_data.h"
 #include "data/menu_tables.h"
 #include "data/object_tables.h"
@@ -74,7 +73,6 @@ void data_load(void)
 {
     static DataTable *const blocks[] = {&data_ram_tables, &data_object_block};
 
-    cart_load();
     DATA_TABLES_LOAD(blocks);
     race_tables_load();
     video_tables_load();

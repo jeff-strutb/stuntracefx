@@ -1,12 +1,10 @@
 /* srfx.c: the game's data from the player's ROM, exactly as
- * native/stuntracefx/tools/extract_assets.py writes it: cart.dat, the image of
- * the cartridge the game loads at start-up (native/stuntracefx/src/data/
- * cart.c), and the game's named tables and pictures (data/<name>: data/
- * tables.c), each a range of that image (native/stuntracefx/tools/
- * data_assets.csv).
+ * native/stuntracefx/tools/extract_assets.py writes it: the game's named
+ * tables, pictures and scripts (data/<name>: data/tables.c), each a range of
+ * the ROM's data (native/stuntracefx/tools/data_assets.csv).
  *
  * Each range of the ROM the game reads at its own place, 0 everywhere else
- * (where the original's code was): the ranges are the game's own list
+ * (where the original's code was), an image in memory only: the ranges are the game's own list
  * (native/stuntracefx/tools/assets.csv), written into the builder's build as
  * cart_table.h by builder/build.sh, so they and the payload's game always
  * agree. */

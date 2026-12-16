@@ -192,7 +192,6 @@ static void merged_pass(void)
 {
     static Merged e[SLOTS + FX_FAR_MAX];
     static uint8_t by_slot[SLOTS][SLOT_SIZE];
-    FxState state = fxs;
     FxPen pen = fx_pen;
     unsigned n = 0, i, j, b, k, near = 0;
     uint16_t slot;
@@ -291,7 +290,6 @@ static void merged_pass(void)
     nparked = 0;
     fx_pool = kept_pool;
     fx_work = kept_work;
-    fxs = state;
     fx_pen = pen;
 }
 

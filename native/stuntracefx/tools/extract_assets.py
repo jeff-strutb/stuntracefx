@@ -2,13 +2,10 @@
 """extract_assets.py ROM OUTDIR: the game's data from the player's own copy of
 the cartridge. Checks the ROM, then writes into OUTDIR:
 
-  cart.dat      an image of the cartridge with the data the game reads at its
-                place and nothing where the original's code was (the list of
-                what is data is assets.csv beside this); the Super FX's code
-                still reads its data from it
   data/<name>   each of the game's named tables, pictures and scripts, as
                 data_assets.csv beside this lists them (its name, and where it
-                is in the cartridge), taken from that image
+                is in the cartridge), taken from the ranges of the ROM that
+                are data (assets.csv beside this)
 
 The builder (builder/src/core/srfx.c) writes the same files from the same
 two lists."""
@@ -31,8 +28,6 @@ def main():
             image[start:end] = rom[start:end]
     out = sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, 'cart.dat'), 'wb') as f:
-        f.write(image)
     with open(os.path.join(here, 'data_assets.csv')) as f:
         for row in csv.DictReader(f):
             start, end = int(row['start'], 16), int(row['end'], 16)

@@ -4,7 +4,6 @@
  * reads. Every read is the original's: the address sum kept to 16 bits, a
  * word little-endian.
  */
-#include "data/cart.h"
 #include "data/race_tables.h"
 #include "data/tables.h"
 #include "data/unpack.h"

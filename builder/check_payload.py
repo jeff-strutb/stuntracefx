@@ -3,7 +3,7 @@
 of the cartridge's data.
 
 A release payload is the native game built with the data left out: the code
-is ours, the bytes come from the player's ROM at build time (cart.dat). This
+is ours, the bytes come from the player's ROM at build time (data/). This
 samples the ROM's data (MANIFEST, the game's assets.csv: every byte the game
 reads) in 32-byte windows, keeps the windows with enough distinct bytes to be
 meaningful, and fails if any binary window appears in an executable. A window

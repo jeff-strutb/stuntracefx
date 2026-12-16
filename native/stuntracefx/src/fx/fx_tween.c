@@ -45,7 +45,6 @@ static struct {
     ObjectTable objects;
     Camera cameras[2];
     FxSaved fx;
-    FxState fxs;
     FxPen pen;
 } kept;
 static int drawing;
@@ -288,7 +287,6 @@ int fx_tween_begin(float t)
     memcpy(&kept.objects, &objects, sizeof objects);
     memcpy(kept.cameras, cameras, sizeof kept.cameras);
     fx_save(&kept.fx);
-    kept.fxs = fxs;
     kept.pen = fx_pen;
     drawing = 1;
     cameras_between(was->cameras, end->cameras, t);
@@ -307,7 +305,6 @@ void fx_tween_end(void)
     memcpy(&objects, &kept.objects, sizeof objects);
     memcpy(cameras, kept.cameras, sizeof kept.cameras);
     fx_restore(&kept.fx);
-    fxs = kept.fxs;
     fx_pen = kept.pen;
     drawing = 0;
 }

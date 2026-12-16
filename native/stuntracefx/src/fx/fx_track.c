@@ -51,7 +51,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "data/cart.h"
 #include "data/object_tables.h"
 #include "fx/fx.h"
 #include "fx/fx_track.h"

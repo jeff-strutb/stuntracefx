@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "data/cart.h"
 #include "data/object_tables.h"
 #include "data/tables.h"
 #include "fx/fx_scripts.h"
@@ -327,10 +326,6 @@ static uint16_t model_field(uint16_t record, unsigned field)
 uint16_t model_record_touch(uint16_t record, int axis) { return model_field(record, (unsigned)(MODEL_TOUCH + 2 * axis)); }
 uint16_t model_record_radius(uint16_t record) { return model_field(record, MODEL_RADIUS); }
 uint16_t model_record_depth_bias(uint16_t record) { return model_field(record, MODEL_DEPTH_BIAS); }
-
-/* the Super FX's: a model's point script anywhere its collision record names, from the cartridge image */
-uint8_t model_points_byte(CartRef script, uint16_t at) { return cart8(script.bank, (uint16_t)(script.addr + at)); }
-uint16_t model_points_word(CartRef script, uint16_t at) { return cart16(script.bank, (uint16_t)(script.addr + at)); }
 
 uint16_t object_entry_word(uint16_t entry, unsigned field) { return data_word(&OBJECT_DATA, (uint16_t)(entry + field)); }
 uint8_t object_list_byte(uint16_t at) { return data_byte(&OBJECT_LISTS, at); }
