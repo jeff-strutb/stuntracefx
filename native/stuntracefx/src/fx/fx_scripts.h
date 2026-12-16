@@ -79,4 +79,24 @@ static inline FxPartScript fx_part_script(uint16_t at)
     return p;
 }
 
+/* A course's segment table (fx_work.track_table_bank's bank, at fx_work.track_table): a count word, then 8-byte entries,
+   one for each segment. */
+typedef struct {
+    uint16_t x, y, z;                   /* +$00-+$04: the segment's point */
+    uint16_t word4;                     /* +$06: the fourth word, which the catching up and the speeds read */
+} FxCourseEntry;
+
+#define FX_COURSE_ENTRY_BYTES 8
+
+static inline FxCourseEntry fx_course_entry(uint16_t at)
+{
+    FxCourseEntry e;
+
+    e.x = fx_rom_word(at);
+    e.y = fx_rom_word((uint16_t)(at + 2));
+    e.z = fx_rom_word((uint16_t)(at + 4));
+    e.word4 = fx_rom_word((uint16_t)(at + 6));
+    return e;
+}
+
 #endif
