@@ -2,7 +2,7 @@
 # builder/release.sh: build Stunt Race FX Builder for macOS, Windows and Linux
 # and publish them on the repository's GitHub Releases page as vVERSION.
 #
-# VERSION: 1.1 unless set. The release is tagged at HEAD as it is when this
+# VERSION: 1.2 unless set. The release is tagged at HEAD as it is when this
 # starts, which must already be on GitHub. Running it again at the same
 # version replaces the files of that release.
 #
@@ -19,7 +19,7 @@ for a in "$@"; do
     [ "$a" = --no-build ] && BUILD=0
 done
 
-VERSION=${VERSION:-1.1}
+VERSION=${VERSION:-1.2}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=$DIST/StuntRaceFXBuilder-$VERSION-macOS.zip
@@ -50,6 +50,16 @@ cat > $NOTES <<EOF
 Stunt Race FX Builder makes a native build of **Stunt Race FX** (Super Nintendo, 1994) from your own copy of the cartridge: the game as C, compiled for your machine and running on nativeshvc, with everything drawn by the GPU. On a Mac it builds the game for the Mac, or for the iPhone and iPad; on Windows, for Windows; on Linux, for Linux.
 
 The game's data is copyrighted, so the builder does not include it: you provide your ROM, the builder checks it by MD5, takes the data the game reads from it (the ROM's code is not used: the C stands for it), and produces a game that runs on its own. The ROM is not needed once the build is done.
+
+### New in 1.2
+- **TITLE SCREEN on the pause screen**: leaves the race and goes straight back to the title (on a computer).
+- **Speed Trax records**: the first page is headed BEST TOTAL, as on the cartridge, instead of always saying EASY RIDE.
+- **The menu after a race**: the last race's picture no longer stays behind the course menu.
+- **Aqua Tunnel**: the sea bed no longer sits over the road when the course follows another in a championship.
+- **White Land**: the gray wall across the first corner is gone.
+- **Rain**: the raindrops are drawn in front of the 3D in every view.
+- **After the finish**: rival cars no longer vanish and leave their tyres on the track.
+- **Updating**: build again from your ROM with this builder, into the same place; its records and settings stay.
 
 ### New in 1.1
 - **Faster on laptops and integrated graphics**: the 3D is smoothed with 4 samples a pixel instead of 8, the race is drawn in one pass, the game builds the next picture while the GPU draws the last, and the shaders do less work for each pixel.
@@ -96,7 +106,7 @@ The game's data is copyrighted, so the builder does not include it: you provide 
 - **Any window, any shape**: the race and the menus fill the window, wide or tall, and the 3D is drawn at the window's own resolution, sharp at any size.
 - **60 frames a second, and more**: the race runs the cartridge's own physics step for step, and the 3D is drawn on every frame between its steps (up to 120 a second on ProMotion iPhones and iPads).
 - **The courses' ground as polygon scenery**: green polygon mountains, oceans of waves, snowfields, to the horizon; solid 3D tyres and trees, and no distance where the scenery is cut off.
-- **Its own pause screen** (Start in a race, Escape, Select + Start, or the corner button on the iPhone and iPad): remap the keyboard and each player's controller, choose Original or Modern controls, switch the camera, switch full screen, show or hide the FPS counter, and quit the race; on the iPhone and iPad, a menu with the same choices for touch.
+- **Its own pause screen** (Start in a race, Escape, Select + Start, or the corner button on the iPhone and iPad): remap the keyboard and each player's controller, choose Original or Modern controls, switch the camera, switch full screen, show or hide the FPS counter, quit the race, and go back to the title; on the iPhone and iPad, a menu with the same choices for touch.
 - **Every camera view, and one from above**: Select (Tab on the keyboard) or the pause screen's CAMERA button steps the race through the cartridge's camera views and an angled view from above; on the iPhone and iPad the view button beside the pause button switches between the view behind the car and the view from above.
 - **Depth-tested 3D**: the courses, cars and scenery drawn at their true depths, the cars riding on the track itself.
 - **Touch controls** on the iPhone and iPad: a steering wheel under your right thumb, brake and boost pedals under your left, the gas held for you while you drive, a pause button; swipes and taps in the menus.
