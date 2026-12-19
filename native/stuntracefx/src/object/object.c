@@ -1229,7 +1229,9 @@ void ObjectSpawnPuff(Object *o)
  * @routine 08:B23D ObjectCarFrame
  * WHAT IT DOES: A car object's frame: unless player 1's car has bit 3 of
  * +$25 and this record bit 4 of +$1C, steps the record's flag, its near
- * focus, its pose and its bucket; otherwise marks the record.
+ * focus, its pose and its bucket; otherwise marks the record and hides the
+ * car. The original never showed a car so hidden again, though its tyres
+ * came back (ObjectChildFollow); here it is shown with them.
  */
 void ObjectCarFrame(Object *o)
 {
@@ -1239,6 +1241,8 @@ void ObjectCarFrame(Object *o)
         o->draw_flags |= 0x20;
         return;
     }
+    if ((obj_at(g.player_car)->car.state & CAR_EVENT_TAKEN) && !(o->car.state & CAR_LOOSE))
+        o->draw_flags &= 0xDF;
     ObjectRecordHoldWhileFrozen(o);
     ObjectNearFocus(o);
     ObjectPoseFromRecord(o);

@@ -46,7 +46,8 @@ extern const PauseControl pause_controls[PAUSE_CONTROLS];
    switch, CONTROLS ORIGINAL or CONTROLS MODERN (input/controls.c); in a row of
    its own, the view's switch, CAMERA and the view in use (NEAR, FAR, IN-CAR,
    HIGH or ISOMETRIC: race_view_name), each press the next as Select's
-   (offered where the race's view can switch, race/overhead.c), and QUIT GAME,
+   (offered where the race's view can switch, race/overhead.c), TITLE SCREEN,
+   which leaves the race for the title (offered with QUIT RACE), and QUIT GAME,
    which ends the game (offered on a computer: Windows, macOS, Linux; Jeff,
    2026-12-16: "There is not \"Quit Game\" option int he pause menu. Add it.",
    "Not for Android / iOS, Win/mac/linux only"). They show
@@ -54,7 +55,7 @@ extern const PauseControl pause_controls[PAUSE_CONTROLS];
    (pause_draw_options), not the panel's. A row takes up to three (k_row of
    pause_art.c). (Auto-accelerate, a touch screen's, is the iPhone and iPad
    menu's only, Jeff 2026-11-17.) */
-enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_EXIT, PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE, PAUSE_CAMERA, PAUSE_ITEMS };
+enum { PAUSE_RESUME = PAUSE_CONTROLS, PAUSE_DEFAULTS, PAUSE_QUIT, PAUSE_EXIT, PAUSE_TITLE, PAUSE_FULL_SCREEN, PAUSE_FPS, PAUSE_MODE, PAUSE_CAMERA, PAUSE_ITEMS };
 #define PAUSE_OPTION PAUSE_RESUME                       /* the first of the buttons in the picture of their own */
 #define PAUSE_OPTIONS (PAUSE_ITEMS - PAUSE_OPTION)
 #define PAUSE_VALUED PAUSE_FULL_SCREEN                  /* from this item on, a button shows a value: ON or OFF, for PAUSE_MODE ORIGINAL or MODERN, for PAUSE_CAMERA the view's name */

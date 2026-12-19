@@ -7,6 +7,8 @@
 #include "data/race_tables.h"
 #include "fx/fx.h"
 #include "fx/fx_draw.h"
+#include "fx/fx_ground.h"
+#include "fx/fx_rt.h"
 #include "hud/hud.h"
 #include "menu/menu.h"
 #include "object/object.h"
@@ -35,11 +37,13 @@ static struct {
 } step_clock;
 
 /* A new screen's steps: none before them to draw between; the fx session's
-   kept step ends dropped too. */
+   kept step ends dropped too, and the ground's survey, so that a race's is
+   always of its own objects. */
 static void step_clock_restart(void)
 {
     memset(&step_clock, 0, sizeof step_clock);
     fx_tween_reset();
+    fx_ground_forget();
     race_overhead_reset();
 }
 
@@ -123,8 +127,9 @@ void RaceFrameStep(int step_only)
  * WHAT IT DOES: Starts the race behind the course menu: the chip's screen
  * mode, not the two-player split, the object pools and the view defaults,
  * the screen start, the chip's setup, the course script at $05:8000, two
- * steps not shown, the camera's target, and the chip's RAM above the
- * screen cleared. The chip's clock, config and screen base (CLSR, CFGR,
+ * steps not shown, the camera's target, and the chip's screen cleared (the
+ * 3D's picture: what the last race or demo drew stays in it otherwise, and
+ * the menu shows it until its first car is drawn). The chip's clock, config and screen base (CLSR, CFGR,
  * SCBR) need nothing here.
  */
 void RaceStart(void)
@@ -144,6 +149,9 @@ void RaceStart(void)
     RaceFrameStep(1);
     cameras[0].object = g.demo_cars[0];
     g.picture_uploaded = 1;
+    fx_draw_begin(0);
+    fx_op_clear();
+    fx_draw_flush();
 }
 
 /* The camera a car's links lead to: the object two links on names one. */

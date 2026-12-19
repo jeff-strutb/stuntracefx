@@ -146,6 +146,7 @@ void ViewSetupTail(void);
 
 /* flow.c */
 void race_session_begin(void);
+void race_to_title(void);              /* the pause screen's TITLE SCREEN: the race left for the title */
 int race_session_update(void);
 int DemoRun(int which);
 int race_flow_stopped(void);

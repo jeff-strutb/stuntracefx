@@ -404,6 +404,10 @@ static void objects_frame(void)
     actors_build_pieces();
 }
 
+static int logo_skipped;                /* this start goes past the logo (session_title_next) */
+
+void session_title_next(void) { logo_skipped = 1; }
+
 /*
  * @routine 0B:AE0A MenuScreen0Run
  * WHAT IT DOES: The logo screen, opened again while buttons are held; then
@@ -418,6 +422,13 @@ int MenuScreen0Run(void)
         sound_upload_begin();
         menu_sounds_upload(MENU_SOUNDS_LOGO);
         sound_upload_end();
+        if (logo_skipped) {
+            logo_skipped = 0;
+            g.demo_number = 3;          /* as the logo's end leaves them */
+            g.course_menu_seen = 0;
+            state = S_BOOT_DONE;
+            return 1;
+        }
         state = S_LOGO_OPEN;
         /* fall through */
     case S_LOGO_OPEN:

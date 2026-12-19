@@ -12,7 +12,7 @@
 
 #define SRFX_VIDEO_FILE "tables/video"
 #define SRFX_VIDEO_MAGIC "SRVD"
-#define SRFX_VIDEO_VERSION 1
+#define SRFX_VIDEO_VERSION 2
 
 /* ---- the windows' edges, as the band lists name them: the normal edges, the
    view's, each half's view, the split's, a row of the edge rows, or a byte of
@@ -49,6 +49,7 @@ static inline EdgesRef edges_by_word(uint16_t w)
 
 enum {
     SRFX_VIDEO_COURSES = 28,
+    SRFX_COURSE_NAMES = SRFX_VIDEO_COURSES + 1,     /* the last is the records page's "BEST TOTAL" */
     SRFX_SPRITE_PIECES = 517, SRFX_FLASH_PIECES = 318, SRFX_SET_PIECES = 36, SRFX_OVERLAY_PIECES = 24,
     SRFX_BAND_LISTS = 13, SRFX_BAND_LIST_ENTRIES = 8, SRFX_PRESETS = 8,
     SRFX_EDGE_LISTS = 7, SRFX_EDGE_PAIRS = 512, SRFX_BONUS_CLASSES = 3, SRFX_NAME_BYTES = 24
@@ -93,7 +94,7 @@ typedef struct {
     uint16_t car_picture_words[3];
     uint16_t strip4_tiles[128], strip6_tiles[64];
     uint8_t piece_sets_by_selector[5];
-    uint8_t course_names[SRFX_VIDEO_COURSES][SRFX_NAME_BYTES];    /* its length, then a glyph a byte */
+    uint8_t course_names[SRFX_COURSE_NAMES][SRFX_NAME_BYTES];    /* its length, then a glyph a byte */
     uint8_t records_palette_stunt[4], records_palette_speed[4], records_palette_battle[4], records_palette_car[6];
 
     /* windows */

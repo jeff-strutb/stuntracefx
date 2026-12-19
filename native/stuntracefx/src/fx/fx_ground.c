@@ -1005,9 +1005,12 @@ static void tunnels_find(unsigned course)
    the sky kept there (fx_ground_tunnel_sky) the sky showed through (Jeff,
    2026-11-17: "the roof is now inexplicably open in some parts where it
    should be enclosed"). Such a piece is a surveyed record with a floor and
-   no roof (record_roofless) whose box meets a tunnel piece's: its lining
-   closes it in its neighbour's roof colour. A ceiling: its floor's faces
-   LINING_GAP over its top (the lights under it, not on its plane). Walls
+   no roof (record_roofless) whose box meets a tunnel piece's, their floors
+   at one level (within FOOT): a flyover is a piece by its underside and
+   sides, and White Land's first corner ($FAD0, its floor at 0), under one
+   ($D904 and $D920, theirs at -896), was lined, a wall across its road
+   (GitHub issue 18). Its lining closes it in its neighbour's roof colour.
+   A ceiling: its floor's faces LINING_GAP over its top (the lights under it, not on its plane). Walls
    on its floor's open edges (an edge no other floor face has), up to the
    ceiling from its own wall's top or, where it has none, from its floor;
    where an open edge lies on a tunnel piece (within LINING_JOIN of its
@@ -1235,7 +1238,8 @@ static void linings_find(unsigned course)
     linings.n = 0;
     for (r = 0; r < nroofless && linings.n < LININGS; r++) {
         for (t = 0; t < tunnels.n; t++)
-            if (roofless[r].lo[0] <= tunnels.t[t].hi[0] + LINING_JOIN && roofless[r].hi[0] >= tunnels.t[t].lo[0] - LINING_JOIN
+            if (fabs(roofless[r].hi[1] - tunnels.t[t].hi[1]) <= FOOT
+                && roofless[r].lo[0] <= tunnels.t[t].hi[0] + LINING_JOIN && roofless[r].hi[0] >= tunnels.t[t].lo[0] - LINING_JOIN
                 && roofless[r].lo[2] <= tunnels.t[t].hi[2] + LINING_JOIN && roofless[r].hi[2] >= tunnels.t[t].lo[2] - LINING_JOIN
                 && roofless[r].lo[1] <= tunnels.t[t].hi[1] && roofless[r].hi[1] >= tunnels.t[t].lo[1])
                 break;
@@ -3990,6 +3994,8 @@ static void ground_draw(void)
         fx_face_cut(1, plane, dh);
     }
 }
+
+void fx_ground_forget(void) { grid.course = -1; }
 
 /* The ground's three shaders, loaded as the game starts: the engine compiles
    a shader in the picture after it is loaded (on Metal from its source, a

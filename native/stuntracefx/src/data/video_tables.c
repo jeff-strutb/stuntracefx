@@ -111,7 +111,8 @@ uint8_t car_picture_palette(uint16_t picture)
 
 SpritePiece overlay_piece(unsigned at) { return PIECE_AT(video->overlay_pieces, at); }
 
-uint8_t course_name_byte(int course, unsigned i) { return DATA_AT(video->course_names[course_of(course)], i); }
+/* a course's name, or past the courses the records page's total's */
+uint8_t course_name_byte(int course, unsigned i) { return DATA_AT(video->course_names[(unsigned)course % SRFX_COURSE_NAMES], i); }
 
 uint8_t records_palette_stunt(uint8_t stage) { return DATA_AT(video->records_palette_stunt, stage); }
 uint8_t records_palette_speed(uint8_t i) { return DATA_AT(video->records_palette_speed, i); }

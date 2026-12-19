@@ -503,6 +503,8 @@ static void course_update(void)
 void RaceRestart(void)
 {
     pic.blank = 1;
+    race_steps_end();                   /* no picture between of the race that is over: the next course's
+                                           number is set before its objects are (the ground's survey) */
     flow.wait = WAIT_NONE;
     flow.stopped = 1;
     flow.state = FLOW_RACE_LOAD;
@@ -511,6 +513,7 @@ void RaceRestart(void)
 void RaceEndToAttract(void)
 {
     pic.blank = 1;
+    race_steps_end();
     flow.wait = WAIT_NONE;
     flow.stopped = 1;
     flow.state = FLOW_ATTRACT_SETUP;
@@ -519,6 +522,7 @@ void RaceEndToAttract(void)
 void RaceEndVideoReset(void)
 {
     pic.blank = 1;
+    race_steps_end();
     flow.wait = WAIT_NONE;
     flow.stopped = 1;
     flow.state = FLOW_VIDEO_INIT;
@@ -605,8 +609,16 @@ void SoftResetCheck(void)
     flow.stopped = 1;
 }
 
+/* The pause screen's TITLE SCREEN (pause/pause.c): taken at the session's
+   next update, as the soft reset's finish, without its fade, its wait or
+   the logo. */
+static int title_wanted;
+
+void race_to_title(void) { title_wanted = 1; }
+
 void race_session_begin(void)
 {
+    title_wanted = 0;
     race_steps_end();                   /* the course menu's race is over */
     flow.state = FLOW_RACE_SETUP;
     flow.wait = WAIT_NONE;
@@ -618,6 +630,13 @@ void race_session_begin(void)
 /* One update of the race's session; nonzero when it hands back. */
 int race_session_update(void)
 {
+    if (title_wanted) {
+        title_wanted = 0;
+        soft_reset_finish();
+        session_title_next();
+        screen_handed_back();
+        return flow.finished;
+    }
     switch (flow.state) {
     case FLOW_RACE_SETUP:
         RaceModeSetup();
@@ -876,6 +895,14 @@ int DemoRun(int which)
         demo_start(which & 3);
         flow.state = FLOW_DEMO;
         return 0;
+    }
+    if (title_wanted) {                 /* a demo ends at the title */
+        title_wanted = 0;
+        pic.blank = 1;
+        flow.demo_flags = 0;
+        screen_handed_back();
+        flow.state = FLOW_OFF;
+        return -1;
     }
     r = demo_frame();
     if (r)

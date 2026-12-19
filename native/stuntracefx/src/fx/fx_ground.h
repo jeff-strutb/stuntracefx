@@ -6,6 +6,9 @@
 
 /* Once, as the game starts (system/main.c): the surface's shaders loaded. */
 void fx_ground_init(void);
+/* The course's survey dropped: the next picture surveys the course it draws
+   (a race's start and end, race/race_frame.c). */
+void fx_ground_forget(void);
 /* The surface of the course into the picture being drawn: the frame
    program's first drawing after the screen clear (render/frame.c). */
 void fx_ground_draw(void);

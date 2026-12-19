@@ -391,7 +391,7 @@ static int video(SrfxConvert *c)
     BYTES(t->piece_sets_by_selector, 0x03B981);
     /* the courses' names: a word each naming its text, a length byte and the glyphs */
     r = range(c, 0x038000, 392);
-    for (i = 0; i < SRFX_VIDEO_COURSES; i++) {
+    for (i = 0; i < SRFX_COURSE_NAMES; i++) {
         unsigned at = (uint16_t)(rw(r, 2 * i) - 0x8000);
 
         bytes(t->course_names[i], SRFX_NAME_BYTES, r, at);

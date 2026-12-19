@@ -31,7 +31,8 @@
  * "buttons2") and laid out at the game's first update. RESUME, Escape or
  * Select + Start again goes on; QUIT RACE (offered while a race is being
  * driven) closes the screen and asks the game's own pause for its quit
- * (race_pause_quit); QUIT GAME (on a computer: Windows, macOS, Linux, Jeff,
+ * (race_pause_quit); TITLE SCREEN (offered with it) leaves the race for the
+ * title at once (race_to_title); QUIT GAME (on a computer: Windows, macOS, Linux, Jeff,
  * 2026-12-16: "Not for Android / iOS, Win/mac/linux only") ends the game
  * (nshvc_quit), the options and keys already saved as each changed;
  * DEFAULTS puts the game's own keys and
@@ -598,8 +599,8 @@ static void option_refresh(void)
     want = lit + 1;                     /* what the picture shows: the item lit, each value a bit, what is offered */
     for (i = 0; i < PAUSE_OPTIONS; i++)
         want |= (on[i] != 0) << (8 + i);
-    want |= pause_item_offered(PAUSE_QUIT) << 16 | pause_item_offered(PAUSE_FULL_SCREEN) << 17 | pause_item_offered(PAUSE_CAMERA) << 18;
-    want |= on[PAUSE_CAMERA - PAUSE_OPTION] << 19;  /* the view, of five */
+    want |= pause_item_offered(PAUSE_QUIT) << 17 | pause_item_offered(PAUSE_FULL_SCREEN) << 18 | pause_item_offered(PAUSE_CAMERA) << 19;
+    want |= on[PAUSE_CAMERA - PAUSE_OPTION] << 20;  /* the view, of five */
     if (!p.option.id || want == p.option_shown)
         return;
     pause_options_box(&x, &y, &w, &h);
@@ -1530,6 +1531,10 @@ static int pause_step(const nshvc_input *in, uint16_t pad[2])
             p.player = p.chosen - PAUSE_PLAYER1;
         else if (p.chosen == PAUSE_QUIT) {
             race_pause_quit();          /* the game's own pause, taking its quit (race/pause.c) */
+            screen_close(pad);
+            return held_back(pad);
+        } else if (p.chosen == PAUSE_TITLE) {
+            race_to_title();            /* the race left for the title (race/flow.c) */
             screen_close(pad);
             return held_back(pad);
         } else if (p.chosen == PAUSE_EXIT)

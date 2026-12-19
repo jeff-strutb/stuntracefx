@@ -240,6 +240,8 @@ static int seat_place(const Object *o, uint16_t at[3], uint8_t turn[3])
 
     if (!car || !child_seat[k].known || child_seat[k].car != o->parent || child_seat[k].rec != o->record)
         return 0;
+    if (car->draw_flags & 0x20)         /* its car is hidden (ObjectCarFrame, once the player has finished): so is it */
+        return 0;
     if ((o->draw_flags & 0x20) ? !(fx_rec(car->record)->flags16 & 0x0400) : !child_seat[k].unseated)
         return 0;
     h = car->heading * (2 * M_PI / 256);

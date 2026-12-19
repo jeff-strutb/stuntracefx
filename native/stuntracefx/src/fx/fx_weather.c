@@ -129,6 +129,7 @@ static void draw_kept(float (*p)[2], int n)
             tri[m].x = a[at[k]][0];
             tri[m].y = a[at[k]][1];
             tri[m].u = tri[m].v = 0;
+            tri[m].iz = 0;              /* no depth of its own: in front of the 3D (fx_draw.c, depth_default) */
         }
     }
     fx_draw_flat(tri, (uint32_t)m, fx_pen.colour);

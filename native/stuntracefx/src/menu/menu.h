@@ -18,6 +18,7 @@ void MenuCourseScreenSetup(void);       /* wanted by the race (two-player HUD se
 
 /* the race has ended: back to the course menu, or (0) to the start of the game */
 void session_race_ended(int to_course_menu);
+void session_title_next(void);          /* the game's next start goes past the logo to the title */
 
 /* one handler for one object, once a frame */
 void menu_actor_run(Actor *a);
