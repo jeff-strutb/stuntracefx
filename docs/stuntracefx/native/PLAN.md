@@ -170,7 +170,8 @@ Read these first.
    for game logic.
 8. **The Builder app is not converted by this plan.** `builder/` packages the old front end and stops working on this branch once
    the front end is deleted. It needs its own decision after the game builds. (Settled: Builder 0.92, 2026-11-12, builds the
-   native game; 0.99 adds Linux.)
+   native game; 0.99 adds Linux. Since 1.3, 2026-12-28, there is no Builder: the downloads are the finished game, which makes
+   its data from the player's ROM on its first launch, `native/setup/setup.h`, `release/README.md`.)
 
 ## 2. What is there
 

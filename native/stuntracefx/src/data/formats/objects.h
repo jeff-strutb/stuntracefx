@@ -1,6 +1,6 @@
 /*
- * objects.h: data/tables/objects, the objects' tables, as the builder writes
- * them (builder/src/core/convert/convert_tables.c) and the game reads them
+ * objects.h: data/tables/objects, the objects' tables, as the setup writes
+ * them (native/setup/convert/convert_tables.c) and the game reads them
  * (data/object_tables.c).
  */
 #ifndef SRFX_FORMAT_OBJECTS_H

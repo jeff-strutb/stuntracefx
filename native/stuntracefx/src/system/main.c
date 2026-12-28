@@ -13,6 +13,7 @@
 #include "nshvc/nshvc.h"
 #include "pause/pause.h"
 #include "race/race.h"
+#include "setup.h"
 #include "system/display.h"
 #include "system/fps.h"
 #include "system/game.h"
@@ -20,13 +21,6 @@
 #include "video/between.h"
 #include "video/picture.h"
 #include "video/video.h"
-
-/* nshvc_game.save_in_game_folder, API 6.12: the saves in the game's own folder
-   where the host can (Windows and Linux: "save" beside the program; macOS:
-   "stunt-race-fx-save" beside the .app; iOS and Android keep the app's
-   container), the files in the system's folder carried over the first time.
-   An older engine keeps them in the system's folder. */
-#define SAVE_IN_GAME_FOLDER (NSHVC_VERSION_MAJOR > 6 || (NSHVC_VERSION_MAJOR == 6 && NSHVC_VERSION_MINOR >= 12))
 
 static void init(void)
 {
@@ -116,14 +110,14 @@ int main(int argc, char **argv)
         }
         argv[n++] = argv[i];
     }
-    argc = n;
+    argc = setup_options(n, argv);
+    if (!setup_first_launch())          /* the player's ROM asked for the first time, and the game's data made of it */
+        return setup_go;
 
     game.title = "Stunt Race FX";
     game.id = "stunt-race-fx";
     game.update_hz = 60;
-#if SAVE_IN_GAME_FOLDER
-    game.save_in_game_folder = 1;       /* records and settings beside the game, so a copied game carries them */
-#endif
+    game.save_in_game_folder = 1;       /* records and settings beside the game, so a copied game carries them (setup.h) */
     game.init = init;
     game.update = update;
     game.draw = draw;

@@ -1,6 +1,6 @@
 /*
  * art.h: the game's art as its own images of colour numbers, converted by
- * the builder (data/art_files.h). A piece of an object is a rectangle of
+ * the setup (data/art_files.h). A piece of an object is a rectangle of
  * one, and a screen's picture is composed from one by the data's layout.
  * The draws use these images and nothing else: no art goes to the engine as
  * tiles.

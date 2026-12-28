@@ -1,5 +1,5 @@
 /*
- * fx_scripts.h: the cars' scripts and the courses the builder converted (data/formats/fx.h, data/scripts.c).
+ * fx_scripts.h: the cars' scripts and the courses the setup converted (data/formats/fx.h, data/scripts.c).
  */
 #ifndef STUNTRACEFX_FX_SCRIPTS_H
 #define STUNTRACEFX_FX_SCRIPTS_H

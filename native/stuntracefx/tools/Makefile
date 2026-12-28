@@ -1,10 +1,11 @@
-# make -C native/stuntracefx/tools: build/srfx_convert (ROM OUTDIR), the
-# builder's converters on their own, for working from the source.
+# make -C native/stuntracefx/tools: build/srfx_convert (ROM [OUT]), the
+# game's own converters without the game, for working from the source.
 CC      ?= cc
 CFLAGS  ?= -O2 -Wall -Wextra
-CONVERT  = ../../../builder/src/core/convert
+SETUP    = ../../setup
 OUT      = ../../../build/srfx_convert
+SOURCES  = srfx_convert.c $(SETUP)/files.c $(SETUP)/md5.c $(wildcard $(SETUP)/convert/*.c)
 
-$(OUT): srfx_convert.c $(wildcard $(CONVERT)/*.c $(CONVERT)/*.h ../src/data/formats/*.h ../src/data/object_tables.h)
+$(OUT): $(SOURCES) $(SETUP)/setup.h $(wildcard $(SETUP)/convert/convert.h ../src/data/formats/*.h ../src/data/object_tables.h)
 	@mkdir -p $(dir $(OUT))
-	$(CC) -std=gnu11 $(CFLAGS) -I$(CONVERT) -I../src -o $@ srfx_convert.c $(wildcard $(CONVERT)/*.c) -lm
+	$(CC) -std=gnu11 $(CFLAGS) -I$(SETUP) -I$(SETUP)/convert -I../src -o $@ $(SOURCES) -lm

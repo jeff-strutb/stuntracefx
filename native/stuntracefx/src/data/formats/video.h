@@ -1,6 +1,6 @@
 /*
- * video.h: data/tables/video, the video's tables, as the builder writes them
- * (builder/src/core/convert/convert_tables.c) and the game reads them
+ * video.h: data/tables/video, the video's tables, as the setup writes them
+ * (native/setup/convert/convert_tables.c) and the game reads them
  * (data/video_tables.c).
  */
 #ifndef SRFX_FORMAT_VIDEO_H

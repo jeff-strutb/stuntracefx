@@ -1,6 +1,6 @@
 /*
- * menu.h: data/tables/menu, the menus' tables, as the builder writes them
- * (builder/src/core/convert/convert_tables.c) and the game reads them
+ * menu.h: data/tables/menu, the menus' tables, as the setup writes them
+ * (native/setup/convert/convert_tables.c) and the game reads them
  * (data/menu_tables.c).
  */
 #ifndef SRFX_FORMAT_MENU_H

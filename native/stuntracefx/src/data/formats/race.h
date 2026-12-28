@@ -1,6 +1,6 @@
 /*
- * race.h: data/tables/race, the race's and the HUD's tables, as the builder
- * writes them (builder/src/core/convert/convert_tables.c) and the game reads
+ * race.h: data/tables/race, the race's and the HUD's tables, as the setup
+ * writes them (native/setup/convert/convert_tables.c) and the game reads
  * them (data/race_tables.c).
  */
 #ifndef SRFX_FORMAT_RACE_H

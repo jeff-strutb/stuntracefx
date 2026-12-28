@@ -1,5 +1,5 @@
 /*
- * art.h: the converted art, written by the builder (convert_art.c) and loaded
+ * art.h: the converted art, written by the setup (convert_art.c) and loaded
  * by the game as it is. Each file is a header, `count` entries, then the
  * entries' data; an entry's offset is from the data's start and a multiple of
  * 4; the header's size is the whole file's. Little-endian.

@@ -1,5 +1,5 @@
 /*
- * fx_models.h: the game's 3D models, their collision shapes, materials and texture records, as the builder converted
+ * fx_models.h: the game's 3D models, their collision shapes, materials and texture records, as the setup converted
  * them (data/formats/fx.h; data/fx/models, data/fx/materials).
  */
 #ifndef STUNTRACEFX_FX_MODELS_H

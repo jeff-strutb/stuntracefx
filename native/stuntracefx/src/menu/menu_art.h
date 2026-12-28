@@ -1,5 +1,5 @@
 /*
- * menu_art.h: the menu screens' art, as the builder converted it
+ * menu_art.h: the menu screens' art, as the setup converted it
  * (data/art_files.h): each screen's pictures, composed and named, the
  * objects' art for each screen, and the animation frames their pieces show.
  */

@@ -1,7 +1,6 @@
 /*
- * tables.h: the game's data: each file under data/ in the game's package,
- * converted from the player's ROM by the builder (or tools/srfx_convert) and
- * read into memory once, at start. The converted tables are used as the
+ * tables.h: the game's data: each file of the pack converted from the
+ * player's ROM on the first launch (data/pack.h). The converted tables are used as the
  * structs data/formats/ gives them.
  */
 #ifndef STUNTRACEFX_DATA_TABLES_H
@@ -13,7 +12,7 @@
 #include "data/formats/file.h"
 
 typedef struct {
-    const char *name;           /* its file under data/ */
+    const char *name;           /* its file in the pack */
     const uint8_t *bytes;
     uint32_t size;
     uint8_t optional;           /* a file the data may not have (a course without a second backdrop) */

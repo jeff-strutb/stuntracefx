@@ -31,7 +31,7 @@ const void *fx_file_load(DataTable *t, const char *magic, size_t size)
     h = (const SrfxFileHeader *)t->bytes;
     if (t->size < size || t->size < sizeof *h || memcmp(h->magic, magic, 4) || h->version != SRFX_FX_VERSION
         || h->size != t->size) {
-        fprintf(stderr, "Stunt Race FX: data/%s is not this game's. Build the game again with Stunt Race FX Builder.\n",
+        fprintf(stderr, "Stunt Race FX: the game's data, %s, is another version's.\n",
                 t->name);
         exit(1);
     }

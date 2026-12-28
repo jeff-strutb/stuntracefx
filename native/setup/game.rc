@@ -1,0 +1,32 @@
+/* game.rc: what the Windows game says about itself: a manifest (no elevation, UTF-8 file names, the monitor's own
+ * pixels) and its name and version, from release/VERSION. Its icon is nshvc_game's. */
+#include <windows.h>
+#define STR(s) STR2(s)
+#define STR2(s) #s
+
+1 RT_MANIFEST "game.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     GAME_VER_MAJOR, GAME_VER_MINOR, 0, 0
+PRODUCTVERSION  GAME_VER_MAJOR, GAME_VER_MINOR, 0, 0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Strut B, LLC"
+      VALUE "FileDescription", "Stunt Race FX"
+      VALUE "ProductName", "Stunt Race FX"
+      VALUE "FileVersion", STR(GAME_VER_MAJOR) "." STR(GAME_VER_MINOR)
+      VALUE "ProductVersion", STR(GAME_VER_MAJOR) "." STR(GAME_VER_MINOR)
+      VALUE "InternalName", "Stunt Race FX"
+      VALUE "OriginalFilename", "Stunt Race FX.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

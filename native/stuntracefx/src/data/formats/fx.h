@@ -1,5 +1,5 @@
 /*
- * fx.h: the Super FX's converted data, as the builder writes it (builder/src/core/convert/convert_fx.c) and the game
+ * fx.h: the Super FX's converted data, as the setup writes it (native/setup/convert/convert_fx.c) and the game
  * uses it, in memory as it is in the files: fixed layouts, little-endian, every link an index.
  */
 #ifndef SRFX_FORMAT_FX_H

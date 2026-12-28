@@ -1,99 +1,64 @@
 /*
- * srfx_convert ROM OUTDIR: the game's data from the player's own copy of the
- * cartridge, for working from the source: checks the ROM (a copier's 512-byte
- * header is dropped), then writes OUTDIR/data/, converted by the builder's own
- * converters (builder/src/core/convert/).
+ * srfx_convert ROM [OUT]: the game's data from the player's own copy of the cartridge, by the game's own converters
+ * (native/setup/convert/), for working from the source: writes it to OUT, and prints native/setup/convert/data_md5.h,
+ * by which the game knows its data. A change of the converters changes that file:
+ *
+ *   build/srfx_convert ROM > native/setup/convert/data_md5.h
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "convert.h"
+#include "setup.h"
 
 enum { ROM_SIZE = 0x100000, COPIER_HEADER = 0x200 };
 
-/* the dump the converters read: Stunt Race FX (USA) (Rev 1) */
-static const char ROM_SHA1[] = "781e376ff453a83c7bcf72339abe6b842efd9c86";
-
-static uint32_t rol(uint32_t v, int n) { return v << n | v >> (32 - n); }
-
-static void sha1_block(uint32_t h[5], const uint8_t *p)
+static void md5(const void *p, size_t n, char hex[33])
 {
-    uint32_t w[80], a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
-    int i;
+    setup_md5 m;
+    uint8_t d[16];
 
-    for (i = 0; i < 16; i++)
-        w[i] = (uint32_t)p[4 * i] << 24 | (uint32_t)p[4 * i + 1] << 16 | (uint32_t)p[4 * i + 2] << 8 | p[4 * i + 3];
-    for (; i < 80; i++)
-        w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
-    for (i = 0; i < 80; i++) {
-        uint32_t f = i < 20 ? (b & c) | (~b & d) : i < 40 ? b ^ c ^ d : i < 60 ? (b & c) | (b & d) | (c & d) : b ^ c ^ d;
-        uint32_t k = i < 20 ? 0x5A827999u : i < 40 ? 0x6ED9EBA1u : i < 60 ? 0x8F1BBCDCu : 0xCA62C1D6u;
-        uint32_t t = rol(a, 5) + f + e + k + w[i];
-
-        e = d;
-        d = c;
-        c = rol(b, 30);
-        b = a;
-        a = t;
-    }
-    h[0] += a;
-    h[1] += b;
-    h[2] += c;
-    h[3] += d;
-    h[4] += e;
-}
-
-/* the SHA-1 of the ROM, a whole number of blocks, as hex */
-static void rom_sha1(const uint8_t *rom, char hex[41])
-{
-    uint32_t h[5] = {0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u};
-    uint8_t last[64] = {0x80};
-    uint64_t bits = (uint64_t)ROM_SIZE * 8;
-    int i;
-
-    for (i = 0; i < ROM_SIZE; i += 64)
-        sha1_block(h, rom + i);
-    for (i = 0; i < 8; i++)
-        last[56 + i] = (uint8_t)(bits >> (56 - 8 * i));
-    sha1_block(h, last);
-    for (i = 0; i < 5; i++)
-        snprintf(hex + 8 * i, 9, "%08x", (unsigned)h[i]);
+    setup_md5_init(&m);
+    setup_md5_update(&m, p, n);
+    setup_md5_final(&m, d);
+    setup_md5_hex(d, hex);
 }
 
 int main(int argc, char **argv)
 {
-    static uint8_t file[ROM_SIZE + COPIER_HEADER + 1];
-    char err[2200] = "", sha1[41];
-    const uint8_t *rom = file;
-    SrfxConvert c;
-    FILE *f;
-    size_t n;
+    char err[1024] = "", hex[33] = "";
+    uint8_t *rom;
+    size_t n = 0;
+    SrfxConvert c = { .rom_size = ROM_SIZE, .err = err, .errlen = sizeof err };
 
-    if (argc != 3) {
-        fprintf(stderr, "usage: srfx_convert ROM OUTDIR\n");
+    if (argc != 2 && argc != 3) {
+        fprintf(stderr, "usage: srfx_convert ROM [OUT]\n");
         return 2;
     }
-    if (!(f = fopen(argv[1], "rb"))) {
+    if (!(rom = setup_read_file(argv[1], &n))) {
         fprintf(stderr, "srfx_convert: cannot read %s\n", argv[1]);
         return 1;
     }
-    n = fread(file, 1, sizeof file, f);
-    fclose(f);
-    if (n == ROM_SIZE + COPIER_HEADER) {
-        rom += COPIER_HEADER;
-        n = ROM_SIZE;
-    }
-    if (n == ROM_SIZE)
-        rom_sha1(rom, sha1);
-    if (n != ROM_SIZE || strcmp(sha1, ROM_SHA1)) {
-        fprintf(stderr, "srfx_convert: this is not the expected Stunt Race FX (USA) (Rev 1) cartridge\n");
+    c.rom = rom + (n == ROM_SIZE + COPIER_HEADER ? COPIER_HEADER : 0);
+    if (n == ROM_SIZE || c.rom != rom)
+        md5(c.rom, ROM_SIZE, hex);
+    if (strcmp(hex, SETUP_ROM_MD5)) {
+        fprintf(stderr, "srfx_convert: this is not " SETUP_ROM_NAME "\n");
         return 1;
     }
-    c = (SrfxConvert){rom, ROM_SIZE, argv[2], err, sizeof err};
     if (!srfx_convert_all(&c)) {
         fprintf(stderr, "srfx_convert: %s\n", err);
         return 1;
     }
+    if (argc == 3 && !setup_write_file(argv[2], c.pack, c.pack_size)) {
+        fprintf(stderr, "srfx_convert: cannot write %s\n", argv[2]);
+        return 1;
+    }
+    md5(c.pack, c.pack_size, hex);
+    printf("/* data_md5.h: the converted data this version of the game plays from (setup.h), as tools/srfx_convert prints it */\n"
+           "#define SRFX_DATA_MD5 \"%s\"\n#define SRFX_DATA_SIZE %zuu\n", hex, c.pack_size);
+    free(c.pack);
+    free(rom);
     return 0;
 }

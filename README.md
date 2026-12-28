@@ -108,8 +108,8 @@ Super FX racer Nintendo and Argonaut made in 1994 can still be read, studied,
 built and played long after the cartridges and hardware it shipped on are
 gone.
 
-The work that is my own (the tools, the test harness, the builder and the
-native game's platform code) is dedicated to the public domain under
+The work that is my own (the tools, the test harness, the first launch and
+the native game's platform code) is dedicated to the public domain under
 [CC0 1.0 Universal](LICENSE). Anyone may use it for any purpose, with no
 permission or credit needed.
 
@@ -121,26 +121,28 @@ the Unlicense, which has the same intent but no fallback.
 
 ## Playing it
 
-Players don't need this tree. **Stunt Race FX Builder**
-([builder/](builder/README.md), 0.99 at this commit; players download it
-from the repository's Releases page) builds the native game from the player's own No-Intro ROM of Stunt Race
-FX (USA) (Rev 1), checked by MD5, and ships none of the ROM's data:
+Players don't need this tree. The repository's Releases page has the
+finished game for each system ([release/](release/README.md)), with none of
+the cartridge's data in it. The first time it is started it asks for the
+player's own No-Intro ROM of Stunt Race FX (USA) (Rev 1), checks it by MD5
+and makes its data from it ([native/setup/](native/setup/setup.h)); the ROM is
+not needed after that, nor for new versions.
 
-| Builder runs on | Builds | The game needs |
-|---|---|---|
-| macOS 12+ (Apple silicon and Intel) | the Mac app (universal), or the iPhone and iPad app (`.ipa`, signed with the player's own Xcode signing when there is one) | macOS 12+, Metal; iOS 15+ |
-| Windows 10+ (64-bit) | a folder with the game | a Direct3D 12 graphics driver (no Vulkan driver needed) |
-| Linux, glibc 2.35+ (x86_64, arm64) | a folder with the game | X11 or XWayland, a Vulkan driver |
+| Download | The game needs |
+|---|---|
+| `…-macOS.zip`, signed and notarized | macOS 12+, Apple silicon or Intel |
+| `…-Windows.zip` | Windows 10+, 64-bit, a Direct3D 12 or 11 graphics driver |
+| `…-Linux-x86_64.tar.gz`, `…-Linux-arm64.tar.gz` | glibc 2.35+, X11 or XWayland, a Vulkan driver; GTK 3 for the first launch |
+| `…-Android-arm64.apk`, `…-Android-x86_64.apk` | Android 8+, Vulkan |
+| `…-iOS.ipa`, unsigned: the player signs it | iOS 15+ |
 
-A built game keeps its records and settings in its own folder, so it is
-portable: a `save` folder inside the game's folder on Windows and Linux,
+Records and settings are in the game's own folder, so it is portable: a
+`save` folder inside the game's folder on Windows and Linux,
 `stunt-race-fx-save` beside the app on the Mac (the system's folder where that
 place cannot be written; the app's own data on the iPhone, iPad and Android).
-Saves an earlier build kept in the system's folder are copied across the first
-time, and rebuilding with the builder into the same place leaves them alone.
+A copy in a new place takes over the saves and the data of the one played last.
 
-The game also builds for Android (the engine's Android host), which the
-builder does not make. The PSP is tabled (Jeff, 2026-11-05): the tag
+The PSP is tabled (Jeff, 2026-11-05): the tag
 `psp-tabled` holds its port as last run.
 
 ## The native game: Stunt Race FX Remastered
@@ -165,7 +167,7 @@ Recordings of the original are kept only to find such bugs.
   named in the plan: the Super FX record links are still places in the
   chip's RAM, read and written by place (`rec_get`/`rec_put`, 193 calls),
   and some of the chip's other words are still read by their address.
-- **Platforms:** Windows and Linux are built by the builder; the plan
+- **Platforms:** the plan
   records Windows run headless only (matching the Mac) and no run on
   Linux. On iOS and Android it records only runs judged from logs; the
   iPhone build has since been played by hand.
@@ -225,24 +227,30 @@ Recordings of the original are kept only to find such bugs.
 
 ### Building it from source
 
-The build expects nativeshvc's checkout beside this one (`../nativeshvc`)
-and the cartridge's data, which is never committed:
+The build expects nativeshvc's checkout beside this one (`../nativeshvc`,
+6.36 or later):
 
 ```sh
-make -C native/stuntracefx/tools
-build/srfx_convert "reference/stuntracefx/Stunt Race FX (USA) (Rev 1).sfc" native/stuntracefx/assets
 cmake -S native/stuntracefx -B native/stuntracefx/build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DNSHVC_ROOT=../nativeshvc -DNSHVC_HOST=macos -DNSHVC_RENDER=metal
 cmake --build native/stuntracefx/build/macos
 ```
 
-`srfx_convert` checks the ROM's SHA-1 and writes `data/`: the game's tables,
-art, sound, models and scripts, converted into the forms the game uses
-(`src/data/formats/`), which it loads as they are. It is the builder's own
-converters (`builder/src/core/convert/`). Other hosts take `NSHVC_HOST` and
-`NSHVC_RENDER` as `builder/build.sh` sets them (iOS with Metal, Windows
-with Direct3D 12 through mingw-w64); plain cmake with no host builds the
-headless, null-rendered game.
+It is the same game as the downloads: it asks for the ROM the first time, or
+takes it from `--rom FILE`, and with `--go` or `--headless` sets itself up
+without a window. The converters are `native/setup/convert/`, and their files'
+formats `src/data/formats/`. The game knows its data by the MD5 in
+`native/setup/convert/data_md5.h`; after a change to a converter, make that
+again (the game then converts its data anew by itself):
+
+```sh
+make -C native/stuntracefx/tools
+build/srfx_convert "reference/stuntracefx/Stunt Race FX (USA) (Rev 1).sfc" > native/setup/convert/data_md5.h
+```
+
+Other hosts take `NSHVC_HOST` and `NSHVC_RENDER` as `release/build.sh` sets
+them (iOS with Metal, Windows with Direct3D 12 through mingw-w64), and an
+Android app is packaged by `release/android.sh`.
 
 Switches for looking at the game while it is worked on, in the environment:
 
@@ -378,7 +386,7 @@ the M1 corpus.
 - [docs/stuntracefx/native/PLAN.md](docs/stuntracefx/native/PLAN.md): the native game: its plan, decisions and progress.
 - [docs/stuntracefx/native/DEPTH.md](docs/stuntracefx/native/DEPTH.md): the depth-tested 3D.
 - [docs/stuntracefx/native/ENGINE_REQUESTS.md](docs/stuntracefx/native/ENGINE_REQUESTS.md): what the game asked of nativeshvc.
-- [builder/README.md](builder/README.md): Stunt Race FX Builder.
+- [release/README.md](release/README.md): the downloads, and how they are made.
 
 ## Stunt Race FX decompilation
 
@@ -471,7 +479,8 @@ passes the provenance check.
     native/stuntracefx/          the native game on nativeshvc: src/ by area,
                                  shaders/, icon/, tools/ (srfx_convert, assets.csv)
     native/checks/               the conversion's checks against recordings of the original
-    builder/                     Stunt Race FX Builder (macOS, Windows, Linux)
+    native/setup/                its first launch: the player's ROM made into its data
+    release/                     the downloads, for every system
     ports/                       the earlier front ends (October 2026), no longer built
     tools/common/                git hooks, provenance check
     tools/toolchains/            pinned asar and bsnes (staged by setup.sh), local patches

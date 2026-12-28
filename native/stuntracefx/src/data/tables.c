@@ -1,14 +1,14 @@
 /*
- * tables.c: the game's data files, loaded by name from the game's package.
+ * tables.c: the game's data files, by name, from the pack the setup made (data/pack.h).
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "nshvc/nshvc.h"
 #include "data/fx_data.h"
 #include "data/menu_tables.h"
 #include "data/object_tables.h"
+#include "data/pack.h"
 #include "data/race_tables.h"
 #include "data/sound_tables.h"
 #include "data/tables.h"
@@ -19,45 +19,15 @@ void scripts_load(void);        /* data/scripts.c */
 
 static void missing(const char *what)
 {
-    fprintf(stderr, "Stunt Race FX: the game's data, %s, is missing or is another version's. Build the game with "
-                    "Stunt Race FX Builder: it makes the data from your ROM and puts it beside the program it builds "
-                    "(the program in the builder's own game folder has none). Working from the source: "
-                    "tools/srfx_convert.\n",
-            what);
+    fprintf(stderr, "Stunt Race FX: the game's data, %s, is missing or is another version's.\n", what);
     exit(1);
 }
 
 static void table_load(DataTable *t)
 {
-    char path[128];
-    nshvc_asset a;
-    uint8_t *bytes = NULL;
-    uint32_t size = 0, room = 0, n;
-
-    snprintf(path, sizeof path, "data/%s", t->name);
-    a = nshvc_asset_open(path);
-    if (!a.id) {
-        if (t->optional)
-            return;
-        missing(path);
-    }
-    for (;;) {
-        if (size == room) {
-            room = room ? room * 2 : 4096;
-            if (!(bytes = realloc(bytes, room))) {
-                fprintf(stderr, "Stunt Race FX: out of memory loading %s\n", path);
-                exit(1);
-            }
-        }
-        if (!(n = nshvc_asset_read(a, bytes + size, room - size)))
-            break;
-        size += n;
-    }
-    nshvc_asset_close(a);
-    if (!size)
-        missing(path);
-    t->bytes = bytes;
-    t->size = size;
+    t->bytes = data_pack_file(t->name, &t->size);
+    if (!t->size && !t->optional)
+        missing(t->name);
 }
 
 void data_tables_load(DataTable *const *tables, int n)

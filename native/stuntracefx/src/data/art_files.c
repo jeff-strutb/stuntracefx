@@ -5,9 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "nshvc/nshvc.h"
 #include "data/art_files.h"
 #include "data/formats/art.h"
+#include "data/pack.h"
 
 typedef struct {
     const uint8_t *entries, *data;
@@ -19,35 +19,8 @@ static ArtImage *pieces;                /* the atlas's, by entry */
 
 static void bad(const char *what, const char *name)
 {
-    fprintf(stderr, "Stunt Race FX: data/%s: %s\n", name, what);
+    fprintf(stderr, "Stunt Race FX: %s: %s\n", name, what);
     exit(1);
-}
-
-/* data/<name> read whole, kept for the run */
-static const uint8_t *file_read(const char *name, uint32_t *size_out)
-{
-    char path[64];
-    nshvc_asset a;
-    uint8_t *bytes = NULL;
-    uint32_t size = 0, room = 0, n;
-
-    snprintf(path, sizeof path, "data/%s", name);
-    a = nshvc_asset_open(path);
-    if (!a.id)
-        bad("missing: build the game with Stunt Race FX Builder", name);
-    for (;;) {
-        if (size == room) {
-            room = room ? room * 2 : 1u << 16;
-            if (!(bytes = (uint8_t *)realloc(bytes, room)))
-                bad("no memory to load it", name);
-        }
-        if (!(n = nshvc_asset_read(a, bytes + size, room - size)))
-            break;
-        size += n;
-    }
-    nshvc_asset_close(a);
-    *size_out = size;
-    return bytes;
 }
 
 static SrfxArtEntry entry(const File *f, uint32_t i)
@@ -62,14 +35,14 @@ static void file_open(File *f, const char *name, const char *magic)
 {
     SrfxFileHeader head;
     uint32_t i, size = 0;
-    const uint8_t *bytes = file_read(name, &size);
+    const uint8_t *bytes = data_pack_file(name, &size);
 
     if (size < sizeof head)
         bad("not converted art", name);
     memcpy(&head, bytes, sizeof head);
     if (memcmp(head.magic, magic, 4) || head.version != SRFX_ART_VERSION || head.size != size
         || head.count > (size - sizeof head) / sizeof(SrfxArtEntry))
-        bad("not this game's converted art: build it again", name);
+        bad("not this game's converted art", name);
     f->count = head.count;
     f->entries = bytes + sizeof head;
     f->data = f->entries + (size_t)head.count * sizeof(SrfxArtEntry);
