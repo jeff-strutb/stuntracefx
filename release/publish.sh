@@ -49,12 +49,15 @@ NOTES=$(mktemp)
 cat > "$NOTES" <<EOF
 A native build of **Stunt Race FX** (Super Nintendo, 1994): the game as C, compiled for your device, with nothing emulated and everything drawn by the GPU.
 
-**The download is now the finished game; there is no Builder any more.** The first time you start it, it asks for your own ROM of the cartridge, checks it by MD5 and makes the game's data from it in a moment. The ROM is asked for once: after that you can archive or remove it, and new versions do not ask for it again. The game's data is copyrighted, so it is not included.
+**The download is the finished game; since 1.3 there is no Builder any more.** The first time you start it, it asks for your own ROM of the cartridge, checks it by MD5 and makes the game's data from it in a moment. The ROM is asked for once: after that you can archive or remove it, and new versions do not ask for it again. The game's data is copyrighted, so it is not included.
 
 ### New in $VERSION
-- **Ready to play on every system**: the Mac, Windows, Linux, iPhone and iPad, and now Android.
-- **Signed and notarized on the Mac**: it opens without a detour through System Settings.
-- **On Windows**, PlayStation 4 and 5 controllers are read directly, and a PC whose Direct3D 12 driver is too old for the game draws with Direct3D 11 by itself.
+- **Aqua Tunnel's water on the windscreen**: seen from inside the car, the drops splash over the view at the tunnel's entrance as on the cartridge, and in the rain too (#28).
+- **Sparks from the exhaust** when you boost or go very fast, and from a hard landing (#28).
+- **Far opponents keep their tyres** where they belong on the car; they came loose or bunched up in one spot (#27).
+- **The opponent selection in Speed Trax** no longer flickers, nor leaves a strip of picture along the bottom of its window (#26).
+
+If you have 1.3, put this in its place: it goes on with your data and saves, and does not ask for the ROM.
 
 ### Download
 - **macOS** (12 or later, Apple silicon and Intel): \`$NAME-macOS.zip\`. Unzip it, move Stunt Race FX to a folder of its own or to Applications, and open it.
@@ -67,7 +70,7 @@ A native build of **Stunt Race FX** (Super Nintendo, 1994): the game as C, compi
 - **Mac:** put this app where the old one is. Your records and settings are in \`stunt-race-fx-save\` beside it, and it goes on with them.
 - **Windows and Linux:** unpack this over the old game's folder, and it goes on with the \`save\` folder there.
 - Anywhere else, it copies the saves the first time from where the Builder puts the game by itself (Applications in your home folder on the Mac, \`Documents\\Games\` on Windows, \`~/Games\` on Linux). If yours is in another place, copy its save folder to the same place beside this one.
-- **Android:** a game you built yourself was signed with a key of its own, so this one cannot be installed over it. Uninstall the old one first. **That deletes its saves.** From this version on, updates install over it and keep them.
+- **Android:** a game you built yourself was signed with a key of its own, so this one cannot be installed over it. Uninstall the old one first. **That deletes its saves.** From 1.3 on, updates install over it and keep them.
 - **iPhone and iPad:** signed with the same Apple ID and bundle identifier it installs over the old one and keeps the saves.
 
 ### What it needs
