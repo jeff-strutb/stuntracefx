@@ -292,6 +292,9 @@ int fx_tween_begin(float t)
     cameras_between(was->cameras, end->cameras, t);
     objects_between(&was->objects, &end->objects, t);
     records_between(&was->fx, &end->fx, t);
+    /* the effects as the step's end left them: the particles drawn on the way to there (FxParticlesDraw) */
+    memcpy(fx_work.particles, end->fx.work.particles, sizeof fx_work.particles);
+    memcpy(fx_work.hazes, end->fx.work.hazes, sizeof fx_work.hazes);
     fx_draw_tween_on(t);
     return 1;
 }

@@ -241,13 +241,14 @@ typedef struct { float x0, y0, x1, y1; int way; uint16_t colour; } Patch;
 /*
  * List `src` lit: drawn into an image of w x h, the picture's pixels (any list's size is stretched over it, as over
  * the screen), then laid back a texel to a pixel in a list of that size through light.shade, a rectangle a patch
- * (the later over the earlier). Slot k keeps the image and the list (0 the 3D, 1 the sky).
+ * (the later over the earlier). Slot k keeps the image and the list (0 the 3D, 1 the sky, 2 what the 3D's list has over
+ * the windscreen's drops).
  */
 static nshvc_draw_list lit_list(int k, nshvc_draw_list src, uint32_t w, uint32_t h, const Patch *patch, int patches)
 {
-    static nshvc_image image[2];
-    static uint32_t image_w[2], image_h[2];
-    static nshvc_draw_list out[2];
+    static nshvc_image image[3];
+    static uint32_t image_w[3], image_h[3];
+    static nshvc_draw_list out[3];
     static nshvc_shader shader;
     nshvc_material m;
     int i;
@@ -280,7 +281,7 @@ static nshvc_draw_list lit_list(int k, nshvc_draw_list src, uint32_t w, uint32_t
 
 /* the picture's own pixels (the window's; headless, the screen's), whatever size of list draws into them, so each
    texel is laid on its pixel */
-static void picture_size(const ScreenShape *sh, uint32_t *w, uint32_t *h)
+void race_picture_size(const ScreenShape *sh, uint32_t *w, uint32_t *h)
 {
     nshvc_display d = nshvc_display_info();
 
@@ -471,7 +472,7 @@ static void bands_draw(nshvc_draw_list hud, const ScreenShape *sh)
     bands_view_draw(hud, &v);
 }
 
-void race_light_lists(nshvc_draw_list hud, nshvc_draw_list *scene, nshvc_draw_list *back)
+void race_light_lists(nshvc_draw_list hud, nshvc_draw_list *scene, nshvc_draw_list *over, nshvc_draw_list *back)
 {
     const ScreenShape *sh = screen_shape();
     static Patch patch[RUNS_MAX];
@@ -483,13 +484,13 @@ void race_light_lists(nshvc_draw_list hud, nshvc_draw_list *scene, nshvc_draw_li
     bands_draw(hud, sh);
     light_take(&l, sh);
     if (l.shut) {
-        scene->id = 0;
+        scene->id = over->id = 0;
         *back = cover_list(&l, sh);
         return;
     }
     if (!l.way || !l.runs)
         return;
-    picture_size(sh, &w, &h);
+    race_picture_size(sh, &w, &h);
     sy = (float)h / (float)sh->height;
     for (i = 0; i < l.runs; i++) {
         patch[i].x0 = 0.0f;
@@ -500,6 +501,8 @@ void race_light_lists(nshvc_draw_list hud, nshvc_draw_list *scene, nshvc_draw_li
         patch[i].colour = l.run[i].colour;
     }
     *scene = lit_list(0, *scene, w, h, patch, l.runs);
+    if (over->id)
+        *over = lit_list(2, *over, w, h, patch, l.runs);
     if (l.sky)
         *back = lit_list(1, *back, w, h, patch, l.runs);
 }
@@ -574,7 +577,7 @@ void race_light_two_cover(nshvc_draw_list list)
     }
 }
 
-void race_light_two_scene(nshvc_draw_list *scene)
+void race_light_two_scene(nshvc_draw_list *scene, nshvc_draw_list *over)
 {
     const ScreenShape *sh = screen_shape();
     Patch patch[3];
@@ -582,7 +585,7 @@ void race_light_two_scene(nshvc_draw_list *scene)
     int p, n = 1;
     float sx, sy;
 
-    picture_size(sh, &w, &h);
+    race_picture_size(sh, &w, &h);
     sx = (float)w / (float)sh->width;
     sy = (float)h / (float)sh->height;
     memset(patch, 0, sizeof patch);
@@ -603,6 +606,9 @@ void race_light_two_scene(nshvc_draw_list *scene)
         patch[n].way = l.way;
         patch[n++].colour = l.run[0].colour;
     }
-    if (n > 1)
+    if (n > 1) {
         *scene = lit_list(0, *scene, w, h, patch, n);
+        if (over->id)
+            *over = lit_list(2, *over, w, h, patch, n);
+    }
 }

@@ -71,6 +71,7 @@ typedef struct {
     uint32_t gen;               /* moves on with every change of its shapes */
     int ox, oy;                 /* the picture's place on the screen its shapes were recorded at */
     uint32_t hud_from;          /* its shapes from here on came after the frame program: the HUD's */
+    uint32_t text_from;         /* and from here on after its 3D's world: the frame program's text, then those */
     /* its view's horizon in the screen's pixels: through (horizon_x,
        horizon_row), rising horizon_slope rows a column; known or not */
     float horizon_x, horizon_row, horizon_slope;
@@ -88,6 +89,9 @@ typedef struct {
     Piece *pc;
     uint32_t npc, cap_pc, piece_open;
     float see_x, see_y, see_r;
+    /* the drops of water on its windscreen, on the screen (fx_draw_drop) */
+    FxDrawDrop drop[FX_HAZES];
+    int ndrop;
 } Recording;
 
 static nshvc_draw_list target;  /* a list drawn into directly (the checks) */
@@ -265,6 +269,8 @@ static void at_entry(nshvc_vertex *v, uint8_t e)
 }
 static uint64_t composed_key[2];
 static nshvc_draw_list screen_list;
+static nshvc_draw_list over_list;   /* the HUD's shapes in a list of their own, while drops go under them (fx_draw_over) */
+static int over_on;
 static int composed_picture = -1, composed_split = -1;
 
 void fx_draw_set_target(nshvc_draw_list list, uint32_t width, uint32_t height)
@@ -282,6 +288,7 @@ void fx_draw_set_target(nshvc_draw_list list, uint32_t width, uint32_t height)
 void fx_draw_init(void)
 {
     screen_list = nshvc_draw_list_create();
+    over_list = nshvc_draw_list_create();
     /* the see-through's shader, loaded as the game starts: the engine compiles
        a shader in the picture after it is loaded (on Metal from its source),
        which loaded at the first view from above held that view's first picture */
@@ -501,6 +508,7 @@ void fx_draw_part(int hud)
     if (recording && !hud) {
         water_placed = 0;
         recording->npc = recording->piece_open = 0;
+        recording->ndrop = 0;
         see_picture();
     }
     if (recording && hud) {
@@ -517,6 +525,7 @@ void fx_draw_world_end(void)
     if (recording) {
         piece_close(recording);
         see_split(recording);           /* what hides the player's car, seen through about it, last */
+        recording->text_from = recording->ns;
     }
     world_done = 1;
 }
@@ -905,14 +914,14 @@ static void depth_list(nshvc_draw_list list)
     nshvc_draw_depth_order(list, NSHVC_DEPTH_NEAR_1);
 }
 
-/* Shapes [from, to) of a recording into the screen's list, scaled to its
+/* Shapes [from, to) of a recording into `list`, scaled to the screen's list's
    pixels; anchored: as the full window's HUD pieces, player -1 the one
    player's, else that of two. The world's shapes of a recording drawn from
    a zoomed view (Recording.zoom) are magnified about the view's centre
    first: the same picture as a focal length of 128 zoom. */
 static void see_material(const Recording *r, const Shape *sh, nshvc_material *m);
 
-static void compose_recording(const Recording *r, uint32_t from, uint32_t to, int anchored, int player)
+static void compose_recording(nshvc_draw_list list, const Recording *r, uint32_t from, uint32_t to, int anchored, int player)
 {
     static nshvc_vertex *scaled;
     static uint32_t cap;
@@ -964,13 +973,13 @@ static void compose_recording(const Recording *r, uint32_t from, uint32_t to, in
 
         memset(&m, 0, sizeof m);
         j = i + 1;
-        depth_state(screen_list, sh->layer, sh->back, sh->keep, sh->mesh != 0);
+        depth_state(list, sh->layer, sh->back, sh->keep, sh->mesh != 0);
         if (sh->fade)
             see_material(r, sh, &m);
         if (sh->mesh) {
             const MeshDraw *d = &r->md[sh->draw];
 
-            mesh_scaled(screen_list, sh->mesh, &d->view, r->mi + d->first, d->count, screen_sx, screen_sy, 0, 0,
+            mesh_scaled(list, sh->mesh, &d->view, r->mi + d->first, d->count, screen_sx, screen_sy, 0, 0,
                         sh->world && r->zoom > 0 ? r->zoom : 1.0f, r->zoom_x, r->zoom_y, sh->fade ? &m : NULL);
             continue;
         }
@@ -991,9 +1000,9 @@ static void compose_recording(const Recording *r, uint32_t from, uint32_t to, in
                 memcpy(m.inputs, sh->in, sizeof m.inputs);
         }
         if (sh->lines)
-            nshvc_draw_lines(screen_list, scaled + sh->first, count, sh->image || m.shader.id ? &m : NULL);
+            nshvc_draw_lines(list, scaled + sh->first, count, sh->image || m.shader.id ? &m : NULL);
         else
-            nshvc_draw_tris(screen_list, scaled + sh->first, count, sh->image || m.shader.id ? &m : NULL);
+            nshvc_draw_tris(list, scaled + sh->first, count, sh->image || m.shader.id ? &m : NULL);
         perf_draw_call(count);
     }
 }
@@ -1154,28 +1163,71 @@ static int hud_eased(const Recording *r, int panel, Recording *out)
     return 1;
 }
 
-/* Picture n: the step's own, or the 3D between steps with the step's HUD. */
+/* the recording picture p's 3D is shown from */
+static const Recording *shown_recording(int p) { return between_on[p] ? &between[p] : &recordings[p]; }
+
+/* Picture n: the step's own, or the 3D between steps with the step's HUD;
+   the HUD, and the 3D's text, in the list over the drops while there are
+   any. */
 static void compose_picture(int p)
 {
-    const Recording *r = &recordings[p];
+    const Recording *r = &recordings[p], *scene = shown_recording(p);
     int other = origin_x || origin_y, one = race_full_window() && !other, two = race_two_full_window() && !other;
-
+    uint32_t end = between_on[p] ? scene->ns : scene->hud_from;
+    nshvc_draw_list hud = over_on ? over_list : screen_list;
     Recording eased;
 
-    if (between_on[p])
-        compose_recording(&between[p], 0, between[p].ns, 0, -1);
-    else
-        compose_recording(r, 0, r->hud_from, 0, -1);
+    if (over_on) {
+        compose_recording(screen_list, scene, 0, scene->text_from, 0, -1);
+        compose_recording(hud, scene, scene->text_from, end, 0, -1);
+    } else {
+        compose_recording(screen_list, scene, 0, end, 0, -1);
+    }
     if (between_on[p] && hud_eased(r, two ? p : 0, &eased))
-        compose_recording(&eased, 0, eased.ns, one || two, two ? p : -1);
+        compose_recording(hud, &eased, 0, eased.ns, one || two, two ? p : -1);
     else
-        compose_recording(r, r->hud_from, r->ns, one || two, two ? p : -1);
+        compose_recording(hud, r, r->hud_from, r->ns, one || two, two ? p : -1);
 }
 
 static uint64_t picture_key(int p)
 {
     return (uint64_t)recordings[p].gen << 33 ^ (uint64_t)between[p].gen << 1 ^ (uint64_t)between_on[p] ^
            (uint64_t)(between_on[p] && tween_t >= 0.0f ? (uint32_t)(tween_t * 4096.0f) : 0) << 12;
+}
+
+void fx_draw_drop(int time, float x, float y, float scale)
+{
+    FxDrawDrop *d;
+
+    if (!recording || held || recording->ndrop == FX_HAZES)
+        return;
+    d = &recording->drop[recording->ndrop++];
+    d->time = time;
+    d->x = x + (float)recording->ox;
+    d->y = y + (float)recording->oy;
+    d->scale = scale;
+    recording->gen++;
+}
+
+int fx_draw_drops(FxDrawDrop *out)
+{
+    int p, n = 0;
+
+    if (!over_on)
+        return 0;
+    for (p = 0; p < 2; p++)
+        if (composed_split || p == composed_picture) {
+            const Recording *r = shown_recording(p);
+
+            memcpy(out + n, r->drop, (size_t)r->ndrop * sizeof *out);
+            n += r->ndrop;
+        }
+    return n;
+}
+
+nshvc_draw_list fx_draw_over(void)
+{
+    return over_on ? over_list : (nshvc_draw_list){ 0 };
 }
 
 /* The screen's layer: picture n, or with two players both. */
@@ -1199,6 +1251,13 @@ nshvc_draw_list fx_draw_picture(int picture)
         nshvc_draw_list_clear(screen_list, w, h);
         nshvc_draw_rule(screen_list, NSHVC_FILL_SMOOTH);
         depth_list(screen_list);
+        over_on = !origin && (race_full_window() || race_two_full_window())
+                  && (shown_recording(picture)->ndrop || (two && shown_recording(!picture)->ndrop));
+        if (over_on) {
+            nshvc_draw_list_clear(over_list, w, h);
+            nshvc_draw_rule(over_list, NSHVC_FILL_SMOOTH);
+            depth_list(over_list);
+        }
         /* the race's frame and panels, not on another screen's picture */
         if (!origin_x && !origin_y)
             race_frame_art_draw(screen_list);
@@ -2599,8 +2658,6 @@ void fx_draw_flat_entry(const FxCorner *c, uint32_t n, uint8_t colour)
         done += k;
     }
 }
-
-uint8_t fx_rpix(uint8_t x, uint8_t y) { (void)x; (void)y; return 0; }
 
 /* ---- the faces ---- */
 

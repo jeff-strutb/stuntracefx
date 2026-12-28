@@ -1,46 +1,52 @@
 /*
  * effects.c: the Super FX's short-lived screen effects (asm/stuntracefx/render/effects.asm).
  *
- * Sixteen haze effects (FxWork's hazes at $2688): each a time counted down (0 a free slot), a place on the screen,
- * and drawn as a 16 x 16 patch of the screen read back moved by a shape of the time's (FxHazeSample, FxHazePlot).
+ * Sixteen haze effects (FxWork's hazes at $2688): the drops of water on the windscreen from inside the car, in standing
+ * water or rain. Each is a time counted down (0 a free slot) and a place on the original's view, and shows a 16 x 16
+ * patch of the picture bent through a drop's shape for its time. Their state is kept here as the original kept it; the
+ * 3D is on the GPU, so the drops are drawn over it by the screen (video/race_drops.c), in place of the original's
+ * reading its picture back and plotting it moved (FxHazeSample, FxHazePlot).
  */
 
-#include "data/fx_data.h"
 #include "fx/fx.h"
+#include "fx/fx_draw.h"
+#include "fx/fx_face.h"
+#include "fx/fx_view.h"
+#include "system/state.h"
 
-/* the haze's pixels read back, each with where it goes (the chip listed them at $0342, counted at $0340) */
-typedef struct {
-    uint16_t colour;
-    uint8_t x, y;
-} HazePixel;
-static HazePixel haze[256];
+/* The original's view, which the drops' places are on: a player's 208 x 128, or 144 x 80 of two. */
+static void drops_view(int *width, int *height)
+{
+    *width = g.split_screen ? 144 : 208;
+    *height = g.split_screen ? 80 : 128;
+}
 
 
 /*
  * @routine 01:C060 FxEffectsAge
- * Counts down the time of each effect in use and frees those outside the view less a margin of 8 (the left and top
- * limits inclusive, the right and bottom exclusive).
+ * Counts down the time of each effect in use and frees those outside the original's view less a margin of 8 (the left
+ * and top limits inclusive, the right and bottom exclusive; its right edge is the view's last column).
  */
 void FxEffectsAge(void)
 {
-    uint16_t left = (uint16_t)(fx_work.view_left + 8), right = (uint16_t)(fx_work.view_right - 8);
-    uint16_t top = (uint16_t)(fx_work.view_top + 8), bottom = (uint16_t)(fx_work.view_bottom - 8);
+    int width, height;
     FxHaze *e;
 
+    drops_view(&width, &height);
     for (e = fx_work.hazes; e < fx_work.hazes + FX_HAZES; e++) {
         if (e->time == 0)
             continue;
         e->time--;
-        if ((int16_t)(e->x - left) < 0 || (int16_t)(e->x - right) >= 0
-            || (int16_t)(e->y - top) < 0 || (int16_t)(e->y - bottom) >= 0)
+        if (e->x < 8 || e->x >= width - 1 - 8 || e->y < 8 || e->y >= height - 8)
             e->time = e->kind = 0;
     }
 }
 
 /*
  * @routine 01:BF6D FxEffectsRun
- * With bit 14 of the camera flags ($2736), starts new effects (as many as the view car's speed over 8, at most
- * $26EE; none when it is negative), ages them and draws them.
+ * With bit 14 of the camera flags ($2736: the view from inside the car), starts new effects (as many as the view car's
+ * speed over 8, at most $26EE; none when it is negative), ages them and draws them. A picture between two steps draws
+ * the step's; one from another view than the game's (race/overhead.c) has no windscreen.
  */
 void FxEffectsRun(void)
 {
@@ -49,70 +55,20 @@ void FxEffectsRun(void)
 
     if (!(fx_work.camera_flags & 0x4000))
         return;
-    speed = fx_rec(fx_work.view_record)->speed;
-    if (!(speed & 0x8000)) {
-        count = (uint16_t)(speed >> 3);
-        carry = fx_work.effect_max >= count;
-        if ((int16_t)(fx_work.effect_max - count) < 0)
-            count = fx_work.effect_max;
-    }
-    if (count != 0)
-        FxEffectsSpawn(count, carry);
-    FxEffectsAge();
-    FxEffectsDraw();
-}
-
-/*
- * @routine 01:BFB7 FxHazeSample
- * Reads the pixels of a 16 x 16 shape at (x, y), each row moved down or up by its own offset, and lists the ones the
- * shape covers with where each goes back: x - 8 + its column, y - 8 + its row. The list starts afresh; their number is
- * added to the haze's count. The shape for the time is
- * fx_haze_shapes': sixteen signed row offsets and 256 signed column offsets (0 skips the pixel).
- */
-void FxHazeSample(uint16_t time, uint16_t x, uint16_t y)
-{
-    FxHazeShape shape = fx_haze_shapes[time & (FX_HAZE_STEPS - 1)];
-    const int8_t *cols = shape.cols, *rows = shape.rows;
-    uint16_t back_y = (uint16_t)(y - 8), n = 0;
-    int r, c;
-
-    fx_work.turned_point[0] = x;
-    fx_work.turned_point[1] = (uint16_t)(x - 8);
-    for (r = 0; r < 16; r++, back_y++) {
-        uint16_t row_y = (uint16_t)(*rows++ + y);
-
-        for (c = 0; c < 16; c++) {
-            int8_t move = *cols++;
-
-            if (move == 0)
-                continue;
-            if (n < sizeof haze / sizeof haze[0]) {
-                haze[n].colour = fx_rpix((uint8_t)(move + x), (uint8_t)row_y);
-                haze[n].x = (uint8_t)(x - 8 + c);
-                haze[n].y = (uint8_t)back_y;
-            }
-            n++;
+    if (!fx_draw_tweening()) {
+        speed = fx_rec(fx_work.view_record)->speed;
+        if (!(speed & 0x8000)) {
+            count = (uint16_t)(speed >> 3);
+            carry = fx_work.effect_max >= count;
+            if ((int16_t)(fx_work.effect_max - count) < 0)
+                count = fx_work.effect_max;
         }
+        if (count != 0)
+            FxEffectsSpawn(count, carry);
+        FxEffectsAge();
     }
-    fx_work.haze_count = (uint16_t)(fx_work.haze_count + n);
-}
-
-/*
- * @routine 01:C039 FxHazePlot
- * Plots back the pixels FxHazeSample listed, each at its place, colour 0 plotted too (CMODE 1): the patch of screen
- * drawn again moved, a shimmer.
- */
-void FxHazePlot(void)
-{
-    uint16_t i, n = fx_work.haze_count;
-
-    if (n == 0)
-        return;
-    fx_pen_options(1);
-    for (i = 0; i < n && i < sizeof haze / sizeof haze[0]; i++) {
-        fx_pen_colour((uint8_t)haze[i].colour);
-        fx_plot(haze[i].x, haze[i].y);
-    }
+    if (!fx_view_on())
+        FxEffectsDraw();
 }
 
 /*
@@ -142,17 +98,20 @@ void FxEffectsSpawn(uint16_t count, int carry)
 
 /*
  * @routine 01:C175 FxEffectsDraw
- * Draws each effect in use: FxHazeSample at its place with its time, then FxHazePlot.
+ * Gives the picture each effect in use to draw: its place on the original's view spread over the view as it is now, and
+ * its size grown with it, as much as the lesser way.
  */
 void FxEffectsDraw(void)
 {
+    float left, right, top, bottom, across, down;
+    int width, height;
     FxHaze *e;
 
-    for (e = fx_work.hazes; e < fx_work.hazes + FX_HAZES; e++) {
-        if (e->time == 0)
-            continue;
-        fx_work.haze_count = 0;
-        FxHazeSample(e->time, e->x, e->y);
-        FxHazePlot();
-    }
+    drops_view(&width, &height);
+    fx_face_view_rect(&left, &right, &top, &bottom);
+    across = (right - left) / (float)width;
+    down = (bottom - top) / (float)height;
+    for (e = fx_work.hazes; e < fx_work.hazes + FX_HAZES; e++)
+        if (e->time != 0)
+            fx_draw_drop(e->time, left + (float)e->x * across, top + (float)e->y * down, across < down ? across : down);
 }

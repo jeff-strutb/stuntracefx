@@ -17,7 +17,8 @@
  * with its place (render/model.c, render/frame.c, fx_solid.c), so it lands
  * where it stands at its size, and its level of detail and colour tier are
  * taken from its true depth. The pools, the working words and the pen are
- * kept and put back after: only the picture changes. Which objects are active
+ * kept and put back after, but for the effects' particles, which live from
+ * step to step: only the picture changes. Which objects are active
  * stays the trigger list's. While the pass draws, a slot holds another
  * record than its own place says: fx_far_original gives the near record it
  * holds (none for a far one or a tyre), for the eyes' gaze and the angles
@@ -289,7 +290,15 @@ static void merged_pass(void)
     shift_now = 0;
     nparked = 0;
     fx_pool = kept_pool;
-    fx_work = kept_work;
+    {                                   /* the effects' particles go on: made, moved and marked drawn by the pass */
+        static FxParticle particles[FX_PARTICLES];
+        uint16_t seed = fx_work.effects_seed;
+
+        memcpy(particles, fx_work.particles, sizeof particles);
+        fx_work = kept_work;
+        memcpy(fx_work.particles, particles, sizeof particles);
+        fx_work.effects_seed = seed;
+    }
     fx_pen = pen;
 }
 

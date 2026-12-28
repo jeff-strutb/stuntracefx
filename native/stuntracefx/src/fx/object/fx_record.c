@@ -10,8 +10,14 @@
  * C: src/stuntracefx/object/fx_record.c.
  */
 
+#include <math.h>
+
 #include "fx/fx.h"
+#include "fx/fx_draw.h"
+#include "fx/fx_face.h"
+#include "fx/fx_far.h"
 #include "fx/fx_scripts.h"
+#include "fx/fx_tween.h"
 
 /*
  * @routine 04:9683 FxPushSet
@@ -364,278 +370,104 @@ void FxTimersProgram(void)
 }
 
 
+/* a particle's shape in its colour, four corners in picture pixels, at 1 / depth iz */
+static void particle_quad(const double q[4][2], double iz)
+{
+    static const int corner[6] = { 0, 1, 2, 0, 2, 3 };
+    FxCorner c[6];
+    int i;
+
+    for (i = 0; i < 6; i++) {
+        c[i].x = (float)q[corner[i]][0];
+        c[i].y = (float)q[corner[i]][1];
+        c[i].u = c[i].v = 0;
+        c[i].iz = (float)iz;
+    }
+    fx_draw_flat(c, 6, fx_pen.colour);
+}
+
+/* a view-space place's place on the picture, by the 3D's focal length of 128: 0 when it is nearer than $100 or
+   outside the view */
+static int particle_place(const double at[3], double *x, double *y)
+{
+    float left, right, top, bottom;
+
+    if (at[2] < 0x0100)
+        return 0;
+    *x = (int16_t)fx_work.view_centre_x + 128.0 * at[0] / at[2];
+    *y = (int16_t)fx_work.view_centre_y + 128.0 * at[1] / at[2];
+    fx_face_view_rect(&left, &right, &top, &bottom);
+    return *x >= left && *x < right && *y >= top && *y < bottom;
+}
+
 /*
  * @routine 01:BA13 FxParticlesDraw
- * WHAT IT DOES: Draws the particles of key R2: for each of the 20 records
- * at $273E (14 bytes) whose word +$0C is R2, moves it by its signed deltas
- * (+3, +4, +5 into the words +6, +8, +$0A), sets bit 0 of its flags (+1)
- * and, with flag bit 1, steps +4; then, when its z (plus $2A) is from
- * $100 up, projects it (the scale for z from the table at $14:896C,
- * FMULT, plus the centre $34/$36), and inside the bounds ($3A, $3E) plots
- * it in colour +2: a 2 x 2 dot, or with flag bit 2 a line from where it
- * was (projected the same way).
- * HOW: ROM bank $14; the view offsets at $26/$28/$2A; R12 counts the
- * records and is kept at $40 while a line is drawn; plot options 0 for
- * the colour, then 8. The line is not reached in the traces so far.
- * Entry: R2 = the key; R10 = stack; R11 = return address. Exit: R7 = the
- * key; R12 = 0; R11 past the last record + 12; the plot registers as the
- * last particle left them; S, Z from R10; the last RAM address R10.
+ * Moves and draws the particles of an effect, those of the 20 whose key is `key`: each by its signed steps from its
+ * effect's place in view space, marked drawn (bit 0 of its flags; FxTimersProgram ends one that was not), and with
+ * bit 1 falling faster by 1 each step. Drawn in its colour as a dot two pixels each way, or with bit 2 as a line a
+ * pixel wide from where it was. Returns the key.
+ *
+ * A picture between two steps moves nothing: its particles are the step's end's, each drawn as far along its last
+ * move as the picture is through the step.
+ *
+ * The original drew a particle over the road whatever its height, its effect sorted after the road; here the depth
+ * decides, so each is tested a little nearer than it is (PARTICLE_NEAR) and one sinking under the road still shows.
  */
+#define PARTICLE_NEAR 0.9
+
 uint16_t FxParticlesDraw(uint16_t key)
 {
-    int in_front = 0;
-    int tail_in_front = 0;
-    uint16_t pool;
-    uint16_t count;
-    uint16_t depth;
-    uint16_t rel_x;
-    uint16_t rel_y;
-    uint16_t rel_z;
-    uint16_t count_2;
-    uint16_t count_3;
-    uint16_t line_dx;
-    uint16_t line_dy;
-    uint16_t all_next;
-    uint16_t all_prev;
-    uint16_t fxcar_0a;
-    uint16_t screen_x;
-    uint16_t screen_y;
-    uint16_t all_next_2;
-    uint16_t particle_x;
-    uint16_t particle_y;
-    uint16_t particle_z;
-    uint16_t slots_left;
-    uint16_t tail_depth;
-    uint16_t tail_rel_x;
-    uint16_t tail_rel_y;
-    uint16_t tail_scale;
-    uint16_t dx_minus_dy;
-    uint16_t line_abs_dx;
-    uint16_t line_abs_dy;
-    uint16_t line_x_step;
-    uint16_t line_y_step;
-    uint16_t delta_x_byte;
-    uint16_t delta_z_byte;
-    uint16_t particle_key;
-    FxParticle *particle_ptr;
-    uint16_t tail_x_limit;
-    uint16_t tail_y_limit;
-    uint16_t tail_center_x;
-    uint16_t tail_center_y;
-    uint16_t tail_screen_x;
-    uint16_t tail_screen_y;
-    uint16_t view_offset_x;
-    uint16_t view_offset_y;
-    uint16_t view_offset_z;
-    uint16_t x_major_error;
-    uint16_t y_major_error;
-    uint16_t particle_color;
-    uint16_t particle_flags;
-    uint16_t screen_x_limit;
-    uint16_t screen_y_limit;
-    uint16_t x_major_next_x;
-    uint16_t y_major_next_x;
-    uint16_t depth_below_min;
-    uint16_t screen_center_x;
-    uint16_t screen_center_y;
-    FxParticle *particle_key_ptr;
-    uint16_t x_major_half_gap;
-    uint16_t y_major_half_gap;
-    uint16_t perspective_scale;
-    uint16_t tail_view_offset_x;
-    uint16_t tail_view_offset_y;
-    uint16_t tail_view_offset_z;
-    uint16_t particle_draw_flags;
-    uint16_t tail_depth_below_min;
-    int x_major_error_settled;
-    int y_major_error_settled;
+    double from[3], view[3][3], t = fx_tween_t();
+    int between = t >= 0, k;
+    FxParticle *p;
 
-    particle_key_ptr = fx_work.particles;
-    count = 0x0014;
-    for (;;) {
-        particle_key = particle_key_ptr->key;
-        if (particle_key == key) {
-            particle_ptr = particle_key_ptr;
-            delta_x_byte = particle_ptr->dx;
-            all_prev = particle_ptr->x;
-            particle_x = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_x_byte + all_prev);
-            particle_ptr->x = particle_x;
-            view_offset_x = fx_work.turned[0];
-            rel_x = (uint16_t)(particle_x + view_offset_x);
-            all_next = particle_ptr->dy;
-            pool = particle_ptr->y;
-            particle_y = (uint16_t)((uint16_t)(int16_t)(int8_t)all_next + pool);
-            particle_ptr->y = particle_y;
-            view_offset_y = fx_work.turned[1];
-            rel_y = (uint16_t)(particle_y + view_offset_y);
-            delta_z_byte = particle_ptr->dz;
-            fxcar_0a = particle_ptr->z;
-            particle_z = (uint16_t)((uint16_t)(int16_t)(int8_t)delta_z_byte + fxcar_0a);
-            particle_ptr->z = particle_z;
-            view_offset_z = fx_work.turned[2];
-            rel_z = (uint16_t)(particle_z + view_offset_z);
-            particle_flags = particle_ptr->flags;
-            particle_ptr->flags = (uint8_t)(particle_flags | 1);
-            if ((particle_flags & 2) == 0) {
-            } else {
-                all_next_2 = particle_ptr->dy;
-                particle_ptr->dy = (uint8_t)(uint16_t)(all_next_2 + 1);
-            }
-            depth = rel_z;
-            if (rel_z & 0x8000) {
-            } else {
-                if (!((uint16_t)((uint16_t)(0 - depth) + 0x4400) & 0x8000)) {
-                } else {
-                    depth = 0x43FF;
-                }
-                depth_below_min = (uint16_t)((uint16_t)(0 - depth) + 0x0100);
-                if (depth_below_min & 0x8000) {
-                    in_front = 1;
-                } else {
-                    if (depth_below_min == 0) {
-                        in_front = 1;
-                    } else {
-                    }
-                }
-                if (in_front) {
-                    in_front = 0;
-                                        perspective_scale = fx_depth_scale((uint16_t)(depth >> 1));
-                    screen_center_x = fx_work.view_centre_x;
-                    screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)rel_x * (int16_t)perspective_scale) >> 16) + screen_center_x);
-                    screen_x_limit = fx_work.view_right;
-                    if (screen_x < screen_x_limit) {
-                        screen_center_y = fx_work.view_centre_y;
-                        screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)rel_y * (int16_t)perspective_scale) >> 16) + screen_center_y);
-                        screen_y_limit = fx_work.view_bottom;
-                        if (screen_y < screen_y_limit) {
-                            fx_pen_options(0);
-                            particle_color = particle_ptr->frame;
-                            fx_pen_colour((uint8_t)particle_color);
-                            fx_pen_options(8);
-                            particle_draw_flags = particle_ptr->flags;
-                            if ((particle_draw_flags & 4) != 0) {
-                                tail_view_offset_x = fx_work.turned[0];
-                                tail_rel_x = (uint16_t)(tail_view_offset_x + all_prev);
-                                tail_view_offset_y = fx_work.turned[1];
-                                tail_rel_y = (uint16_t)(tail_view_offset_y + pool);
-                                tail_view_offset_z = fx_work.turned[2];
-                                tail_depth = (uint16_t)(tail_view_offset_z + fxcar_0a);
-                                if (!((uint16_t)((uint16_t)(0 - tail_depth) + 0x4400) & 0x8000)) {
-                                } else {
-                                    tail_depth = 0x43FF;
-                                }
-                                tail_depth_below_min = (uint16_t)((uint16_t)(0 - tail_depth) + 0x0100);
-                                if (tail_depth_below_min & 0x8000) {
-                                    tail_in_front = 1;
-                                } else {
-                                    if (tail_depth_below_min == 0) {
-                                        tail_in_front = 1;
-                                    } else {
-                                    }
-                                }
-                                if (tail_in_front) {
-                                    tail_in_front = 0;
-                                                                        tail_scale = fx_depth_scale((uint16_t)(tail_depth >> 1));
-                                    tail_center_x = fx_work.view_centre_x;
-                                    tail_screen_x = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)tail_rel_x * (int16_t)tail_scale) >> 16) + tail_center_x);
-                                    tail_x_limit = fx_work.view_right;
-                                    if (tail_screen_x < tail_x_limit) {
-                                        tail_center_y = fx_work.view_centre_y;
-                                        tail_screen_y = (uint16_t)((uint16_t)((uint32_t)((int32_t)(int16_t)tail_rel_y * (int16_t)tail_scale) >> 16) + tail_center_y);
-                                        tail_y_limit = fx_work.view_bottom;
-                                        if (tail_screen_y < tail_y_limit) {
-                                            fx_work.vertex_count = count;
-                                            line_x_step = 1;
-                                            line_dx = (uint16_t)(tail_screen_x - screen_x);
-                                            line_abs_dx = line_dx;
-                                            if (!(line_dx & 0x8000)) {
-                                            } else {
-                                                line_x_step = 0xFFFF;
-                                                line_abs_dx = (uint16_t)((uint16_t)~line_abs_dx + 1);
-                                            }
-                                            line_y_step = 1;
-                                            line_dy = (uint16_t)(tail_screen_y - screen_y);
-                                            line_abs_dy = line_dy;
-                                            if (!(line_dy & 0x8000)) {
-                                            } else {
-                                                line_y_step = 0xFFFF;
-                                                line_abs_dy = (uint16_t)((uint16_t)~line_abs_dy + 1);
-                                            }
-                                            dx_minus_dy = (uint16_t)(line_abs_dx - line_abs_dy);
-                                            if (dx_minus_dy & 0x8000) {
-                                                count_2 = (uint16_t)(line_abs_dy + 1);
-                                                y_major_half_gap = (uint16_t)((uint16_t)((uint16_t)~dx_minus_dy + 1) >> 1);
-                                                y_major_error_settled = (y_major_half_gap >= line_abs_dx);
-                                                y_major_error = (uint16_t)(y_major_half_gap - line_abs_dx);
-                                                for (;;) {
-                                                    fx_flat_row(screen_x, screen_y, 1);
-                                                    y_major_next_x = (uint16_t)(screen_x + 1);
-                                                    if (y_major_error_settled) {
-                                                    } else {
-                                                        y_major_error = (uint16_t)(y_major_error + line_abs_dy);
-                                                        y_major_next_x = (uint16_t)(y_major_next_x + line_x_step);
-                                                    }
-                                                    screen_x = (uint16_t)(y_major_next_x - 1);
-                                                    screen_y = (uint16_t)(screen_y + line_y_step);
-                                                    count_2 = (uint16_t)(count_2 - 1);
-                                                    y_major_error_settled = (y_major_error >= line_abs_dx);
-                                                    y_major_error = (uint16_t)(y_major_error - line_abs_dx);
-                                                    if (count_2 != 0) {
-                                                        continue;
-                                                    } else {
-                                                        break;
-                                                    }
-                                                }
-                                                count = fx_work.vertex_count;
-                                            } else {
-                                                count_3 = (uint16_t)(line_abs_dx + 1);
-                                                x_major_half_gap = (uint16_t)(dx_minus_dy >> 1);
-                                                x_major_error_settled = (x_major_half_gap >= line_abs_dy);
-                                                x_major_error = (uint16_t)(x_major_half_gap - line_abs_dy);
-                                                for (;;) {
-                                                    fx_flat_row(screen_x, screen_y, 1);
-                                                    x_major_next_x = (uint16_t)(screen_x + 1);
-                                                    if (x_major_error_settled) {
-                                                    } else {
-                                                        x_major_error = (uint16_t)(x_major_error + line_abs_dx);
-                                                        screen_y = (uint16_t)(screen_y + line_y_step);
-                                                    }
-                                                    screen_x = (uint16_t)((uint16_t)(x_major_next_x + line_x_step) - 1);
-                                                    count_3 = (uint16_t)(count_3 - 1);
-                                                    x_major_error_settled = (x_major_error >= line_abs_dy);
-                                                    x_major_error = (uint16_t)(x_major_error - line_abs_dy);
-                                                    if (count_3 != 0) {
-                                                        continue;
-                                                    } else {
-                                                        break;
-                                                    }
-                                                }
-                                                count = fx_work.vertex_count;
-                                            }
-                                        } else {
-                                        }
-                                    } else {
-                                    }
-                                }
-                            } else {
-                                fx_flat_row(screen_x, screen_y, 2); fx_flat_row(screen_x, (uint16_t)(screen_y + 1), 2);
-                            }
-                        } else {
-                        }
-                    } else {
-                    }
-                }
-            }
-            particle_key_ptr = particle_ptr;
-        } else {
-        }
-        particle_key_ptr++;
-        slots_left = (uint16_t)(count - 1);
-        count = slots_left;
-        if (slots_left != 0) {
+    if (!fx_face_exact_object(from, view))
+        for (k = 0; k < 3; k++)
+            from[k] = ldexp((int16_t)fx_work.turned[k], fx_far_shift());
+    for (p = fx_work.particles; p < fx_work.particles + FX_PARTICLES; p++) {
+        int move[3] = { (int8_t)p->dx, (int8_t)p->dy, (int8_t)p->dz };
+        double was[3], now[3], x, y, wx, wy;
+
+        if (p->key != key)
             continue;
+        if (between) {
+            if (p->flags & 2)           /* its last move was before it fell faster */
+                move[1] = (int8_t)(uint8_t)(p->dy - 1);
         } else {
-            break;
+            p->x = (uint16_t)(p->x + move[0]);
+            p->y = (uint16_t)(p->y + move[1]);
+            p->z = (uint16_t)(p->z + move[2]);
+            p->flags |= 1;
+            if (p->flags & 2)
+                p->dy++;
+        }
+        now[0] = from[0] + (int16_t)p->x;
+        now[1] = from[1] + (int16_t)p->y;
+        now[2] = from[2] + (int16_t)p->z;
+        for (k = 0; k < 3; k++) {
+            was[k] = now[k] - move[k];
+            if (between)
+                now[k] = was[k] + move[k] * t;
+        }
+        if (!particle_place(now, &x, &y))
+            continue;
+        fx_pen_options(0);
+        fx_pen_colour(p->frame);
+        if (!(p->flags & 4)) {
+            double q[4][2] = { { x, y }, { x + 2, y }, { x + 2, y + 2 }, { x, y + 2 } };
+
+            particle_quad(q, 1.0 / (now[2] * PARTICLE_NEAR));
+        } else if (particle_place(was, &wx, &wy)) {
+            double dx = wx - x, dy = wy - y, l = sqrt(dx * dx + dy * dy);
+
+            if (l < 1)                  /* hardly moved on the screen: a pixel */
+                dx = 1, dy = 0, l = 1, wx = x + 1, wy = y;
+            {
+                double nx = -dy / l / 2, ny = dx / l / 2;
+                double q[4][2] = { { x + nx, y + ny }, { wx + nx, wy + ny }, { wx - nx, wy - ny }, { x - nx, y - ny } };
+
+                particle_quad(q, 1.0 / (now[2] * PARTICLE_NEAR));
+            }
         }
     }
     return key;

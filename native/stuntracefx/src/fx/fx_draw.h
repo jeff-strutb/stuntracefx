@@ -20,6 +20,21 @@ void fx_draw_set_origin(int x, int y);
 void fx_draw_set_palette_row(int row);
 /* The layer showing picture n (with two players, both). */
 nshvc_draw_list fx_draw_picture(int picture);
+/* A drop of water on the windscreen (render/effects.c): the time its shape
+   goes by, its middle on the screen, and the screen's pixels to one of the
+   original's. fx_draw_drop gives the picture being drawn one, its place in
+   the picture's pixels; fx_draw_drops those of what fx_draw_picture last
+   composed (at most FX_DROPS_SHOWN), on the screen. While there are any the
+   HUD's shapes are not in fx_draw_picture's list but in fx_draw_over's, to
+   go over them (id 0 when there are none). */
+typedef struct {
+    int time;
+    float x, y, scale;
+} FxDrawDrop;
+enum { FX_DROPS_SHOWN = 32 };
+void fx_draw_drop(int time, float x, float y, float scale);
+int fx_draw_drops(FxDrawDrop *out);
+nshvc_draw_list fx_draw_over(void);
 /* The screen's list's pixels per screen pixel: what race_frame_art_draw
    scales its art by. */
 void fx_draw_list_scale(float *sx, float *sy);

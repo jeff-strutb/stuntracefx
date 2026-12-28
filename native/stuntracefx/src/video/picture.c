@@ -14,6 +14,7 @@
 #include "video/between.h"
 #include "video/backdrop.h"
 #include "video/picture.h"
+#include "video/race_drops.h"
 #include "video/race_hud.h"
 #include "video/screen_2d.h"
 #include "video/screen_pieces.h"
@@ -155,11 +156,11 @@ static nshvc_draw_list behind_list(void)
     return list;
 }
 
-/* The picture: colour 0, then these lists (up to 3), each over the one before (one with no id left out), and `over`
+/* The picture: colour 0, then these lists (up to 4), each over the one before (one with no id left out), and `over`
    (0xAARRGGBB) blended over them all. */
 static void picture_lists(const nshvc_draw_list *d, int n, uint32_t over)
 {
-    nshvc_draw_list lists[4];
+    nshvc_draw_list lists[5];
     uint32_t count = 0;
     int k;
 
@@ -347,19 +348,23 @@ uint16_t race_ground_colour(int panel, float row)
    (race_hud.c: the panel boxes and the readouts, from the race's state). The
    race's lighting, opening and closing are the game's own drawing too
    (race_light.c): the lists lit through a shader, or the view shut and a
-   colour in its place, the bands' rows in the HUD's list. The HUD sits over
+   colour in its place, the bands' rows in the HUD's list. Drops of water on
+   the windscreen go over the 3D (race_drops.c), and then the messages its
+   list otherwise ends with have a list of their own. The HUD sits over
    the picture whatever the lighting does to the 3D (Jeff, 2026-12-16: "the
    HUD should always sit as the last layer on the screen, not effected by 3d
    scene rendering"). */
 static void full_window_draw(void)
 {
-    nshvc_draw_list hud = race_hud_draw(), scene = pic.scene, back = backdrop_draw(), lists[3];
+    nshvc_draw_list hud = race_hud_draw(), scene = pic.scene, back = backdrop_draw(), over = fx_draw_over(), lists[4];
 
-    race_light_lists(hud, &scene, &back);
+    race_light_lists(hud, &scene, &over, &back);
+    race_drops_draw(&scene, &back);
     lists[0] = back;
     lists[1] = scene;
-    lists[2] = hud;
-    picture_lists(lists, 3, fade_over());
+    lists[2] = over;
+    lists[3] = hud;
+    picture_lists(lists, 4, fade_over());
 }
 
 /* Two players in the whole window: the game's own 2D and the 3D, two draw
@@ -372,15 +377,18 @@ static void full_window_draw(void)
    are its own. */
 static void full_two_draw(void)
 {
-    nshvc_draw_list hud, scene, lists[2];
+    nshvc_draw_list hud, scene, over, lists[3];
 
     race_two_player_list();
     hud = race_two_boxes_list();
     scene = pic.scene;
-    race_light_two_scene(&scene);
+    over = fx_draw_over();
+    race_light_two_scene(&scene, &over);
+    race_drops_draw(&scene, NULL);
     lists[0] = scene;
-    lists[1] = hud;
-    picture_lists(lists, 2, fade_over());
+    lists[1] = over;
+    lists[2] = hud;
+    picture_lists(lists, 3, fade_over());
 }
 
 static void draw_picture(void);

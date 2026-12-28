@@ -141,7 +141,7 @@ static uint16_t object_draw(const FxDrawRecord *dr, uint16_t draw_list_end)
     if (dr->flags & 4) {                /* an effect: its particles */
         count = (uint16_t)(dr->effect_count & 7);
         fx_work.points_total = count ? count : 0xFFFF;
-        if (!(fx_work.points_total & 0x8000))
+        if (!(fx_work.points_total & 0x8000) && !fx_draw_tweening())    /* a picture between steps shows the step's */
             FxEffectsAdd(fx_work.points_total, dr->effect_b, dr->particles, dr->effect_a);
         return FxParticlesDraw(dr->particles);
     }

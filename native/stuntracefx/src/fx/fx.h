@@ -494,10 +494,7 @@ typedef struct __attribute__((may_alias)) FxWork {
     uint8_t pad_021C[0x0020];
     uint16_t draw_list;                     /* $023C: the first draw record by depth */
     uint8_t pad_023E[0x0102];
-    union {
-        uint16_t haze_count;                /* $0340: the haze's count */
-        FxVertex view_points[FX_VIEW_POINTS];   /* $0340-$04E3: a model's points turned into the view */
-    };
+    FxVertex view_points[FX_VIEW_POINTS];   /* $0340-$04E3: a model's points turned into the view */
     FxVertex screen_points[FX_SCREEN_POINTS];   /* $04E4-$0783: and projected */
     uint8_t pad_0784[0x0004];
     uint16_t model_queue[20];               /* $0788-$07AF: the sub-lists a model's commands queue, 0 ending them */
@@ -842,8 +839,6 @@ void FxFrameProgram(uint16_t draw_list_end);
 void FxGaugeLeft(void);
 void FxGaugeRight(void);
 void FxGaugeTop(void);
-void FxHazePlot(void);
-void FxHazeSample(uint16_t time, uint16_t x, uint16_t y);
 void FxHitAddRotated(uint16_t push_x, uint16_t push_y, uint16_t push_z, uint16_t place_x, uint16_t model_record, uint16_t hit_work_reg);
 uint16_t FxHitAddScaled(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t entry_product_lo, uint16_t scale);
 FxHitAddUnitResult FxHitAddUnit(uint16_t vector_x, uint16_t vector_y, uint16_t vector_z, uint16_t place_x, uint16_t place_y, uint16_t model_record);
