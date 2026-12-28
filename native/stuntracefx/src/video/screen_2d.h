@@ -30,7 +30,8 @@ typedef struct { uint8_t how; uint16_t tint; } Light;
 
 /* a piece of an object: the size x size rectangle of `art` at (sx, sy), in colours set `colours` (8 sets of 16 from
    colour 128), drawn at x, y of the original's picture; depth 0-3 says which of a screen's pictures it goes in front
-   of; key names it for the pictures between updates; number is its place in its screen's art as the data names it */
+   of; key names the object it belongs to and ox, oy that object's place, for the pictures between updates; number is
+   its place in its screen's art as the data names it */
 typedef struct {
     int16_t x, y;
     uint8_t size;
@@ -38,6 +39,7 @@ typedef struct {
     uint16_t sx, sy, number;
     uint8_t colours, depth, hflip, vflip;
     uint16_t key;
+    int16_t ox, oy;
 } Piece;
 
 enum { PIECES_MAX = 128 };

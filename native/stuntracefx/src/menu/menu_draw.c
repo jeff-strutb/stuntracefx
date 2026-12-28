@@ -46,8 +46,8 @@ void menu_look_keep(void)
 
 enum { FAR_PLACE = 64, FAR_PIECE = 32, PLACE_PERIOD = 1024 };
 
-/* the newest's piece drawn by `key`, or NULL */
-static const Piece *newest_piece(uint16_t key, uint32_t hint)
+/* a piece of the object `key` at the newest update, or NULL */
+static const Piece *newest_of(uint16_t key, uint32_t hint)
 {
     const Pieces *n = &kept[1].pieces;
     uint32_t j;
@@ -76,12 +76,15 @@ static void shown(MenuLook *look, Pieces *pieces)
     look->granite_x = (int16_t)tween_wrapped(kept[0].look.granite_x, kept[1].look.granite_x, t, FAR_PLACE, PLACE_PERIOD);
     look->art_y = (int16_t)tween_wrapped(kept[0].look.art_y, kept[1].look.art_y, t, FAR_PLACE, PLACE_PERIOD);
     for (i = 0; i < pieces->count; i++) {
-        const Piece *n = newest_piece(pieces->p[i].key, i);
+        Piece *p = &pieces->p[i];
+        const Piece *n = newest_of(p->key, i);
 
         if (!n)
             continue;                   /* gone at N: where N-1 left it */
-        pieces->p[i].x = (int16_t)tween_position(pieces->p[i].x, n->x, t, FAR_PIECE);
-        pieces->p[i].y = (int16_t)tween_position(pieces->p[i].y, n->y, t, FAR_PIECE);
+        /* the object's movement, not the piece's: its animation's next group has other pieces in other places
+           (the enemy selection's marker blinks between its box with arrows and its box alone) */
+        p->x = (int16_t)(p->x + tween_position(p->ox, n->ox, t, FAR_PIECE) - p->ox);
+        p->y = (int16_t)(p->y + tween_position(p->oy, n->oy, t, FAR_PIECE) - p->oy);
     }
 }
 
@@ -263,8 +266,8 @@ static void loader_draw(const MenuLook *L)
 
 /* ---- the course menu ---- */
 
-/* the car's box (the granite's window) and the panels' cut beside the car, original columns */
-enum { BOX_LEFT = 0x20, BOX_RIGHT = 0x88, CUT_RIGHT = 0x87, CUT_TOP = 96, CUT_BOTTOM = 183 };
+/* the car's box (the granite's window) and the panels' cut beside the car, original columns and rows */
+enum { BOX_LEFT = 0x20, BOX_RIGHT = 0x88, CUT_RIGHT = 0x87, CUT_TOP = MENU_CAR_Y, CUT_BOTTOM = MENU_CAR_Y + 87 };
 
 typedef struct {
     int32_t panels_x;

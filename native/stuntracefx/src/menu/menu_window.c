@@ -25,7 +25,7 @@ void menu_window_car_origin(void)
     const ScreenShape *sh = screen_shape();
 
     car = 1;
-    fx_draw_set_origin(32 + sh->origin_x, 96 + sh->origin_y);
+    fx_draw_set_origin(MENU_CAR_X + sh->origin_x, MENU_CAR_Y + sh->origin_y);
 }
 
 static uint32_t updates;

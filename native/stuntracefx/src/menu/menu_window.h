@@ -14,7 +14,9 @@
 /* A screen opening: whether it has the course menu's 3D car. */
 void menu_window_screen(int with_car);
 
-/* The 3D car's place: the original's (32, 96) on the picture, at its origin. */
+/* The 3D car's place on the picture: the granite's box for it, 13 x 11 cells
+   from the map's (32, 96), whose row 1 is the picture's row 0. */
+enum { MENU_CAR_X = 32, MENU_CAR_Y = 95 };
 void menu_window_car_origin(void);
 
 /* The menus' update ends and begins. */

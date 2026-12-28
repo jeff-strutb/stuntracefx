@@ -362,9 +362,9 @@ void actors_run(void)
 }
 
 /* Adds a piece if it is on the screen: X from -16 to 255, Y from -16 to 223;
-   `key` says who drew it. Its word: the art's first character, its colours,
-   its depth among the screen's pictures, its flips. */
-static void piece_add(uint16_t sx, uint16_t sy, uint16_t attr, int large, uint16_t key)
+   `key` is the object that drew it, at ox, oy. Its word: the art's first
+   character, its colours, its depth among the screen's pictures, its flips. */
+static void piece_add(uint16_t sx, uint16_t sy, uint16_t attr, int large, uint16_t key, uint16_t ox, uint16_t oy)
 {
     Piece *s;
 
@@ -374,6 +374,8 @@ static void piece_add(uint16_t sx, uint16_t sy, uint16_t attr, int large, uint16
         return;
     s = &menu_pieces.p[menu_pieces.count++];
     s->key = key;
+    s->ox = (int16_t)ox;
+    s->oy = (int16_t)oy;
     s->x = (int16_t)sx;
     s->y = (int16_t)sy;
     s->size = large ? 16 : 8;
@@ -400,7 +402,7 @@ void actors_build_pieces(void)
     for (i = actors.live_count - 1; i >= 0; i--) {
         const Actor *a = &actors.actor[actors.live[i]];
         uint16_t px, py, at;
-        int n, k;
+        int n;
 
         if (a->hidden == 0xFFFF || a->group == 0xFFFF)
             continue;
@@ -408,15 +410,15 @@ void actors_build_pieces(void)
         py = (uint16_t)(a->y - actors.scroll_y);
         if (a->group == 0) {
             if (menu_pieces.count < PIECES_MAX)
-                piece_add(px, py, (uint16_t)(a->tile | a->hidden), a->large & 1, (uint16_t)(actors.live[i] << 8));
+                piece_add(px, py, (uint16_t)(a->tile | a->hidden), a->large & 1, actors.live[i], px, py);
             continue;
         }
         at = a->group;
         n = (int16_t)group_word(at);
         at = (uint16_t)(at + 2);
-        for (k = 1; n >= 0 && menu_pieces.count < PIECES_MAX; n--, k++, at = (uint16_t)(at + 8))
+        for (; n >= 0 && menu_pieces.count < PIECES_MAX; n--, at = (uint16_t)(at + 8))
             piece_add((uint16_t)(group_word(at) + px), (uint16_t)(group_word((uint16_t)(at + 2)) + py),
                        group_word((uint16_t)(at + 4)), group_word((uint16_t)(at + 6)) & 1,
-                       (uint16_t)(actors.live[i] << 8 | (k & 0xFF)));
+                       actors.live[i], px, py);
     }
 }
