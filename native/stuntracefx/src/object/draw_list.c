@@ -156,26 +156,30 @@ uint16_t draw_record_car(int far, unsigned n, int *tyre)
  *     a far record of its own;
  *   - unseated: while that bit is set the chip runs the car along the course
  *     (FxCarFollowCourse: FxCarCatchUp, its +$1C bit 4 set) and puts each of
- *     its parts' records on the car's place. The step the bit is cleared,
- *     ObjectChildFollow places the child from that record, at the car's
- *     centre, and turns it as the record was turned when the car left; only
- *     the next physics program seats the parts again (FxCarPose:
- *     FxCarMoveParts, the bit cleared). The original drew a car that far as
- *     its sprite, its children hidden (ObjectNearFocus, child_flags); here
- *     the car is its model, so for that step the child's draw record, near
- *     or far, is on its seat instead, and so is the step's end the pictures
- *     between steps start from (ObjectsKeptForPictures).
+ *     its parts' records where the car was before that step's move: near the
+ *     car's centre, and not on its place once it moves. The step the bit is
+ *     cleared, ObjectChildFollow places the child from that record, and turns
+ *     it as the record was turned when the car left; only the next physics
+ *     program seats the parts again (FxCarPose: FxCarMoveParts, +$1C bit 4
+ *     cleared). The original drew a car that far as its sprite, its children
+ *     hidden (ObjectNearFocus, child_flags); here the car is its model, so
+ *     for that step the child's draw record, near or far, is on its seat
+ *     instead, and so is the step's end the pictures between steps start from
+ *     (ObjectsKeptForPictures).
  *
- * Its seat: its place on the car's record in the record's turn (its heading
- * +$24), learnt each step the game places it on its seat (ObjectChildPlaced,
- * after its handler: its record's place plus its offset +$4A-$4E, Y less its
- * +$5F and $14); put on the car as drawn (its place, its heading +$15),
- * turned as it was (+$14, +$16) with its steer on the car's heading (its
- * record's +$25 on the car record's). A seat is its car's and record's (a
- * slot is used again). Nothing of the game's is written: only the draw
- * records and fx_tween's kept copy have it.
+ * Its seat: its record's place in the car's axes (+$3C-$40), turned by the
+ * car's three angles as drawn and put on the car's place as drawn, as
+ * FxCarMoveParts does; Y less its +$5F and $14, as ObjectChildFollow does. It
+ * is turned as FxWheelUpdate turns a wheel: by the car's roll and heading,
+ * with its steer, the one thing learnt while the game has it on its seat
+ * (ObjectChildPlaced, after its handler: its record's +$25 less the car
+ * record's). A steer is its car's and record's (a slot is used again).
+ * Nothing of the game's is written: only the draw records and fx_tween's kept
+ * copy have the seat, and the track under a wheel is looked for at it
+ * (draw_part_seat, fx/fx_track.c).
  */
-static struct { int16_t at[3]; ObjRef car; uint16_t rec; uint8_t a14, steer, a16, known, unseated; } child_seat[OBJECT_COUNT];
+static struct { ObjRef car; uint16_t rec; uint8_t steer, known, unseated; } child_seat[OBJECT_COUNT];
+static uint8_t parts_unseated[OBJECT_COUNT];    /* by a car's slot: its children are unseated */
 
 /* a car's child on its record: its car, else NULL */
 static const Object *child_car(const Object *o)
@@ -188,46 +192,59 @@ static const Object *child_car(const Object *o)
     return car->record ? car : NULL;
 }
 
-/* record r on record cr's place, as FxCarCatchUp puts a car's parts */
-static int on_place_of(uint16_t r, uint16_t cr)
-{
-    return fx_rec(r)->pos_x == fx_rec(cr)->pos_x && fx_rec(r)->pos_y == fx_rec(cr)->pos_y
-           && fx_rec(r)->pos_z == fx_rec(cr)->pos_z;
-}
-
 void ObjectChildPlaced(const Object *o)
 {
     unsigned k = obj_slot(o);
     const Object *car = child_car(o);
     uint16_t cr, r;
-    double h, c, s, x, z;
 
     child_seat[k].unseated = 0;
-    if (!car || (o->draw_flags & 0x20))
+    if (!car)
+        return;
+    parts_unseated[obj_slot(car)] = 0;
+    if (o->draw_flags & 0x20)
         return;
     cr = car->record;
     r = o->record;
-    if (on_place_of(r, cr)) {
-        /* placed from a record the course left on its car's place, not yet seated */
-        child_seat[k].unseated = (fx_rec(cr)->flags1c & 0x0010) != 0;
+    if (fx_rec(cr)->flags1c & 0x0010) {
+        /* placed from a record the course's run left at its car, not yet seated */
+        child_seat[k].unseated = parts_unseated[obj_slot(car)] = 1;
         return;
     }
     if (fx_rec(cr)->flags16 & 0x0400)
         return;
-    h = fx_rec(cr)->heading * (2 * M_PI / 65536);
-    c = cos(h), s = sin(h);
-    x = (int16_t)(uint16_t)(fx_rec(r)->pos_x + fx_rec(r)->part_offset_x - fx_rec(cr)->pos_x);
-    z = (int16_t)(uint16_t)(fx_rec(r)->pos_z + fx_rec(r)->part_offset_z - fx_rec(cr)->pos_z);
-    child_seat[k].at[0] = (int16_t)lround(x * c + z * s);
-    child_seat[k].at[1] = (int16_t)(uint16_t)(fx_rec(r)->pos_y + fx_rec(r)->part_offset_y - o->size - 0x0014
-                                              - fx_rec(cr)->pos_y);
-    child_seat[k].at[2] = (int16_t)lround(z * c - x * s);
-    child_seat[k].a14 = o->pitch;
     child_seat[k].steer = (uint8_t)((uint8_t)(fx_rec(r)->heading >> 8) - (uint8_t)(fx_rec(cr)->heading >> 8));
-    child_seat[k].a16 = o->roll;
     child_seat[k].car = o->parent;
     child_seat[k].rec = r;
     child_seat[k].known = 1;
+}
+
+/* where part record r of a car is on the car as it is drawn now: its place in
+   the car's axes by FxCarPose's matrix (FxMatrixFromAngles of the angles
+   negated, transposed), from the car's place */
+static void part_on_car(const Object *car, uint16_t r, uint16_t at[3])
+{
+    const FxRecord *part = fx_rec(r);
+    double x = (int16_t)part->part_local_x, y = (int16_t)part->part_local_y, z = (int16_t)part->part_local_z;
+    double a0 = -car->pitch * (2 * M_PI / 256), a1 = -car->heading * (2 * M_PI / 256), a2 = -car->roll * (2 * M_PI / 256);
+    double s0 = sin(a0), c0 = cos(a0), s1 = sin(a1), c1 = cos(a1), s2 = sin(a2), c2 = cos(a2);
+
+    at[0] = (uint16_t)(car->x + (int16_t)lround(x * (s0 * s1 * s2 + c1 * c2) + y * (s0 * s1 * c2 - c1 * s2) + z * c0 * s1));
+    at[1] = (uint16_t)(car->y + (int16_t)lround(x * c0 * s2 + y * c0 * c2 - z * s0));
+    at[2] = (uint16_t)(car->z + (int16_t)lround(x * (s0 * c1 * s2 - s1 * c2) + y * (s0 * c1 * c2 + s1 * s2) + z * c0 * c1));
+}
+
+int draw_part_seat(uint16_t car, uint16_t part, uint16_t at[3])
+{
+    const Object *o;
+
+    if (!car || car > OBJECT_COUNT)
+        return 0;
+    o = &objects.object[car - 1];
+    if (!o->record || (!(fx_rec(o->record)->flags16 & 0x0400) && !parts_unseated[car - 1]))
+        return 0;
+    part_on_car(o, part, at);
+    return 1;
 }
 
 /* a parked or unseated child: 1 and where it is drawn, on its seat on its
@@ -236,23 +253,20 @@ static int seat_place(const Object *o, uint16_t at[3], uint8_t turn[3])
 {
     unsigned k = obj_slot(o);
     const Object *car = child_car(o);
-    double h, c, s, x, z;
+    int steered;
 
-    if (!car || !child_seat[k].known || child_seat[k].car != o->parent || child_seat[k].rec != o->record)
+    if (!car)
         return 0;
     if (car->draw_flags & 0x20)         /* its car is hidden (ObjectCarFrame, once the player has finished): so is it */
         return 0;
     if ((o->draw_flags & 0x20) ? !(fx_rec(car->record)->flags16 & 0x0400) : !child_seat[k].unseated)
         return 0;
-    h = car->heading * (2 * M_PI / 256);
-    c = cos(h), s = sin(h);
-    x = child_seat[k].at[0], z = child_seat[k].at[2];
-    at[0] = (uint16_t)(car->x + (int16_t)lround(x * c - z * s));
-    at[1] = (uint16_t)(car->y + child_seat[k].at[1]);
-    at[2] = (uint16_t)(car->z + (int16_t)lround(z * c + x * s));
-    turn[0] = child_seat[k].a14;
-    turn[1] = (uint8_t)(car->heading + child_seat[k].steer);
-    turn[2] = child_seat[k].a16;
+    steered = child_seat[k].known && child_seat[k].car == o->parent && child_seat[k].rec == o->record;
+    part_on_car(car, o->record, at);
+    at[1] = (uint16_t)(at[1] - o->size - 0x0014);
+    turn[0] = o->pitch;
+    turn[1] = (uint8_t)(car->heading + (steered ? child_seat[k].steer : 0));
+    turn[2] = car->roll;
     return 1;
 }
 

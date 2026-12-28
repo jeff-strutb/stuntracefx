@@ -201,14 +201,20 @@ void fx_track_piece(uint16_t object, const double place[3], const double turn[3]
     npieces++;
 }
 
-/* FxRecordTouches: whether wheel record a touches piece record b */
-static int touches(uint16_t a, uint16_t b)
+/* FxRecordTouches: whether wheel record a of the car touches piece record b.
+   A car the course runs has its wheels' records at its centre, touching the
+   piece under that alone: each is then taken where it is drawn on the car
+   (draw_part_seat), or an axle over the next piece had no ground and stayed
+   behind while the other was seated. */
+static int touches(uint16_t car, uint16_t a, uint16_t b)
 {
     const FxRecord *ra = fx_rec(a), *rb = fx_rec(b);
-    const uint16_t place_a[3] = { ra->pos_x, ra->pos_y, ra->pos_z }, place_b[3] = { rb->pos_x, rb->pos_y, rb->pos_z };
+    const uint16_t place_b[3] = { rb->pos_x, rb->pos_y, rb->pos_z };
+    uint16_t place_a[3] = { ra->pos_x, ra->pos_y, ra->pos_z };
     const uint16_t size_a[3] = { ra->touch_x, ra->touch_y, ra->touch_z }, size_b[3] = { rb->touch_x, rb->touch_y, rb->touch_z };
     int k;
 
+    draw_part_seat(car, a, place_a);
     for (k = 0; k < 3; k++) {
         int apart = abs((int16_t)(uint16_t)(place_b[k] - place_a[k]));
 
@@ -219,15 +225,15 @@ static int touches(uint16_t a, uint16_t b)
 }
 
 /* whether the wheel (its record; 0: any of the car's parts) touches piece record b */
-static int wheel_touches(uint16_t car_record, uint16_t wheel_record, uint16_t b)
+static int wheel_touches(uint16_t car, uint16_t car_record, uint16_t wheel_record, uint16_t b)
 {
     uint16_t part;
     int n;
 
     if (wheel_record)
-        return touches(wheel_record, b);
+        return touches(car, wheel_record, b);
     for (part = fx_rec(car_record)->parts, n = 0; part && n < 32; part = fx_rec(part)->part_next, n++)
-        if (touches(part, b))
+        if (touches(car, part, b))
             return 1;
     return 0;
 }
@@ -248,7 +254,7 @@ int fx_track_ground(uint16_t car, uint16_t wheel, const double p[3], const doubl
         return 0;
     }
     for (i = 0; i < npieces; i++) {
-        if (!wheel_touches(car_record, wheel_record, piece[i].record))
+        if (!wheel_touches(car, car_record, wheel_record, piece[i].record))
             continue;
         for (s = piece[i].first; s < piece[i].first + piece[i].count; s++) {
             const Plane *pl = &plane[s];

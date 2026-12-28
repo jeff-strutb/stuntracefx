@@ -463,9 +463,14 @@ uint16_t draw_record_car(int far, unsigned n, int *tyre);
    takes them: what a piece seen through is known by from one picture to the
    next (fx_draw.c). */
 uint16_t draw_record_object(int far, unsigned n);
-/* after an object's handler ran (ObjectTurn): a car's child's seat on its
+/* after an object's handler ran (ObjectTurn): a car's child's steer on its
    car learnt, or that it was placed at its car's centre (draw_list.c) */
 void ObjectChildPlaced(const Object *o);
+/* While the parts' records of car `car` (its slot + 1) are not on their
+   seats (the course runs it, or did until this step): 1 and where record
+   `part` of it is on the car as drawn now; else 0, the record's own place
+   stands (draw_list.c). */
+int draw_part_seat(uint16_t car, uint16_t part, uint16_t at[3]);
 /* fx_tween's copy of a step's end for the pictures between steps: a car's
    parked or unseated children in it on their seats, as that end drew them */
 void ObjectsKeptForPictures(ObjectTable *kept);

@@ -268,7 +268,10 @@ Done in object/animate.c (the remaster's animate.c) and draw_list.c
 - draw_list.c parked_child (rm_enhanced, rm_redrawing): seat_place: a
   parked car's tyres drawn on it, far; and the step after the course runs
   the car (its tyres placed at its centre), drawn on it, near or far, and
-  kept so for the pictures between (ObjectsKeptForPictures).
+  kept so for the pictures between (ObjectsKeptForPictures). Each seat is
+  the part's place in the car's axes turned by all the car's angles, never
+  one learnt from the records: the course's run leaves those where the car
+  was before its move, which was learnt as the seat of all four (GitHub 27).
 - draw_list.c ObjectDrawListBuild (rm_enhanced, rm_whole_steps): the far
   records (56ea23c6), in every 3D scene.
 - object.c ObjectNearFocus (rm_enhanced): a car stays near, a model, however
