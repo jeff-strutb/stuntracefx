@@ -54,7 +54,7 @@ A native build of **Stunt Race FX** (Super Nintendo, 1994): the game as C, compi
 ### New in $VERSION
 - **Ready to play on every system**: the Mac, Windows, Linux, iPhone and iPad, and now Android.
 - **Signed and notarized on the Mac**: it opens without a detour through System Settings.
-- **PlayStation controllers** are read directly on more systems, and Windows PCs whose Direct3D 12 driver is too old for the game draw with Direct3D 11 by themselves.
+- **On Windows**, PlayStation 4 and 5 controllers are read directly, and a PC whose Direct3D 12 driver is too old for the game draws with Direct3D 11 by itself.
 
 ### Download
 - **macOS** (12 or later, Apple silicon and Intel): \`$NAME-macOS.zip\`. Unzip it, move Stunt Race FX to a folder of its own or to Applications, and open it.
