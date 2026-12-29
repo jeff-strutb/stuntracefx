@@ -61,7 +61,7 @@ This repository holds two things:
    full resolution on the GPU, 60 updates a second, new land and water on
    every course and a new view from above.
    [The native game](#the-native-game-stunt-race-fx-remastered) says what
-   it does and what is not done.
+   it does.
 
 > **Behaviour exact, not cycle exact.** The decomp's C states no instruction
 > timing: instruction counts are an emulator's bookkeeping and were never
@@ -159,23 +159,6 @@ There is no original mode (Jeff, 2026-11-09: "Enhanced IS the native game").
 The game's logic is the original's, so a crash, a wrong value or a misplaced
 object is a bug; matching the original's pictures or pace is not the aim.
 Recordings of the original are kept only to find such bugs.
-
-### Not done
-
-- **The conversion's final audit (the plan's section 8 and stage 11).** The
-  engine's hardware finder reports nothing, but interim forms remain,
-  named in the plan: the Super FX record links are still places in the
-  chip's RAM, read and written by place (`rec_get`/`rec_put`, 193 calls),
-  and some of the chip's other words are still read by their address.
-- **Platforms:** the plan
-  records Windows run headless only (matching the Mac) and no run on
-  Linux. On iOS and Android it records only runs judged from logs; the
-  iPhone build has since been played by hand.
-- **The view from above** is one player only: two players and the course
-  screen keep the game's own camera, sprites' facing frames are still the
-  chase camera's, and the rival arrows are placed for the chase camera.
-- **Displays faster than 60 Hz:** the 2D drawn between updates has not been
-  run on one.
 
 ### What it adds
 
